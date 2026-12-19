@@ -113,6 +113,9 @@ namespace NjTui {
             return g;
         }
 
+        /// <summary>Loads a grammar that an include names but nobody registered yet (Languages sets it); null: none.</summary>
+        public static Func<string, TmGrammar> Resolve;
+
         /// <summary>Registers a grammar so that "include": "source.x" and file types find it.</summary>
         public static void Register(TmGrammar g) {
             lock (Lock) {
@@ -433,9 +436,210 @@ namespace NjTui {
             return b.ToString();
         }
 
+        /// <summary>
+        /// Oniguruma's Unicode spellings in .NET terms: \x{HHHH} (also several code points in one), property names
+        /// (\p{Alphabetic}, \p{Cntrl} ...), a bare \p; characters above U+FFFF inside a class are dropped (a .NET class
+        /// holds UTF-16 units only), code points above U+FFFF in a class range end at U+FFFF.
+        /// </summary>
+        static string Unicode(string p) {
+            StringBuilder b = new StringBuilder();
+            int cls = 0;
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    char n = p[i + 1];
+                    if (n == 'x' && i + 2 < p.Length && p[i + 2] == '{') {
+                        int end = p.IndexOf('}', i + 3);
+                        if (end > 0) {
+                            string[] cps = p.Substring(i + 3, end - i - 3).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                            for (int k = 0; k < cps.Length; k++) {
+                                int v;
+                                if (!int.TryParse(cps[k], System.Globalization.NumberStyles.HexNumber, null, out v)) {
+                                    v = 0xFFFF;
+                                }
+                                if (v > 0xFFFF && cls == 0) {
+                                    string pair = char.ConvertFromUtf32(Math.Min(v, 0x10FFFF));
+                                    b.Append("\\u").Append(((int)pair[0]).ToString("X4")).Append("\\u").Append(((int)pair[1]).ToString("X4"));
+                                } else {
+                                    b.Append("\\u").Append(Math.Min(v, 0xFFFF).ToString("X4"));
+                                }
+                            }
+                            i = end;
+                            continue;
+                        }
+                    }
+                    if (n == 'N' && cls == 0) {
+                        b.Append("[^\\n]");     // Oniguruma: any character but a line break
+                        i++;
+                        continue;
+                    }
+                    if (n == 'R') {
+                        b.Append(cls > 0 ? "\\r\\n" : "(?:\\r\\n|\\n|\\r)");
+                        i++;
+                        continue;
+                    }
+                    if ((n == 'p' || n == 'P') && (i + 2 >= p.Length || p[i + 2] != '{')) {
+                        b.Append(n);            // a bare \p is the letter p
+                        i++;
+                        continue;
+                    }
+                    if ((n == 'p' || n == 'P') && p[i + 2] == '{') {
+                        int end = p.IndexOf('}', i + 3);
+                        if (end > 0) {
+                            string name = p.Substring(i + 3, end - i - 3);
+                            bool neg = n == 'P';
+                            if (name.StartsWith("^")) {
+                                neg = !neg;
+                                name = name.Substring(1);
+                            }
+                            string rep;
+                            switch (name) {
+                                case "Alphabetic": case "Alpha": case "Letter": rep = "L"; break;
+                                case "Cntrl": case "Control": rep = "Cc"; break;
+                                case "Surrogate": rep = "Cs"; break;
+                                case "Number": rep = "N"; break;
+                                case "Upper": case "Uppercase": rep = "Lu"; break;
+                                case "Lower": case "Lowercase": rep = "Ll"; break;
+                                case "Punct": case "Punctuation": rep = "P"; break;
+                                case "Digit": rep = "Nd"; break;
+                                case "Space": case "White_Space": rep = "Zs"; break;
+                                case "Print": case "Graph": rep = "C"; neg = !neg; break;
+                                case "Word": case "Alnum": rep = "L"; break;
+                                default: rep = name; break;
+                            }
+                            b.Append(neg ? "\\P{" : "\\p{").Append(rep).Append('}');
+                            i = end;
+                            continue;
+                        }
+                    }
+                    b.Append(c).Append(n);
+                    i++;
+                    continue;
+                }
+                if (c == '[') {
+                    cls++;
+                } else if (c == ']' && cls > 0) {
+                    cls--;
+                }
+                if (cls > 0 && char.IsHighSurrogate(c) && i + 1 < p.Length) {
+                    // drop an astral character, and the range it starts when it ends at one too
+                    i++;
+                    if (i + 3 < p.Length && p[i + 1] == '-' && char.IsHighSurrogate(p[i + 2])) {
+                        i += 3;
+                    }
+                    continue;
+                }
+                b.Append(c);
+            }
+            return b.ToString();
+        }
+
+        /// <summary>Oniguruma class unions ("[[a-z][^\x00-\x7F]]", "[x[^y]]") as alternations of plain classes.</summary>
+        static string Unions(string p) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    b.Append(c).Append(p[i + 1]);
+                    i++;
+                    continue;
+                }
+                if (c != '[') {
+                    b.Append(c);
+                    continue;
+                }
+                int end = ClassEnd(p, i);
+                if (end < 0) {
+                    b.Append(p, i, p.Length - i);
+                    break;
+                }
+                string body = p.Substring(i + 1, end - i - 1);
+                if (!HasNested(body) || body.StartsWith("^")) {
+                    b.Append(p, i, end - i + 1);
+                    i = end;
+                    continue;
+                }
+                // split the body into its own characters and the nested classes
+                List<string> alts = new List<string>();
+                StringBuilder own = new StringBuilder();
+                for (int k = 0; k < body.Length; k++) {
+                    if (body[k] == '\\' && k + 1 < body.Length) {
+                        own.Append(body[k]).Append(body[k + 1]);
+                        k++;
+                    } else if (body[k] == '[' && !(k + 1 < body.Length && body[k + 1] == ':')) {
+                        int e2 = ClassEnd(body, k);
+                        if (e2 < 0) {
+                            own.Append(body, k, body.Length - k);
+                            break;
+                        }
+                        alts.Add(Unions(body.Substring(k, e2 - k + 1)));
+                        k = e2;
+                    } else {
+                        own.Append(body[k]);
+                    }
+                }
+                b.Append("(?:");
+                if (own.Length > 0) {
+                    b.Append('[').Append(own).Append(']');
+                    if (alts.Count > 0) {
+                        b.Append('|');
+                    }
+                }
+                b.Append(string.Join("|", alts)).Append(')');
+                i = end;
+            }
+            return b.ToString();
+        }
+
+        /// <summary>True when a class body holds another class (not a POSIX [:name:]).</summary>
+        static bool HasNested(string body) {
+            for (int k = 0; k < body.Length; k++) {
+                if (body[k] == '\\') {
+                    k++;
+                } else if (body[k] == '[' && !(k + 1 < body.Length && body[k + 1] == ':')) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Index of the ']' that closes the class opened at open (nested classes counted); -1 when none.</summary>
+        static int ClassEnd(string p, int open) {
+            int depth = 0;
+            for (int i = open; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\') {
+                    i++;
+                } else if (c == '[') {
+                    if (i + 1 < p.Length && p[i + 1] == ':') {
+                        int e = p.IndexOf(":]", i + 2, StringComparison.Ordinal);
+                        if (e > 0) {
+                            i = e + 1;
+                            continue;
+                        }
+                    }
+                    depth++;
+                    if (i + 1 < p.Length && p[i + 1] == '^') {
+                        i++;
+                    }
+                    if (i + 1 < p.Length && p[i + 1] == ']') {
+                        i++;            // a ']' right after the opening is a literal
+                    }
+                } else if (c == ']') {
+                    depth--;
+                    if (depth == 0) {
+                        return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
         /// <summary>Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).</summary>
         static string Convert(string p) {
-            p = Unname(AbsenceOps(InlineCalls(p)));
+            p = p.Replace("[[:^xdigit:]]", "[^0-9a-fA-F]").Replace("[[:^space:]]", "\\S").Replace("[[:^digit:]]", "\\D").Replace("[[:^alpha:]]", "[^a-zA-Z]");
+            p = Regex.Replace(p, "\\{(\\d+),0\\}", "{0,$1}");       // Oniguruma reads {n,0} as {0,n}
+            p = Unions(Unicode(Unname(AbsenceOps(InlineCalls(p)))));
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < p.Length; i++) {
                 char c = p[i];
@@ -544,6 +748,9 @@ namespace NjTui {
                         string scope = hash >= 0 ? inc.Substring(0, hash) : inc;
                         lock (Lock) {
                             ByScope.TryGetValue(scope, out owner);
+                        }
+                        if (owner == null && Resolve != null) {
+                            owner = Resolve(scope);
                         }
                         if (owner == null) {
                             continue;

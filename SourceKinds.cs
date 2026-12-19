@@ -36,6 +36,22 @@ namespace NjTui {
         public Func<List<string>, List<SourceSymbol>> Symbols;
         /// <summary>assembler: the dialect (AsmDialects) of the file's own CPU, null: the editor's</summary>
         public string Arch;
+        /// <summary>the name shown in menus ("C++", "Python"); null: Name</summary>
+        public string Title;
+        /// <summary>opening and closing text of a block comment ({ "/*", "*/" }); null: none</summary>
+        public string[] BlockComment;
+        /// <summary>bracket pairs that make foldable blocks, opening and closing character in turn ("{}[]()"); null or "": none</summary>
+        public string Brackets;
+        /// <summary>regular expression of a line that opens a folding region ("#region"); null: none</summary>
+        public string FoldStart;
+        /// <summary>regular expression of a line that closes a folding region ("#endregion"); null: none</summary>
+        public string FoldEnd;
+        /// <summary>blocks are made by indentation only (Python, YAML): brackets do not fold</summary>
+        public bool OffSide;
+        /// <summary>file names this module takes without looking at the extension ("Makefile", "Dockerfile")</summary>
+        public string[] FileNames = new string[0];
+        /// <summary>regular expression the first line of a file matches for this module (a #! line); null: none</summary>
+        public string FirstLine;
 
         /// <summary>A module.</summary>
         public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code, string board) {

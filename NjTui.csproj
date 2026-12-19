@@ -16,4 +16,8 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- the built-in languages (Languages.cs): TextMate grammars and languages.json from tools/import-vscode-grammars.cs -->
+    <EmbeddedResource Include="Languages/**/*.json" LogicalName="nj-tui/lang/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>
