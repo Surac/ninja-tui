@@ -8,16 +8,21 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A row of tool buttons.
+    /// <summary>A row of tool buttons.</summary>
     public sealed class ToolBar : Control {
         public List<ToolButton> Buttons = new List<ToolButton>();
-        public bool AlignRight;         // the buttons stand at the right end of the row (the menu bar)
-        public int Gap;                 // columns kept free before the buttons when aligned right
-        public byte Attr;               // 0: the theme's menu colours
-        public byte CheckedAttr;        // a button whose Checked is true (0: the theme's selection colours)
-        public int Spacing;             // blank columns between two buttons
+        /// <summary>the buttons stand at the right end of the row (the menu bar)</summary>
+        public bool AlignRight;
+        /// <summary>columns kept free before the buttons when aligned right</summary>
+        public int Gap;
+        /// <summary>0: the theme's menu colours</summary>
+        public byte Attr;
+        /// <summary>a button whose Checked is true (0: the theme's selection colours)</summary>
+        public byte CheckedAttr;
+        /// <summary>blank columns between two buttons</summary>
+        public int Spacing;
 
-        // Tool bar at a position with a width (one row).
+        /// <summary>Tool bar at a position with a width (one row).</summary>
         public ToolBar(int x, int y, int w) {
             RX = x;
             RY = y;
@@ -26,12 +31,12 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // Columns all buttons need (0 without buttons).
+        /// <summary>Columns all buttons need (0 without buttons).</summary>
         public int Needed() {
             return Needed(Buttons.Count);
         }
 
-        // Columns the first count buttons need.
+        /// <summary>Columns the first count buttons need.</summary>
         int Needed(int count) {
             if (count == 0) {
                 return 0;
@@ -43,7 +48,7 @@ namespace NjTui {
             return need;
         }
 
-        // Draws as many whole groups as fit; a button that is not available is gray, the one under the pointer lit.
+        /// <summary>Draws as many whole groups as fit; a button that is not available is gray, the one under the pointer lit.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte attr = Attr != 0 ? Attr : t.Menu;
@@ -87,7 +92,7 @@ namespace NjTui {
             }
         }
 
-        // The button at a screen column of the row, or null.
+        /// <summary>The button at a screen column of the row, or null.</summary>
         public ToolButton At(int x) {
             for (int i = 0; i < Buttons.Count; i++) {
                 if (Buttons[i].X >= 0 && x >= Buttons[i].X && x < Buttons[i].X + Buttons[i].W) {
@@ -97,13 +102,13 @@ namespace NjTui {
             return null;
         }
 
-        // The status line text for the button at a column ("" for none): its hint and key.
+        /// <summary>The status line text for the button at a column ("" for none): its hint and key.</summary>
         public string HintAt(int x) {
             ToolButton b = At(x);
             return b != null ? b.Hint + (b.Key.Length > 0 ? " (" + b.Key + ")" : "") : "";
         }
 
-        // Runs a button when it is available: its Action, else its command.
+        /// <summary>Runs a button when it is available: its Action, else its command.</summary>
         public void Run(ToolButton b) {
             if (b == null || (b.Enabled != null && !b.Enabled())) {
                 return;
@@ -115,7 +120,7 @@ namespace NjTui {
             }
         }
 
-        // A click on a button runs it.
+        /// <summary>A click on a button runs it.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && e.Button == 0 && e.Y == Bounds.Y) {
                 ToolButton b = At(e.X);
@@ -128,34 +133,44 @@ namespace NjTui {
         }
     }
 
-    // A segment at the right end of a status bar.
+    /// <summary>A segment at the right end of a status bar.</summary>
     public sealed class StatusSegment {
         public string Text;
         public byte Attr;
-        public string Command;          // a click runs it (null: none)
-        public bool CutLong;            // a long text is cut with "…" instead of dropped
-        public bool Optional;           // left out first when the bar is too narrow (the leftmost optional one first)
+        /// <summary>a click runs it (null: none)</summary>
+        public string Command;
+        /// <summary>a long text is cut with "…" instead of dropped</summary>
+        public bool CutLong;
+        /// <summary>left out first when the bar is too narrow (the leftmost optional one first)</summary>
+        public bool Optional;
         internal bool Hidden;           // left out in the last drawing
-        public int X0 = -1, X1 = -1;    // columns as last drawn
+        /// <summary>columns as last drawn</summary>
+        public int X0 = -1, X1 = -1;
 
-        // Segment with its text and colour.
+        /// <summary>Segment with its text and colour.</summary>
         public StatusSegment(string text, byte attr) {
             Text = text ?? "";
             Attr = attr;
         }
     }
 
-    // A status row: key items, or a text in their place, and segments at the right end.
+    /// <summary>A status row: key items, or a text in their place, and segments at the right end.</summary>
     public sealed class StatusBar : Control {
         public List<StatusItem> Items = new List<StatusItem>();
-        public List<StatusSegment> Segments = new List<StatusSegment>();   // from the right edge leftwards
-        public string Text = "";        // stands in place of the items (a hint, a message)
-        public byte TextAttr;           // its colour (0: the hot colour of the bar)
-        public bool Blocks = true;      // keys as coloured blocks (modern) or as hot letters (classic)
-        public bool Padded = true;      // segments get a blank on both sides and one column between them
-        public Action<StatusItem> Click;    // a click on an item (null: the item's command runs)
+        /// <summary>from the right edge leftwards</summary>
+        public List<StatusSegment> Segments = new List<StatusSegment>();
+        /// <summary>stands in place of the items (a hint, a message)</summary>
+        public string Text = "";
+        /// <summary>its colour (0: the hot colour of the bar)</summary>
+        public byte TextAttr;
+        /// <summary>keys as coloured blocks (modern) or as hot letters (classic)</summary>
+        public bool Blocks = true;
+        /// <summary>segments get a blank on both sides and one column between them</summary>
+        public bool Padded = true;
+        /// <summary>a click on an item (null: the item's command runs)</summary>
+        public Action<StatusItem> Click;
 
-        // Status bar at a position with a width (one row).
+        /// <summary>Status bar at a position with a width (one row).</summary>
         public StatusBar(int x, int y, int w) {
             RX = x;
             RY = y;
@@ -164,19 +179,20 @@ namespace NjTui {
             Focusable = false;
         }
 
-        public int KeepKeys;        // optional segments give way so that this many keys stay visible
+        /// <summary>optional segments give way so that this many keys stay visible</summary>
+        public int KeepKeys;
 
-        // Columns one item takes, with the space after it.
+        /// <summary>Columns one item takes, with the space after it.</summary>
         public int Step(StatusItem it) {
             return Hot.Length(it.Text) + (Blocks ? 3 : 2);
         }
 
-        // The bar's colour and its hot colour.
+        /// <summary>The bar's colour and its hot colour.</summary>
         byte BarAttr(Theme t) {
             return Blocks ? t.StatusBar : t.Status;
         }
 
-        // Columns the segments take when joined by two blanks (how much room the items leave).
+        /// <summary>Columns the segments take when joined by two blanks (how much room the items leave).</summary>
         public int SegmentsLength() {
             int n = 0;
             int len = 0;
@@ -189,7 +205,7 @@ namespace NjTui {
             return n > 0 ? len + (Padded ? 1 : 2) * (n - 1) : 0;
         }
 
-        // Leaves out optional segments, the leftmost first, until all segments fit into the bar.
+        /// <summary>Leaves out optional segments, the leftmost first, until all segments fit into the bar.</summary>
         void FitSegments() {
             for (int i = 0; i < Segments.Count; i++) {
                 Segments[i].Hidden = false;
@@ -205,7 +221,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the items (or the text) and the segments.
+        /// <summary>Draws the items (or the text) and the segments.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte bar = BarAttr(t);
@@ -237,7 +253,7 @@ namespace NjTui {
             DrawSegments(s);
         }
 
-        // One item: the key as a coloured block, then its label.
+        /// <summary>One item: the key as a coloured block, then its label.</summary>
         void DrawKeyItem(Screen s, Theme t, int x, int y, string text) {
             int a = text.IndexOf('~');
             int b = a >= 0 ? text.IndexOf('~', a + 1) : -1;
@@ -251,7 +267,7 @@ namespace NjTui {
             s.Text(x + key.Length + 2, y, " " + label, t.StatusBar);
         }
 
-        // The segments from the right edge leftwards; those that do not fit are left out.
+        /// <summary>The segments from the right edge leftwards; those that do not fit are left out.</summary>
         void DrawSegments(Screen s) {
             int x = Bounds.X + W - 1;
             for (int i = 0; i < Segments.Count; i++) {
@@ -278,7 +294,7 @@ namespace NjTui {
             }
         }
 
-        // The item at a screen column, or null (as last drawn; with a text in their place: none).
+        /// <summary>The item at a screen column, or null (as last drawn; with a text in their place: none).</summary>
         public StatusItem ItemAt(int x) {
             int at = Bounds.X + 1;
             for (int i = 0; i < Items.Count; i++) {
@@ -290,7 +306,7 @@ namespace NjTui {
             return null;
         }
 
-        // The segment at a screen column, or null.
+        /// <summary>The segment at a screen column, or null.</summary>
         public StatusSegment SegmentAt(int x) {
             for (int i = 0; i < Segments.Count; i++) {
                 if (Segments[i].X0 >= 0 && x >= Segments[i].X0 && x < Segments[i].X1) {
@@ -300,7 +316,7 @@ namespace NjTui {
             return null;
         }
 
-        // A click on an item runs it (Click, else its command); a click on a segment runs the segment's command.
+        /// <summary>A click on an item runs it (Click, else its command); a click on a segment runs the segment's command.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse != MouseKind.Press || e.Button != 0 || e.Y != Bounds.Y) {
                 return false;

@@ -8,17 +8,22 @@ using System.Text;
 
 namespace NjTui {
 
-    // One help page: Markdown source lines.
+    /// <summary>One help page: Markdown source lines.</summary>
     public sealed class HelpTopic {
-        public string Id;               // "dbg.md#5a-c-variables-and-types", "keys", "menu:Open"
+        /// <summary>"dbg.md#5a-c-variables-and-types", "keys", "menu:Open"</summary>
+        public string Id;
         public string Title;
         public List<string> Source = new List<string>();
-        public string File;             // manual file name, or null for generated topics
-        public string BaseDir;          // directory that relative file links start from (README pages), or null
-        public string SourcePath;       // the Markdown file the page was read from (Ctrl+E edits it), or null
-        public Func<string> Lazy;       // makes the Markdown text when the page is first needed (slow generated pages)
+        /// <summary>manual file name, or null for generated topics</summary>
+        public string File;
+        /// <summary>directory that relative file links start from (README pages), or null</summary>
+        public string BaseDir;
+        /// <summary>the Markdown file the page was read from (Ctrl+E edits it), or null</summary>
+        public string SourcePath;
+        /// <summary>makes the Markdown text when the page is first needed (slow generated pages)</summary>
+        public Func<string> Lazy;
 
-        // Fills the page from its generator if it has one that has not run yet.
+        /// <summary>Fills the page from its generator if it has one that has not run yet.</summary>
         public void Realize() {
             if (Lazy == null) {
                 return;
@@ -40,21 +45,22 @@ namespace NjTui {
         }
     }
 
-    // One index entry.
+    /// <summary>One index entry.</summary>
     public sealed class HelpIndexEntry {
         public string Key;
         public string Topic;
     }
 
-    // All topics and the index.
+    /// <summary>All topics and the index.</summary>
     public sealed class HelpSystem {
         public Dictionary<string, HelpTopic> Topics = new Dictionary<string, HelpTopic>(StringComparer.OrdinalIgnoreCase);
         public List<HelpTopic> Order = new List<HelpTopic>();
         public List<HelpIndexEntry> Index = new List<HelpIndexEntry>();
-        public List<string> Manuals = new List<string>();   // topic ids of the manuals' first headings
+        /// <summary>topic ids of the manuals' first headings</summary>
+        public List<string> Manuals = new List<string>();
         readonly Dictionary<string, string> _fileStart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        // Loads the manuals (*.md) of the given folders; a file name found in a later folder replaces the earlier one.
+        /// <summary>Loads the manuals (*.md) of the given folders; a file name found in a later folder replaces the earlier one.</summary>
         public void LoadManuals(List<string> folders) {
             Dictionary<string, string> byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < folders.Count; i++) {
@@ -73,7 +79,7 @@ namespace NjTui {
             }
         }
 
-        // Splits a manual into topics at its headings.
+        /// <summary>Splits a manual into topics at its headings.</summary>
         public void AddManual(string file, string text) {
             string[] lines = text.Replace("\r\n", "\n").Split('\n');
             HelpTopic cur = null;
@@ -132,7 +138,7 @@ namespace NjTui {
             }
         }
 
-        // Adds a generated or manual topic.
+        /// <summary>Adds a generated or manual topic.</summary>
         public void Add(HelpTopic t) {
             if (!Topics.ContainsKey(t.Id)) {
                 Order.Add(t);
@@ -140,7 +146,7 @@ namespace NjTui {
             Topics[t.Id] = t;
         }
 
-        // Adds a generated topic from Markdown text.
+        /// <summary>Adds a generated topic from Markdown text.</summary>
         public HelpTopic AddText(string id, string title, string markdown) {
             HelpTopic t = new HelpTopic();
             t.Id = id;
@@ -155,14 +161,14 @@ namespace NjTui {
             return t;
         }
 
-        // Adds a page whose text is made only when it is first shown or searched (keeps the start fast).
+        /// <summary>Adds a page whose text is made only when it is first shown or searched (keeps the start fast).</summary>
         public HelpTopic AddLazy(string id, string title, Func<string> markdown) {
             HelpTopic t = AddText(id, title, "");
             t.Lazy = markdown;
             return t;
         }
 
-        // Adds an index key.
+        /// <summary>Adds an index key.</summary>
         public void AddKey(string key, string topic) {
             if (key.Length == 0) {
                 return;
@@ -173,7 +179,7 @@ namespace NjTui {
             Index.Add(e);
         }
 
-        // Sorts the index (call after loading).
+        /// <summary>Sorts the index (call after loading).</summary>
         public void SortIndex() {
             Index.Sort(delegate(HelpIndexEntry a, HelpIndexEntry b) {
                 int c = string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
@@ -181,7 +187,7 @@ namespace NjTui {
             });
         }
 
-        // Removes Markdown marks from a heading or cell.
+        /// <summary>Removes Markdown marks from a heading or cell.</summary>
         public static string StripMarks(string s) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < s.Length; i++) {
@@ -203,7 +209,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // GitHub-style anchor of a heading.
+        /// <summary>GitHub-style anchor of a heading.</summary>
         public static string Slug(string title) {
             StringBuilder sb = new StringBuilder();
             string t = StripMarks(title).ToLowerInvariant();
@@ -218,7 +224,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Resolves a link target relative to a topic: "file.md", "file.md#anchor", "#anchor", topic ids.
+        /// <summary>Resolves a link target relative to a topic: "file.md", "file.md#anchor", "#anchor", topic ids.</summary>
         public string Resolve(string target, HelpTopic from) {
             if (Topics.ContainsKey(target)) {
                 return target;
@@ -258,7 +264,7 @@ namespace NjTui {
             return null;
         }
 
-        // Topics for a word: exact index keys first, then keys that start with the word.
+        /// <summary>Topics for a word: exact index keys first, then keys that start with the word.</summary>
         public List<HelpIndexEntry> Lookup(string word) {
             List<HelpIndexEntry> r = new List<HelpIndexEntry>();
             if (word.Length == 0) {
@@ -288,13 +294,13 @@ namespace NjTui {
             return r;
         }
 
-        // The first word of a key ("info locals" -> "info", "-f <format>" -> "-f").
+        /// <summary>The first word of a key ("info locals" -&gt; "info", "-f &lt;format&gt;" -&gt; "-f").</summary>
         static string FirstWord(string k) {
             int i = k.IndexOfAny(new char[] { ' ', ',', '/', '(' });
             return i < 0 ? k : k.Substring(0, i);
         }
 
-        // Topics whose text contains a phrase (case-insensitive), with the number of hits.
+        /// <summary>Topics whose text contains a phrase (case-insensitive), with the number of hits.</summary>
         public List<KeyValuePair<HelpTopic, int>> Search(string phrase) {
             List<KeyValuePair<HelpTopic, int>> r = new List<KeyValuePair<HelpTopic, int>>();
             if (phrase.Trim().Length == 0) {
@@ -326,14 +332,15 @@ namespace NjTui {
         }
     }
 
-    // A rendered line of a help page: text, attributes and links.
+    /// <summary>A rendered line of a help page: text, attributes and links.</summary>
     sealed class HelpLine {
         public StringBuilder Text = new StringBuilder();
         public List<byte> Attr = new List<byte>();
-        public List<byte> Style;        // text style bits per column (art pictures), null when plain
+        /// <summary>text style bits per column (art pictures), null when plain</summary>
+        public List<byte> Style;
     }
 
-    // A link on a rendered page.
+    /// <summary>A link on a rendered page.</summary>
     sealed class HelpLink {
         public int Line;
         public int X;
@@ -341,7 +348,7 @@ namespace NjTui {
         public string Target;
     }
 
-    // The help window: shows a topic, follows links, keeps a history.
+    /// <summary>The help window: shows a topic, follows links, keeps a history.</summary>
     public sealed class HelpWindow : Window {
         readonly HelpSystem _help;
         HelpTopic _topic;
@@ -352,23 +359,29 @@ namespace NjTui {
         int _left;                      // first shown column (wide code blocks and tables)
         int _link = -1;
         int _width = -1;
-        public Action<string> External;  // shows an external URL (status line)
-        public Action<string, int> OpenFile;   // opens a linked non-Markdown file at a line (0 = top)
-        public Action<string> PageShown;        // a page from a file is shown (after a link or Back): its path
-        public string TitlePrefix = "Help - ";  // the window title is this and the page title
+        /// <summary>shows an external URL (status line)</summary>
+        public Action<string> External;
+        /// <summary>opens a linked non-Markdown file at a line (0 = top)</summary>
+        public Action<string, int> OpenFile;
+        /// <summary>a page from a file is shown (after a link or Back): its path</summary>
+        public Action<string> PageShown;
+        /// <summary>the window title is this and the page title</summary>
+        public string TitlePrefix = "Help - ";
 
-        // The file of the page shown, or null.
+        /// <summary>The file of the page shown, or null.</summary>
         public string PagePath {
             get { return _topic != null ? _topic.SourcePath : null; }
         }
-        public Action<string> EditSource;       // Ctrl+E: edits the Markdown file of the page
-        public Func<string> LiveSource;         // live preview: the current text of an edited Markdown file
+        /// <summary>Ctrl+E: edits the Markdown file of the page</summary>
+        public Action<string> EditSource;
+        /// <summary>live preview: the current text of an edited Markdown file</summary>
+        public Func<string> LiveSource;
         HelpTopic _liveTopic;           // the topic the live text goes to
         string _liveText;
         Dictionary<string, int> _anchors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         string _pendingAnchor;          // heading to scroll to once the page is laid out
 
-        // Help window on the help system.
+        /// <summary>Help window on the help system.</summary>
         public HelpWindow(UiApp app, HelpSystem help) {
             App = app;
             VBar = true;
@@ -381,12 +394,12 @@ namespace NjTui {
             HelpContext = "help:using";
         }
 
-        // Current topic id.
+        /// <summary>Current topic id.</summary>
         public string TopicId {
             get { return _topic != null ? _topic.Id : ""; }
         }
 
-        // Shows a topic; false when it does not exist.
+        /// <summary>Shows a topic; false when it does not exist.</summary>
         public bool Show(string id) {
             HelpTopic t;
             if (!_help.Topics.TryGetValue(id, out t)) {
@@ -407,7 +420,7 @@ namespace NjTui {
             return true;
         }
 
-        // Goes back to the previous topic (Alt+F1).
+        /// <summary>Goes back to the previous topic (Alt+F1).</summary>
         public void Back() {
             if (_history.Count == 0) {
                 return;
@@ -424,7 +437,7 @@ namespace NjTui {
             }
         }
 
-        // Renders the topic for a width: headings, paragraphs wrapped, lists, tables, code blocks, links.
+        /// <summary>Renders the topic for a width: headings, paragraphs wrapped, lists, tables, code blocks, links.</summary>
         void Render(int width) {
             Theme t = App.Theme;
             _lines = new List<HelpLine>();
@@ -445,7 +458,7 @@ namespace NjTui {
             }
         }
 
-        // Lays out the Markdown source of the current topic into lines.
+        /// <summary>Lays out the Markdown source of the current topic into lines.</summary>
         void RenderLines(int width) {
             width = Math.Max(1, width);         // a window squeezed to nothing still renders (one column)
             Theme t = App.Theme;
@@ -575,7 +588,7 @@ namespace NjTui {
             }
         }
 
-        // Draws an ASCII art picture into the page (cut at the page width).
+        /// <summary>Draws an ASCII art picture into the page (cut at the page width).</summary>
         void Picture(AsciiArt a, int width) {
             byte page = App.Theme.Tool;
             for (int y = 0; y < a.H; y++) {
@@ -598,7 +611,7 @@ namespace NjTui {
             }
         }
 
-        // One line of a code block in the editor's colors, syntax colored when the block names a language.
+        /// <summary>One line of a code block in the editor's colors, syntax colored when the block names a language.</summary>
         HelpLine CodeLine(string code, SourceKind lang, ref int state, int width) {
             Theme t = App.Theme;
             string s = code.Replace("\t", "    ");
@@ -624,8 +637,10 @@ namespace NjTui {
             return hl;
         }
 
-        // A block quote ("> " lines); "> [!NOTE]", "[!TIP]", "[!IMPORTANT]", "[!WARNING]" and "[!CAUTION]" make a
-        // labelled call-out. Returns the index after the quote.
+        /// <summary>
+        /// A block quote ("&gt; " lines); "&gt; [!NOTE]", "[!TIP]", "[!IMPORTANT]", "[!WARNING]" and "[!CAUTION]" make a
+        /// labelled call-out. Returns the index after the quote.
+        /// </summary>
         int Quote(List<string> src, int i, int width) {
             Theme t = App.Theme;
             List<string> body = new List<string>();
@@ -666,7 +681,7 @@ namespace NjTui {
             return i;
         }
 
-        // Splits table cells at '|' outside code spans.
+        /// <summary>Splits table cells at '|' outside code spans.</summary>
         static string[] SplitCells(string s) {
             List<string> cells = new List<string>();
             StringBuilder sb = new StringBuilder();
@@ -691,7 +706,7 @@ namespace NjTui {
             return cells.ToArray();
         }
 
-        // Appends plain text with one attribute.
+        /// <summary>Appends plain text with one attribute.</summary>
         static void Append(HelpLine hl, string s, byte a) {
             hl.Text.Append(s);
             for (int i = 0; i < s.Length; i++) {
@@ -699,7 +714,7 @@ namespace NjTui {
             }
         }
 
-        // Appends plain text with one attribute and a text style (Screen.StyleBold ...).
+        /// <summary>Appends plain text with one attribute and a text style (Screen.StyleBold ...).</summary>
         static void Append(HelpLine hl, string s, byte a, int style) {
             if (style != 0) {
                 if (hl.Style == null) {
@@ -715,7 +730,7 @@ namespace NjTui {
             Append(hl, s, a);
         }
 
-        // Tokens of inline Markdown: text runs with their attribute, text style and link target.
+        /// <summary>Tokens of inline Markdown: text runs with their attribute, text style and link target.</summary>
         void Tokens(string s, byte normal, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
             Theme t = App.Theme;
             int i = 0;
@@ -810,7 +825,7 @@ namespace NjTui {
             flush();
         }
 
-        // Adds formatted text to one line without wrapping (headings, table cells); records links.
+        /// <summary>Adds formatted text to one line without wrapping (headings, table cells); records links.</summary>
         void Inline(HelpLine hl, string s, byte normal, int width, bool unused) {
             List<string> w = new List<string>();
             List<byte> a = new List<byte>();
@@ -825,7 +840,7 @@ namespace NjTui {
             }
         }
 
-        // Records a link.
+        /// <summary>Records a link.</summary>
         void AddLink(int line, int x, int len, string target) {
             HelpLink k = new HelpLink();
             k.Line = line;
@@ -835,7 +850,7 @@ namespace NjTui {
             _links.Add(k);
         }
 
-        // Wraps a paragraph into lines.
+        /// <summary>Wraps a paragraph into lines.</summary>
         void Paragraph(string bullet, string indent, string text, int width) {
             Paragraph(bullet, indent, text, width, App.Theme.Tool);
         }
@@ -843,7 +858,7 @@ namespace NjTui {
         bool _quoteOn;                  // paragraph lines start with a quote bar
         byte _quoteBar;
 
-        // A new output line: the quote bar first when a quote is being laid out.
+        /// <summary>A new output line: the quote bar first when a quote is being laid out.</summary>
         HelpLine NewLine() {
             HelpLine hl = new HelpLine();
             if (_quoteOn) {
@@ -853,7 +868,7 @@ namespace NjTui {
             return hl;
         }
 
-        // A wrapped paragraph (list items with their bullet) in a text color.
+        /// <summary>A wrapped paragraph (list items with their bullet) in a text color.</summary>
         void Paragraph(string bullet, string indent, string text, int width, byte normal) {
             Theme t = App.Theme;
             List<string> w = new List<string>();
@@ -895,7 +910,7 @@ namespace NjTui {
             _lines.Add(hl);
         }
 
-        // True for the separator row under a table header ("---", ":--", "--:", ":-:").
+        /// <summary>True for the separator row under a table header ("---", ":--", "--:", ":-:").</summary>
         static bool IsAlignRow(string[] cells) {
             if (cells.Length == 0) {
                 return false;
@@ -909,7 +924,7 @@ namespace NjTui {
             return true;
         }
 
-        // Column alignment from the separator row: 'l', 'c' or 'r'.
+        /// <summary>Column alignment from the separator row: 'l', 'c' or 'r'.</summary>
         static char AlignOf(string[] align, int c) {
             if (align == null || c >= align.Length) {
                 return 'l';
@@ -920,8 +935,10 @@ namespace NjTui {
             return left && right ? 'c' : right ? 'r' : 'l';
         }
 
-        // Lays out a table with column rules: columns as wide as their content, the last column wraps; with a
-        // header row (separator row present) the first row is emphasized and underlined.
+        /// <summary>
+        /// Lays out a table with column rules: columns as wide as their content, the last column wraps; with a
+        /// header row (separator row present) the first row is emphasized and underlined.
+        /// </summary>
         void Table(List<string[]> rows, string[] align, bool header, int width) {
             Theme t = App.Theme;
             if (rows.Count == 0) {
@@ -1035,12 +1052,12 @@ namespace NjTui {
             }
         }
 
-        // Number of columns in front of the table text on a line (the quote bar).
+        /// <summary>Number of columns in front of the table text on a line (the quote bar).</summary>
         int RowStart() {
             return _quoteOn ? 2 : 0;
         }
 
-        // Start of a continuation line of a table row: blank cells with their column rules.
+        /// <summary>Start of a continuation line of a table row: blank cells with their column rules.</summary>
         HelpLine RuleIndent(int[] w, int cols, Theme t) {
             HelpLine hl = NewLine();
             for (int c = 0; c < cols - 1; c++) {
@@ -1051,7 +1068,7 @@ namespace NjTui {
             return hl;
         }
 
-        // Visible width of a table cell (Markdown marks and link targets removed).
+        /// <summary>Visible width of a table cell (Markdown marks and link targets removed).</summary>
         int CellWidth(string cell) {
             List<string> ws = new List<string>();
             List<byte> a = new List<byte>();
@@ -1064,7 +1081,7 @@ namespace NjTui {
             return n;
         }
 
-        // Makes this window a live preview of an edited Markdown text: the topic follows the text as it changes.
+        /// <summary>Makes this window a live preview of an edited Markdown text: the topic follows the text as it changes.</summary>
         public void Preview(HelpTopic topic, Func<string> source) {
             LiveSource = source;
             _liveTopic = topic;
@@ -1074,7 +1091,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the visible part; the selected link is highlighted.
+        /// <summary>Draws the visible part; the selected link is highlighted.</summary>
         public override void DrawContent(Screen s) {
             Rect r = Inner;
             if (LiveSource != null && _topic == _liveTopic) {
@@ -1134,7 +1151,7 @@ namespace NjTui {
         static readonly List<string> HelpHistory = new List<string>();
         int _hitLine = -1, _hitX, _hitLen;      // the last match on the page (shown selected)
 
-        // Ctrl+F: asks for a text (Find dialog of the library) and finds it on the page.
+        /// <summary>Ctrl+F: asks for a text (Find dialog of the library) and finds it on the page.</summary>
         public void Find() {
             HelpSearch.FromCursor = true;
             if (FindDialog.Ask(App, HelpSearch, false, "", HelpHistory, true, null) < 1) {
@@ -1143,7 +1160,7 @@ namespace NjTui {
             FindNext(!HelpSearch.FromCursor);
         }
 
-        // F3: the next match on the page (from the top when top); a message when there is none.
+        /// <summary>F3: the next match on the page (from the top when top); a message when there is none.</summary>
         public void FindNext(bool top) {
             if (HelpSearch.Find.Length == 0 || _lines.Count == 0) {
                 return;
@@ -1174,7 +1191,7 @@ namespace NjTui {
             App.MessageBox("Find", "Not found: " + HelpSearch.Find, "O~K~");
         }
 
-        // Position of the search text in a line at or after from (back: at or before), -1 if none; len its length.
+        /// <summary>Position of the search text in a line at or after from (back: at or before), -1 if none; len its length.</summary>
         static int FindIn(string text, int from, bool back, out int len) {
             len = 0;
             List<int> starts = new List<int>();
@@ -1220,14 +1237,14 @@ namespace NjTui {
             return starts[best];
         }
 
-        // Vertical scroll bar: the lines of the page.
+        /// <summary>Vertical scroll bar: the lines of the page.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = _lines.Count;
             top = _top;
             visible = Inner.H;
         }
 
-        // The width of the widest rendered line.
+        /// <summary>The width of the widest rendered line.</summary>
         int WidestLine() {
             int w = 0;
             for (int i = 0; i < _lines.Count; i++) {
@@ -1236,24 +1253,24 @@ namespace NjTui {
             return w + 1;
         }
 
-        // Horizontal scroll bar: the columns of the page (code blocks and tables do not wrap).
+        /// <summary>Horizontal scroll bar: the columns of the page (code blocks and tables do not wrap).</summary>
         public override void HScroll(out int total, out int left, out int visible) {
             total = WidestLine();
             left = _left;
             visible = Math.Max(Inner.W - 1, _width + 1);     // text wrapped to the page never needs the bar, only wider code
         }
 
-        // Scrolls sideways by the bar.
+        /// <summary>Scrolls sideways by the bar.</summary>
         public override void SetHLeft(int left) {
             _left = Math.Max(0, Math.Min(Math.Max(0, WidestLine() - Math.Max(Inner.W - 1, _width + 1)), left));
         }
 
-        // Scrolls by the bar.
+        /// <summary>Scrolls by the bar.</summary>
         public override void SetVTop(int top) {
             _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - Inner.H), top));
         }
 
-        // Scroll indicator.
+        /// <summary>Scroll indicator.</summary>
         public override void DrawFrameExtras(Screen s) {
             if (_lines.Count > Inner.H) {
                 string p = " " + (_top + 1) + "/" + _lines.Count + " ";
@@ -1261,7 +1278,7 @@ namespace NjTui {
             }
         }
 
-        // Makes the selected link visible.
+        /// <summary>Makes the selected link visible.</summary>
         void ShowLink() {
             if (_link < 0 || _link >= _links.Count) {
                 return;
@@ -1275,7 +1292,7 @@ namespace NjTui {
             }
         }
 
-        // Follows a link target.
+        /// <summary>Follows a link target.</summary>
         void Follow(string target) {
             if (target.StartsWith("http", StringComparison.Ordinal)) {
                 if (External != null) {
@@ -1301,8 +1318,10 @@ namespace NjTui {
             }
         }
 
-        // Follows a link to a file next to the page: Markdown opens as a page, other files in the editor
-        // ("file.asm#L12" or "file.asm:12" go to a line, "page.md#heading" to a heading).
+        /// <summary>
+        /// Follows a link to a file next to the page: Markdown opens as a page, other files in the editor
+        /// ("file.asm#L12" or "file.asm:12" go to a line, "page.md#heading" to a heading).
+        /// </summary>
         bool FollowFile(string target) {
             string path = target;
             string anchor = null;
@@ -1362,7 +1381,7 @@ namespace NjTui {
             return true;
         }
 
-        // Keys: scrolling, Tab/Shift+Tab between links, Enter follows, Alt+F1/Backspace back, Esc closes.
+        /// <summary>Keys: scrolling, Tab/Shift+Tab between links, Enter follows, Alt+F1/Backspace back, Esc closes.</summary>
         public override bool OnKey(KeyEvent e) {
             int h = Inner.H;
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'F' || e.Ch == 'f')) {
@@ -1429,7 +1448,7 @@ namespace NjTui {
             return false;
         }
 
-        // Click on a link follows it; the wheel scrolls.
+        /// <summary>Click on a link follows it; the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Inner;
             if (e.Mouse == MouseKind.WheelUp) {
@@ -1455,7 +1474,7 @@ namespace NjTui {
             return base.OnMouse(e);
         }
 
-        // Plain text of the rendered page (tests).
+        /// <summary>Plain text of the rendered page (tests).</summary>
         public string RenderedText() {
             if (_width < 0) {
                 Render(Math.Max(20, Inner.W - 2));

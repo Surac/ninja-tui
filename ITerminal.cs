@@ -3,7 +3,7 @@
 // on the text UI can run without a console.
 namespace NjTui {
 
-    // What the text UI needs from a terminal.
+    /// <summary>What the text UI needs from a terminal.</summary>
     public interface ITerminal {
         int Width { get; }              // columns
         int Height { get; }             // rows
@@ -13,42 +13,46 @@ namespace NjTui {
         int MouseX { get; }             // with key records: the cell of the last mouse press (vk -1), 1-based
         int MouseY { get; }
 
-        // With key records: the next key press or release within ms milliseconds (false: none); see Terminal.
+        /// <summary>With key records: the next key press or release within ms milliseconds (false: none); see Terminal.</summary>
         bool ReadKeyRecord(int ms, out int vk, out bool down, out char ch, out uint ctrl);
 
-        // Raw input, alternate screen, mouse and bracketed paste on.
+        /// <summary>Raw input, alternate screen, mouse and bracketed paste on.</summary>
         void Enter();
 
-        // Everything back as it was.
+        /// <summary>Everything back as it was.</summary>
         void Leave();
 
-        // Switches raw input on or off (for running another program on the normal screen).
+        /// <summary>Switches raw input on or off (for running another program on the normal screen).</summary>
         void SetRaw(bool on);
 
-        // Reads the size again; true when it changed.
+        /// <summary>Reads the size again; true when it changed.</summary>
         bool UpdateSize();
 
-        // Writes text (VT sequences included).
+        /// <summary>Writes text (VT sequences included).</summary>
         void Write(string s);
 
-        // Ends a running WaitInput early; may be called from any thread.
+        /// <summary>Ends a running WaitInput early; may be called from any thread.</summary>
         void Wake();
 
-        // Waits up to ms milliseconds (negative: forever) for input; true when a byte can be read.
+        /// <summary>Waits up to ms milliseconds (negative: forever) for input; true when a byte can be read.</summary>
         bool WaitInput(int ms);
 
-        // Next input byte; -1 when none arrives within ms milliseconds, -2 when the input ended.
+        /// <summary>Next input byte; -1 when none arrives within ms milliseconds, -2 when the input ended.</summary>
         int ReadByte(int ms);
 
-        // True when the terminal can show Sixel graphics.
+        /// <summary>True when the terminal can show Sixel graphics.</summary>
         bool HasSixel();
 
-        // Ctrl+C while raw input is off (another program or the debugger runs): the running work should stop. Raised
-        // on another thread, like a signal.
+        /// <summary>
+        /// Ctrl+C while raw input is off (another program or the debugger runs): the running work should stop. Raised
+        /// on another thread, like a signal.
+        /// </summary>
         event System.Action Interrupt;
 
-        // Called by the input decoder before it reads the first byte of the next event (a test terminal then knows
-        // the program waits for new input and is not in the middle of an escape sequence).
+        /// <summary>
+        /// Called by the input decoder before it reads the first byte of the next event (a test terminal then knows
+        /// the program waits for new input and is not in the middle of an escape sequence).
+        /// </summary>
         void EventStart();
     }
 }

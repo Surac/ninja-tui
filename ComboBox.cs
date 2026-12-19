@@ -7,25 +7,27 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // The drop-down control.
+    /// <summary>The drop-down control.</summary>
     public sealed class ComboBox : Control {
         public List<string> Items = new List<string>();
-        public Action<int> Changed;     // the choice changed (the item's index)
-        public int MaxRows = 10;        // the open list's most rows
+        /// <summary>the choice changed (the item's index)</summary>
+        public Action<int> Changed;
+        /// <summary>the open list's most rows</summary>
+        public int MaxRows = 10;
         int _selected = -1;
 
-        // The chosen item (-1: none).
+        /// <summary>The chosen item (-1: none).</summary>
         public int Selected {
             get { return _selected; }
             set { _selected = value < -1 || value >= Items.Count ? -1 : value; }
         }
 
-        // The chosen item's text ("" when none).
+        /// <summary>The chosen item's text ("" when none).</summary>
         public string Text {
             get { return _selected >= 0 && _selected < Items.Count ? Items[_selected] : ""; }
         }
 
-        // A drop-down at a position, one row high.
+        /// <summary>A drop-down at a position, one row high.</summary>
         public ComboBox(int x, int y, int w) {
             RX = x;
             RY = y;
@@ -33,7 +35,7 @@ namespace NjTui {
             H = 1;
         }
 
-        // Chooses an item and tells Changed when it is another one.
+        /// <summary>Chooses an item and tells Changed when it is another one.</summary>
         public void Choose(int index) {
             if (index < 0 || index >= Items.Count) {
                 return;
@@ -45,7 +47,7 @@ namespace NjTui {
             }
         }
 
-        // The chosen text, cut with "…", and the ▾ mark at the right.
+        /// <summary>The chosen text, cut with "…", and the ▾ mark at the right.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.InputSel : t.Input;
@@ -64,7 +66,7 @@ namespace NjTui {
             }
         }
 
-        // Keys: Alt+Down, F4, Enter, Space open the list; Up/Down, Home/End and a letter change the choice in place.
+        /// <summary>Keys: Alt+Down, F4, Enter, Space open the list; Up/Down, Home/End and a letter change the choice in place.</summary>
         public override bool OnKey(KeyEvent e) {
             if ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Alt && !e.Ctrl)) {
                 Open();
@@ -99,7 +101,7 @@ namespace NjTui {
             return false;
         }
 
-        // A click opens the list; the wheel changes the choice.
+        /// <summary>A click opens the list; the wheel changes the choice.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press) {
                 Open();
@@ -111,14 +113,14 @@ namespace NjTui {
             return true;
         }
 
-        // The hot key of the label that names this control opens the list too.
+        /// <summary>The hot key of the label that names this control opens the list too.</summary>
         public override void Press() {
             if (Owner != null) {
                 Owner.FocusOn(this);
             }
         }
 
-        // Opens the list under the control and waits until it is closed.
+        /// <summary>Opens the list under the control and waits until it is closed.</summary>
         public void Open() {
             if (App == null || Items.Count == 0) {
                 return;
@@ -131,15 +133,17 @@ namespace NjTui {
         }
     }
 
-    // The open list of a ComboBox or of an InputLine with Choices: a frame with the (filtered) items; the filter text
-    // shows in the top frame line. Result: the chosen item's index, -1 when closed without a choice.
+    /// <summary>
+    /// The open list of a ComboBox or of an InputLine with Choices: a frame with the (filtered) items; the filter text
+    /// shows in the top frame line. Result: the chosen item's index, -1 when closed without a choice.
+    /// </summary>
     sealed class DropList : Dialog {
         readonly List<string> _items;
         readonly ListBox _list;
         readonly List<int> _map = new List<int>();     // list row -> item index
         string _filter = "";
 
-        // The list for a control at anchor (screen position), placed below it (above when the screen has no room below).
+        /// <summary>The list for a control at anchor (screen position), placed below it (above when the screen has no room below).</summary>
         public DropList(UiApp app, Rect anchor, List<string> items, int selected, int maxRows) : base("", 10, 3) {
             _items = items;
             App = app;
@@ -173,7 +177,7 @@ namespace NjTui {
             }
         }
 
-        // The items that contain the filter text (case ignored).
+        /// <summary>The items that contain the filter text (case ignored).</summary>
         void Refill() {
             _map.Clear();
             _list.Items.Clear();
@@ -187,7 +191,7 @@ namespace NjTui {
             _list.Top = 0;
         }
 
-        // A thin frame with the filter in its top line, and the list.
+        /// <summary>A thin frame with the filter in its top line, and the list.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             s.Fill(Bounds, ' ', t.List);
@@ -207,7 +211,7 @@ namespace NjTui {
             _list.Draw(s);
         }
 
-        // Typing filters, Backspace takes a letter back, Enter chooses, Esc closes; the rest moves in the list.
+        /// <summary>Typing filters, Backspace takes a letter back, Enter chooses, Esc closes; the rest moves in the list.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Esc || (e.Code == KeyCode.Up && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Tab) {
                 Close(-1);
@@ -233,7 +237,7 @@ namespace NjTui {
             return _list.OnKey(e);
         }
 
-        // A click outside closes; inside, the list takes it.
+        /// <summary>A click outside closes; inside, the list takes it.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (!Bounds.Contains(e.X, e.Y)) {
                 if (e.Mouse == MouseKind.Press) {

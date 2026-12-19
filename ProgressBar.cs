@@ -3,12 +3,12 @@ using System;
 
 namespace NjTui {
 
-    // Phase text on the first row, the bar and the percentage on the second.
+    /// <summary>Phase text on the first row, the bar and the percentage on the second.</summary>
     public sealed class ProgressBar : Control {
         public IJobProgress Job;
         int _tick;                      // frame counter for the moving block
 
-        // Bar at a position with a width; it reads the job on every draw.
+        /// <summary>Bar at a position with a width; it reads the job on every draw.</summary>
         public ProgressBar(int x, int y, int w, IJobProgress job) {
             RX = x;
             RY = y;
@@ -18,7 +18,7 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // Draws the phase, the bar and the percentage.
+        /// <summary>Draws the phase, the bar and the percentage.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             string phase = Job.Phase;

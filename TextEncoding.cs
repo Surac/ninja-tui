@@ -6,13 +6,15 @@ using System.Text;
 
 namespace NjTui {
 
-    // Shared encodings of the text UI.
+    /// <summary>Shared encodings of the text UI.</summary>
     public static class TextEncoding {
         public static readonly Encoding Utf8 = new UTF8Encoding(false, false);
         public static readonly string[] Names = { "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "latin1" };
 
-        // Decodes file bytes: a byte order mark decides, else valid UTF-8 is UTF-8, else the bytes are Latin-1. name is the
-        // encoding's name from Names.
+        /// <summary>
+        /// Decodes file bytes: a byte order mark decides, else valid UTF-8 is UTF-8, else the bytes are Latin-1. name is the
+        /// encoding's name from Names.
+        /// </summary>
         public static string Decode(byte[] b, out string name) {
             if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) {
                 name = "utf-8-bom";
@@ -36,7 +38,7 @@ namespace NjTui {
             }
         }
 
-        // Decodes file bytes as a named encoding (Reopen with encoding): a byte order mark of that encoding is skipped.
+        /// <summary>Decodes file bytes as a named encoding (Reopen with encoding): a byte order mark of that encoding is skipped.</summary>
         public static string DecodeAs(byte[] b, string name) {
             switch (name) {
                 case "utf-8-bom":
@@ -56,7 +58,7 @@ namespace NjTui {
             return Decode(b, out dummy);
         }
 
-        // Encodes text in a named encoding, with the byte order mark the name asks for.
+        /// <summary>Encodes text in a named encoding, with the byte order mark the name asks for.</summary>
         public static byte[] Encode(string text, string name) {
             byte[] body;
             byte[] bom = new byte[0];
@@ -86,7 +88,7 @@ namespace NjTui {
             return r;
         }
 
-        // The line end that most lines of a text have ("\n", "\r\n" or "\r"); "\n" when it has none.
+        /// <summary>The line end that most lines of a text have ("\n", "\r\n" or "\r"); "\n" when it has none.</summary>
         public static string DetectLineEnd(string text) {
             int crlf = 0;
             int lf = 0;

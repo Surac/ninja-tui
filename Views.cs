@@ -4,15 +4,17 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // Colors of the UI parts: attributes in the 16 color slots plus the RGB value of every slot
-    // (sent as the nearest of 256 colors when the terminal supports them); the default is the blue Turbo Pascal scheme.
-    // A surface color: cells whose background is a palette slot get another RGB background in one part of the
-    // screen (side bars, panel, tab rows), so the parts stand apart like in Visual Studio Code.
+    /// <summary>
+    /// Colors of the UI parts: attributes in the 16 color slots plus the RGB value of every slot
+    /// (sent as the nearest of 256 colors when the terminal supports them); the default is the blue Turbo Pascal scheme.
+    /// A surface color: cells whose background is a palette slot get another RGB background in one part of the
+    /// screen (side bars, panel, tab rows), so the parts stand apart like in Visual Studio Code.
+    /// </summary>
     public sealed class Surface {
         public int Slot;
         public int Rgb;
 
-        // Surface that replaces the background slot by an RGB color.
+        /// <summary>Surface that replaces the background slot by an RGB color.</summary>
         public Surface(int slot, int rgb) {
             Slot = slot;
             Rgb = rgb;
@@ -21,7 +23,7 @@ namespace NjTui {
 
     public sealed class Theme {
         public string Name = "classic";
-        // RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette
+        /// <summary>RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette</summary>
         public int[] Rgb = {
             0x000000, 0x0000AF, 0x005F00, 0x00875F, 0x870000, 0xAF00AF, 0xAF5F00, 0xAFAFAF,
             0x585858, 0x5F5FFF, 0x5FFF5F, 0x5FFFFF, 0xFF5F5F, 0xFF5FFF, 0xFFFF5F, 0xFFFFFF
@@ -78,14 +80,19 @@ namespace NjTui {
         public byte Activity = Color.Attr(Color.White, Color.DarkGray);
         public byte ActivitySel = Color.Attr(Color.White, Color.Blue);
         public byte TabRow = Color.Attr(Color.White, Color.DarkGray);
-        public byte RowButtons = Color.Attr(Color.Black, Color.LightGray);   // the block of buttons at the end of a tab row
-        public byte TabRowFocus = Color.Attr(Color.Yellow, Color.DarkGray);  // the top edge of the area with the active window
-        public byte Hover = Color.Attr(Color.White, Color.Blue);             // a button or tab under the pointer
+        /// <summary>the block of buttons at the end of a tab row</summary>
+        public byte RowButtons = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>the top edge of the area with the active window</summary>
+        public byte TabRowFocus = Color.Attr(Color.Yellow, Color.DarkGray);
+        /// <summary>a button or tab under the pointer</summary>
+        public byte Hover = Color.Attr(Color.White, Color.Blue);
         public byte Tab = Color.Attr(Color.White, Color.DarkGray);
         public byte TabActive = Color.Attr(Color.White, Color.Black);
         public byte TabFront = Color.Attr(Color.Yellow, Color.Black);
-        public byte Frame = Color.Attr(Color.LightGray, Color.Black);       // thin frame of an area without the focus
-        public byte AreaBody = Color.Attr(Color.LightGray, Color.Black);    // inside an area's frame
+        /// <summary>thin frame of an area without the focus</summary>
+        public byte Frame = Color.Attr(Color.LightGray, Color.Black);
+        /// <summary>inside an area's frame</summary>
+        public byte AreaBody = Color.Attr(Color.LightGray, Color.Black);
         public byte Splitter = Color.Attr(Color.LightGray, Color.Black);
         public byte StatusBar = Color.Attr(Color.White, Color.Blue);
         public byte StatusBarHot = Color.Attr(Color.Yellow, Color.Blue);
@@ -100,25 +107,35 @@ namespace NjTui {
         public byte AboutText = Color.Attr(Color.White, Color.Black);
         public byte AboutTitle = Color.Attr(Color.Yellow, Color.Black);
         // window elements of the workbench
-        public byte WinBar = Color.Attr(Color.White, Color.Cyan);        // top bar of the active docked window
+        /// <summary>top bar of the active docked window</summary>
+        public byte WinBar = Color.Attr(Color.White, Color.Cyan);
         public byte WinBarIdle = Color.Attr(Color.Black, Color.LightGray);
-        public byte BarButtonOn = Color.Attr(Color.White, Color.Black);  // a switch that is on (bars, tab rows, frames)
-        public byte ScrollTrack = Color.Attr(Color.Cyan, Color.Blue);   // the foreground counts; the window's background shows
+        /// <summary>a switch that is on (bars, tab rows, frames)</summary>
+        public byte BarButtonOn = Color.Attr(Color.White, Color.Black);
+        /// <summary>the foreground counts; the window's background shows</summary>
+        public byte ScrollTrack = Color.Attr(Color.Cyan, Color.Blue);
         public byte ScrollThumb = Color.Attr(Color.White, Color.Blue);
-        public byte DropGuide = Color.Attr(Color.Yellow, Color.Black);  // where a dragged window will dock
+        /// <summary>where a dragged window will dock</summary>
+        public byte DropGuide = Color.Attr(Color.Yellow, Color.Black);
         // surfaces (256-color terminals only; null: the palette color stays)
         public Surface SideSurface;
         public Surface PanelSurface;
         public Surface ActivitySurface;
         public Surface TabsSurface;
-        public Surface EditorSurface;   // the editor area (the page around it is ActivitySurface)
-        public int DisabledRgb = -1;    // RGB color of disabled menu entries (-1: the slot of MenuDisabled)
-        public int FrameRgb = -1;       // RGB color of thin frame lines (-1: the slot of Frame)
+        /// <summary>the editor area (the page around it is ActivitySurface)</summary>
+        public Surface EditorSurface;
+        /// <summary>RGB color of disabled menu entries (-1: the slot of MenuDisabled)</summary>
+        public int DisabledRgb = -1;
+        /// <summary>RGB color of thin frame lines (-1: the slot of Frame)</summary>
+        public int FrameRgb = -1;
+        /// <summary>RGB background of the scroll bar lane (-1: the body color)</summary>
         public int ScrollLaneRgb = -1;
-        public int ScrollThumbRgb = -1; // RGB color of the thumb as a solid block in the lane (-1: a glyph)  // RGB background of the scroll bar lane (-1: the body color)
-        public int SplitterRgb = -1;    // RGB color of the gaps that are drag edges (-1: the DarkGray slot)
+        /// <summary>RGB color of the thumb as a solid block in the lane (-1: a glyph)</summary>
+        public int ScrollThumbRgb = -1;
+        /// <summary>RGB color of the gaps that are drag edges (-1: the DarkGray slot)</summary>
+        public int SplitterRgb = -1;
 
-        // The dark scheme of the workbench, in the style of Visual Studio Code.
+        /// <summary>The dark scheme of the workbench, in the style of Visual Studio Code.</summary>
         public static Theme Dark() {
             Theme t = new Theme();
             t.Name = "dark";
@@ -218,7 +235,7 @@ namespace NjTui {
             return t;
         }
 
-        // The light scheme of the workbench, in the style of Visual Studio Code Light.
+        /// <summary>The light scheme of the workbench, in the style of Visual Studio Code Light.</summary>
         public static Theme Light() {
             Theme t = new Theme();
             t.Name = "light";
@@ -317,12 +334,12 @@ namespace NjTui {
             return t;
         }
 
-        // Names of the built-in schemes.
+        /// <summary>Names of the built-in schemes.</summary>
         public static string[] Names() {
             return new string[] { "dark", "light", "classic", "solarized-dark", "solarized-light", "nord", "gruvbox", "dracula", "high-contrast", "amber", "green", "retro-blue" };
         }
 
-        // The name of a built-in scheme as lists show it.
+        /// <summary>The name of a built-in scheme as lists show it.</summary>
         public static string TitleOf(string name) {
             switch (name) {
                 case "dark": return "Dark";
@@ -341,8 +358,10 @@ namespace NjTui {
             return name;
         }
 
-        // A scheme from a base scheme with another palette (the 16 slots) and its own surface shades: side bars,
-        // the page, collapsed strips, frame lines, the disabled gray, splitters, the scroll lane and its thumb.
+        /// <summary>
+        /// A scheme from a base scheme with another palette (the 16 slots) and its own surface shades: side bars,
+        /// the page, collapsed strips, frame lines, the disabled gray, splitters, the scroll lane and its thumb.
+        /// </summary>
         static Theme Palette(Theme t, string name, int[] rgb, int side, int page, int tabs, int frame, int disabled, int splitter, int lane, int thumb) {
             t.Name = name;
             t.Rgb = rgb;
@@ -359,7 +378,7 @@ namespace NjTui {
             return t;
         }
 
-        // A built-in scheme by name (null when unknown).
+        /// <summary>A built-in scheme by name (null when unknown).</summary>
         public static Theme ByName(string name) {
             if (name == "dark") {
                 return Dark();
@@ -424,45 +443,53 @@ namespace NjTui {
         }
     }
 
-    // Where a window lives in the workbench.
+    /// <summary>Where a window lives in the workbench.</summary>
     public enum DockSite {
-        Float,                          // overlapping window above the docked ones
-        Editor,                         // editor area (tabs, split into groups)
-        Left,                           // side bar
-        Right,                          // secondary side bar
-        Bottom                          // panel below the editors
+        /// <summary>overlapping window above the docked ones</summary>
+        Float,
+        /// <summary>editor area (tabs, split into groups)</summary>
+        Editor,
+        /// <summary>side bar</summary>
+        Left,
+        /// <summary>secondary side bar</summary>
+        Right,
+        /// <summary>panel below the editors</summary>
+        Bottom
     }
 
-    // Base of everything on the screen.
+    /// <summary>Base of everything on the screen.</summary>
     public class View {
         public Rect Bounds;
         public UiApp App;
         public string HelpContext = "";
 
-        // Draws the view.
+        /// <summary>Draws the view.</summary>
         public virtual void Draw(Screen s) {
         }
 
-        // Handles a key; true when used.
+        /// <summary>Handles a key; true when used.</summary>
         public virtual bool OnKey(KeyEvent e) {
             return false;
         }
 
-        // Handles a mouse event (screen coordinates); true when used.
+        /// <summary>Handles a mouse event (screen coordinates); true when used.</summary>
         public virtual bool OnMouse(KeyEvent e) {
             return false;
         }
     }
 
-    // A small button in a title bar or tab row: an icon that runs an action; On shows it highlighted (a switch).
+    /// <summary>A small button in a title bar or tab row: an icon that runs an action; On shows it highlighted (a switch).</summary>
     public sealed class TitleButton {
         public char Icon;
-        public char Ascii;              // icon for terminals without Unicode
-        public string Hint;             // shown in the status bar when the pointer is on it and when clicked
+        /// <summary>icon for terminals without Unicode</summary>
+        public char Ascii;
+        /// <summary>shown in the status bar when the pointer is on it and when clicked</summary>
+        public string Hint;
         public Action Click;
-        public Func<bool> On;           // null: a plain button
+        /// <summary>null: a plain button</summary>
+        public Func<bool> On;
 
-        // Button with icons, hint, action and optional switch state.
+        /// <summary>Button with icons, hint, action and optional switch state.</summary>
         public TitleButton(char icon, char ascii, string hint, Action click, Func<bool> on) {
             Icon = icon;
             Ascii = ascii;
@@ -471,13 +498,13 @@ namespace NjTui {
             On = on;
         }
 
-        // True when the button is a switch that is on.
+        /// <summary>True when the button is a switch that is on.</summary>
         public bool IsOn {
             get { return On != null && On(); }
         }
     }
 
-    // A framed window with a title and a number, which can be moved, resized, zoomed and closed.
+    /// <summary>A framed window with a title and a number, which can be moved, resized, zoomed and closed.</summary>
     public class Window : View {
         public string Title = "";
         public int Number;
@@ -490,9 +517,10 @@ namespace NjTui {
         public byte FrameAttr;
         public byte FrameIdleAttr;
         public byte BodyAttr;
-        public string ColorRole = "";   // edit, tool or dialog: which theme colors the frame and body use
+        /// <summary>edit, tool or dialog: which theme colors the frame and body use</summary>
+        public string ColorRole = "";
 
-        // Takes the frame and body colors of the role from a theme (also after the theme changed).
+        /// <summary>Takes the frame and body colors of the role from a theme (also after the theme changed).</summary>
         public void UseTheme(Theme t) {
             if (ColorRole == "edit") {
                 FrameAttr = t.EditFrame;
@@ -509,23 +537,27 @@ namespace NjTui {
             }
         }
         public DockSite Dock = DockSite.Float;
-        public bool Dockable = true;    // false: always floats (boxes like About)
-        public DockSite HomeDock = DockSite.Float;  // last docked place (a floating window can go back there)
+        /// <summary>false: always floats (boxes like About)</summary>
+        public bool Dockable = true;
+        /// <summary>last docked place (a floating window can go back there)</summary>
+        public DockSite HomeDock = DockSite.Float;
         public int HomeGroup;
         readonly List<TitleButton> _frameButtons = new List<TitleButton>();
         int _frameButtonsX;             // screen column of the first frame button
-        public int Group;               // editor group (split) for Dock == Editor
-        public string TabTitle;         // short title on the tab (null: Title)
+        /// <summary>editor group (split) for Dock == Editor</summary>
+        public int Group;
+        /// <summary>short title on the tab (null: Title)</summary>
+        public string TabTitle;
         int _dragKind;                  // 1 move, 2 resize
         int _dragX;
         int _dragY;
 
-        // True while the frame is being dragged (move or resize).
+        /// <summary>True while the frame is being dragged (move or resize).</summary>
         protected bool Dragging {
             get { return _dragKind != 0; }
         }
 
-        // Interior rectangle (inside the frame).
+        /// <summary>Interior rectangle (inside the frame).</summary>
         public Rect Inner {
             get {
                 int vb = VBar && Bounds.W > 6 ? 1 : 0;
@@ -535,12 +567,12 @@ namespace NjTui {
             }
         }
 
-        // Rows at the top of the interior that the window keeps for itself (an editor's ruler); the content starts below.
+        /// <summary>Rows at the top of the interior that the window keeps for itself (an editor's ruler); the content starts below.</summary>
         public virtual int InnerTop {
             get { return 0; }
         }
 
-        // The status bar segments of the window, rightmost first (default: its StatusInfo as one segment).
+        /// <summary>The status bar segments of the window, rightmost first (default: its StatusInfo as one segment).</summary>
         public virtual void StatusSegments(List<StatusSegment> into, Theme t) {
             string info = StatusInfo();
             if (info.Length > 0) {
@@ -551,38 +583,39 @@ namespace NjTui {
         // ---- scroll bars: always shown in windows that scroll (inside the frame, so also when docked) ----
 
         public bool VBar;               // a vertical scroll bar right of the content
-        public bool HBar;               // a horizontal scroll bar below the content
+        /// <summary>a horizontal scroll bar below the content</summary>
+        public bool HBar;
         int _barDrag;                   // 1 vertical, 2 horizontal thumb dragged
         int _barGrab;                   // thumb offset where it was grabbed
 
-        // Vertical scroll state: total lines, first shown line, shown lines.
+        /// <summary>Vertical scroll state: total lines, first shown line, shown lines.</summary>
         public virtual void VScroll(out int total, out int top, out int visible) {
             total = 1;
             top = 0;
             visible = 1;
         }
 
-        // Scrolls so that a line is the first shown.
+        /// <summary>Scrolls so that a line is the first shown.</summary>
         public virtual void SetVTop(int top) {
         }
 
-        // Horizontal scroll state: widest line, first shown column, shown columns.
+        /// <summary>Horizontal scroll state: widest line, first shown column, shown columns.</summary>
         public virtual void HScroll(out int total, out int left, out int visible) {
             total = 1;
             left = 0;
             visible = 1;
         }
 
-        // Scrolls so that a column is the first shown.
+        /// <summary>Scrolls so that a column is the first shown.</summary>
         public virtual void SetHLeft(int left) {
         }
 
-        // Thumb of a bar: start and length within the track.
+        /// <summary>Thumb of a bar: start and length within the track.</summary>
         static void Thumb(int track, int total, int pos, int visible, out int start, out int len) {
             ScrollLane.Thumb(track, total, pos, visible, out start, out len);
         }
 
-        // Draws the scroll bars: arrows at the ends, the track and the thumb.
+        /// <summary>Draws the scroll bars: arrows at the ends, the track and the thumb.</summary>
         void DrawBars(Screen s) {
             Rect r = Inner;
             int body = (BodyAttr >> 4) & 15;
@@ -608,7 +641,7 @@ namespace NjTui {
             }
         }
 
-        // Mouse on a scroll bar: arrows step, the track pages, the thumb drags; true when the bar took the event.
+        /// <summary>Mouse on a scroll bar: arrows step, the track pages, the thumb drags; true when the bar took the event.</summary>
         public bool BarMouse(KeyEvent e) {
             Rect r = Inner;
             if (_barDrag != 0) {
@@ -667,7 +700,7 @@ namespace NjTui {
             return false;
         }
 
-        // Moves the content with a dragged thumb.
+        /// <summary>Moves the content with a dragged thumb.</summary>
         void BarDrag(KeyEvent e, Rect r) {
             int total, pos, visible, start, len;
             if (_barDrag == 1) {
@@ -687,7 +720,7 @@ namespace NjTui {
             }
         }
 
-        // Mouse for the window: the scroll bars first, then the window's own handling.
+        /// <summary>Mouse for the window: the scroll bars first, then the window's own handling.</summary>
         public bool DispatchMouse(KeyEvent e) {
             if (BarMouse(e)) {
                 return true;
@@ -695,12 +728,12 @@ namespace NjTui {
             return OnMouse(e);
         }
 
-        // True when this window is the active one.
+        /// <summary>True when this window is the active one.</summary>
         public bool Active {
             get { return App != null && App.ActiveWindow == this; }
         }
 
-        // Draws frame and content.
+        /// <summary>Draws frame and content.</summary>
         public override void Draw(Screen s) {
             if (FloatLook) {
                 DrawFloat(s);
@@ -733,24 +766,28 @@ namespace NjTui {
             DrawFrameExtras(s);
         }
 
-        // True for a floating window of the workbench: a colored title bar and a thin frame instead of the Turbo
-        // Pascal frame.
+        /// <summary>
+        /// True for a floating window of the workbench: a colored title bar and a thin frame instead of the Turbo
+        /// Pascal frame.
+        /// </summary>
         bool FloatLook {
             get { return App != null && App.Workbench && Dock == DockSite.Float; }
         }
 
-        // Column of the close button of a floating window (×, at the right end of the title bar).
+        /// <summary>Column of the close button of a floating window (×, at the right end of the title bar).</summary>
         int FloatCloseX {
             get { return Bounds.X + Bounds.W - 3; }
         }
 
-        // Column of the maximize button of a floating window (left of the close button).
+        /// <summary>Column of the maximize button of a floating window (left of the close button).</summary>
         int FloatZoomX {
             get { return Closable ? FloatCloseX - 2 : FloatCloseX; }
         }
 
-        // A floating window of the workbench: the title bar is a color block with the title at the left and the
-        // switches, maximize and close at the right; the rest has a thin frame with round corners.
+        /// <summary>
+        /// A floating window of the workbench: the title bar is a color block with the title at the left and the
+        /// switches, maximize and close at the right; the rest has a thin frame with round corners.
+        /// </summary>
         void DrawFloat(Screen s) {
             Theme t = App.Theme;
             byte fa = Active ? FrameAttr : FrameIdleAttr;
@@ -803,49 +840,49 @@ namespace NjTui {
             DrawFrameExtras(s);
         }
 
-        // Draws the interior.
+        /// <summary>Draws the interior.</summary>
         public virtual void DrawContent(Screen s) {
         }
 
-        // Draws scroll bars or indicators on the frame after the content.
+        /// <summary>Draws scroll bars or indicators on the frame after the content.</summary>
         public virtual void DrawFrameExtras(Screen s) {
         }
 
-        // True when the window uses right clicks at this cell itself (no context menu opens there).
+        /// <summary>True when the window uses right clicks at this cell itself (no context menu opens there).</summary>
         public virtual bool OwnsRightClick(int x, int y) {
             return false;
         }
 
-        // Menu for a right click at a screen cell; null when the window has none of its own.
+        /// <summary>Menu for a right click at a screen cell; null when the window has none of its own.</summary>
         public virtual Menu ContextMenu(int x, int y) {
             return null;
         }
 
-        // Keys of this window for the footer while it is active (null: the standard keys).
+        /// <summary>Keys of this window for the footer while it is active (null: the standard keys).</summary>
         public virtual List<StatusItem> FooterKeys() {
             return null;
         }
 
-        // Hint for the status line when the pointer rests on a part of the window (toolbars and the like).
+        /// <summary>Hint for the status line when the pointer rests on a part of the window (toolbars and the like).</summary>
         public virtual string HoverHint(int x, int y) {
             return "";
         }
 
-        // Facts for the status bar of the workbench (an editor shows its cursor position).
+        /// <summary>Facts for the status bar of the workbench (an editor shows its cursor position).</summary>
         public virtual string StatusInfo() {
             return "";
         }
 
-        // Asks before the window closes (editors ask to save); true when it may close.
+        /// <summary>Asks before the window closes (editors ask to save); true when it may close.</summary>
         public virtual bool CanClose() {
             return true;
         }
 
-        // Called after the size changed.
+        /// <summary>Called after the size changed.</summary>
         public virtual void Resized() {
         }
 
-        // Switches between the normal size and the whole desktop.
+        /// <summary>Switches between the normal size and the whole desktop.</summary>
         public void ToggleZoom() {
             if (!Resizable) {
                 return;
@@ -861,7 +898,7 @@ namespace NjTui {
             Resized();
         }
 
-        // Moves and resizes the window to r, kept on the desktop.
+        /// <summary>Moves and resizes the window to r, kept on the desktop.</summary>
         public void Place(Rect r) {
             Rect d = App.DesktopArea;
             if (r.W < MinW) {
@@ -893,7 +930,7 @@ namespace NjTui {
             Resized();
         }
 
-        // The window's title buttons in the top frame line, left of the number (floating windows of the workbench).
+        /// <summary>The window's title buttons in the top frame line, left of the number (floating windows of the workbench).</summary>
         void DrawFrameButtons(Screen s, byte fa) {
             _frameButtons.Clear();
             if (!Active || App == null || !App.Workbench || Dock != DockSite.Float || App.WindowButtons == null) {
@@ -916,7 +953,7 @@ namespace NjTui {
             }
         }
 
-        // The title button of the frame at a screen cell, or null.
+        /// <summary>The title button of the frame at a screen cell, or null.</summary>
         public TitleButton FrameButtonAt(int x, int y) {
             if (y == Bounds.Y && _frameButtons.Count > 0 && x >= _frameButtonsX && x < _frameButtonsX + _frameButtons.Count * UiApp.ButtonWidth) {
                 return _frameButtons[(x - _frameButtonsX) / UiApp.ButtonWidth];
@@ -924,7 +961,7 @@ namespace NjTui {
             return null;
         }
 
-        // Frame mouse handling: close box, zoom box, title buttons, moving by the title, resizing by the corner.
+        /// <summary>Frame mouse handling: close box, zoom box, title buttons, moving by the title, resizing by the corner.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && e.Button == 0) {
                 if (e.Y == Bounds.Y && _frameButtons.Count > 0 && e.X >= _frameButtonsX && e.X < _frameButtonsX + _frameButtons.Count * UiApp.ButtonWidth) {
@@ -984,21 +1021,27 @@ namespace NjTui {
         }
     }
 
-    // One entry of a pull-down menu ("-" = separator, "~" marks the hot letter).
+    /// <summary>One entry of a pull-down menu ("-" = separator, "~" marks the hot letter).</summary>
     public sealed class MenuItem {
         public string Text;
         public string KeyText;
         public string Command;
         public string Hint;
         public Func<bool> Enabled;
-        public Func<bool> Checked;      // a switch: shows a check mark when on
-        public Func<bool> Visible;      // null: always in the menu; else only while it is true
-        public string WhyNot = "";      // why a grayed entry is not available (status line)
-        public bool PaletteOnly;        // left out of the menu, found by the command palette
-        public Action Run;              // runs instead of Command (entries of a window menu)
-        public string Module = "";      // the tool module the entry belongs to ("": the editor itself; see MenuModules)
+        /// <summary>a switch: shows a check mark when on</summary>
+        public Func<bool> Checked;
+        /// <summary>null: always in the menu; else only while it is true</summary>
+        public Func<bool> Visible;
+        /// <summary>why a grayed entry is not available (status line)</summary>
+        public string WhyNot = "";
+        /// <summary>left out of the menu, found by the command palette</summary>
+        public bool PaletteOnly;
+        /// <summary>runs instead of Command (entries of a window menu)</summary>
+        public Action Run;
+        /// <summary>the tool module the entry belongs to ("": the editor itself; see MenuModules)</summary>
+        public string Module = "";
 
-        // Entry with text, shortcut text, command and status line hint.
+        /// <summary>Entry with text, shortcut text, command and status line hint.</summary>
         public MenuItem(string text, string keyText, string command, string hint) {
             Text = text;
             KeyText = keyText ?? "";
@@ -1007,7 +1050,7 @@ namespace NjTui {
         }
     }
 
-    // A button of the tool bar in the menu bar: a short glyph text that runs a command; Group starts a new group.
+    /// <summary>A button of the tool bar in the menu bar: a short glyph text that runs a command; Group starts a new group.</summary>
     public sealed class ToolButton {
         public string Text;
         public string Command;
@@ -1015,12 +1058,15 @@ namespace NjTui {
         public string Key;
         public bool Group;
         public Func<bool> Enabled;
-        public Action Action;           // runs instead of the command (a tool bar in a dialog or window)
-        public Func<bool> Checked;      // drawn as chosen while true (the current tool of a palette)
-        public int X = -1;              // where it was drawn last (-1: not shown)
+        /// <summary>runs instead of the command (a tool bar in a dialog or window)</summary>
+        public Action Action;
+        /// <summary>drawn as chosen while true (the current tool of a palette)</summary>
+        public Func<bool> Checked;
+        /// <summary>where it was drawn last (-1: not shown)</summary>
+        public int X = -1;
         public int W;
 
-        // Button with its text, command, status line hint and shortcut text.
+        /// <summary>Button with its text, command, status line hint and shortcut text.</summary>
         public ToolButton(string text, string command, string hint, string key, bool group) {
             Text = text;
             Command = command;
@@ -1030,22 +1076,26 @@ namespace NjTui {
         }
     }
 
-    // A pull-down menu of the menu bar.
+    /// <summary>A pull-down menu of the menu bar.</summary>
     public sealed class Menu {
         public string Title;
         public List<MenuItem> Items = new List<MenuItem>();
-        public List<MenuItem> All = new List<MenuItem>();   // every entry, also the hidden ones
-        public Func<bool> Visible;      // null: always on the menu bar; else only while it is true
-        public string Module = "";      // the tool module of the whole menu ("": the editor itself; see MenuModules)
+        /// <summary>every entry, also the hidden ones</summary>
+        public List<MenuItem> All = new List<MenuItem>();
+        /// <summary>null: always on the menu bar; else only while it is true</summary>
+        public Func<bool> Visible;
+        /// <summary>the tool module of the whole menu ("": the editor itself; see MenuModules)</summary>
+        public string Module = "";
         public int X;
-        public int W;                   // width of the title on the menu bar (with its spaces)
+        /// <summary>width of the title on the menu bar (with its spaces)</summary>
+        public int W;
 
-        // Menu with a title such as "~F~ile".
+        /// <summary>Menu with a title such as "~F~ile".</summary>
         public Menu(string title) {
             Title = title;
         }
 
-        // Adds an entry.
+        /// <summary>Adds an entry.</summary>
         public Menu Add(string text, string keyText, string command, string hint) {
             MenuItem it = new MenuItem(text, keyText, command, hint);
             Items.Add(it);
@@ -1053,7 +1103,7 @@ namespace NjTui {
             return this;
         }
 
-        // Makes the last entry available only while a condition holds (else it is grayed out).
+        /// <summary>Makes the last entry available only while a condition holds (else it is grayed out).</summary>
         public Menu When(Func<bool> enabled) {
             if (All.Count > 0) {
                 All[All.Count - 1].Enabled = enabled;
@@ -1061,7 +1111,7 @@ namespace NjTui {
             return this;
         }
 
-        // Makes the last entry available only while a condition holds; why tells the status line what is missing.
+        /// <summary>Makes the last entry available only while a condition holds; why tells the status line what is missing.</summary>
         public Menu When(Func<bool> enabled, string why) {
             if (All.Count > 0) {
                 All[All.Count - 1].Enabled = enabled;
@@ -1070,7 +1120,7 @@ namespace NjTui {
             return this;
         }
 
-        // Shows a check mark before the last entry while a switch is on.
+        /// <summary>Shows a check mark before the last entry while a switch is on.</summary>
         public Menu Check(Func<bool> on) {
             if (All.Count > 0) {
                 All[All.Count - 1].Checked = on;
@@ -1078,7 +1128,7 @@ namespace NjTui {
             return this;
         }
 
-        // Keeps the last entry in the menu only while a condition holds (entries that never apply are left out).
+        /// <summary>Keeps the last entry in the menu only while a condition holds (entries that never apply are left out).</summary>
         public Menu Only(Func<bool> visible) {
             if (All.Count > 0) {
                 All[All.Count - 1].Visible = visible;
@@ -1086,8 +1136,10 @@ namespace NjTui {
             return this;
         }
 
-        // Marks the last entry as part of a tool module (see MenuModules): without that module it is left out of the
-        // menu and the command palette.
+        /// <summary>
+        /// Marks the last entry as part of a tool module (see MenuModules): without that module it is left out of the
+        /// menu and the command palette.
+        /// </summary>
         public Menu In(string module) {
             if (All.Count > 0) {
                 All[All.Count - 1].Module = module ?? "";
@@ -1095,13 +1147,13 @@ namespace NjTui {
             return this;
         }
 
-        // Marks the whole menu as part of a tool module.
+        /// <summary>Marks the whole menu as part of a tool module.</summary>
         public Menu OfModule(string module) {
             Module = module ?? "";
             return this;
         }
 
-        // True when the entry is shown: its module is there and its own condition holds.
+        /// <summary>True when the entry is shown: its module is there and its own condition holds.</summary>
         public static bool Shown(MenuItem it) {
             if (!MenuModules.Has(it.Module)) {
                 return false;
@@ -1109,7 +1161,7 @@ namespace NjTui {
             return it.Visible == null || it.Visible();
         }
 
-        // Leaves the last entry out of the menu; the command palette still finds it.
+        /// <summary>Leaves the last entry out of the menu; the command palette still finds it.</summary>
         public Menu PaletteOnly() {
             if (All.Count > 0) {
                 All[All.Count - 1].Visible = delegate() { return false; };
@@ -1118,7 +1170,7 @@ namespace NjTui {
             return this;
         }
 
-        // Adds a separator line.
+        /// <summary>Adds a separator line.</summary>
         public Menu Separator() {
             MenuItem it = new MenuItem("-", "", null, null);
             Items.Add(it);
@@ -1126,8 +1178,10 @@ namespace NjTui {
             return this;
         }
 
-        // Rebuilds the shown entries from all entries: hidden ones go, and so do separators that would stand at the
-        // top, at the bottom or next to another separator.
+        /// <summary>
+        /// Rebuilds the shown entries from all entries: hidden ones go, and so do separators that would stand at the
+        /// top, at the bottom or next to another separator.
+        /// </summary>
         public void Refresh() {
             bool any = false;
             for (int i = 0; i < All.Count; i++) {
@@ -1157,15 +1211,17 @@ namespace NjTui {
         }
     }
 
-    // The tool modules of the program, for the menus: every menu entry names the module it belongs to ("" for the
-    // editor itself). The suite (today's ninja) has every module; an editor-only edition registers none and its menus
-    // show only the editor's entries. Module names: asm (assemblers, build of source), debug (debugger), sim
-    // (simulators, emulators, boards, targets), xray (disassembler, file structure, binary tools), forth (Forth tools),
-    // art (ASCII art editor), cli (ninja command line tools).
+    /// <summary>
+    /// The tool modules of the program, for the menus: every menu entry names the module it belongs to ("" for the
+    /// editor itself). The suite (today's ninja) has every module; an editor-only edition registers none and its menus
+    /// show only the editor's entries. Module names: asm (assemblers, build of source), debug (debugger), sim
+    /// (simulators, emulators, boards, targets), xray (disassembler, file structure, binary tools), forth (Forth tools),
+    /// art (ASCII art editor), cli (ninja command line tools).
+    /// </summary>
     public static class MenuModules {
         static System.Collections.Generic.HashSet<string> _present;     // null: every module is there (the suite)
 
-        // True when a module is there ("" is always there).
+        /// <summary>True when a module is there ("" is always there).</summary>
         public static bool Has(string module) {
             if (string.IsNullOrEmpty(module) || _present == null) {
                 return true;
@@ -1173,7 +1229,7 @@ namespace NjTui {
             return _present.Contains(module);
         }
 
-        // Sets the modules that are there (null: all of them).
+        /// <summary>Sets the modules that are there (null: all of them).</summary>
         public static void Only(string[] modules) {
             if (modules == null) {
                 _present = null;
@@ -1182,35 +1238,37 @@ namespace NjTui {
             _present = new System.Collections.Generic.HashSet<string>(modules);
         }
 
-        // True when every module is there.
+        /// <summary>True when every module is there.</summary>
         public static bool All {
             get { return _present == null; }
         }
     }
 
-    // One clickable entry of the status line.
+    /// <summary>One clickable entry of the status line.</summary>
     public sealed class StatusItem {
-        public string Text;             // "~F1~ Help"
+        /// <summary>"~F1~ Help"</summary>
+        public string Text;
         public string Command;
-        public int X0 = -1;             // column as last drawn on a StatusBar
+        /// <summary>column as last drawn on a StatusBar</summary>
+        public int X0 = -1;
 
-        // Entry with text and command.
+        /// <summary>Entry with text and command.</summary>
         public StatusItem(string text, string command) {
             Text = text;
             Command = command;
         }
     }
 
-    // Hot letter of a "~x~" text, or '\0'.
+    /// <summary>Hot letter of a "~x~" text, or '\0'.</summary>
     public static class Hot {
 
-        // The character after the first '~'.
+        /// <summary>The character after the first '~'.</summary>
         public static char Letter(string s) {
             int i = s.IndexOf('~');
             return i >= 0 && i + 1 < s.Length ? char.ToUpperInvariant(s[i + 1]) : '\0';
         }
 
-        // Length of the text without the '~' marks.
+        /// <summary>Length of the text without the '~' marks.</summary>
         public static int Length(string s) {
             int n = 0;
             for (int i = 0; i < s.Length; i++) {
@@ -1221,7 +1279,7 @@ namespace NjTui {
             return n;
         }
 
-        // A title shortened to width characters: the end is kept (a file's extension), the middle gives way to "…".
+        /// <summary>A title shortened to width characters: the end is kept (a file's extension), the middle gives way to "…".</summary>
         public static string Shorten(string t, int width) {
             if (width <= 0) {
                 return "";
@@ -1236,8 +1294,10 @@ namespace NjTui {
             return t.Substring(0, width - 1 - tail) + "…" + t.Substring(t.Length - tail);
         }
 
-        // A file name cut to a width: the extension stays whole, the name before it loses its middle ("fil…_5.asm"),
-        // so that names that differ at the end stay apart; other texts as Shorten.
+        /// <summary>
+        /// A file name cut to a width: the extension stays whole, the name before it loses its middle ("fil…_5.asm"),
+        /// so that names that differ at the end stay apart; other texts as Shorten.
+        /// </summary>
         public static string ShortenName(string t, int width) {
             if (t.Length <= width) {
                 return t;
@@ -1250,13 +1310,15 @@ namespace NjTui {
             return Shorten(t.Substring(0, dot), width - ext.Length) + ext;
         }
 
-        // The text without the '~' marks.
+        /// <summary>The text without the '~' marks.</summary>
         public static string Plain(string s) {
             return s.Replace("~", "");
         }
 
-        // Breaks a text with '~' marks into rows of at most width visible characters at blanks ('\n' always
-        // breaks); a word longer than a row is cut. The marks stay in the rows.
+        /// <summary>
+        /// Breaks a text with '~' marks into rows of at most width visible characters at blanks ('\n' always
+        /// breaks); a word longer than a row is cut. The marks stay in the rows.
+        /// </summary>
         public static List<string> Wrap(string s, int width) {
             List<string> rows = new List<string>();
             if (width < 1) {

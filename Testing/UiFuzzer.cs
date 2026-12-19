@@ -13,59 +13,71 @@ using System.Threading;
 
 namespace NjTui.Testing {
 
-    // The program under test: runs on the given terminal until it quits; attach is called with the UI once it exists.
+    /// <summary>The program under test: runs on the given terminal until it quits; attach is called with the UI once it exists.</summary>
     public interface IFuzzTarget {
-        // Runs the program (on the fuzzer's UI thread) on term with the arguments of the session.
+        /// <summary>Runs the program (on the fuzzer's UI thread) on term with the arguments of the session.</summary>
         void Run(VirtualTerminal term, string[] args, Action<UiApp> attach);
     }
 
-    // One input event: bytes to send, or a new terminal size.
+    /// <summary>One input event: bytes to send, or a new terminal size.</summary>
     public sealed class FuzzEvent {
-        public byte[] Bytes;            // null for a resize
+        /// <summary>null for a resize</summary>
+        public byte[] Bytes;
         public int Width;
         public int Height;
 
-        // Bytes to send.
+        /// <summary>Bytes to send.</summary>
         public FuzzEvent(byte[] bytes) {
             Bytes = bytes;
         }
 
-        // A resize.
+        /// <summary>A resize.</summary>
         public FuzzEvent(int width, int height) {
             Width = width;
             Height = height;
         }
     }
 
-    // Settings of a fuzz run.
+    /// <summary>Settings of a fuzz run.</summary>
     public sealed class FuzzOptions {
         public int Seed = 1;
-        public double Seconds = 60;             // how long the run lasts
-        public int SessionEvents = 400;         // events before the program is started again
-        public int StepTimeoutMs = 20000;       // an event the program has not taken in this time is a hang
-        public int StartTimeoutMs = 30000;      // time the program may take to come up
-        public long MaxMemory = 2000L << 20;    // managed heap limit
+        /// <summary>how long the run lasts</summary>
+        public double Seconds = 60;
+        /// <summary>events before the program is started again</summary>
+        public int SessionEvents = 400;
+        /// <summary>an event the program has not taken in this time is a hang</summary>
+        public int StepTimeoutMs = 20000;
+        /// <summary>time the program may take to come up</summary>
+        public int StartTimeoutMs = 30000;
+        /// <summary>managed heap limit</summary>
+        public long MaxMemory = 2000L << 20;
         public string OutDir = "fuzz-findings";
-        public string Replay;                   // a trace file to replay instead of random events
-        public string[] Args = new string[0];   // per session one of them is passed to the program (none: no argument)
+        /// <summary>a trace file to replay instead of random events</summary>
+        public string Replay;
+        /// <summary>per session one of them is passed to the program (none: no argument)</summary>
+        public string[] Args = new string[0];
         public int Width = 100;
         public int Height = 30;
         public TextWriter Log = Console.Out;
-        public bool DumpScreen;                 // print the screen after a replay (and before a stop)
-        public string StackTool;                // dotnet-stack: its report of this process goes into a hang finding
-        public Func<string> Context;             // extra text for a finding (for example where the session's files are)
+        /// <summary>print the screen after a replay (and before a stop)</summary>
+        public bool DumpScreen;
+        /// <summary>dotnet-stack: its report of this process goes into a hang finding</summary>
+        public string StackTool;
+        /// <summary>extra text for a finding (for example where the session's files are)</summary>
+        public Func<string> Context;
     }
 
-    // Counts of a fuzz run.
+    /// <summary>Counts of a fuzz run.</summary>
     public sealed class FuzzResult {
         public int Events;
         public int Sessions;
         public int Quits;
         public int Findings;
-        public bool Hang;                       // the run stopped at a hang (the program's thread is still stuck)
+        /// <summary>the run stopped at a hang (the program's thread is still stuck)</summary>
+        public bool Hang;
     }
 
-    // Random input events in the mix that finds most: keys and menus first, then mouse, text, pastes and garbage.
+    /// <summary>Random input events in the mix that finds most: keys and menus first, then mouse, text, pastes and garbage.</summary>
     public sealed class FuzzGenerator {
         static readonly string[] Keys = {
             "\x1bOP", "\x1bOQ", "\x1bOR", "\x1bOS", "\x1b[15~", "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~",
@@ -80,20 +92,21 @@ namespace NjTui.Testing {
             "中文字", "\U0001f600\U0001f680", "é", "​‍", "\t\t", "    ", "{}[]()",
             "\"unterminated", "\\", "%%", "$$", "‮", "﻿",
         };
-        public string MenuLetters = "fevprdtwhbsoa";      // Alt+letter of the menu bar
+        /// <summary>Alt+letter of the menu bar</summary>
+        public string MenuLetters = "fevprdtwhbsoa";
         readonly Random _r;
 
-        // Generator with a seed.
+        /// <summary>Generator with a seed.</summary>
         public FuzzGenerator(int seed) {
             _r = new Random(seed);
         }
 
-        // The random source (also used to pick session arguments).
+        /// <summary>The random source (also used to pick session arguments).</summary>
         public Random Random {
             get { return _r; }
         }
 
-        // One character of a mix of ASCII, the Basic Multilingual Plane and emoji.
+        /// <summary>One character of a mix of ASCII, the Basic Multilingual Plane and emoji.</summary>
         string RandomChar() {
             int k = _r.Next(4);
             int cp = k < 2 ? _r.Next(32, 127) : k == 2 ? _r.Next(0xa0, 0x3000) : _r.Next(0x1f300, 0x1f650);
@@ -103,7 +116,7 @@ namespace NjTui.Testing {
             return char.ConvertFromUtf32(cp);
         }
 
-        // A short text.
+        /// <summary>A short text.</summary>
         public string Text() {
             if (_r.Next(2) == 0) {
                 return Samples[_r.Next(Samples.Length)];
@@ -116,7 +129,7 @@ namespace NjTui.Testing {
             return sb.ToString();
         }
 
-        // A key: plain, Ctrl+letter, Alt+key or with xterm modifiers.
+        /// <summary>A key: plain, Ctrl+letter, Alt+key or with xterm modifiers.</summary>
         public string Key() {
             double p = _r.NextDouble();
             if (p < 0.4) {
@@ -136,7 +149,7 @@ namespace NjTui.Testing {
             return "\x1b[" + TildeCodes[_r.Next(TildeCodes.Length)] + ";" + _r.Next(2, 9) + "~";
         }
 
-        // Opens a menu with Alt+letter and walks into it: reaches dialogs quickly.
+        /// <summary>Opens a menu with Alt+letter and walks into it: reaches dialogs quickly.</summary>
         public string Menu() {
             StringBuilder sb = new StringBuilder();
             sb.Append('\x1b').Append(MenuLetters[_r.Next(MenuLetters.Length)]);
@@ -150,7 +163,7 @@ namespace NjTui.Testing {
             return sb.ToString();
         }
 
-        // SGR mouse report: any button, wheel, motion, modifiers; positions also outside the screen.
+        /// <summary>SGR mouse report: any button, wheel, motion, modifiers; positions also outside the screen.</summary>
         public string Mouse(int w, int h) {
             int[] buttons = { 0, 1, 2, 0, 0, 32, 34, 35, 35, 64, 65, 66, 67 };
             int[] mods = { 0, 0, 0, 4, 8, 16 };
@@ -160,7 +173,7 @@ namespace NjTui.Testing {
             return "\x1b[<" + b + ";" + x + ";" + y + (_r.Next(3) == 2 ? "m" : "M");
         }
 
-        // Press and release at one point; sometimes twice (double click).
+        /// <summary>Press and release at one point; sometimes twice (double click).</summary>
         public string Click(int w, int h) {
             int x = _r.Next(1, w + 1);
             int y = _r.Next(1, h + 1);
@@ -170,7 +183,7 @@ namespace NjTui.Testing {
             return _r.NextDouble() < 0.2 ? s + s : s;
         }
 
-        // Press, a few moves and a release.
+        /// <summary>Press, a few moves and a release.</summary>
         public string Drag(int w, int h) {
             int x = _r.Next(1, w + 1);
             int y = _r.Next(1, h + 1);
@@ -185,7 +198,7 @@ namespace NjTui.Testing {
             return sb.ToString();
         }
 
-        // Bracketed paste of up to 100 kB (rarely 2 MB) of text, keys and control characters; one in ten unterminated.
+        /// <summary>Bracketed paste of up to 100 kB (rarely 2 MB) of text, keys and control characters; one in ten unterminated.</summary>
         public string Paste() {
             int[] sizes = { 5, 50, 500, 5000, 100000 };
             int n = _r.NextDouble() < 0.95 ? sizes[_r.Next(sizes.Length)] : 2000000;
@@ -200,7 +213,7 @@ namespace NjTui.Testing {
             return sb.ToString();
         }
 
-        // Bytes no terminal sends: random bytes, overlong numbers, cut sequences, broken UTF-8, focus reports.
+        /// <summary>Bytes no terminal sends: random bytes, overlong numbers, cut sequences, broken UTF-8, focus reports.</summary>
         public byte[] Garbage() {
             double p = _r.NextDouble();
             if (p < 0.3) {
@@ -250,7 +263,7 @@ namespace NjTui.Testing {
             return x10;
         }
 
-        // A new size: mostly usual, sometimes tiny or huge.
+        /// <summary>A new size: mostly usual, sometimes tiny or huge.</summary>
         public FuzzEvent Resize() {
             double p = _r.NextDouble();
             if (p < 0.1) {
@@ -262,7 +275,7 @@ namespace NjTui.Testing {
             return new FuzzEvent(_r.Next(30, 161), _r.Next(10, 61));
         }
 
-        // The next random event for a terminal of w x h.
+        /// <summary>The next random event for a terminal of w x h.</summary>
         public FuzzEvent Next(int w, int h) {
             string[] kinds = { "text", "key", "menu", "click", "mouse", "drag", "paste", "garbage", "resize" };
             int[] weights = { 14, 30, 10, 14, 8, 5, 3, 4, 2 };
@@ -289,26 +302,26 @@ namespace NjTui.Testing {
             }
         }
 
-        // An event of UTF-8 text.
+        /// <summary>An event of UTF-8 text.</summary>
         static FuzzEvent Utf8(string s) {
             return new FuzzEvent(Encoding.UTF8.GetBytes(s));
         }
     }
 
-    // Runs a program under random or replayed input and records what goes wrong.
+    /// <summary>Runs a program under random or replayed input and records what goes wrong.</summary>
     public sealed class UiFuzzer {
         readonly IFuzzTarget _target;
         readonly FuzzOptions _o;
         readonly HashSet<string> _seen = new HashSet<string>();
         readonly FuzzResult _result = new FuzzResult();
 
-        // Fuzzer for a program.
+        /// <summary>Fuzzer for a program.</summary>
         public UiFuzzer(IFuzzTarget target, FuzzOptions options) {
             _target = target;
             _o = options;
         }
 
-        // Runs until the time is up (or the replay ends, or a hang); returns the counts.
+        /// <summary>Runs until the time is up (or the replay ends, or a hang); returns the counts.</summary>
         public FuzzResult Run() {
             Directory.CreateDirectory(_o.OutDir);
             FuzzGenerator gen = new FuzzGenerator(_o.Seed);
@@ -331,7 +344,7 @@ namespace NjTui.Testing {
             return _result;
         }
 
-        // One run of the program; false when the whole fuzz run must stop.
+        /// <summary>One run of the program; false when the whole fuzz run must stop.</summary>
         bool Session(FuzzGenerator gen, List<FuzzEvent> replay, string[] args, long end) {
             _result.Sessions++;
             VirtualTerminal term = new VirtualTerminal(_o.Width, _o.Height);
@@ -452,7 +465,7 @@ namespace NjTui.Testing {
             return replay == null || replay.Count > 0;
         }
 
-        // The thread stacks of this process from the stack tool (empty without one).
+        /// <summary>The thread stacks of this process from the stack tool (empty without one).</summary>
         string Stacks() {
             if (string.IsNullOrEmpty(_o.StackTool)) {
                 return "";
@@ -475,8 +488,10 @@ namespace NjTui.Testing {
             }
         }
 
-        // Runs the events once without saving anything; returns the keys of the errors (internal, crash) and "hang"
-        // when the program stopped taking input (its thread is then left behind).
+        /// <summary>
+        /// Runs the events once without saving anything; returns the keys of the errors (internal, crash) and "hang"
+        /// when the program stopped taking input (its thread is then left behind).
+        /// </summary>
         List<string> Probe(List<FuzzEvent> events, string[] args) {
             List<string> keys = new List<string>();
             VirtualTerminal term = new VirtualTerminal(_o.Width, _o.Height);
@@ -534,8 +549,10 @@ namespace NjTui.Testing {
             return keys;
         }
 
-        // Shrinks a trace to the fewest events that still give its first finding (delta debugging: drops chunks of
-        // events, then cuts long events); writes PATH.min.jsonl and returns its path, null when the trace finds nothing.
+        /// <summary>
+        /// Shrinks a trace to the fewest events that still give its first finding (delta debugging: drops chunks of
+        /// events, then cuts long events); writes PATH.min.jsonl and returns its path, null when the trace finds nothing.
+        /// </summary>
         public string Minimize(string path) {
             string[] args;
             List<FuzzEvent> events = ReadTrace(path, out args);
@@ -595,7 +612,7 @@ namespace NjTui.Testing {
             return outPath;
         }
 
-        // Ends the program: Quit on its thread, then the input ends.
+        /// <summary>Ends the program: Quit on its thread, then the input ends.</summary>
         static void Stop(UiApp app, VirtualTerminal term, Thread t) {
             if (app != null) {
                 app.Post(delegate() {
@@ -606,7 +623,7 @@ namespace NjTui.Testing {
             t.Join(5000);
         }
 
-        // Key of an error for removing doubles: its type and the first frame of the program's own code.
+        /// <summary>Key of an error for removing doubles: its type and the first frame of the program's own code.</summary>
         static string Key(Exception ex) {
             string frame = "?";
             string st = ex.StackTrace ?? "";
@@ -622,7 +639,7 @@ namespace NjTui.Testing {
             return ex.GetType().FullName + " @ " + frame;
         }
 
-        // Saves a finding (text and replayable trace) and reports it.
+        /// <summary>Saves a finding (text and replayable trace) and reports it.</summary>
         void Finding(string kind, string detail, List<FuzzEvent> trace, string[] args) {
             string name = "finding-" + _o.Seed + "-" + _result.Findings + "-" + kind;
             _result.Findings++;
@@ -633,7 +650,7 @@ namespace NjTui.Testing {
             _o.Log.WriteLine("FINDING " + kind + ": " + first + " (" + name + ")");
         }
 
-        // Writes a trace: a header with size and arguments, then one event per line.
+        /// <summary>Writes a trace: a header with size and arguments, then one event per line.</summary>
         public static void WriteTrace(string path, List<FuzzEvent> trace, string[] args, int width, int height) {
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"size\": [" + width + ", " + height + "], \"args\": " + JsonSerializer.Serialize(args) + "}\n");
@@ -648,7 +665,7 @@ namespace NjTui.Testing {
             File.WriteAllText(path, sb.ToString());
         }
 
-        // Reads a trace written by WriteTrace or by fuzz.py.
+        /// <summary>Reads a trace written by WriteTrace or by fuzz.py.</summary>
         public static List<FuzzEvent> ReadTrace(string path, out string[] args) {
             List<FuzzEvent> list = new List<FuzzEvent>();
             args = new string[0];

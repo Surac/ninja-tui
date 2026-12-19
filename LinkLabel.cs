@@ -5,14 +5,15 @@ using System;
 
 namespace NjTui {
 
-    // A clickable text in a dialog.
+    /// <summary>A clickable text in a dialog.</summary>
     public sealed class LinkLabel : Control {
         public string Text;
-        public string Command;          // runs when chosen and there is no Action
+        /// <summary>runs when chosen and there is no Action</summary>
+        public string Command;
         public Action Action;
         public string Hint = "";
 
-        // Link at a position with its text ("~O~pen the manual") and command.
+        /// <summary>Link at a position with its text ("~O~pen the manual") and command.</summary>
         public LinkLabel(int x, int y, string text, string command) {
             RX = x;
             RY = y;
@@ -22,7 +23,7 @@ namespace NjTui {
             H = 1;
         }
 
-        // Draws the text underlined in the link colour.
+        /// <summary>Draws the text underlined in the link colour.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.HelpLinkSel : t.HelpLink;
@@ -35,7 +36,7 @@ namespace NjTui {
             }
         }
 
-        // Runs the link.
+        /// <summary>Runs the link.</summary>
         public void Run() {
             if (Action != null) {
                 Action();
@@ -44,18 +45,18 @@ namespace NjTui {
             }
         }
 
-        // The hot letter of the text.
+        /// <summary>The hot letter of the text.</summary>
         public override char HotKey {
             get { return Hot.Letter(Text); }
         }
 
-        // The hot letter chooses the link.
+        /// <summary>The hot letter chooses the link.</summary>
         public override void Press() {
             Owner.FocusOn(this);
             Run();
         }
 
-        // Enter or Space chooses the link.
+        /// <summary>Enter or Space chooses the link.</summary>
         public override bool OnKey(KeyEvent e) {
             if (!e.Ctrl && !e.Alt && (e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' '))) {
                 Run();
@@ -64,7 +65,7 @@ namespace NjTui {
             return false;
         }
 
-        // A click chooses the link.
+        /// <summary>A click chooses the link.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && e.Button == 0) {
                 Run();

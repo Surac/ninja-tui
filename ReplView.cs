@@ -10,15 +10,18 @@ namespace NjTui {
     public sealed class ReplView : TextView {
         public InputLine Input;
         public string Prompt = "> ";
-        public Action<string> OnLine;                   // a line was entered
-        public Func<string, List<string>> Complete;     // the names that start with a prefix (Tab)
-        public Action OnInterrupt;                      // Ctrl+C
+        /// <summary>a line was entered</summary>
+        public Action<string> OnLine;
+        /// <summary>the names that start with a prefix (Tab)</summary>
+        public Func<string, List<string>> Complete;
+        /// <summary>Ctrl+C</summary>
+        public Action OnInterrupt;
         public static int MaxLines = 5000;
         readonly List<string> _out = new List<string>();
         readonly List<string> _history = new List<string>();
         readonly StringBuilder _partial = new StringBuilder();
 
-        // An empty panel with a title, docked at the bottom.
+        /// <summary>An empty panel with a title, docked at the bottom.</summary>
         public ReplView(UiApp app, string title) : base(app, title, null) {
             Pick = false;
             Source = Snapshot;
@@ -30,7 +33,7 @@ namespace NjTui {
             Input.History = _history;
         }
 
-        // A copy of the output lines, the unfinished one last.
+        /// <summary>A copy of the output lines, the unfinished one last.</summary>
         List<string> Snapshot() {
             lock (_out) {
                 List<string> l = new List<string>(_out);
@@ -41,7 +44,7 @@ namespace NjTui {
             }
         }
 
-        // Appends text; "\n" ends a line.
+        /// <summary>Appends text; "\n" ends a line.</summary>
         public void Write(string text) {
             lock (_out) {
                 for (int i = 0; i < text.Length; i++) {
@@ -59,12 +62,12 @@ namespace NjTui {
             }
         }
 
-        // A TextWriter that writes into the panel (for programs that print with a writer).
+        /// <summary>A TextWriter that writes into the panel (for programs that print with a writer).</summary>
         public TextWriter Writer() {
             return new PanelWriter(this);
         }
 
-        // Removes all output.
+        /// <summary>Removes all output.</summary>
         public void Clear() {
             lock (_out) {
                 _out.Clear();
@@ -73,12 +76,12 @@ namespace NjTui {
             Top = 0;
         }
 
-        // Rows for the output: all but the input row.
+        /// <summary>Rows for the output: all but the input row.</summary>
         protected override int TextRows {
             get { return Math.Max(1, Inner.H - 1); }
         }
 
-        // The output and the input line with its prompt.
+        /// <summary>The output and the input line with its prompt.</summary>
         public override void DrawContent(Screen s) {
             base.DrawContent(s);
             Rect r = Inner;
@@ -94,7 +97,7 @@ namespace NjTui {
             Input.Draw(s);
         }
 
-        // Enter runs the line, Tab completes the word before the cursor, Ctrl+C interrupts, Ctrl+L clears.
+        /// <summary>Enter runs the line, Tab completes the word before the cursor, Ctrl+C interrupts, Ctrl+L clears.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Enter) {
                 string line = Input.Text;
@@ -138,7 +141,7 @@ namespace NjTui {
             return Input.OnKey(e);
         }
 
-        // Completes the word before the cursor: one match is inserted, several are listed.
+        /// <summary>Completes the word before the cursor: one match is inserted, several are listed.</summary>
         void CompleteWord() {
             string t = Input.Text;
             int pos = Math.Min(Input.Pos, t.Length);
@@ -171,7 +174,7 @@ namespace NjTui {
             Input.Pos = start + insert.Length;
         }
 
-        // The keys of the panel for the status line.
+        /// <summary>The keys of the panel for the status line.</summary>
         public override List<StatusItem> FooterKeys() {
             List<StatusItem> k = new List<StatusItem>();
             k.Add(new StatusItem("~Enter~ Run", "key:Enter"));
@@ -182,35 +185,35 @@ namespace NjTui {
             return k;
         }
 
-        // Writes into a panel.
+        /// <summary>Writes into a panel.</summary>
         sealed class PanelWriter : TextWriter {
             readonly ReplView _view;
 
-            // A writer for a panel.
+            /// <summary>A writer for a panel.</summary>
             public PanelWriter(ReplView view) {
                 _view = view;
             }
 
             public override Encoding Encoding { get { return Encoding.UTF8; } }
 
-            // One character.
+            /// <summary>One character.</summary>
             public override void Write(char value) {
                 _view.Write(value.ToString());
             }
 
-            // A string.
+            /// <summary>A string.</summary>
             public override void Write(string value) {
                 if (value != null) {
                     _view.Write(value);
                 }
             }
 
-            // A string and a line break.
+            /// <summary>A string and a line break.</summary>
             public override void WriteLine(string value) {
                 _view.Write((value ?? "") + "\n");
             }
 
-            // A line break.
+            /// <summary>A line break.</summary>
             public override void WriteLine() {
                 _view.Write("\n");
             }

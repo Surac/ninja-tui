@@ -13,25 +13,25 @@ namespace NjTui {
         Column, Line, Area, Scatter, Pie
     }
 
-    // One series: a name and one value per category.
+    /// <summary>One series: a name and one value per category.</summary>
     public sealed class ChartSeries {
         public string Name;
         public readonly List<double> Values = new List<double>();
 
-        // A series with its values.
+        /// <summary>A series with its values.</summary>
         public ChartSeries(string name, params double[] values) {
             Name = name;
             Values.AddRange(values);
         }
     }
 
-    // Categories (x axis) and series.
+    /// <summary>Categories (x axis) and series.</summary>
     public sealed class ChartData {
         public string Title = "";
         public readonly List<string> Categories = new List<string>();
         public readonly List<ChartSeries> Series = new List<ChartSeries>();
 
-        // The largest and smallest value over all series (min is at most 0: columns start at zero).
+        /// <summary>The largest and smallest value over all series (min is at most 0: columns start at zero).</summary>
         public void Range(out double min, out double max) {
             min = 0;
             max = 0;
@@ -50,9 +50,11 @@ namespace NjTui {
     public sealed class ChartView : Control {
         public ChartData Data;
         public ChartKind Kind = ChartKind.Column;
-        public int Marker;                      // the category under the marker
+        /// <summary>the category under the marker</summary>
+        public int Marker;
         public bool Legend = true;
-        public Action<string> Info;             // told the values under the marker
+        /// <summary>told the values under the marker</summary>
+        public Action<string> Info;
 
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
         static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };
@@ -63,7 +65,7 @@ namespace NjTui {
         int[] _bar, _barWho;                    // columns: per cell column the bar height in eighths of a cell, and its series
         int[] _back;                            // pie: per cell the slice in the background (-1: the chart's background)
 
-        // A chart on data.
+        /// <summary>A chart on data.</summary>
         public ChartView(int x, int y, int w, int h, ChartData data) {
             RX = x;
             RY = y;
@@ -72,7 +74,7 @@ namespace NjTui {
             Data = data;
         }
 
-        // Sets a dot of the plot (dot coordinates) for a series.
+        /// <summary>Sets a dot of the plot (dot coordinates) for a series.</summary>
         void Dot(int px, int py, int who) {
             if (px < 0 || py < 0 || px >= _cw * 2 || py >= _ch * 2) {
                 return;
@@ -82,7 +84,7 @@ namespace NjTui {
             _who[c] = who;
         }
 
-        // A line of dots (Bresenham).
+        /// <summary>A line of dots (Bresenham).</summary>
         void Stroke(int x0, int y0, int x1, int y1, int who) {
             int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0);
             int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -104,7 +106,7 @@ namespace NjTui {
             }
         }
 
-        // A round upper limit of the value axis and its step: 1, 2 or 5 times a power of ten.
+        /// <summary>A round upper limit of the value axis and its step: 1, 2 or 5 times a power of ten.</summary>
         static double NiceStep(double span, int ticks) {
             double raw = span / Math.Max(1, ticks);
             double p = Math.Pow(10, Math.Floor(Math.Log10(raw)));
@@ -112,7 +114,7 @@ namespace NjTui {
             return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
         }
 
-        // A number as short text.
+        /// <summary>A number as short text.</summary>
         static string Num(double v) {
             if (Math.Abs(v) >= 1e6) {
                 return (v / 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "M";
@@ -123,7 +125,7 @@ namespace NjTui {
             return v.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
-        // Draws title, axes, the plot and the legend.
+        /// <summary>Draws title, axes, the plot and the legend.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rect b = Bounds;
@@ -239,7 +241,7 @@ namespace NjTui {
             }
         }
 
-        // The series of a column, line, area or scatter chart into the dot grid.
+        /// <summary>The series of a column, line, area or scatter chart into the dot grid.</summary>
         void DrawSeries(int dw, int dh, int cats, double bot, double top) {
             int n = Data.Series.Count;
             double span = top - bot;
@@ -289,10 +291,12 @@ namespace NjTui {
             }
         }
 
-        // The first series as a pie: one slice per category. A terminal cell is about twice as high as wide, so the pie
-        // is measured in cell widths (a row counts two) to come out round. Each cell holds four quadrants and two colours
-        // (the quadrant character's colour and the cell's background), so a cell on the edge between two slices shows
-        // both slices instead of a stair step.
+        /// <summary>
+        /// The first series as a pie: one slice per category. A terminal cell is about twice as high as wide, so the pie
+        /// is measured in cell widths (a row counts two) to come out round. Each cell holds four quadrants and two colours
+        /// (the quadrant character's colour and the cell's background), so a cell on the edge between two slices shows
+        /// both slices instead of a stair step.
+        /// </summary>
         void DrawPie(int dw, int dh) {
             ChartSeries se = Data.Series[0];
             double sum = 0;
@@ -357,7 +361,7 @@ namespace NjTui {
             }
         }
 
-        // The slice under a point (dx, dy in cell widths from the middle), or -1 outside the pie of radius r.
+        /// <summary>The slice under a point (dx, dy in cell widths from the middle), or -1 outside the pie of radius r.</summary>
         static int SliceAt(ChartSeries se, double sum, double dx, double dy, double r) {
             if (dx * dx + dy * dy > r * r) {
                 return -1;
@@ -378,7 +382,7 @@ namespace NjTui {
             return slice;
         }
 
-        // The values under the marker as text.
+        /// <summary>The values under the marker as text.</summary>
         void Report() {
             if (Info == null || Data == null || Data.Categories.Count == 0) {
                 return;
@@ -392,7 +396,7 @@ namespace NjTui {
             Info(b.ToString());
         }
 
-        // Left/Right move the marker over the categories, K changes the kind of chart, L the legend.
+        /// <summary>Left/Right move the marker over the categories, K changes the kind of chart, L the legend.</summary>
         public override bool OnKey(KeyEvent e) {
             int n = Data != null ? Data.Categories.Count : 0;
             if (e.Alt || e.Ctrl) {
@@ -413,7 +417,7 @@ namespace NjTui {
             return true;
         }
 
-        // A click puts the marker on the category under it.
+        /// <summary>A click puts the marker on the category under it.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse != MouseKind.Press || Data == null || Data.Categories.Count == 0 || _cw == 0) {
                 return false;

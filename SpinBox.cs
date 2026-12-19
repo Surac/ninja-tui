@@ -6,7 +6,7 @@ using System;
 
 namespace NjTui {
 
-    // A number field with up and down arrows.
+    /// <summary>A number field with up and down arrows.</summary>
     public sealed class SpinBox : Control {
         public int Min;
         public int Max = 100;
@@ -16,7 +16,7 @@ namespace NjTui {
         int _value;
         string _typed;                  // digits being typed (null: none)
 
-        // Spin box at a position, w columns wide (with the arrows), and its first value.
+        /// <summary>Spin box at a position, w columns wide (with the arrows), and its first value.</summary>
         public SpinBox(int x, int y, int w, int value) {
             RX = x;
             RY = y;
@@ -25,7 +25,7 @@ namespace NjTui {
             _value = value;
         }
 
-        // The value, kept between Min and Max.
+        /// <summary>The value, kept between Min and Max.</summary>
         public int Value {
             get {
                 Commit();
@@ -37,7 +37,7 @@ namespace NjTui {
             }
         }
 
-        // Sets the value inside the limits and tells Changed.
+        /// <summary>Sets the value inside the limits and tells Changed.</summary>
         void Set(int v) {
             v = Math.Max(Min, Math.Min(Max, v));
             if (v != _value) {
@@ -48,7 +48,7 @@ namespace NjTui {
             }
         }
 
-        // Takes the typed digits as the value.
+        /// <summary>Takes the typed digits as the value.</summary>
         void Commit() {
             if (_typed == null) {
                 return;
@@ -61,7 +61,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the number right-aligned in the field and the arrows.
+        /// <summary>Draws the number right-aligned in the field and the arrows.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (!Focused) {
@@ -83,7 +83,7 @@ namespace NjTui {
             }
         }
 
-        // Digits, minus, Backspace type; Up/Down/PgUp/PgDn/Home/End change the value; Enter takes the typed number.
+        /// <summary>Digits, minus, Backspace type; Up/Down/PgUp/PgDn/Home/End change the value; Enter takes the typed number.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Ctrl || e.Alt) {
                 return false;
@@ -113,7 +113,7 @@ namespace NjTui {
             return false;
         }
 
-        // The wheel steps; a click on ▴ / ▾ steps.
+        /// <summary>The wheel steps; a click on ▴ / ▾ steps.</summary>
         public override bool OnMouse(KeyEvent e) {
             Commit();
             if (e.Mouse == MouseKind.WheelUp) {

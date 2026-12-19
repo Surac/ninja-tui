@@ -10,13 +10,16 @@ namespace NjTui {
         public bool Vertical;
         public int Min;
         public int Max = 100;
-        public int Page = 10;           // the visible part: thumb length and the step of PgUp/PgDn and track clicks
-        public int Step = 1;            // the step of the arrows and the wheel
-        public Action<int> Changed;     // called with the new value
+        /// <summary>the visible part: thumb length and the step of PgUp/PgDn and track clicks</summary>
+        public int Page = 10;
+        /// <summary>the step of the arrows and the wheel</summary>
+        public int Step = 1;
+        /// <summary>called with the new value</summary>
+        public Action<int> Changed;
         int _value;
         int _grab = -1;                 // dragging: the cell of the thumb that was grabbed
 
-        // Bar at a position; len is its width (horizontal) or height (vertical).
+        /// <summary>Bar at a position; len is its width (horizontal) or height (vertical).</summary>
         public ScrollBar(int x, int y, int len, bool vertical) {
             RX = x;
             RY = y;
@@ -25,7 +28,7 @@ namespace NjTui {
             H = vertical ? len : 1;
         }
 
-        // The value, kept between Min and Max.
+        /// <summary>The value, kept between Min and Max.</summary>
         public int Value {
             get { return _value; }
             set {
@@ -39,12 +42,12 @@ namespace NjTui {
             }
         }
 
-        // Length of the bar in cells.
+        /// <summary>Length of the bar in cells.</summary>
         int Len {
             get { return Vertical ? H : W; }
         }
 
-        // Thumb start and length within the track (the cells between the arrows).
+        /// <summary>Thumb start and length within the track (the cells between the arrows).</summary>
         void ThumbOf(out int start, out int len) {
             int track = Math.Max(0, Len - 2);
             int range = Math.Max(0, Max - Min);
@@ -52,7 +55,7 @@ namespace NjTui {
             ScrollLane.Thumb(track, range + page, _value - Min, page, out start, out len);
         }
 
-        // Draws arrows, track and thumb; the thumb in the focus colour while focused.
+        /// <summary>Draws arrows, track and thumb; the thumb in the focus colour while focused.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             int body = (t.List >> 4) & 15;
@@ -88,7 +91,7 @@ namespace NjTui {
             }
         }
 
-        // Arrows step, PgUp/PgDn page, Home/End go to the ends.
+        /// <summary>Arrows step, PgUp/PgDn page, Home/End go to the ends.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Ctrl || e.Alt) {
                 return false;
@@ -118,7 +121,7 @@ namespace NjTui {
             return false;
         }
 
-        // Arrows, track, thumb drag and wheel.
+        /// <summary>Arrows, track, thumb drag and wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             int i = Vertical ? e.Y - Bounds.Y : e.X - Bounds.X;
             int start, len;

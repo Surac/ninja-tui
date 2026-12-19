@@ -6,25 +6,25 @@ using System.Text;
 
 namespace NjTui {
 
-    // Colors in CGA order (as in Turbo Vision).
+    /// <summary>Colors in CGA order (as in Turbo Vision).</summary>
     public static class Color {
         public const int Black = 0, Blue = 1, Green = 2, Cyan = 3, Red = 4, Magenta = 5, Brown = 6, LightGray = 7;
         public const int DarkGray = 8, LightBlue = 9, LightGreen = 10, LightCyan = 11, LightRed = 12, LightMagenta = 13, Yellow = 14, White = 15;
 
-        // Attribute from foreground and background.
+        /// <summary>Attribute from foreground and background.</summary>
         public static byte Attr(int fg, int bg) {
             return (byte)((fg & 15) | ((bg & 15) << 4));
         }
     }
 
-    // A rectangle on the screen.
+    /// <summary>A rectangle on the screen.</summary>
     public struct Rect {
         public int X;
         public int Y;
         public int W;
         public int H;
 
-        // Rectangle from position and size.
+        /// <summary>Rectangle from position and size.</summary>
         public Rect(int x, int y, int w, int h) {
             X = x;
             Y = y;
@@ -32,13 +32,13 @@ namespace NjTui {
             H = h;
         }
 
-        // True when the point lies inside.
+        /// <summary>True when the point lies inside.</summary>
         public bool Contains(int x, int y) {
             return x >= X && x < X + W && y >= Y && y < Y + H;
         }
     }
 
-    // Character cells, a clip rectangle and the cursor.
+    /// <summary>Character cells, a clip rectangle and the cursor.</summary>
     public sealed class Screen {
         public int Width;
         public int Height;
@@ -54,30 +54,39 @@ namespace NjTui {
         int[] _oldRgbB;
         bool _full = true;
         public Rect Clip;
-        public bool GraphicsAllowed = true;     // pictures may use the graphics layer (no menu or dialog lies over the screen)
+        /// <summary>pictures may use the graphics layer (no menu or dialog lies over the screen)</summary>
+        public bool GraphicsAllowed = true;
         readonly List<ScreenGraphic> _graphics = new List<ScreenGraphic>();     // this frame's pictures (Sixel)
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
-        public HashSet<string> Overflows;       // check mode (UI fuzzer): where a drawn character fell outside the clip
-        public string Context;                  // what is drawing now, for Overflows (null: not recorded)
-        public bool RowsScroll;                 // check mode: rows cut above or below the clip are scrolled out of sight, not cut
-        public int CursorX = -1;        // -1: hidden
+        /// <summary>check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
+        public HashSet<string> Overflows;
+        /// <summary>what is drawing now, for Overflows (null: not recorded)</summary>
+        public string Context;
+        /// <summary>check mode: rows cut above or below the clip are scrolled out of sight, not cut</summary>
+        public bool RowsScroll;
+        /// <summary>-1: hidden</summary>
+        public int CursorX = -1;
         public int CursorY;
-        public bool CursorBlock;        // overwrite mode: block cursor
-        public bool Ascii;              // frames with + - | instead of box characters
+        /// <summary>overwrite mode: block cursor</summary>
+        public bool CursorBlock;
+        /// <summary>frames with + - | instead of box characters</summary>
+        public bool Ascii;
         static readonly int[] AnsiOf = { 0, 4, 2, 6, 1, 5, 3, 7 };
-        public bool Color256;          // send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors
-        public int[] Rgb;               // RGB of the 16 color slots (the theme's palette)
+        /// <summary>send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors</summary>
+        public bool Color256;
+        /// <summary>RGB of the 16 color slots (the theme's palette)</summary>
+        public int[] Rgb;
         public const int StyleBold = 1;
         public const int StyleItalic = 2;
         public const int StyleUnderline = 4;
         public const int StyleStrike = 8;
 
-        // Buffer of this size.
+        /// <summary>Buffer of this size.</summary>
         public Screen(int w, int h) {
             Resize(w, h);
         }
 
-        // New size; everything is drawn again at the next flush.
+        /// <summary>New size; everything is drawn again at the next flush.</summary>
         public void Resize(int w, int h) {
             Width = w;
             Height = h;
@@ -99,13 +108,13 @@ namespace NjTui {
             Clip = new Rect(0, 0, w, h);
         }
 
-        // Forces a complete redraw at the next flush.
+        /// <summary>Forces a complete redraw at the next flush.</summary>
         public void Invalidate() {
             _full = true;
             _lastShape = -1;
         }
 
-        // Sets one cell (clipped).
+        /// <summary>Sets one cell (clipped).</summary>
         public void Put(int x, int y, char c, byte a) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 if (!RowsScroll || x < Clip.X || x >= Clip.X + Clip.W) {
@@ -123,7 +132,7 @@ namespace NjTui {
             _rgbB[y * Width + x] = -1;
         }
 
-        // Check mode: notes that a visible character of the current Context was cut by the clip.
+        /// <summary>Check mode: notes that a visible character of the current Context was cut by the clip.</summary>
         void Overflow(char c) {
             if (Overflows != null && Context != null && c != ' ') {
                 lock (Overflows) {
@@ -132,7 +141,7 @@ namespace NjTui {
             }
         }
 
-        // Gives a cell drawn before a text style (StyleBold | StyleItalic ...; clipped).
+        /// <summary>Gives a cell drawn before a text style (StyleBold | StyleItalic ...; clipped).</summary>
         public void SetStyle(int x, int y, int bits) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 return;
@@ -140,8 +149,10 @@ namespace NjTui {
             _st[y * Width + x] = (byte)bits;
         }
 
-        // Gives the cells of a rectangle whose background is a palette slot another RGB background (a surface
-        // color of the theme); cells with their own colors keep them. Without 256 colors nothing changes.
+        /// <summary>
+        /// Gives the cells of a rectangle whose background is a palette slot another RGB background (a surface
+        /// color of the theme); cells with their own colors keep them. Without 256 colors nothing changes.
+        /// </summary>
         public void TintBg(Rect r, int slot, int rgb) {
             if (!Color256) {
                 return;
@@ -160,7 +171,7 @@ namespace NjTui {
             }
         }
 
-        // Sets one cell with its own RGB colors (0xRRGGBB); a terminal without 256 colors gets the attribute.
+        /// <summary>Sets one cell with its own RGB colors (0xRRGGBB); a terminal without 256 colors gets the attribute.</summary>
         public void PutRgb(int x, int y, char c, int fg, int bg, byte fallback) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 Overflow(c);
@@ -174,8 +185,10 @@ namespace NjTui {
             _st[i] = 0;
         }
 
-        // Gives one cell its own RGB foreground (the background stays the slot's or the tint's); ignored without
-        // RGB colors.
+        /// <summary>
+        /// Gives one cell its own RGB foreground (the background stays the slot's or the tint's); ignored without
+        /// RGB colors.
+        /// </summary>
         public void SetFgRgb(int x, int y, int rgb) {
             if (!Color256 || x < 0 || y < 0 || x >= Width || y >= Height) {
                 return;
@@ -183,7 +196,7 @@ namespace NjTui {
             _rgb[y * Width + x] = rgb & 0xFFFFFF;
         }
 
-        // Gives one cell an RGB background color (256-color terminals only).
+        /// <summary>Gives one cell an RGB background color (256-color terminals only).</summary>
         public void SetBgRgb(int x, int y, int rgb) {
             if (!Color256 || x < 0 || y < 0 || x >= Width || y >= Height) {
                 return;
@@ -191,7 +204,7 @@ namespace NjTui {
             _rgbB[y * Width + x] = rgb & 0xFFFFFF;
         }
 
-        // Character of a cell; a blank outside the screen.
+        /// <summary>Character of a cell; a blank outside the screen.</summary>
         public char CharAt(int x, int y) {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {
                 return ' ';
@@ -199,7 +212,7 @@ namespace NjTui {
             return _ch[y * Width + x];
         }
 
-        // The characters of the whole screen, one line per row, trailing blanks removed (for tests).
+        /// <summary>The characters of the whole screen, one line per row, trailing blanks removed (for tests).</summary>
         public string GetText() {
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             for (int y = 0; y < Height; y++) {
@@ -212,7 +225,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Attribute of a cell.
+        /// <summary>Attribute of a cell.</summary>
         public byte AttrAt(int x, int y) {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {
                 return 0;
@@ -220,7 +233,7 @@ namespace NjTui {
             return _at[y * Width + x];
         }
 
-        // Changes only the attribute of a cell (clipped).
+        /// <summary>Changes only the attribute of a cell (clipped).</summary>
         public void SetAttr(int x, int y, byte a) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 return;
@@ -230,7 +243,7 @@ namespace NjTui {
             _rgbB[y * Width + x] = -1;
         }
 
-        // Writes text; returns the column after it.
+        /// <summary>Writes text; returns the column after it.</summary>
         public int Text(int x, int y, string s, byte a) {
             for (int i = 0; i < s.Length; i++) {
                 Put(x + i, y, s[i], a);
@@ -238,7 +251,7 @@ namespace NjTui {
             return x + s.Length;
         }
 
-        // Writes text where "~" toggles between the normal and the highlight attribute (menu hot letters).
+        /// <summary>Writes text where "~" toggles between the normal and the highlight attribute (menu hot letters).</summary>
         public int HotText(int x, int y, string s, byte a, byte hot) {
             bool h = false;
             int cx = x;
@@ -252,7 +265,7 @@ namespace NjTui {
             return cx;
         }
 
-        // Fills a rectangle.
+        /// <summary>Fills a rectangle.</summary>
         public void Fill(Rect r, char c, byte a) {
             for (int y = r.Y; y < r.Y + r.H; y++) {
                 for (int x = r.X; x < r.X + r.W; x++) {
@@ -261,7 +274,7 @@ namespace NjTui {
             }
         }
 
-        // Draws a thin frame with round corners (dialogs, menus and floating windows of the modern look).
+        /// <summary>Draws a thin frame with round corners (dialogs, menus and floating windows of the modern look).</summary>
         public void RoundFrame(Rect r, byte a) {
             Frame(r, a, false);
             if (!Ascii && r.W > 1 && r.H > 1) {
@@ -272,7 +285,7 @@ namespace NjTui {
             }
         }
 
-        // Draws a frame (double lines when active, as Turbo Vision does).
+        /// <summary>Draws a frame (double lines when active, as Turbo Vision does).</summary>
         public void Frame(Rect r, byte a, bool dbl) {
             char tl, tr, bl, br, h, v;
             if (Ascii) {
@@ -304,7 +317,7 @@ namespace NjTui {
         int _lastX = -1;
         int _lastY = -1;
 
-        // Sends the changes to the terminal as VT sequences.
+        /// <summary>Sends the changes to the terminal as VT sequences.</summary>
         public string Diff() {
             StringBuilder sb = new StringBuilder();
             ForgetGoneGraphics();
@@ -370,9 +383,11 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Adds a picture in the graphics layer (Sixel data) over cols x rows cells from (x, y); the cells below should
-        // be blank. key names the picture's content: the data is sent again only when the key or the place changes
-        // or text was drawn into its cells.
+        /// <summary>
+        /// Adds a picture in the graphics layer (Sixel data) over cols x rows cells from (x, y); the cells below should
+        /// be blank. key names the picture's content: the data is sent again only when the key or the place changes
+        /// or text was drawn into its cells.
+        /// </summary>
         public void AddGraphic(int x, int y, int cols, int rows, string data, long key) {
             ScreenGraphic g = new ScreenGraphic();
             g.X = x;
@@ -384,7 +399,7 @@ namespace NjTui {
             _graphics.Add(g);
         }
 
-        // Pictures of the last frame that are gone or moved: their cells are drawn again (that removes the pixels).
+        /// <summary>Pictures of the last frame that are gone or moved: their cells are drawn again (that removes the pixels).</summary>
         void ForgetGoneGraphics() {
             for (int i = 0; i < _shown.Count; i++) {
                 ScreenGraphic old = _shown[i];
@@ -408,7 +423,7 @@ namespace NjTui {
             }
         }
 
-        // A cell was drawn: a picture over it must be sent again.
+        /// <summary>A cell was drawn: a picture over it must be sent again.</summary>
         void TouchGraphics(int x, int y) {
             for (int i = 0; i < _graphics.Count; i++) {
                 ScreenGraphic g = _graphics[i];
@@ -418,7 +433,7 @@ namespace NjTui {
             }
         }
 
-        // Sends the pictures that are new, changed, moved or drawn over; then the list starts empty for the next frame.
+        /// <summary>Sends the pictures that are new, changed, moved or drawn over; then the list starts empty for the next frame.</summary>
         void AppendGraphics(StringBuilder sb, bool full) {
             for (int i = 0; i < _graphics.Count; i++) {
                 ScreenGraphic g = _graphics[i];
@@ -439,8 +454,10 @@ namespace NjTui {
             _graphics.Clear();
         }
 
-        // SGR parameters for a CGA attribute (without the final 'm'): 256-color indexes from the palette, else bright
-        // colors as 90-97 / 100-107.
+        /// <summary>
+        /// SGR parameters for a CGA attribute (without the final 'm'): 256-color indexes from the palette, else bright
+        /// colors as 90-97 / 100-107.
+        /// </summary>
         void AppendAttr(StringBuilder sb, byte a) {
             int fg = a & 15;
             int bg = (a >> 4) & 15;
@@ -456,7 +473,7 @@ namespace NjTui {
             sb.Append(bg >= 8 ? 100 + AnsiOf[bg - 8] : 40 + AnsiOf[bg]);
         }
 
-        // Nearest entry of the xterm 256-color palette for 0xRRGGBB: the 6x6x6 cube (16-231) or the gray ramp (232-255).
+        /// <summary>Nearest entry of the xterm 256-color palette for 0xRRGGBB: the 6x6x6 cube (16-231) or the gray ramp (232-255).</summary>
         public static int Index256(int rgb) {
             int r = (rgb >> 16) & 255;
             int g = (rgb >> 8) & 255;
@@ -479,7 +496,7 @@ namespace NjTui {
             return 16 + 36 * ri + 6 * gi + bi;
         }
 
-        // 0xRRGGBB of an entry 16-255 of the xterm 256-color palette.
+        /// <summary>0xRRGGBB of an entry 16-255 of the xterm 256-color palette.</summary>
         public static int Rgb256(int idx) {
             if (idx >= 232) {
                 int v = 8 + (idx - 232) * 10;
@@ -490,7 +507,7 @@ namespace NjTui {
             return (level[n / 36] << 16) | (level[(n / 6) % 6] << 8) | level[n % 6];
         }
 
-        // Index (0-5) of the nearest level of one channel in the 256-color cube (levels 0, 95, 135, 175, 215, 255).
+        /// <summary>Index (0-5) of the nearest level of one channel in the 256-color cube (levels 0, 95, 135, 175, 215, 255).</summary>
         static int CubeStep(int v) {
             if (v < 48) {
                 return 0;
@@ -501,7 +518,7 @@ namespace NjTui {
             return (v - 35) / 40;
         }
 
-        // SGR parameters of the text style bits (bold 1, italic 3, underline 4, strike 9), each with a leading ';'.
+        /// <summary>SGR parameters of the text style bits (bold 1, italic 3, underline 4, strike 9), each with a leading ';'.</summary>
         public static void AppendStyle(StringBuilder sb, int bits) {
             if ((bits & StyleBold) != 0) {
                 sb.Append(";1");
@@ -518,7 +535,7 @@ namespace NjTui {
         }
     }
 
-    // A picture in the graphics layer of the screen.
+    /// <summary>A picture in the graphics layer of the screen.</summary>
     sealed class ScreenGraphic {
         public int X, Y, Cols, Rows;
         public string Data;

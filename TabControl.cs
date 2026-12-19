@@ -10,13 +10,15 @@ namespace NjTui {
     public sealed class TabControl : Control {
         public List<string> Titles = new List<string>();
         public List<List<Control>> Pages = new List<List<Control>>();
-        public Action<int> Changed;     // the front tab changed (its index)
-        public bool Flat;               // no frame: the titles in the top row, a line under them (a tab control that fills a dialog)
+        /// <summary>the front tab changed (its index)</summary>
+        public Action<int> Changed;
+        /// <summary>no frame: the titles in the top row, a line under them (a tab control that fills a dialog)</summary>
+        public bool Flat;
         int _front;
         int[] _x;                       // start column of each title (relative), filled while drawing
         int[] _len;
 
-        // Tab control at a position with a size (the frame; page controls go inside it).
+        /// <summary>Tab control at a position with a size (the frame; page controls go inside it).</summary>
         public TabControl(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -24,19 +26,19 @@ namespace NjTui {
             H = h;
         }
 
-        // Adds a tab with its page's controls (dialog coordinates); returns its index.
+        /// <summary>Adds a tab with its page's controls (dialog coordinates); returns its index.</summary>
         public int AddPage(string title, params Control[] controls) {
             Titles.Add(title);
             Pages.Add(new List<Control>(controls));
             return Titles.Count - 1;
         }
 
-        // The front tab.
+        /// <summary>The front tab.</summary>
         public int Front {
             get { return _front; }
         }
 
-        // Puts the control and its first page into a dialog and hooks the dialog's tab keys.
+        /// <summary>Puts the control and its first page into a dialog and hooks the dialog's tab keys.</summary>
         public void AddTo(ControlSurface d) {
             d.Add(this);
             for (int i = 0; i < Pages.Count; i++) {
@@ -59,7 +61,7 @@ namespace NjTui {
             };
         }
 
-        // Ctrl+PgDn/PgUp, Ctrl+Tab and Alt+a title's hot letter switch tabs from anywhere in the dialog.
+        /// <summary>Ctrl+PgDn/PgUp, Ctrl+Tab and Alt+a title's hot letter switch tabs from anywhere in the dialog.</summary>
         bool DialogKey(KeyEvent e) {
             if (Titles.Count == 0) {
                 return false;
@@ -85,7 +87,7 @@ namespace NjTui {
             return false;
         }
 
-        // Brings a tab to the front: its page's controls replace the old page's in the dialog.
+        /// <summary>Brings a tab to the front: its page's controls replace the old page's in the dialog.</summary>
         public void Show(int i) {
             if (i < 0 || i >= Pages.Count || i == _front) {
                 return;
@@ -110,7 +112,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the frame with the titles in its top line; the front title opens the line like a workbench tab.
+        /// <summary>Draws the frame with the titles in its top line; the front title opens the line like a workbench tab.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (Flat) {
@@ -216,7 +218,7 @@ namespace NjTui {
             }
         }
 
-        // Left/Right switch tabs while the tab row has the focus.
+        /// <summary>Left/Right switch tabs while the tab row has the focus.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Ctrl || e.Alt || Titles.Count == 0) {
                 return false;
@@ -240,7 +242,7 @@ namespace NjTui {
             return false;
         }
 
-        // A click on a title brings its tab to the front.
+        /// <summary>A click on a title brings its tab to the front.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse != MouseKind.Press || e.Y != Bounds.Y || _x == null) {
                 return false;

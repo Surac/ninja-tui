@@ -8,28 +8,30 @@ using System.Text;
 
 namespace NjTui {
 
-    // The state of a value besides its number: known, unknown (x) or not driven (z).
+    /// <summary>The state of a value besides its number: known, unknown (x) or not driven (z).</summary>
     public enum WaveState : byte {
         Known, Unknown, HighZ
     }
 
-    // One channel: a name, a bit width and its value changes in time order.
+    /// <summary>One channel: a name, a bit width and its value changes in time order.</summary>
     public sealed class WaveChannel {
         public string Name;
         public int Bits = 1;
-        public string Group = "";               // the scope the channel came from ("top.cpu"), "" for none
-        public string Decoder = "";             // a decoder's channel: its kind (uart, spi, i2c), "" for a signal
+        /// <summary>the scope the channel came from ("top.cpu"), "" for none</summary>
+        public string Group = "";
+        /// <summary>a decoder's channel: its kind (uart, spi, i2c), "" for a signal</summary>
+        public string Decoder = "";
         public readonly List<long> Times = new List<long>();
         public readonly List<ulong> Values = new List<ulong>();
         public readonly List<WaveState> States = new List<WaveState>();
 
-        // A channel with a name and a width.
+        /// <summary>A channel with a name and a width.</summary>
         public WaveChannel(string name, int bits) {
             Name = name;
             Bits = Math.Max(1, bits);
         }
 
-        // Adds a change; a change at the time of the last one replaces it, a change to the same value is dropped.
+        /// <summary>Adds a change; a change at the time of the last one replaces it, a change to the same value is dropped.</summary>
         public void Add(long time, ulong value, WaveState state) {
             int n = Times.Count;
             if (n > 0 && Times[n - 1] == time) {
@@ -50,7 +52,7 @@ namespace NjTui {
             States.Add(state);
         }
 
-        // The index of the change in force at a time (-1: before the first change).
+        /// <summary>The index of the change in force at a time (-1: before the first change).</summary>
         public int IndexAt(long time) {
             int lo = 0;
             int hi = Times.Count - 1;
@@ -67,13 +69,13 @@ namespace NjTui {
             return found;
         }
 
-        // The first change after a time, or -1.
+        /// <summary>The first change after a time, or -1.</summary>
         public int NextAfter(long time) {
             int i = IndexAt(time) + 1;
             return i < Times.Count ? i : -1;
         }
 
-        // The value at a time as text: hex for buses (x/z for unknown and high impedance), 0/1 for single bits.
+        /// <summary>The value at a time as text: hex for buses (x/z for unknown and high impedance), 0/1 for single bits.</summary>
         public string TextAt(long time, int radix) {
             int i = IndexAt(time);
             if (i < 0) {
@@ -82,7 +84,7 @@ namespace NjTui {
             return Format(Values[i], States[i], radix);
         }
 
-        // A value as text in a radix (16, 10, 2; 'a' (97): ASCII).
+        /// <summary>A value as text in a radix (16, 10, 2; 'a' (97): ASCII).</summary>
         public string Format(ulong v, WaveState st, int radix) {
             if (st == WaveState.Unknown) {
                 return "x";
@@ -102,14 +104,17 @@ namespace NjTui {
         }
     }
 
-    // A set of channels and the time base.
+    /// <summary>A set of channels and the time base.</summary>
     public sealed class WaveData {
         public readonly List<WaveChannel> Channels = new List<WaveChannel>();
-        public long TimescaleFs = 1000000;      // femtoseconds per time unit (VCD $timescale; default 1 ns)
-        public long End;                        // the last time of the dump
-        public string Source = "";              // the file name or the capture's name
+        /// <summary>femtoseconds per time unit (VCD $timescale; default 1 ns)</summary>
+        public long TimescaleFs = 1000000;
+        /// <summary>the last time of the dump</summary>
+        public long End;
+        /// <summary>the file name or the capture's name</summary>
+        public string Source = "";
 
-        // The first time with a change (0 when there is none).
+        /// <summary>The first time with a change (0 when there is none).</summary>
         public long Start {
             get {
                 long t = long.MaxValue;
@@ -122,7 +127,7 @@ namespace NjTui {
             }
         }
 
-        // A channel by name (the full name with group, or the short one), or null.
+        /// <summary>A channel by name (the full name with group, or the short one), or null.</summary>
         public WaveChannel Find(string name) {
             for (int i = 0; i < Channels.Count; i++) {
                 WaveChannel c = Channels[i];
@@ -140,13 +145,13 @@ namespace NjTui {
             return null;
         }
 
-        // A time in units as text with an SI unit and up to four significant digits ("1.25 µs", "40 ns").
+        /// <summary>A time in units as text with an SI unit and up to four significant digits ("1.25 µs", "40 ns").</summary>
         public string TimeText(long units, bool ascii) {
             double fs = (double)units * TimescaleFs;
             return FormatSeconds(fs * 1e-15, ascii);
         }
 
-        // Seconds as text with an SI unit.
+        /// <summary>Seconds as text with an SI unit.</summary>
         public static string FormatSeconds(double sec, bool ascii) {
             double a = Math.Abs(sec);
             string[] names = { "s", "ms", ascii ? "us" : "µs", "ns", "ps", "fs" };
@@ -166,7 +171,7 @@ namespace NjTui {
             return num + " " + names[k];
         }
 
-        // A frequency in hertz as text ("1.5 MHz").
+        /// <summary>A frequency in hertz as text ("1.5 MHz").</summary>
         public static string FormatHertz(double hz) {
             string[] names = { "Hz", "kHz", "MHz", "GHz", "THz" };
             int k = 0;
@@ -178,11 +183,13 @@ namespace NjTui {
         }
     }
 
-    // Reads value change dumps (VCD): header ($timescale, $scope, $var, $upscope, $enddefinitions), then time marks
-    // (#N) and value changes (0!, 1!, x!, z!, b1010 !, rN !). Real-valued variables are kept as their integer part.
+    /// <summary>
+    /// Reads value change dumps (VCD): header ($timescale, $scope, $var, $upscope, $enddefinitions), then time marks
+    /// (#N) and value changes (0!, 1!, x!, z!, b1010 !, rN !). Real-valued variables are kept as their integer part.
+    /// </summary>
     public static class VcdReader {
 
-        // Parses a whole VCD text; throws FormatException with the line for broken input.
+        /// <summary>Parses a whole VCD text; throws FormatException with the line for broken input.</summary>
         public static WaveData Parse(string text) {
             WaveData d = new WaveData();
             Dictionary<string, List<WaveChannel>> byId = new Dictionary<string, List<WaveChannel>>();
@@ -259,7 +266,7 @@ namespace NjTui {
             return d;
         }
 
-        // The next blank-separated token, or null at the end.
+        /// <summary>The next blank-separated token, or null at the end.</summary>
         static string Next(string s, ref int pos) {
             while (pos < s.Length && char.IsWhiteSpace(s[pos])) {
                 pos++;
@@ -274,7 +281,7 @@ namespace NjTui {
             return s.Substring(start, pos - start);
         }
 
-        // "1ns", "10 ps", "100us" as femtoseconds per unit.
+        /// <summary>"1ns", "10 ps", "100us" as femtoseconds per unit.</summary>
         static long ParseTimescale(string s) {
             int k = 0;
             while (k < s.Length && char.IsDigit(s[k])) {
@@ -295,7 +302,7 @@ namespace NjTui {
             return n * f;
         }
 
-        // $var kind size id name [range] $end
+        /// <summary>$var kind size id name [range] $end</summary>
         static void AddVar(WaveData d, Dictionary<string, List<WaveChannel>> byId, List<string> scope, List<string> body) {
             if (body.Count < 4) {
                 return;
@@ -319,7 +326,7 @@ namespace NjTui {
             list.Add(ch);
         }
 
-        // A scalar or vector value for every channel with the id.
+        /// <summary>A scalar or vector value for every channel with the id.</summary>
         static void Set(Dictionary<string, List<WaveChannel>> byId, string id, ulong v, WaveState st, long time) {
             List<WaveChannel> list;
             if (id == null || !byId.TryGetValue(id, out list)) {
@@ -330,7 +337,7 @@ namespace NjTui {
             }
         }
 
-        // A binary vector value ("1010", with x or z digits making the value unknown / high impedance).
+        /// <summary>A binary vector value ("1010", with x or z digits making the value unknown / high impedance).</summary>
         static void SetBits(Dictionary<string, List<WaveChannel>> byId, string id, string bits, long time) {
             ulong v = 0;
             WaveState st = WaveState.Known;
@@ -356,7 +363,7 @@ namespace NjTui {
             Set(byId, id, v, st, time);
         }
 
-        // Writes channels as a VCD text (for captures from the simulator and for tests).
+        /// <summary>Writes channels as a VCD text (for captures from the simulator and for tests).</summary>
         public static string Write(WaveData d) {
             StringBuilder sb = new StringBuilder();
             sb.Append("$timescale ").Append(TimescaleText(d.TimescaleFs)).Append(" $end\n");
@@ -402,7 +409,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Identifier code of the n-th variable (printable ASCII 33..126).
+        /// <summary>Identifier code of the n-th variable (printable ASCII 33..126).</summary>
         static string Id(int n) {
             StringBuilder sb = new StringBuilder();
             do {
@@ -412,7 +419,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Femtoseconds per unit as a $timescale text.
+        /// <summary>Femtoseconds per unit as a $timescale text.</summary>
         static string TimescaleText(long fs) {
             string[] names = { "s", "ms", "us", "ns", "ps", "fs" };
             long[] f = { 1000000000000000L, 1000000000000L, 1000000000L, 1000000L, 1000L, 1L };

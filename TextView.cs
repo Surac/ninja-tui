@@ -8,52 +8,60 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A window that shows text lines produced by a function (registers, CPU, call stack, locals, watches, console).
+    /// <summary>A window that shows text lines produced by a function (registers, CPU, call stack, locals, watches, console).</summary>
     public class TextView : Window {
         public Func<List<string>> Source;
         public List<string> Lines = new List<string>();
-        public readonly ListNav Nav = new ListNav();     // the program's one list behaviour
-        public bool Pick = true;        // a list with a selection; false: an output pane that only scrolls (console)
-        public bool Follow;             // keep the end visible (console)
-        public bool MarkChanges;        // lines that differ from the last fetch get a "•" and bold text (registers, watches)
-        public Func<int, int> LineRgb;  // RGB text color of line k (-1: the pane's), e.g. errors red in Messages
+        /// <summary>the program's one list behaviour</summary>
+        public readonly ListNav Nav = new ListNav();
+        /// <summary>a list with a selection; false: an output pane that only scrolls (console)</summary>
+        public bool Pick = true;
+        /// <summary>keep the end visible (console)</summary>
+        public bool Follow;
+        /// <summary>lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
+        public bool MarkChanges;
+        /// <summary>RGB text color of line k (-1: the pane's), e.g. errors red in Messages</summary>
+        public Func<int, int> LineRgb;
         HashSet<int> _changed = new HashSet<int>();
 
-        // The first visible line.
+        /// <summary>The first visible line.</summary>
         public int Top {
             get { return Nav.Top; }
             set { Nav.Top = value; }
         }
 
-        // The highlighted line (-1: none).
+        /// <summary>The highlighted line (-1: none).</summary>
         public int Selected {
             get { return Nav.Selected; }
             set { Nav.Selected = value; }
         }
 
-        // Enter or double click on a line.
+        /// <summary>Enter or double click on a line.</summary>
         public Action<int> Activate {
             get { return Nav.Activate; }
             set { Nav.Activate = value; }
         }
 
-        // Del on a line.
+        /// <summary>Del on a line.</summary>
         public Action<int> DeleteLine {
             get { return Nav.Delete; }
             set { Nav.Delete = value; }
         }
 
-        // Selects a line and scrolls it into view (without taking the focus).
+        /// <summary>Selects a line and scrolls it into view (without taking the focus).</summary>
         public void ShowLine(int line) {
             Sync();
             Nav.Selected = line;
             Nav.Fit(true);
         }
-        public Func<int, Menu> LineMenu;    // right click on a line (the line is selected first)
-        public bool AutoRefresh;        // fetch the lines again before each paint
-        public DockSite Site = DockSite.Right;  // where the workbench docks the pane
+        /// <summary>right click on a line (the line is selected first)</summary>
+        public Func<int, Menu> LineMenu;
+        /// <summary>fetch the lines again before each paint</summary>
+        public bool AutoRefresh;
+        /// <summary>where the workbench docks the pane</summary>
+        public DockSite Site = DockSite.Right;
 
-        // Pane with a title and a text source.
+        /// <summary>Pane with a title and a text source.</summary>
         public TextView(UiApp app, string title, Func<List<string>> source) {
             App = app;
             Title = title;
@@ -66,27 +74,27 @@ namespace NjTui {
             Nav.Label = delegate(int k) { return k < Lines.Count ? Lines[k] : null; };
         }
 
-        // Brings the list's numbers up to date.
+        /// <summary>Brings the list's numbers up to date.</summary>
         protected void Sync() {
             Nav.Count = Lines.Count;
             Nav.Rows = Math.Max(1, TextRows);
         }
 
-        // Vertical scroll bar: the lines of the pane.
+        /// <summary>Vertical scroll bar: the lines of the pane.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = Lines.Count;
             top = Top;
             visible = TextRows;
         }
 
-        // Scrolls by the bar.
+        /// <summary>Scrolls by the bar.</summary>
         public override void SetVTop(int top) {
             Sync();
             Top = top;
             Nav.Fit(false);
         }
 
-        // Fetches the lines again; with MarkChanges the lines that changed are remembered.
+        /// <summary>Fetches the lines again; with MarkChanges the lines that changed are remembered.</summary>
         public void Refresh() {
             if (Source != null) {
                 List<string> old = Lines;
@@ -108,12 +116,12 @@ namespace NjTui {
             }
         }
 
-        // Rows available for text.
+        /// <summary>Rows available for text.</summary>
         protected virtual int TextRows {
             get { return Inner.H; }
         }
 
-        // Right click: the line under the pointer gets selected, its menu opens.
+        /// <summary>Right click: the line under the pointer gets selected, its menu opens.</summary>
         public override Menu ContextMenu(int x, int y) {
             if (LineMenu == null || !Inner.Contains(x, y)) {
                 return null;
@@ -126,7 +134,7 @@ namespace NjTui {
             return LineMenu(k);
         }
 
-        // Draws the lines; the selected one in the list selection colours.
+        /// <summary>Draws the lines; the selected one in the list selection colours.</summary>
         public override void DrawContent(Screen s) {
             if (AutoRefresh) {
                 Refresh();
@@ -156,7 +164,7 @@ namespace NjTui {
             }
         }
 
-        // The list keys (see ListNav); an output pane only scrolls.
+        /// <summary>The list keys (see ListNav); an output pane only scrolls.</summary>
         public override bool OnKey(KeyEvent e) {
             Sync();
             if (Pick) {
@@ -174,7 +182,7 @@ namespace NjTui {
             return false;
         }
 
-        // The list mouse (see ListNav): the wheel scrolls, a click selects, a double click opens.
+        /// <summary>The list mouse (see ListNav): the wheel scrolls, a click selects, a double click opens.</summary>
         public override bool OnMouse(KeyEvent e) {
             Sync();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {

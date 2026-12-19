@@ -9,26 +9,28 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
-    // One running command of the terminal.
+    /// <summary>One running command of the terminal.</summary>
     sealed class TerminalJob {
         public int Number;
         public string Command;
         public Process Proc;
     }
 
-    // The terminal panel: output above, the command line with the folder as prompt below.
+    /// <summary>The terminal panel: output above, the command line with the folder as prompt below.</summary>
     public sealed class TerminalView : TextView {
-        public static bool NoProcesses;     // fuzzing: no programs are started
+        /// <summary>fuzzing: no programs are started</summary>
+        public static bool NoProcesses;
         public InputLine Cmd;
         public string Folder;
-        public static int MaxLines = 5000;  // lines the terminal keeps (setting terminallines)
+        /// <summary>lines the terminal keeps (setting terminallines)</summary>
+        public static int MaxLines = 5000;
         readonly List<string> _out = new List<string>();
         readonly List<string> _history = new List<string>();
         readonly List<TerminalJob> _jobs = new List<TerminalJob>();
         int _nextJob = 1;
         static readonly Regex Escapes = new Regex("\u001b\\[[0-9;?]*[ -/]*[@-~]|\u001b\\][^\u0007\u001b]*(\u0007|\u001b\\\\)|\u001b[()][0-9A-B]");
 
-        // Terminal panel starting in the current folder.
+        /// <summary>Terminal panel starting in the current folder.</summary>
         public TerminalView(UiApp app) : base(app, "Terminal", null) {
             Pick = false;
             Source = Snapshot;
@@ -44,14 +46,14 @@ namespace NjTui {
             Add("Commands run in the background in " + Folder + "; Ctrl+C stops the newest job, jobs lists them.");
         }
 
-        // A copy of the output lines (filled by the jobs' threads).
+        /// <summary>A copy of the output lines (filled by the jobs' threads).</summary>
         List<string> Snapshot() {
             lock (_out) {
                 return new List<string>(_out);
             }
         }
 
-        // Appends one output line (escape sequences removed); the oldest lines go beyond MaxLines.
+        /// <summary>Appends one output line (escape sequences removed); the oldest lines go beyond MaxLines.</summary>
         void Add(string line) {
             string clean = Escapes.Replace(line, "").Replace("\r", "");
             lock (_out) {
@@ -62,7 +64,7 @@ namespace NjTui {
             }
         }
 
-        // Number of jobs still running.
+        /// <summary>Number of jobs still running.</summary>
         public int Running {
             get {
                 lock (_jobs) {
@@ -71,7 +73,7 @@ namespace NjTui {
             }
         }
 
-        // The prompt: the last part of the folder.
+        /// <summary>The prompt: the last part of the folder.</summary>
         string Prompt {
             get {
                 string name = Path.GetFileName(Folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
@@ -79,12 +81,12 @@ namespace NjTui {
             }
         }
 
-        // One row less for the command line.
+        /// <summary>One row less for the command line.</summary>
         protected override int TextRows {
             get { return Math.Max(1, Inner.H - 1); }
         }
 
-        // Draws output and the command line; the title counts the running jobs.
+        /// <summary>Draws output and the command line; the title counts the running jobs.</summary>
         public override void DrawContent(Screen s) {
             int n = Running;
             Title = n > 0 ? "Terminal (" + n + " running)" : "Terminal";
@@ -107,7 +109,7 @@ namespace NjTui {
             Cmd.Draw(s);
         }
 
-        // Typing goes to the command line; Enter runs it, Ctrl+C stops the newest job, Ctrl+L clears.
+        /// <summary>Typing goes to the command line; Enter runs it, Ctrl+C stops the newest job, Ctrl+L clears.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Enter) {
                 string c = Cmd.Text.Trim();
@@ -140,7 +142,7 @@ namespace NjTui {
             return Cmd.OnKey(e);
         }
 
-        // The wheel scrolls back; scrolling to the end follows the output again.
+        /// <summary>The wheel scrolls back; scrolling to the end follows the output again.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.WheelUp) {
                 Follow = false;
@@ -152,7 +154,7 @@ namespace NjTui {
             return r;
         }
 
-        // Footer keys of the terminal.
+        /// <summary>Footer keys of the terminal.</summary>
         public override List<StatusItem> FooterKeys() {
             List<StatusItem> k = new List<StatusItem>();
             k.Add(new StatusItem("~F1~ Help", "help.context"));
@@ -166,7 +168,7 @@ namespace NjTui {
             return k;
         }
 
-        // Empties the output.
+        /// <summary>Empties the output.</summary>
         public void Clear() {
             lock (_out) {
                 _out.Clear();
@@ -174,7 +176,7 @@ namespace NjTui {
             Top = 0;
         }
 
-        // Runs a command line: the built-ins cd, clear/cls, jobs and kill, else a background job.
+        /// <summary>Runs a command line: the built-ins cd, clear/cls, jobs and kill, else a background job.</summary>
         void Run(string c) {
             Add(Prompt + c);
             if (c.Length == 0) {
@@ -216,7 +218,7 @@ namespace NjTui {
             Start(c);
         }
 
-        // cd: changes the terminal's folder (no argument: the folder ninja started in).
+        /// <summary>cd: changes the terminal's folder (no argument: the folder ninja started in).</summary>
         void ChangeFolder(string arg) {
             string target = arg.Trim('"');
             if (target.Length == 0) {
@@ -234,7 +236,7 @@ namespace NjTui {
             Folder = target;
         }
 
-        // Starts a command as a background job whose output lines stream into the panel.
+        /// <summary>Starts a command as a background job whose output lines stream into the panel.</summary>
         void Start(string c) {
             if (TerminalView.NoProcesses) {
                 Add("starting programs is off (fuzzing): " + c);
@@ -291,7 +293,7 @@ namespace NjTui {
             job.Proc.BeginErrorReadLine();
         }
 
-        // A job ended: its exit status goes into the output.
+        /// <summary>A job ended: its exit status goes into the output.</summary>
         void Finished(TerminalJob job) {
             // the last output lines arrive before the end of the stream
             try {
@@ -313,7 +315,7 @@ namespace NjTui {
             }
         }
 
-        // Ctrl+C: stops the newest running job.
+        /// <summary>Ctrl+C: stops the newest running job.</summary>
         public void StopNewest() {
             TerminalJob last = null;
             lock (_jobs) {
@@ -328,7 +330,7 @@ namespace NjTui {
             Stop(last.Number);
         }
 
-        // Stops a job with all its child processes.
+        /// <summary>Stops a job with all its child processes.</summary>
         void Stop(int number) {
             TerminalJob job = null;
             lock (_jobs) {
@@ -351,7 +353,7 @@ namespace NjTui {
             }
         }
 
-        // Stops every job (the IDE closes).
+        /// <summary>Stops every job (the IDE closes).</summary>
         public void StopAll() {
             List<TerminalJob> all;
             lock (_jobs) {

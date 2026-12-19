@@ -5,23 +5,23 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // Colours one line of KCPSM6 source.
+    /// <summary>Colours one line of KCPSM6 source.</summary>
     public static class PbHighlight {
         static readonly HashSet<string> Directives = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "ADDRESS", "CONSTANT", "NAMEREG", "STRING", "TABLE", "INST", "INCLUDE", "DEFAULT_JUMP", "ARCH", "MEMSIZE", "SCRATCHPAD"
         };
 
-        // True for characters of names, numbers and suffixes ('d, 'b, 'upper ...).
+        /// <summary>True for characters of names, numbers and suffixes ('d, 'b, 'upper ...).</summary>
         static bool IdChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '$' || c == '#' || c == '&' || c == '@' || c == '\'';
         }
 
-        // True for a register name s0-sF.
+        /// <summary>True for a register name s0-sF.</summary>
         static bool IsReg(string w) {
             return w.Length == 2 && (w[0] == 's' || w[0] == 'S') && Uri.IsHexDigit(w[1]);
         }
 
-        // True for a number: hex digits alone, or with 'd / 'b.
+        /// <summary>True for a number: hex digits alone, or with 'd / 'b.</summary>
         static bool IsNumber(string w) {
             string n = w;
             if (n.EndsWith("'d", StringComparison.OrdinalIgnoreCase) || n.EndsWith("'b", StringComparison.OrdinalIgnoreCase)) {
@@ -40,10 +40,10 @@ namespace NjTui {
             return true;
         }
 
-        // The instruction names (from the assembler's language list, AsmLanguages), case ignored.
+        /// <summary>The instruction names (from the assembler's language list, AsmLanguages), case ignored.</summary>
         public static readonly HashSet<string> Mnemonics = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Comment ';', strings, label, instruction or directive (first word), registers, numbers.
+        /// <summary>Comment ';', strings, label, instruction or directive (first word), registers, numbers.</summary>
         public static void Line(string s, byte[] a, Theme t, ref int state) {
             for (int k = 0; k < s.Length; k++) {
                 a[k] = t.EditText;
@@ -88,7 +88,7 @@ namespace NjTui {
             }
         }
 
-        // Paints a range.
+        /// <summary>Paints a range.</summary>
         static void Fill(byte[] a, int from, int to, byte v) {
             for (int k = from; k < to && k < a.Length; k++) {
                 a[k] = v;

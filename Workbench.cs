@@ -6,14 +6,15 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // One button of the activity bar.
+    /// <summary>One button of the activity bar.</summary>
     public sealed class ActivityItem {
         public char Icon;
         public string Hint;
         public string Command;
-        public Func<bool> IsCurrent;    // highlighted when true
+        /// <summary>highlighted when true</summary>
+        public Func<bool> IsCurrent;
 
-        // Button with icon, status line hint and command.
+        /// <summary>Button with icon, status line hint and command.</summary>
         public ActivityItem(char icon, string hint, string command, Func<bool> isCurrent) {
             Icon = icon;
             Hint = hint;
@@ -22,60 +23,79 @@ namespace NjTui {
         }
     }
 
-    // A rectangle of the workbench that shows the windows of one dock site as tabs.
+    /// <summary>A rectangle of the workbench that shows the windows of one dock site as tabs.</summary>
     public struct DockArea {
         public DockSite Site;
         public int Group;
-        public Rect All;                // the whole area
-        public Rect Tabs;               // tab row
-        public Rect Content;            // below the bar
+        /// <summary>the whole area</summary>
+        public Rect All;
+        /// <summary>tab row</summary>
+        public Rect Tabs;
+        /// <summary>below the bar</summary>
+        public Rect Content;
     }
 
-    // Where a dragged window would go: a dock site and group with the screen part it would take, or floating.
+    /// <summary>Where a dragged window would go: a dock site and group with the screen part it would take, or floating.</summary>
     public struct DropPlace {
-        public bool Dock;               // false: the window floats
+        /// <summary>false: the window floats</summary>
+        public bool Dock;
         public DockSite Site;
         public int Group;
-        public bool Below;              // a new group below Group
+        /// <summary>a new group below Group</summary>
+        public bool Below;
         public Rect Preview;
         public string Name;
     }
 
-    // Clickable part of a tab row.
+    /// <summary>Clickable part of a tab row.</summary>
     struct TabHit {
         public Rect R;
         public Window W;
         public bool Close;
-        public TitleButton Button;      // a title or layout button at the right of the row
+        /// <summary>a title or layout button at the right of the row</summary>
+        public TitleButton Button;
     }
 
     public partial class UiApp {
-        public bool Workbench;          // docked layout instead of overlapping windows
+        /// <summary>docked layout instead of overlapping windows</summary>
+        public bool Workbench;
         public int LeftWidth = 34;
         public int RightWidth = 38;
         public int BottomHeight = 10;
         public bool LeftHidden;
         public bool RightHidden;
         public bool BottomHidden;
-        public bool Maximized;          // editors only (F5)
-        public bool PanelMaximized;     // the panel takes the height of the editors
-        public bool LeftCollapsed;      // collapsed areas keep a narrow strip with their titles
+        /// <summary>editors only (F5)</summary>
+        public bool Maximized;
+        /// <summary>the panel takes the height of the editors</summary>
+        public bool PanelMaximized;
+        /// <summary>collapsed areas keep a narrow strip with their titles</summary>
+        public bool LeftCollapsed;
         public bool RightCollapsed;
         public bool BottomCollapsed;
-        public bool LeftAutoHide;       // not pinned: collapses whenever a window outside the area becomes active
+        /// <summary>not pinned: collapses whenever a window outside the area becomes active</summary>
+        public bool LeftAutoHide;
         public bool RightAutoHide;
         public bool BottomAutoHide;
         const int CollapsedWidth = 3;   // a title letter with a blank on both sides
-        public const int ButtonWidth = 2;   // columns per title or layout button: the icon and a gap, both clickable
-        public Func<DockArea, Window, Menu> WindowMenu;                  // the "…" menu of a tab row
-        public Func<Window, List<TitleButton>> WindowButtons;            // switches of a window (title bar, tab row)
-        public Func<DockArea, Window, List<TitleButton>> AreaButtons;    // layout buttons of an area's tab row
+        /// <summary>columns per title or layout button: the icon and a gap, both clickable</summary>
+        public const int ButtonWidth = 2;
+        /// <summary>the "…" menu of a tab row</summary>
+        public Func<DockArea, Window, Menu> WindowMenu;
+        /// <summary>switches of a window (title bar, tab row)</summary>
+        public Func<Window, List<TitleButton>> WindowButtons;
+        /// <summary>layout buttons of an area's tab row</summary>
+        public Func<DockArea, Window, List<TitleButton>> AreaButtons;
         public int EditorGroups = 1;
         public List<ActivityItem> Activities = new List<ActivityItem>();
-        public string StatusRight = "";  // background jobs and other facts at the right of the status bar
-        public string StatusRightCommand = "";  // command a click on StatusRight runs (empty: none)
-        public string StatusRightShort = "";    // shorter StatusRight for a footer whose keys would not fit (empty: none)
-        public Action<Screen, Rect> DrawEmptyEditor;  // paints the editor area when no editor is open
+        /// <summary>background jobs and other facts at the right of the status bar</summary>
+        public string StatusRight = "";
+        /// <summary>command a click on StatusRight runs (empty: none)</summary>
+        public string StatusRightCommand = "";
+        /// <summary>shorter StatusRight for a footer whose keys would not fit (empty: none)</summary>
+        public string StatusRightShort = "";
+        /// <summary>paints the editor area when no editor is open</summary>
+        public Action<Screen, Rect> DrawEmptyEditor;
         readonly List<Window> _tabOrder = new List<Window>();
         readonly List<TabHit> _tabHits = new List<TabHit>();
         readonly List<Action> _posted = new List<Action>();
@@ -84,20 +104,22 @@ namespace NjTui {
         readonly List<int> _groupCol = new List<int>(); // column of each editor group; groups of one column are stacked
         readonly List<int> _groupH = new List<int>();   // dragged heights of editor groups; empty or -1: even
         public int MaxEditorGroups = 4;
-        public int LeftGroups = 1;      // groups stacked in the side bars
+        /// <summary>groups stacked in the side bars</summary>
+        public int LeftGroups = 1;
         public int RightGroups = 1;
         readonly List<int> _leftH = new List<int>();    // dragged heights of the groups of the side bars
         readonly List<int> _rightH = new List<int>();
         int _split;                     // splitter being dragged: 1 left, 2 right, 3 bottom, 10+c editor column c,
                                         // 1000+g the edge above editor group g
-        Window _tabDrag;                // tab being dragged to another area
+        /// <summary>tab being dragged to another area</summary>
+        Window _tabDrag;
         bool _tabMoved;
         Window _floatDrag;              // floating window moved by its title (it docks when dropped on a tab row or edge)
         int _dragAtX;
         int _dragAtY;
         int ActivityWidth { get { return Activities.Count > 0 ? 3 : 0; } }   // no activity bar without entries
 
-        // Runs an action on the UI thread at the next turn of the loop (safe from any thread).
+        /// <summary>Runs an action on the UI thread at the next turn of the loop (safe from any thread).</summary>
         public void Post(Action a) {
             lock (_posted) {
                 _posted.Add(a);
@@ -110,7 +132,7 @@ namespace NjTui {
         const int FrameMs = 40;          // animation period: 25 frames a second
         long _nextFrame;                 // Environment.TickCount64 of the next animation frame
 
-        // Calls the function 25 times a second until it returns false.
+        /// <summary>Calls the function 25 times a second until it returns false.</summary>
         public void Animate(Func<bool> tick) {
             if (_animations.Count == 0) {
                 _nextFrame = Environment.TickCount64;
@@ -118,8 +140,10 @@ namespace NjTui {
             _animations.Add(tick);
         }
 
-        // Runs the posted actions and, when a frame is due, the animations; true when something may have changed.
-        // Animations follow the clock, not the number of input events, so mouse moves neither speed them up nor stop them.
+        /// <summary>
+        /// Runs the posted actions and, when a frame is due, the animations; true when something may have changed.
+        /// Animations follow the clock, not the number of input events, so mouse moves neither speed them up nor stop them.
+        /// </summary>
         bool RunTimers() {
             List<Action> todo = null;
             lock (_posted) {
@@ -150,7 +174,7 @@ namespace NjTui {
             return todo != null || frame;
         }
 
-        // Milliseconds to wait for input: until the next animation frame while animations run.
+        /// <summary>Milliseconds to wait for input: until the next animation frame while animations run.</summary>
         int InputTimeout {
             get {
                 if (_animations.Count == 0) {
@@ -161,7 +185,7 @@ namespace NjTui {
             }
         }
 
-        // Puts a window into a dock site (and editor group); it becomes the front tab there.
+        /// <summary>Puts a window into a dock site (and editor group); it becomes the front tab there.</summary>
         public void DockWindow(Window w, DockSite site, int group) {
             if (site != DockSite.Float) {
                 w.HomeDock = site;
@@ -182,7 +206,7 @@ namespace NjTui {
             Activate(w);
         }
 
-        // Windows of one area in tab order.
+        /// <summary>Windows of one area in tab order.</summary>
         public List<Window> TabsOf(DockSite site, int group) {
             List<Window> list = new List<Window>();
             for (int i = 0; i < _tabOrder.Count; i++) {
@@ -194,7 +218,7 @@ namespace NjTui {
             return list;
         }
 
-        // The window shown in an area: the most recently active one docked there.
+        /// <summary>The window shown in an area: the most recently active one docked there.</summary>
         public Window FrontOf(DockSite site, int group) {
             for (int i = Windows.Count - 1; i >= 0; i--) {
                 Window w = Windows[i];
@@ -205,23 +229,25 @@ namespace NjTui {
             return null;
         }
 
-        // Editor group of a window, limited to the groups that exist.
+        /// <summary>Editor group of a window, limited to the groups that exist.</summary>
         public int EditorGroupOf(Window w) {
             return Math.Min(w.Group, EditorGroups - 1);
         }
 
-        // True for the sites whose windows can stand in groups (the editors in columns and rows, the side bars in
-        // rows).
+        /// <summary>
+        /// True for the sites whose windows can stand in groups (the editors in columns and rows, the side bars in
+        /// rows).
+        /// </summary>
         public static bool Stacks(DockSite site) {
             return site == DockSite.Editor || site == DockSite.Left || site == DockSite.Right;
         }
 
-        // Number of groups of a site.
+        /// <summary>Number of groups of a site.</summary>
         public int GroupsOf(DockSite site) {
             return site == DockSite.Editor ? EditorGroups : site == DockSite.Left ? LeftGroups : site == DockSite.Right ? RightGroups : 1;
         }
 
-        // Sets the number of groups of a site.
+        /// <summary>Sets the number of groups of a site.</summary>
         void SetGroups(DockSite site, int n) {
             n = Math.Max(1, n);
             if (site == DockSite.Editor) {
@@ -233,17 +259,17 @@ namespace NjTui {
             }
         }
 
-        // Dragged heights of the groups of a site (per group, -1: even).
+        /// <summary>Dragged heights of the groups of a site (per group, -1: even).</summary>
         List<int> HeightsOf(DockSite site) {
             return site == DockSite.Left ? _leftH : site == DockSite.Right ? _rightH : _groupH;
         }
 
-        // Group of a window in its site, limited to the groups that exist.
+        /// <summary>Group of a window in its site, limited to the groups that exist.</summary>
         public int GroupOf(Window w) {
             return Stacks(w.Dock) ? Math.Max(0, Math.Min(w.Group, GroupsOf(w.Dock) - 1)) : 0;
         }
 
-        // True when a side bar or panel shows (it has windows and is not hidden).
+        /// <summary>True when a side bar or panel shows (it has windows and is not hidden).</summary>
         public bool Shows(DockSite site) {
             if (Maximized) {
                 return false;
@@ -254,7 +280,7 @@ namespace NjTui {
             return FrontOf(site, -1) != null;
         }
 
-        // The areas of the current layout.
+        /// <summary>The areas of the current layout.</summary>
         public List<DockArea> Areas() {
             List<DockArea> list = new List<DockArea>();
             int top = 1;
@@ -306,8 +332,10 @@ namespace NjTui {
             return list;
         }
 
-        // Areas for the groups first..last of a site stacked in a column (a row of gap between them); dragged
-        // heights stay, the last group takes the rest.
+        /// <summary>
+        /// Areas for the groups first..last of a site stacked in a column (a row of gap between them); dragged
+        /// heights stay, the last group takes the rest.
+        /// </summary>
         void StackGroups(List<DockArea> list, DockSite site, int first, int last, int x, int top, int w, int h) {
             List<int> heights = HeightsOf(site);
             int rows = last - first + 1;
@@ -322,8 +350,10 @@ namespace NjTui {
             }
         }
 
-        // Keeps one column entry per editor group: new groups get a column of their own, columns count up from 0
-        // without gaps.
+        /// <summary>
+        /// Keeps one column entry per editor group: new groups get a column of their own, columns count up from 0
+        /// without gaps.
+        /// </summary>
         void SyncColumns() {
             int g = Math.Max(1, EditorGroups);
             while (_groupCol.Count > g) {
@@ -344,18 +374,18 @@ namespace NjTui {
             }
         }
 
-        // Column of an editor group.
+        /// <summary>Column of an editor group.</summary>
         public int ColumnOfGroup(int g) {
             SyncColumns();
             return _groupCol[Math.Max(0, Math.Min(g, _groupCol.Count - 1))];
         }
 
-        // Adds an editor group below group g in the same column; returns its number, or -1 at the group limit.
+        /// <summary>Adds an editor group below group g in the same column; returns its number, or -1 at the group limit.</summary>
         public int InsertGroupBelow(int g) {
             return InsertGroupBelow(DockSite.Editor, g);
         }
 
-        // Adds a group below group g of a site (editors: in the same column); its number, or -1 at the limit.
+        /// <summary>Adds a group below group g of a site (editors: in the same column); its number, or -1 at the limit.</summary>
         public int InsertGroupBelow(DockSite site, int g) {
             if (site != DockSite.Editor) {
                 if (!Stacks(site) || GroupsOf(site) >= MaxEditorGroups) {
@@ -389,15 +419,17 @@ namespace NjTui {
             return g + 1;
         }
 
-        // Forgets columns and dragged sizes of the editor groups: every group in a column of its own, even sizes.
+        /// <summary>Forgets columns and dragged sizes of the editor groups: every group in a column of its own, even sizes.</summary>
         public void ResetGroupLayout() {
             _groupCol.Clear();
             _groupW.Clear();
             _groupH.Clear();
         }
 
-        // Even sizes at a splitter (its code from SplitterAt): the dragged widths of the editor columns or the
-        // dragged heights of the groups in a column are forgotten.
+        /// <summary>
+        /// Even sizes at a splitter (its code from SplitterAt): the dragged widths of the editor columns or the
+        /// dragged heights of the groups in a column are forgotten.
+        /// </summary>
         public void EvenSizes(int code) {
             if (code >= 1000) {
                 HeightsOf(SplitSite(code)).Clear();
@@ -406,18 +438,20 @@ namespace NjTui {
             }
         }
 
-        // True when a side bar or the panel is collapsed to its strip.
+        /// <summary>True when a side bar or the panel is collapsed to its strip.</summary>
         public bool IsCollapsed(DockSite site) {
             return (site == DockSite.Left && LeftCollapsed) || (site == DockSite.Right && RightCollapsed) || (site == DockSite.Bottom && BottomCollapsed);
         }
 
-        // True when a side bar or the panel is pinned (stays open); unpinned areas hide again by themselves.
+        /// <summary>True when a side bar or the panel is pinned (stays open); unpinned areas hide again by themselves.</summary>
         public bool IsPinned(DockSite site) {
             return !((site == DockSite.Left && LeftAutoHide) || (site == DockSite.Right && RightAutoHide) || (site == DockSite.Bottom && BottomAutoHide));
         }
 
-        // Pins a side bar or the panel (it stays open) or unpins it (it collapses at once and opens only while one
-        // of its windows is active).
+        /// <summary>
+        /// Pins a side bar or the panel (it stays open) or unpins it (it collapses at once and opens only while one
+        /// of its windows is active).
+        /// </summary>
         public void SetPinned(DockSite site, bool pinned) {
             if (site == DockSite.Left) {
                 LeftAutoHide = !pinned;
@@ -429,7 +463,7 @@ namespace NjTui {
             SetCollapsed(site, !pinned);
         }
 
-        // After a window became active: unpinned areas other than its own collapse.
+        /// <summary>After a window became active: unpinned areas other than its own collapse.</summary>
         void AutoHide(Window w) {
             if (LeftAutoHide && w.Dock != DockSite.Left) {
                 LeftCollapsed = true;
@@ -442,7 +476,7 @@ namespace NjTui {
             }
         }
 
-        // Collapses a side bar or the panel to a strip, or opens it again; the keyboard leaves a collapsed area.
+        /// <summary>Collapses a side bar or the panel to a strip, or opens it again; the keyboard leaves a collapsed area.</summary>
         public void SetCollapsed(DockSite site, bool on) {
             if (site == DockSite.Left) {
                 LeftCollapsed = on;
@@ -463,7 +497,7 @@ namespace NjTui {
             }
         }
 
-        // An area with its tab row on top.
+        /// <summary>An area with its tab row on top.</summary>
         static DockArea MakeArea(DockSite site, int group, Rect r) {
             DockArea a = new DockArea();
             a.Site = site;
@@ -474,12 +508,12 @@ namespace NjTui {
             return a;
         }
 
-        // Bounds that put a window's interior exactly on the content rectangle (the frame lies outside, clipped).
+        /// <summary>Bounds that put a window's interior exactly on the content rectangle (the frame lies outside, clipped).</summary>
         static Rect DockBounds(Rect content) {
             return new Rect(content.X - 1, content.Y - 1, content.W + 2, content.H + 2);
         }
 
-        // Draws activity bar, areas with tabs, splitters and the empty editor area.
+        /// <summary>Draws activity bar, areas with tabs, splitters and the empty editor area.</summary>
         void DrawWorkbench(Screen s) {
             Rect all = new Rect(0, 1, s.Width, s.Height - 2);
             s.Fill(all, ' ', Theme.Empty);
@@ -530,8 +564,10 @@ namespace NjTui {
             DrawSplitters(s, areas);
         }
 
-        // The splitter at a screen cell: 1 left side bar, 2 right side bar, 3 panel, 10+c left of editor column c,
-        // 1000+g above editor group g; 0 for none. Splitters are the gaps between the areas.
+        /// <summary>
+        /// The splitter at a screen cell: 1 left side bar, 2 right side bar, 3 panel, 10+c left of editor column c,
+        /// 1000+g above editor group g; 0 for none. Splitters are the gaps between the areas.
+        /// </summary>
         int SplitterAt(int x, int y, List<DockArea> areas) {
             for (int i = 0; i < areas.Count; i++) {
                 DockArea ar = areas[i];
@@ -555,7 +591,7 @@ namespace NjTui {
             return 0;
         }
 
-        // True when a floating window covers a screen cell.
+        /// <summary>True when a floating window covers a screen cell.</summary>
         bool FloatAt(int x, int y) {
             for (int i = 0; i < Windows.Count; i++) {
                 if (Windows[i].Dock == DockSite.Float && Windows[i].Bounds.Contains(x, y)) {
@@ -565,8 +601,10 @@ namespace NjTui {
             return false;
         }
 
-        // Draws the splitters: the gaps between the areas get a color of their own; the one under the pointer or
-        // being dragged takes the accent color with an arrow in its middle.
+        /// <summary>
+        /// Draws the splitters: the gaps between the areas get a color of their own; the one under the pointer or
+        /// being dragged takes the accent color with an arrow in its middle.
+        /// </summary>
         void DrawSplitters(Screen s, List<DockArea> areas) {
             int hot = _split > 0 ? _split : 0;
             if (hot == 0 && PointerY > 0 && Modal.Count == 0 && _menu < 0 && !FloatAt(PointerX, PointerY)) {     // a dialog, menu or floating window over the pointer: the splitter behind it is not hot
@@ -598,7 +636,7 @@ namespace NjTui {
             }
         }
 
-        // One splitter: a colored gap, the accent color with an arrow when hot.
+        /// <summary>One splitter: a colored gap, the accent color with an arrow when hot.</summary>
         void SplitLine(Screen s, int x, int y, int len, bool vertical, bool hot) {
             if (len <= 0 || (vertical && (x < 0 || x >= s.Width)) || (!vertical && (y < 1 || y >= s.Height - 1))) {
                 return;
@@ -618,7 +656,7 @@ namespace NjTui {
             }
         }
 
-        // Gives the side bars, the panel, the tab rows and the activity bar their surface colors (256-color terminals).
+        /// <summary>Gives the side bars, the panel, the tab rows and the activity bar their surface colors (256-color terminals).</summary>
         void TintSurfaces(Screen s, List<DockArea> areas) {
             if (Theme.ActivitySurface != null) {
                 s.TintBg(new Rect(0, 1, s.Width, s.Height - 2), Theme.ActivitySurface.Slot, Theme.ActivitySurface.Rgb);   // the page
@@ -642,14 +680,16 @@ namespace NjTui {
             }
         }
 
-        // True when the active window lives in this area (its frame is the double accent line).
+        /// <summary>True when the active window lives in this area (its frame is the double accent line).</summary>
         bool HasFocus(DockArea ar) {
             Window a = ActiveWindow;
             return a != null && a.Dock == ar.Site && GroupOf(a) == ar.Group;
         }
 
-        // Draws the frame of an area: thin with round corners, or the double line in the accent color where the
-        // active window is. The top line is drawn by DrawTabs (titles and buttons sit in it).
+        /// <summary>
+        /// Draws the frame of an area: thin with round corners, or the double line in the accent color where the
+        /// active window is. The top line is drawn by DrawTabs (titles and buttons sit in it).
+        /// </summary>
         void DrawAreaFrame(Screen s, DockArea ar) {
             Rect r = ar.All;
             if (r.W < 2 || r.H < 2) {
@@ -682,7 +722,7 @@ namespace NjTui {
             }
         }
 
-        // Gives the thin line cells of a tab row their RGB frame color (titles and buttons keep theirs).
+        /// <summary>Gives the thin line cells of a tab row their RGB frame color (titles and buttons keep theirs).</summary>
         void TintTopLine(Screen s, DockArea ar) {
             if (Theme.FrameRgb < 0 || HasFocus(ar)) {
                 return;
@@ -695,7 +735,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the tab row of an area and records the click regions.
+        /// <summary>Draws the tab row of an area and records the click regions.</summary>
         void DrawTabs(Screen s, DockArea ar) {
             List<Window> tabs = TabsOf(ar.Site, ar.Group);
             Window front = FrontOf(ar.Site, ar.Group);
@@ -790,7 +830,7 @@ namespace NjTui {
             }
         }
 
-        // Cells a tab takes in the row with its text cut to max: brackets, blanks, text, close mark, line cell.
+        /// <summary>Cells a tab takes in the row with its text cut to max: brackets, blanks, text, close mark, line cell.</summary>
         int TabCells(Window w, int max) {
             return Math.Min(max, TabText(w).Length) + 2 + (w.Closable ? 2 : 0) + 3;
         }
@@ -798,7 +838,7 @@ namespace NjTui {
         Window _tabFront;                       // DrawTabs: the front tab and the share of the others
         int _tabShare;
 
-        // How many tabs from first on fit into room cells.
+        /// <summary>How many tabs from first on fit into room cells.</summary>
         int TabsFitting(List<Window> tabs, int first, int room) {
             int n = 0;
             int used = 0;
@@ -813,10 +853,13 @@ namespace NjTui {
             return Math.Max(1, n);
         }
 
-        public int TabMaxWidth = 24;            // the longest tab title; longer ones are shortened with "…"
+        /// <summary>the longest tab title; longer ones are shortened with "…"</summary>
+        public int TabMaxWidth = 24;
 
-        // Draws a collapsed area: an open button, then the window titles (down the strip of a side bar, along the
-        // row of the panel); clicking a title opens the area with that window in front.
+        /// <summary>
+        /// Draws a collapsed area: an open button, then the window titles (down the strip of a side bar, along the
+        /// row of the panel); clicking a title opens the area with that window in front.
+        /// </summary>
         void DrawCollapsed(Screen s, DockArea ar) {
             Rect all = ar.All;
             s.Fill(all, ' ', Theme.TabRow);
@@ -855,9 +898,11 @@ namespace NjTui {
             }
         }
 
-        // Draws the buttons at the right end of a tab row: the switches of the front window, the area's layout buttons
-        // and the menu button "…" with every action in words; returns where the tabs must end. When the row is short
-        // the switches go first, then the layout buttons; the menu button always stays.
+        /// <summary>
+        /// Draws the buttons at the right end of a tab row: the switches of the front window, the area's layout buttons
+        /// and the menu button "…" with every action in words; returns where the tabs must end. When the row is short
+        /// the switches go first, then the layout buttons; the menu button always stays.
+        /// </summary>
         int DrawRowButtons(Screen s, DockArea ar, Window front) {
             int end = ar.Tabs.X + ar.Tabs.W - 2;        // the corner and one line cell stay
             List<TitleButton> list = new List<TitleButton>();
@@ -893,7 +938,7 @@ namespace NjTui {
             return start;
         }
 
-        // What the thing under the pointer in the workbench does: a button, a tab (its full title), an activity.
+        /// <summary>What the thing under the pointer in the workbench does: a button, a tab (its full title), an activity.</summary>
         string WorkbenchHover(int x, int y) {
             for (int i = Windows.Count - 1; i >= 0; i--) {
                 Window w = Windows[i];
@@ -952,7 +997,7 @@ namespace NjTui {
             return "";
         }
 
-        // Draws one row button and records its click region; returns the next column.
+        /// <summary>Draws one row button and records its click region; returns the next column.</summary>
         int RowButton(Screen s, DockArea ar, TitleButton b, Window front, int x) {
             byte a = front == null && ar.Site != DockSite.Float && IsCollapsed(ar.Site) ? Theme.TabRow : Theme.RowButtons;
             bool hover = PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + ButtonWidth;
@@ -969,7 +1014,7 @@ namespace NjTui {
             return x + ButtonWidth;
         }
 
-        // Title on a tab: the short title, a file name without its directory, and a dot for unsaved changes.
+        /// <summary>Title on a tab: the short title, a file name without its directory, and a dot for unsaved changes.</summary>
         static string TabText(Window w) {
             string t = w.TabTitle ?? w.Title;
             int slash = Math.Max(t.LastIndexOf('/'), t.LastIndexOf('\\'));
@@ -980,9 +1025,10 @@ namespace NjTui {
         }
 
         // Mouse in the workbench: floating windows, activity bar, splitters, tabs and the docked windows.
-        public Func<string, Menu> ChromeMenu;  // right click on the parts of the workbench itself (activity bar, splitters, empty areas)
+        /// <summary>right click on the parts of the workbench itself (activity bar, splitters, empty areas)</summary>
+        public Func<string, Menu> ChromeMenu;
 
-        // Opens the menu of a workbench part at the pointer, if the application has one for it.
+        /// <summary>Opens the menu of a workbench part at the pointer, if the application has one for it.</summary>
         void OpenChromeMenu(string what, KeyEvent e) {
             if (ChromeMenu == null || Modal.Count > 0) {
                 return;
@@ -1107,8 +1153,10 @@ namespace NjTui {
             return true;
         }
 
-        // Moves the splitter left of editor column c to column x: the columns left of it keep their widths, the one
-        // just left of the splitter takes the change.
+        /// <summary>
+        /// Moves the splitter left of editor column c to column x: the columns left of it keep their widths, the one
+        /// just left of the splitter takes the change.
+        /// </summary>
         void ResizeGroups(int c, int x) {
             List<DockArea> areas = Areas();
             int cols = ColumnOfGroup(EditorGroups - 1) + 1;
@@ -1137,17 +1185,17 @@ namespace NjTui {
             _groupW.AddRange(widths);
         }
 
-        // Site of a row splitter code (1000+g editors, 2000+g left side bar, 3000+g right side bar).
+        /// <summary>Site of a row splitter code (1000+g editors, 2000+g left side bar, 3000+g right side bar).</summary>
         static DockSite SplitSite(int code) {
             return code >= 3000 ? DockSite.Right : code >= 2000 ? DockSite.Left : DockSite.Editor;
         }
 
-        // Row splitter code of an area's upper edge.
+        /// <summary>Row splitter code of an area's upper edge.</summary>
         static int RowCode(DockArea ar) {
             return (ar.Site == DockSite.Right ? 3000 : ar.Site == DockSite.Left ? 2000 : 1000) + ar.Group;
         }
 
-        // True when the cell is the edge above an editor group that has another group above it in its column.
+        /// <summary>True when the cell is the edge above an editor group that has another group above it in its column.</summary>
         bool RowEdge(DockArea ar, int x, int y) {
             if (!Stacks(ar.Site) || ar.Group == 0 || (ar.Site == DockSite.Editor && ColumnOfGroup(ar.Group) != ColumnOfGroup(ar.Group - 1)) || IsCollapsed(ar.Site)) {
                 return false;
@@ -1155,7 +1203,7 @@ namespace NjTui {
             return y == ar.All.Y - 1 && x >= ar.All.X && x < ar.All.X + ar.All.W;
         }
 
-        // Moves the edge above editor group g to row y: the group above it takes the change.
+        /// <summary>Moves the edge above editor group g to row y: the group above it takes the change.</summary>
         void ResizeRows(DockSite site, int g, int y) {
             List<DockArea> areas = Areas();
             List<int> heights = new List<int>();
@@ -1181,7 +1229,7 @@ namespace NjTui {
             store.AddRange(heights);
         }
 
-        // Dragging a splitter or a tab; releasing a tab over another area docks its window there.
+        /// <summary>Dragging a splitter or a tab; releasing a tab over another area docks its window there.</summary>
         void DragWorkbench(KeyEvent e) {
             if (_split == 1) {
                 LeftWidth = Math.Max(10, e.X - ActivityWidth);
@@ -1216,9 +1264,11 @@ namespace NjTui {
             }
         }
 
-        // The place for a window dropped at a screen cell: the screen edges dock left, right and at the bottom (also
-        // when that area is empty), an area docks into it (its right fifth opens a new editor group), elsewhere the
-        // window floats. With tabRowOnly (a floating window moved by its title) only the edges and tab rows dock.
+        /// <summary>
+        /// The place for a window dropped at a screen cell: the screen edges dock left, right and at the bottom (also
+        /// when that area is empty), an area docks into it (its right fifth opens a new editor group), elsewhere the
+        /// window floats. With tabRowOnly (a floating window moved by its title) only the edges and tab rows dock.
+        /// </summary>
         public DropPlace DropAt(Window w, int x, int y, bool tabRowOnly) {
             DropPlace p = new DropPlace();
             Rect all = new Rect(ActivityWidth, 1, Screen.Width - ActivityWidth, Screen.Height - 2);
@@ -1257,7 +1307,7 @@ namespace NjTui {
             return p;
         }
 
-        // A dock place with its preview.
+        /// <summary>A dock place with its preview.</summary>
         static DropPlace Place(DockSite site, int group, Rect preview, string name) {
             DropPlace p = new DropPlace();
             p.Dock = true;
@@ -1268,13 +1318,13 @@ namespace NjTui {
             return p;
         }
 
-        // Docks a window in a new group below group g of a site (where groups stack).
+        /// <summary>Docks a window in a new group below group g of a site (where groups stack).</summary>
         public void DockBelow(Window w, DockSite site, int g) {
             int ng = InsertGroupBelow(site, g);
             DockWindow(w, site, ng < 0 ? g : ng);
         }
 
-        // Docks a dragged tab where it was dropped, or lets it float there.
+        /// <summary>Docks a dragged tab where it was dropped, or lets it float there.</summary>
         void DropTab(Window w, int x, int y) {
             DropPlace p = DropAt(w, x, y, false);
             if (p.Dock && p.Below) {
@@ -1288,7 +1338,7 @@ namespace NjTui {
             CompactGroups();
         }
 
-        // A floating window reports its title drag; on release it docks when dropped on a tab row or an edge.
+        /// <summary>A floating window reports its title drag; on release it docks when dropped on a tab row or an edge.</summary>
         public void FloatDragged(Window w, int x, int y, bool released) {
             if (!Workbench) {
                 return;
@@ -1312,7 +1362,7 @@ namespace NjTui {
             }
         }
 
-        // While a tab or a floating window is dragged: marks where it would dock and names the place.
+        /// <summary>While a tab or a floating window is dragged: marks where it would dock and names the place.</summary>
         void DrawDropGuide(Screen s) {
             Window w = null;
             DropPlace p = new DropPlace();
@@ -1352,7 +1402,7 @@ namespace NjTui {
             }
         }
 
-        // Removes empty editor groups (the windows of later groups move one group to the left).
+        /// <summary>Removes empty editor groups (the windows of later groups move one group to the left).</summary>
         public void CompactGroups() {
             CompactSide(DockSite.Left);
             CompactSide(DockSite.Right);
@@ -1376,7 +1426,7 @@ namespace NjTui {
             }
         }
 
-        // Removes empty groups of a side bar (the windows of later groups move one group up).
+        /// <summary>Removes empty groups of a side bar (the windows of later groups move one group up).</summary>
         void CompactSide(DockSite site) {
             for (int g = GroupsOf(site) - 1; g >= 0 && GroupsOf(site) > 1; g--) {
                 if (FrontOf(site, g) != null) {
@@ -1392,7 +1442,7 @@ namespace NjTui {
             }
         }
 
-        // Moves the active editor into the next group (a new one when it is in the last group).
+        /// <summary>Moves the active editor into the next group (a new one when it is in the last group).</summary>
         public void SplitEditor() {
             Window w = ActiveWindow;
             if (w == null || w.Dock != DockSite.Editor) {
@@ -1406,7 +1456,7 @@ namespace NjTui {
             CompactGroups();
         }
 
-        // Draws the status bar of the workbench: messages, menu hints or the items, facts at the right.
+        /// <summary>Draws the status bar of the workbench: messages, menu hints or the items, facts at the right.</summary>
         void DrawWorkbenchStatus(Screen s) {
             StatusBar bar = Footer(s);
             bar.Blocks = true;

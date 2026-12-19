@@ -8,16 +8,20 @@ using System;
 namespace NjTui {
 
     public partial class UiApp {
-        public bool Tooltips = true;        // show a tooltip at the pointer for hover hints
-        public bool TooltipBalloon = true;       // always show tooltips as a balloon at the bottom right (else only long ones)
-        public const int BalloonFrom = 48;  // hints at least this long go into the balloon
-        public int TooltipDelayMs = 700;    // how long the pointer rests before it appears
+        /// <summary>show a tooltip at the pointer for hover hints</summary>
+        public bool Tooltips = true;
+        /// <summary>always show tooltips as a balloon at the bottom right (else only long ones)</summary>
+        public bool TooltipBalloon = true;
+        /// <summary>hints at least this long go into the balloon</summary>
+        public const int BalloonFrom = 48;
+        /// <summary>how long the pointer rests before it appears</summary>
+        public int TooltipDelayMs = 700;
         string _tipFor = "";                // the hover text the timer waits for
         long _tipAt;                        // when it appears (Environment.TickCount64)
         bool _tipShown;
         bool _tipTimer;
 
-        // The pointer moved: a new hover text starts the wait for its tooltip, nothing hides it.
+        /// <summary>The pointer moved: a new hover text starts the wait for its tooltip, nothing hides it.</summary>
         void TooltipMoved() {
             if (Hover == _tipFor && Hover.Length > 0) {
                 return;
@@ -34,13 +38,13 @@ namespace NjTui {
             }
         }
 
-        // Hides the tooltip (a key or a click).
+        /// <summary>Hides the tooltip (a key or a click).</summary>
         void TooltipHide() {
             _tipShown = false;
             _tipFor = "";
         }
 
-        // Timer: shows the tooltip once the pointer rested long enough; ends when there is nothing to wait for.
+        /// <summary>Timer: shows the tooltip once the pointer rested long enough; ends when there is nothing to wait for.</summary>
         bool TooltipTick() {
             if (_tipFor.Length == 0 || _tipFor != Hover) {
                 _tipTimer = false;
@@ -54,7 +58,7 @@ namespace NjTui {
             return true;
         }
 
-        // Draws the tooltip below the pointer (above it on the last rows), kept on the screen.
+        /// <summary>Draws the tooltip below the pointer (above it on the last rows), kept on the screen.</summary>
         void DrawTooltip(Screen s) {
             if (!_tipShown || !Tooltips || Hover.Length == 0 || Hover != _tipFor || PointerX < 0 || PointerY < 0) {
                 return;
@@ -78,8 +82,10 @@ namespace NjTui {
             s.Text(x, y, text, Theme.TabActive);
         }
 
-        // Balloon help: the hint word-wrapped in a framed box at the bottom right, above the status bar (at most 40
-        // columns wide and 8 lines; more is cut with "…").
+        /// <summary>
+        /// Balloon help: the hint word-wrapped in a framed box at the bottom right, above the status bar (at most 40
+        /// columns wide and 8 lines; more is cut with "…").
+        /// </summary>
         void DrawBalloon(Screen s, string hint) {
             int width = Math.Max(10, Math.Min(40, s.Width - 4));
             System.Collections.Generic.List<string> lines = new System.Collections.Generic.List<string>();

@@ -7,63 +7,67 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // One node of the layout tree.
+    /// <summary>One node of the layout tree.</summary>
     public abstract class LNode {
-        public int Grow;                    // weight along the parent's main axis (0: keeps its preferred size)
-        public bool FillCross;              // fills the parent's cross axis (else keeps its preferred size)
+        /// <summary>weight along the parent's main axis (0: keeps its preferred size)</summary>
+        public int Grow;
+        /// <summary>fills the parent's cross axis (else keeps its preferred size)</summary>
+        public bool FillCross;
         public int MinW, MinH, PrefW, PrefH;
         public bool Visible = true;
 
-        // Decides what is visible for this much room (responsive nodes), before measuring.
+        /// <summary>Decides what is visible for this much room (responsive nodes), before measuring.</summary>
         public virtual void Prepare(int availW, int availH) {
         }
 
-        // Computes MinW, MinH, PrefW and PrefH.
+        /// <summary>Computes MinW, MinH, PrefW and PrefH.</summary>
         public abstract void Measure();
 
-        // Places the node in a rectangle (relative to the dialog's top-left corner).
+        /// <summary>Places the node in a rectangle (relative to the dialog's top-left corner).</summary>
         public abstract void Arrange(int x, int y, int w, int h);
 
-        // Adds the controls of the visible leaves in tree order (which is the Tab order).
+        /// <summary>Adds the controls of the visible leaves in tree order (which is the Tab order).</summary>
         public abstract void Collect(List<Control> list);
     }
 
-    // A node that holds one control.
+    /// <summary>A node that holds one control.</summary>
     public sealed class LLeaf : LNode {
         public Control C;
-        public bool FillW;                  // the control takes all the width it is given
-        public bool FillH;                  // ... and all the height
+        /// <summary>the control takes all the width it is given</summary>
+        public bool FillW;
+        /// <summary>... and all the height</summary>
+        public bool FillH;
         readonly int _w, _h;                // the preferred size: the control's size when the leaf was made
 
-        // Leaf for a control; its size now is its preferred size (arranging changes the control, not the preference).
+        /// <summary>Leaf for a control; its size now is its preferred size (arranging changes the control, not the preference).</summary>
         public LLeaf(Control c) {
             C = c;
             _w = c.W;
             _h = c.H;
         }
 
-        // A leaf that stretches in width.
+        /// <summary>A leaf that stretches in width.</summary>
         public LLeaf Wide() {
             FillW = true;
             FillCross = true;           // in a vertical stack it takes the stack's width
             return this;
         }
 
-        // A leaf that stretches in height (weight 1 along a vertical stack).
+        /// <summary>A leaf that stretches in height (weight 1 along a vertical stack).</summary>
         public LLeaf Tall() {
             FillH = true;
             Grow = 1;
             return this;
         }
 
-        // A leaf that takes all the room along the main axis of a horizontal stack (weight 1) and stretches in width.
+        /// <summary>A leaf that takes all the room along the main axis of a horizontal stack (weight 1) and stretches in width.</summary>
         public LLeaf Stretch() {
             FillW = true;
             Grow = 1;
             return this;
         }
 
-        // The control's size is the preferred size; a stretching control may shrink to 10 columns / 3 rows.
+        /// <summary>The control's size is the preferred size; a stretching control may shrink to 10 columns / 3 rows.</summary>
         public override void Measure() {
             PrefW = _w;
             PrefH = _h;
@@ -71,7 +75,7 @@ namespace NjTui {
             MinH = FillH ? Math.Min(_h, 3) : _h;
         }
 
-        // Sets the control's place and size.
+        /// <summary>Sets the control's place and size.</summary>
         public override void Arrange(int x, int y, int w, int h) {
             C.RX = x;
             C.RY = y;
@@ -79,7 +83,7 @@ namespace NjTui {
             C.H = FillH ? h : Math.Min(PrefH, h);
         }
 
-        // Adds the control.
+        /// <summary>Adds the control.</summary>
         public override void Collect(List<Control> list) {
             if (Visible) {
                 list.Add(C);
@@ -87,35 +91,36 @@ namespace NjTui {
         }
     }
 
-    // Empty room that takes extra space.
+    /// <summary>Empty room that takes extra space.</summary>
     public sealed class LSpacer : LNode {
 
-        // Spacer with a weight.
+        /// <summary>Spacer with a weight.</summary>
         public LSpacer(int grow) {
             Grow = grow;
         }
 
-        // Nothing to measure.
+        /// <summary>Nothing to measure.</summary>
         public override void Measure() {
             MinW = MinH = PrefW = PrefH = 0;
         }
 
-        // Nothing to place.
+        /// <summary>Nothing to place.</summary>
         public override void Arrange(int x, int y, int w, int h) {
         }
 
-        // No controls.
+        /// <summary>No controls.</summary>
         public override void Collect(List<Control> list) {
         }
     }
 
-    // Shows its content only when the room is at least minW x minH (a second column, a live preview).
+    /// <summary>Shows its content only when the room is at least minW x minH (a second column, a live preview).</summary>
     public sealed class LResponsive : LNode {
         public LNode Inner;
         public int NeedW, NeedH;
-        public bool Below;                  // shown when the room is SMALLER than needed (the narrow variant of a wide one)
+        /// <summary>shown when the room is SMALLER than needed (the narrow variant of a wide one)</summary>
+        public bool Below;
 
-        // Responsive wrapper.
+        /// <summary>Responsive wrapper.</summary>
         public LResponsive(LNode inner, int needW, int needH) {
             Inner = inner;
             NeedW = needW;
@@ -124,7 +129,7 @@ namespace NjTui {
             FillCross = inner.FillCross;
         }
 
-        // Visible when the room is large enough.
+        /// <summary>Visible when the room is large enough.</summary>
         public override void Prepare(int availW, int availH) {
             Visible = Below ? !(availW >= NeedW && availH >= NeedH) : availW >= NeedW && availH >= NeedH;
             Inner.Visible = Visible;
@@ -133,7 +138,7 @@ namespace NjTui {
             }
         }
 
-        // The content's sizes, or nothing when hidden.
+        /// <summary>The content's sizes, or nothing when hidden.</summary>
         public override void Measure() {
             if (!Visible) {
                 MinW = MinH = PrefW = PrefH = 0;
@@ -146,14 +151,14 @@ namespace NjTui {
             PrefH = Inner.PrefH;
         }
 
-        // Places the content.
+        /// <summary>Places the content.</summary>
         public override void Arrange(int x, int y, int w, int h) {
             if (Visible) {
                 Inner.Arrange(x, y, w, h);
             }
         }
 
-        // The content's controls.
+        /// <summary>The content's controls.</summary>
         public override void Collect(List<Control> list) {
             if (Visible) {
                 Inner.Collect(list);
@@ -161,52 +166,53 @@ namespace NjTui {
         }
     }
 
-    // Children one after another (vertical or horizontal) with a gap; extra room goes to the children with a weight.
+    /// <summary>Children one after another (vertical or horizontal) with a gap; extra room goes to the children with a weight.</summary>
     public sealed class LStack : LNode {
         public readonly List<LNode> Items = new List<LNode>();
         public bool Vertical;
         public int Gap;
-        public int GapMin = -1;             // the gap may shrink down to this when the room is short (-1: it never shrinks)
+        /// <summary>the gap may shrink down to this when the room is short (-1: it never shrinks)</summary>
+        public int GapMin = -1;
 
-        // Stack with a direction and a gap between children.
+        /// <summary>Stack with a direction and a gap between children.</summary>
         public LStack(bool vertical, int gap) {
             Vertical = vertical;
             Gap = gap;
         }
 
-        // A stack whose gap shrinks (down to gapMin) before its children do when the room is short.
+        /// <summary>A stack whose gap shrinks (down to gapMin) before its children do when the room is short.</summary>
         public LStack(bool vertical, int gap, int gapMin) {
             Vertical = vertical;
             Gap = gap;
             GapMin = gapMin;
         }
 
-        // The smallest gap the stack accepts.
+        /// <summary>The smallest gap the stack accepts.</summary>
         int LeastGap {
             get { return GapMin >= 0 ? Math.Min(GapMin, Gap) : Gap; }
         }
 
-        // Adds a child and returns the stack.
+        /// <summary>Adds a child and returns the stack.</summary>
         public LStack Add(LNode n) {
             Items.Add(n);
             return this;
         }
 
-        // Adds a control as a leaf and returns the leaf.
+        /// <summary>Adds a control as a leaf and returns the leaf.</summary>
         public LLeaf Add(Control c) {
             LLeaf l = new LLeaf(c);
             Items.Add(l);
             return l;
         }
 
-        // Passes the room on.
+        /// <summary>Passes the room on.</summary>
         public override void Prepare(int availW, int availH) {
             for (int i = 0; i < Items.Count; i++) {
                 Items[i].Prepare(availW, availH);
             }
         }
 
-        // Main axis: sums plus gaps; cross axis: the widest child.
+        /// <summary>Main axis: sums plus gaps; cross axis: the widest child.</summary>
         public override void Measure() {
             int n = 0;
             int mainMin = 0, mainPref = 0, crossMin = 0, crossPref = 0;
@@ -230,8 +236,10 @@ namespace NjTui {
             PrefH = Vertical ? mainPref + gaps : crossPref;
         }
 
-        // Gives each child its main-axis share: its preferred size plus a weighted part of the extra room (or less, down to
-        // the minimum, when the room is short).
+        /// <summary>
+        /// Gives each child its main-axis share: its preferred size plus a weighted part of the extra room (or less, down to
+        /// the minimum, when the room is short).
+        /// </summary>
         public override void Arrange(int x, int y, int w, int h) {
             List<LNode> vis = new List<LNode>();
             for (int i = 0; i < Items.Count; i++) {
@@ -303,7 +311,7 @@ namespace NjTui {
             }
         }
 
-        // The children's controls.
+        /// <summary>The children's controls.</summary>
         public override void Collect(List<Control> list) {
             for (int i = 0; i < Items.Count; i++) {
                 if (Items[i].Visible) {
@@ -313,12 +321,12 @@ namespace NjTui {
         }
     }
 
-    // A frame around a node (a group box): one cell of room on every side, the frame follows its members when drawn.
+    /// <summary>A frame around a node (a group box): one cell of room on every side, the frame follows its members when drawn.</summary>
     public sealed class LFrame : LNode {
         public LNode Inner;
         public GroupBox Box;
 
-        // Frame node for a group box around the inner node.
+        /// <summary>Frame node for a group box around the inner node.</summary>
         public LFrame(GroupBox box, LNode inner) {
             Box = box;
             Inner = inner;
@@ -326,13 +334,13 @@ namespace NjTui {
             FillCross = inner.FillCross;
         }
 
-        // Passes the room on.
+        /// <summary>Passes the room on.</summary>
         public override void Prepare(int availW, int availH) {
             Inner.Visible = Visible;
             Inner.Prepare(availW - 2, availH - 2);
         }
 
-        // The content plus the frame.
+        /// <summary>The content plus the frame.</summary>
         public override void Measure() {
             Inner.Measure();
             MinW = Inner.MinW + 2;
@@ -341,13 +349,13 @@ namespace NjTui {
             PrefH = Inner.PrefH + 2;
         }
 
-        // The content inside the frame.
+        /// <summary>The content inside the frame.</summary>
         public override void Arrange(int x, int y, int w, int h) {
             Inner.Arrange(x + 1, y + 1, Math.Max(0, w - 2), Math.Max(0, h - 2));
             Box.Fit();
         }
 
-        // The frame, then the content.
+        /// <summary>The frame, then the content.</summary>
         public override void Collect(List<Control> list) {
             if (Visible) {
                 list.Add(Box);
@@ -356,12 +364,12 @@ namespace NjTui {
         }
     }
 
-    // A node that places its controls itself (a picture with drawers that fold): a preferred size and a callback.
+    /// <summary>A node that places its controls itself (a picture with drawers that fold): a preferred size and a callback.</summary>
     public sealed class LCustom : LNode {
         readonly Action<int, int, int, int> _arrange;
         readonly Control[] _controls;
 
-        // Custom node with a preferred size, an arrange callback (x, y, w, h) and the controls it places.
+        /// <summary>Custom node with a preferred size, an arrange callback (x, y, w, h) and the controls it places.</summary>
         public LCustom(int prefW, int prefH, Action<int, int, int, int> arrange, params Control[] controls) {
             PrefW = MinW = prefW;
             PrefH = MinH = prefH;
@@ -369,16 +377,16 @@ namespace NjTui {
             _controls = controls;
         }
 
-        // The sizes are fixed at creation.
+        /// <summary>The sizes are fixed at creation.</summary>
         public override void Measure() {
         }
 
-        // Calls the callback.
+        /// <summary>Calls the callback.</summary>
         public override void Arrange(int x, int y, int w, int h) {
             _arrange(x, y, w, h);
         }
 
-        // The controls it places.
+        /// <summary>The controls it places.</summary>
         public override void Collect(List<Control> list) {
             if (Visible) {
                 list.AddRange(_controls);
@@ -386,7 +394,7 @@ namespace NjTui {
         }
     }
 
-    // Rows and columns: a column is Auto (as wide as its widest cell), a fixed number or Star ("*" or "2*": shares the rest).
+    /// <summary>Rows and columns: a column is Auto (as wide as its widest cell), a fixed number or Star ("*" or "2*": shares the rest).</summary>
     public sealed class LGrid : LNode {
         readonly List<LNode[]> _rows = new List<LNode[]>();
         readonly List<int> _rowGrow = new List<int>();
@@ -396,7 +404,7 @@ namespace NjTui {
         public int VGap = 0;
         int[] _colPref, _colMin, _rowPref, _rowMin;
 
-        // Grid with a column spec such as "A,*" or "A,2*,10".
+        /// <summary>Grid with a column spec such as "A,*" or "A,2*,10".</summary>
         public LGrid(string columns) {
             string[] p = columns.Split(',');
             _colFixed = new int[p.Length];
@@ -412,14 +420,14 @@ namespace NjTui {
             }
         }
 
-        // Adds a row of cells (null: an empty cell); rowGrow is the row's weight for extra height.
+        /// <summary>Adds a row of cells (null: an empty cell); rowGrow is the row's weight for extra height.</summary>
         public LGrid Row(int rowGrow, params LNode[] cells) {
             _rows.Add(cells);
             _rowGrow.Add(rowGrow);
             return this;
         }
 
-        // Adds a row of controls.
+        /// <summary>Adds a row of controls.</summary>
         public LGrid Row(params Control[] cells) {
             LNode[] n = new LNode[cells.Length];
             for (int i = 0; i < cells.Length; i++) {
@@ -428,7 +436,7 @@ namespace NjTui {
             return Row(0, n);
         }
 
-        // Passes the room on.
+        /// <summary>Passes the room on.</summary>
         public override void Prepare(int availW, int availH) {
             for (int r = 0; r < _rows.Count; r++) {
                 for (int c = 0; c < _rows[r].Length; c++) {
@@ -439,7 +447,7 @@ namespace NjTui {
             }
         }
 
-        // Column widths from the widest cells, row heights from the tallest.
+        /// <summary>Column widths from the widest cells, row heights from the tallest.</summary>
         public override void Measure() {
             int nc = _colFixed.Length;
             _colPref = new int[nc];
@@ -482,7 +490,7 @@ namespace NjTui {
             MinH = hm;
         }
 
-        // Shares extra width among the star columns and extra height among the rows with a weight.
+        /// <summary>Shares extra width among the star columns and extra height among the rows with a weight.</summary>
         public override void Arrange(int x, int y, int w, int h) {
             int nc = _colFixed.Length;
             int[] cw = new int[nc];
@@ -552,7 +560,7 @@ namespace NjTui {
             }
         }
 
-        // The cells' controls, row by row.
+        /// <summary>The cells' controls, row by row.</summary>
         public override void Collect(List<Control> list) {
             for (int r = 0; r < _rows.Count; r++) {
                 for (int c = 0; c < _rows[r].Length; c++) {
@@ -564,11 +572,13 @@ namespace NjTui {
         }
     }
 
-    // Makes a dialog from a layout tree: sizes it to the content (or to the whole terminal when Fill is set), places the
-    // controls and arranges again when the terminal changes its size.
+    /// <summary>
+    /// Makes a dialog from a layout tree: sizes it to the content (or to the whole terminal when Fill is set), places the
+    /// controls and arranges again when the terminal changes its size.
+    /// </summary>
     public static class DialogBuilder {
 
-        // Builds the dialog; padding is the room between the frame and the content.
+        /// <summary>Builds the dialog; padding is the room between the frame and the content.</summary>
         public static Dialog Build(string title, LNode root, UiApp app, bool fill) {
             Dialog d = new Dialog(title, 10, 5);
             d.Center(10, 5, app);
@@ -579,7 +589,7 @@ namespace NjTui {
             return d;
         }
 
-        // Measures for the room the terminal gives, picks the dialog's size and places the controls.
+        /// <summary>Measures for the room the terminal gives, picks the dialog's size and places the controls.</summary>
         public static void Arrange(Dialog d, LNode root, UiApp app, bool fill) {
             int sw = app.Screen.Width;
             int sh = app.Screen.Height;

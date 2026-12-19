@@ -8,19 +8,20 @@ using System.Text;
 
 namespace NjTui {
 
-    // One color pair of a theme and the ratio it needs.
+    /// <summary>One color pair of a theme and the ratio it needs.</summary>
     public struct ContrastItem {
         public string Name;
         public byte Attr;
-        public double Need;             // 4.5 text, 3.0 non-text parts, 0 exempt
+        /// <summary>4.5 text, 3.0 non-text parts, 0 exempt</summary>
+        public double Need;
     }
 
-    // Computes and checks the contrast ratios of all color pairs of a theme.
+    /// <summary>Computes and checks the contrast ratios of all color pairs of a theme.</summary>
     public static class Contrast {
         public const double Text = 4.5;
         public const double Graphics = 3.0;
 
-        // Relative luminance of an sRGB color (WCAG 2 definition).
+        /// <summary>Relative luminance of an sRGB color (WCAG 2 definition).</summary>
         public static double Luminance(int rgb) {
             double r = Channel((rgb >> 16) & 255);
             double g = Channel((rgb >> 8) & 255);
@@ -28,13 +29,13 @@ namespace NjTui {
             return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         }
 
-        // Linear value of one 8-bit sRGB channel.
+        /// <summary>Linear value of one 8-bit sRGB channel.</summary>
         static double Channel(int v) {
             double c = v / 255.0;
             return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
         }
 
-        // Contrast ratio of two colors as the terminal shows them (nearest 256-color palette entries; 1 to 21).
+        /// <summary>Contrast ratio of two colors as the terminal shows them (nearest 256-color palette entries; 1 to 21).</summary>
         public static double Ratio(int a, int b) {
             double la = Luminance(Screen.Rgb256(Screen.Index256(a)));
             double lb = Luminance(Screen.Rgb256(Screen.Index256(b)));
@@ -46,25 +47,27 @@ namespace NjTui {
             return (la + 0.05) / (lb + 0.05);
         }
 
-        // Ratio of the foreground and background of an attribute in a theme.
+        /// <summary>Ratio of the foreground and background of an attribute in a theme.</summary>
         public static double Ratio(Theme t, byte attr) {
             return Ratio(t.Rgb[attr & 15], t.Rgb[(attr >> 4) & 15]);
         }
 
-        // Contrast ratio of two colors as a true color terminal shows them.
+        /// <summary>Contrast ratio of two colors as a true color terminal shows them.</summary>
         static double TrueRatio(int a, int b) {
             double la = Luminance(a);
             double lb = Luminance(b);
             return la < lb ? (lb + 0.05) / (la + 0.05) : (la + 0.05) / (lb + 0.05);
         }
 
-        // Background of an attribute as the terminal shows it.
+        /// <summary>Background of an attribute as the terminal shows it.</summary>
         static int BgOf(Theme t, byte attr) {
             return t.Rgb[(attr >> 4) & 15];
         }
 
-        // Fields must stand out of their dialog: input lines, lists, buttons and the tool surfaces need a visible step
-        // (ratio at least 1.2, or a frame) against the dialog background; adds one line per weak pair, returns their count.
+        /// <summary>
+        /// Fields must stand out of their dialog: input lines, lists, buttons and the tool surfaces need a visible step
+        /// (ratio at least 1.2, or a frame) against the dialog background; adds one line per weak pair, returns their count.
+        /// </summary>
         public static int FieldReport(Theme t, StringBuilder sb) {
             string[] names = { "Input", "List", "Button", "Tool", "ListScroll" };
             byte[] attrs = { t.Input, t.List, t.Button, t.Tool, t.ListScroll };
@@ -79,7 +82,7 @@ namespace NjTui {
             return bad;
         }
 
-        // Adds one pair to the list.
+        /// <summary>Adds one pair to the list.</summary>
         static void Add(List<ContrastItem> l, string name, byte attr, double need) {
             ContrastItem c = new ContrastItem();
             c.Name = name;
@@ -88,7 +91,7 @@ namespace NjTui {
             l.Add(c);
         }
 
-        // Every color pair the UI draws with, including the syntax colors of the editor.
+        /// <summary>Every color pair the UI draws with, including the syntax colors of the editor.</summary>
         public static List<ContrastItem> Items(Theme t) {
             List<ContrastItem> l = new List<ContrastItem>();
             Add(l, "Desktop", t.Desktop, t.DesktopChar == ' ' ? 0 : Graphics);
@@ -168,7 +171,7 @@ namespace NjTui {
             return l;
         }
 
-        // Writes a table of all pairs and returns the number of pairs below their minimum.
+        /// <summary>Writes a table of all pairs and returns the number of pairs below their minimum.</summary>
         public static int Report(Theme t, StringBuilder sb) {
             List<ContrastItem> l = Items(t);
             int bad = 0;
@@ -193,8 +196,10 @@ namespace NjTui {
             return bad;
         }
 
-        // Checks every pair whose background is the surface's slot once more on the surface color; returns the
-        // number of pairs below their minimum.
+        /// <summary>
+        /// Checks every pair whose background is the surface's slot once more on the surface color; returns the
+        /// number of pairs below their minimum.
+        /// </summary>
         static int SurfaceReport(Theme t, List<ContrastItem> l, string where, Surface sf, StringBuilder sb) {
             if (sf == null) {
                 return 0;

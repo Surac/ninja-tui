@@ -8,28 +8,33 @@ using System.Text;
 
 namespace NjTui {
 
-    // Draws channels as text: a window of time (T0, UnitsPerCell) into cells.
+    /// <summary>Draws channels as text: a window of time (T0, UnitsPerCell) into cells.</summary>
     public sealed class WaveRender {
         public WaveData Data;
-        public readonly List<WaveChannel> Order = new List<WaveChannel>();      // the channels shown, top to bottom
-        public readonly Dictionary<WaveChannel, int> Radix = new Dictionary<WaveChannel, int>();   // per bus: 16, 10, 2, 97 (ASCII)
-        public long T0;                 // the time at the left edge of the first cell
-        public double UnitsPerCell = 1; // time units one cell stands for
-        public bool Ascii;              // plain characters only (_ - / \ = X) for simple terminals and logs
+        /// <summary>the channels shown, top to bottom</summary>
+        public readonly List<WaveChannel> Order = new List<WaveChannel>();
+        /// <summary>per bus: 16, 10, 2, 97 (ASCII)</summary>
+        public readonly Dictionary<WaveChannel, int> Radix = new Dictionary<WaveChannel, int>();
+        /// <summary>the time at the left edge of the first cell</summary>
+        public long T0;
+        /// <summary>time units one cell stands for</summary>
+        public double UnitsPerCell = 1;
+        /// <summary>plain characters only (_ - / \ = X) for simple terminals and logs</summary>
+        public bool Ascii;
 
-        // A renderer for all channels of the data, in their order.
+        /// <summary>A renderer for all channels of the data, in their order.</summary>
         public WaveRender(WaveData data) {
             Data = data;
             Order.AddRange(data.Channels);
         }
 
-        // The radix a channel's values are shown in.
+        /// <summary>The radix a channel's values are shown in.</summary>
         public int RadixOf(WaveChannel c) {
             int r;
             return Radix.TryGetValue(c, out r) ? r : 16;
         }
 
-        // Shows the whole dump in a number of cells.
+        /// <summary>Shows the whole dump in a number of cells.</summary>
         public void Fit(int cells) {
             long start = Data.Start;
             long span = Math.Max(1, Data.End - start);
@@ -37,23 +42,23 @@ namespace NjTui {
             UnitsPerCell = Math.Max(1e-3, (double)span / Math.Max(1, cells));
         }
 
-        // The time at the left edge of a cell.
+        /// <summary>The time at the left edge of a cell.</summary>
         public long TimeAt(int cell) {
             return T0 + (long)Math.Floor(cell * UnitsPerCell);
         }
 
-        // The cell a time lies in (may be outside 0..cells-1).
+        /// <summary>The cell a time lies in (may be outside 0..cells-1).</summary>
         public int CellOf(long time) {
             return (int)Math.Max(int.MinValue / 2, Math.Min(int.MaxValue / 2, Math.Floor((time - T0) / UnitsPerCell)));
         }
 
-        // Zooms by a factor around a time that keeps its cell (factor < 1: in, > 1: out).
+        /// <summary>Zooms by a factor around a time that keeps its cell (factor &lt; 1: in, &gt; 1: out).</summary>
         public void Zoom(double factor, long around, int cell) {
             UnitsPerCell = Math.Max(1e-3, Math.Min(1e15, UnitsPerCell * factor));
             T0 = around - (long)Math.Floor(cell * UnitsPerCell);
         }
 
-        // One channel as a string of cells.
+        /// <summary>One channel as a string of cells.</summary>
         public string Trace(WaveChannel c, int cells) {
             char[] row = new char[Math.Max(0, cells)];
             if (c.Bits == 1) {
@@ -64,7 +69,7 @@ namespace NjTui {
             return new string(row);
         }
 
-        // The changes in a cell: index of the first change at or after its start, and how many lie inside it.
+        /// <summary>The changes in a cell: index of the first change at or after its start, and how many lie inside it.</summary>
         void CellChanges(WaveChannel c, int cell, out int first, out int count) {
             long a = TimeAt(cell);
             long b = Math.Max(a + 1, TimeAt(cell + 1));
@@ -75,7 +80,7 @@ namespace NjTui {
             }
         }
 
-        // A single bit: levels, edges and many edges in one cell.
+        /// <summary>A single bit: levels, edges and many edges in one cell.</summary>
         void SingleBit(WaveChannel c, char[] row) {
             for (int i = 0; i < row.Length; i++) {
                 long a = TimeAt(i);
@@ -98,7 +103,7 @@ namespace NjTui {
             }
         }
 
-        // The character of a steady level.
+        /// <summary>The character of a steady level.</summary>
         char Level(ulong v, WaveState st) {
             if (st == WaveState.Unknown) {
                 return Ascii ? 'x' : '░';
@@ -109,7 +114,7 @@ namespace NjTui {
             return v != 0 ? (Ascii ? '-' : '▔') : (Ascii ? '_' : '▁');
         }
 
-        // The character of one change from a level to another.
+        /// <summary>The character of one change from a level to another.</summary>
         char Edge(ulong v0, WaveState s0, ulong v1, WaveState s1) {
             if (s0 != WaveState.Known || s1 != WaveState.Known) {
                 return Ascii ? 'X' : '╳';
@@ -117,7 +122,7 @@ namespace NjTui {
             return v1 != 0 ? (Ascii ? '/' : '╱') : (Ascii ? '\\' : '╲');
         }
 
-        // A bus: runs of one value with the value written in them, ╳ where the value changes.
+        /// <summary>A bus: runs of one value with the value written in them, ╳ where the value changes.</summary>
         void Bus(WaveChannel c, char[] row) {
             int n = row.Length;
             bool[] change = new bool[n];
@@ -168,7 +173,7 @@ namespace NjTui {
             }
         }
 
-        // The tick step in time units: 1, 2 or 5 times a power of ten, at least minCells cells apart.
+        /// <summary>The tick step in time units: 1, 2 or 5 times a power of ten, at least minCells cells apart.</summary>
         public long TickStep(int minCells) {
             double want = UnitsPerCell * Math.Max(1, minCells);
             long step = 1;
@@ -189,7 +194,7 @@ namespace NjTui {
             }
         }
 
-        // The time ruler: a ┆ at every tick with its time after it; ticks lists their cells.
+        /// <summary>The time ruler: a ┆ at every tick with its time after it; ticks lists their cells.</summary>
         public string Ruler(int cells, List<int> ticks) {
             char[] row = new char[Math.Max(0, cells)];
             for (int i = 0; i < row.Length; i++) {
@@ -220,7 +225,7 @@ namespace NjTui {
             return new string(row);
         }
 
-        // The whole picture as text lines (command line): the ruler, then one line per channel with its name.
+        /// <summary>The whole picture as text lines (command line): the ruler, then one line per channel with its name.</summary>
         public List<string> Lines(int cells, int nameW) {
             List<string> lines = new List<string>();
             lines.Add(new string(' ', nameW + 1) + Ruler(cells, null));
@@ -236,17 +241,21 @@ namespace NjTui {
         }
     }
 
-    // The logic analyser window: a name column (name and value at the cursor), a time ruler and the traces.
+    /// <summary>The logic analyser window: a name column (name and value at the cursor), a time ruler and the traces.</summary>
     public sealed class WaveView : Window {
         public WaveRender Render;
-        public int Selected;            // the selected channel (row)
-        public int TopRow;              // the first channel shown
-        public long Cursor;             // the time cursor
-        public long MarkA = -1;         // measuring cursors, -1: not set
+        /// <summary>the selected channel (row)</summary>
+        public int Selected;
+        /// <summary>the first channel shown</summary>
+        public int TopRow;
+        /// <summary>the time cursor</summary>
+        public long Cursor;
+        /// <summary>measuring cursors, -1: not set</summary>
+        public long MarkA = -1;
         public long MarkB = -1;
         bool _fitted;
 
-        // A wave window on an app for a dump.
+        /// <summary>A wave window on an app for a dump.</summary>
         public WaveView(UiApp app, WaveData data) {
             App = app;
             Render = new WaveRender(data);
@@ -259,7 +268,7 @@ namespace NjTui {
             Cursor = data.Start;
         }
 
-        // The width of the name column: the longest name with its value, within 8..28 columns (less on a narrow window).
+        /// <summary>The width of the name column: the longest name with its value, within 8..28 columns (less on a narrow window).</summary>
         int NameW {
             get {
                 int w = 8;
@@ -271,17 +280,17 @@ namespace NjTui {
             }
         }
 
-        // Cells of the trace area.
+        /// <summary>Cells of the trace area.</summary>
         int Cells {
             get { return Math.Max(1, Inner.W - NameW - 1); }
         }
 
-        // Channel rows that fit below the ruler.
+        /// <summary>Channel rows that fit below the ruler.</summary>
         int Rows {
             get { return Math.Max(1, Inner.H - 1); }
         }
 
-        // Shows the whole dump the first time the window has a size.
+        /// <summary>Shows the whole dump the first time the window has a size.</summary>
         void FitOnce() {
             if (!_fitted && Inner.W > 0) {
                 _fitted = true;
@@ -289,7 +298,7 @@ namespace NjTui {
             }
         }
 
-        // Keeps the cursor's cell in the trace area (pans when it leaves it).
+        /// <summary>Keeps the cursor's cell in the trace area (pans when it leaves it).</summary>
         void ShowCursor() {
             int cell = Render.CellOf(Cursor);
             if (cell < 0) {
@@ -299,7 +308,7 @@ namespace NjTui {
             }
         }
 
-        // Keeps the selected channel on screen.
+        /// <summary>Keeps the selected channel on screen.</summary>
         void ShowSelected() {
             Selected = Math.Max(0, Math.Min(Render.Order.Count - 1, Selected));
             if (Selected < TopRow) {
@@ -310,7 +319,7 @@ namespace NjTui {
             TopRow = Math.Max(0, TopRow);
         }
 
-        // Draws the ruler, the names with their values at the cursor and the traces; cursor, A and B as coloured columns.
+        /// <summary>Draws the ruler, the names with their values at the cursor and the traces; cursor, A and B as coloured columns.</summary>
         public override void DrawContent(Screen s) {
             FitOnce();
             Theme t = App.Theme;
@@ -350,7 +359,7 @@ namespace NjTui {
             MarkColumn(s, r, x0, cells, Cursor, t.EditSel);
         }
 
-        // Colours the column of a time over all rows.
+        /// <summary>Colours the column of a time over all rows.</summary>
         void MarkColumn(Screen s, Rect r, int x0, int cells, long time, byte a) {
             if (time < 0) {
                 return;
@@ -365,12 +374,12 @@ namespace NjTui {
             }
         }
 
-        // A text cut to a width.
+        /// <summary>A text cut to a width.</summary>
         static string Fit(string text, int w) {
             return text.Length <= w ? text : text.Substring(0, Math.Max(0, w));
         }
 
-        // Status bar: the cursor time, A, B, their distance and its frequency.
+        /// <summary>Status bar: the cursor time, A, B, their distance and its frequency.</summary>
         public override string StatusInfo() {
             WaveData d = Render.Data;
             bool ascii = App.Screen.Ascii;
@@ -390,7 +399,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Footer keys of the wave window.
+        /// <summary>Footer keys of the wave window.</summary>
         public override List<StatusItem> FooterKeys() {
             List<StatusItem> k = new List<StatusItem>();
             k.Add(new StatusItem("~F1~ Help", "help.context"));
@@ -403,19 +412,19 @@ namespace NjTui {
             return k;
         }
 
-        // The channels as the vertical scroll range.
+        /// <summary>The channels as the vertical scroll range.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = Render.Order.Count;
             top = TopRow;
             visible = Rows;
         }
 
-        // Scrolls the channels.
+        /// <summary>Scrolls the channels.</summary>
         public override void SetVTop(int top) {
             TopRow = Math.Max(0, Math.Min(Math.Max(0, Render.Order.Count - Rows), top));
         }
 
-        // The dump's time (at the current zoom) as the horizontal scroll range, in cells.
+        /// <summary>The dump's time (at the current zoom) as the horizontal scroll range, in cells.</summary>
         public override void HScroll(out int total, out int left, out int visible) {
             WaveData d = Render.Data;
             double cellsAll = (d.End - d.Start) / Render.UnitsPerCell;
@@ -424,12 +433,12 @@ namespace NjTui {
             visible = Cells;
         }
 
-        // Pans to a cell of the whole dump.
+        /// <summary>Pans to a cell of the whole dump.</summary>
         public override void SetHLeft(int left) {
             Render.T0 = Render.Data.Start + (long)Math.Floor(Math.Max(0, left) * Render.UnitsPerCell);
         }
 
-        // Moves the cursor to the next (or previous) change of the selected channel.
+        /// <summary>Moves the cursor to the next (or previous) change of the selected channel.</summary>
         void NextEdge(bool back) {
             if (Selected < 0 || Selected >= Render.Order.Count) {
                 return;
@@ -450,7 +459,7 @@ namespace NjTui {
             }
         }
 
-        // D: a protocol decoder (UART, SPI, I2C) on the chosen channel; its bytes appear as a row below it.
+        /// <summary>D: a protocol decoder (UART, SPI, I2C) on the chosen channel; its bytes appear as a row below it.</summary>
         void AskDecoder() {
             string sel = Selected >= 0 && Selected < Render.Order.Count ? Render.Order[Selected].Name : "";
             Dialog d = new Dialog("Protocol Decoder", 0, 0);
@@ -495,9 +504,11 @@ namespace NjTui {
             }
         }
 
-        // Keys: Left/Right move the cursor (Ctrl: 8 cells), Home/End, PgUp/PgDn pan a page, Up/Down choose a channel,
-        // + and - zoom around the cursor, F fits the whole dump, A and B set the measuring cursors (again: off),
-        // N and P go to the next and previous edge of the channel, R changes the radix of a bus, D adds a decoder.
+        /// <summary>
+        /// Keys: Left/Right move the cursor (Ctrl: 8 cells), Home/End, PgUp/PgDn pan a page, Up/Down choose a channel,
+        /// + and - zoom around the cursor, F fits the whole dump, A and B set the measuring cursors (again: off),
+        /// N and P go to the next and previous edge of the channel, R changes the radix of a bus, D adds a decoder.
+        /// </summary>
         public override bool OnKey(KeyEvent e) {
             FitOnce();
             WaveData d = Render.Data;
@@ -578,8 +589,10 @@ namespace NjTui {
             return base.OnKey(e);
         }
 
-        // Mouse: a click on a trace puts the cursor there and selects the channel (right click: sets B), the wheel
-        // scrolls the channels, Shift+wheel pans, Ctrl+wheel zooms around the pointer.
+        /// <summary>
+        /// Mouse: a click on a trace puts the cursor there and selects the channel (right click: sets B), the wheel
+        /// scrolls the channels, Shift+wheel pans, Ctrl+wheel zooms around the pointer.
+        /// </summary>
         public override bool OnMouse(KeyEvent e) {
             FitOnce();
             Rect r = Inner;

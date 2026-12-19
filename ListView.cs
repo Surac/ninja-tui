@@ -12,22 +12,24 @@ namespace NjTui {
         Icons, List, Details
     }
 
-    // One item: its text (first column), icon and further cells (details columns).
+    /// <summary>One item: its text (first column), icon and further cells (details columns).</summary>
     public sealed class ListViewItem {
         public string Text;
-        public char Icon = '☺';        // a smiley stands for every icon until the icon set is made anew (user 18.12.)
+        /// <summary>a smiley stands for every icon until the icon set is made anew (user 18.12.)</summary>
+        public char Icon = '☺';
         public List<string> Cells = new List<string>();
         public bool Marked;
-        public bool Changed;            // drawn with "•" and bold text (a value that changed, e.g. a watch)
+        /// <summary>drawn with "•" and bold text (a value that changed, e.g. a watch)</summary>
+        public bool Changed;
         public object Tag;
 
-        // Item with a text and further cells.
+        /// <summary>Item with a text and further cells.</summary>
         public ListViewItem(string text, params string[] cells) {
             Text = text ?? "";
             Cells.AddRange(cells);
         }
 
-        // The text of column c (0: the item's text).
+        /// <summary>The text of column c (0: the item's text).</summary>
         public string Cell(int c) {
             if (c == 0) {
                 return Text;
@@ -38,15 +40,19 @@ namespace NjTui {
 
     public sealed class ListView : Control {
         public List<ListViewItem> Items = new List<ListViewItem>();
-        public List<string> Columns = new List<string>();      // heads of the details view (the first is the text)
-        public List<int> Widths = new List<int>();             // their widths (missing: 12)
+        /// <summary>heads of the details view (the first is the text)</summary>
+        public List<string> Columns = new List<string>();
+        /// <summary>their widths (missing: 12)</summary>
+        public List<int> Widths = new List<int>();
         public ListViewMode Mode = ListViewMode.Details;
         public bool Multi;
         public Action<ListViewItem> Activate;
         public Action<ListViewItem> SelectionChanged;
-        public int SortColumn = -1;     // -1: in the order of Items
+        /// <summary>-1: in the order of Items</summary>
+        public int SortColumn = -1;
         public bool SortDown;
-        public int Selected;            // index in the shown order
+        /// <summary>index in the shown order</summary>
+        public int Selected;
         int _top;                       // first shown row (details, icons) or column (list)
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
         int _drag = -1;                 // details: the column whose right edge is dragged
@@ -57,7 +63,7 @@ namespace NjTui {
         int _lastItem = -1;
         const int IconCell = 12;        // width of an icon cell
 
-        // List view at a position with a size.
+        /// <summary>List view at a position with a size.</summary>
         public ListView(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -65,7 +71,7 @@ namespace NjTui {
             H = h;
         }
 
-        // The selected item, or null.
+        /// <summary>The selected item, or null.</summary>
         public ListViewItem SelectedItem {
             get {
                 Order();
@@ -73,7 +79,7 @@ namespace NjTui {
             }
         }
 
-        // The items in the order shown (sorted by SortColumn).
+        /// <summary>The items in the order shown (sorted by SortColumn).</summary>
         public List<ListViewItem> Shown {
             get {
                 Order();
@@ -81,7 +87,7 @@ namespace NjTui {
             }
         }
 
-        // Sorts the shown order.
+        /// <summary>Sorts the shown order.</summary>
         void Order() {
             _shown = new List<ListViewItem>(Items);
             if (SortColumn >= 0) {
@@ -100,7 +106,7 @@ namespace NjTui {
             }
         }
 
-        // Numbers compare as numbers, other texts without case.
+        /// <summary>Numbers compare as numbers, other texts without case.</summary>
         static int CompareCells(string a, string b) {
             long x, y;
             if (long.TryParse(a, out x) && long.TryParse(b, out y)) {
@@ -109,17 +115,17 @@ namespace NjTui {
             return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
         }
 
-        // Width of column c.
+        /// <summary>Width of column c.</summary>
         int Width(int c) {
             return c < Widths.Count ? Widths[c] : 12;
         }
 
-        // Items per column in the list view, per row in the icon view.
+        /// <summary>Items per column in the list view, per row in the icon view.</summary>
         int PerColumn {
             get { return Math.Max(1, ListLane ? H - 1 : H); }
         }
 
-        // List mode: the columns do not fit, a horizontal scroll lane takes the last row.
+        /// <summary>List mode: the columns do not fit, a horizontal scroll lane takes the last row.</summary>
         bool ListLane {
             get {
                 if (Mode != ListViewMode.List || H < 3) {
@@ -130,7 +136,7 @@ namespace NjTui {
             }
         }
 
-        // Details and icons: the rows do not fit, a vertical scroll lane takes the last column.
+        /// <summary>Details and icons: the rows do not fit, a vertical scroll lane takes the last column.</summary>
         bool RowLane {
             get {
                 if (Mode == ListViewMode.Details) {
@@ -144,7 +150,7 @@ namespace NjTui {
             }
         }
 
-        // The scroll lane of the current mode: cells, total and visible units, first visible unit; false when none.
+        /// <summary>The scroll lane of the current mode: cells, total and visible units, first visible unit; false when none.</summary>
         bool Lane(out int x, out int y, out int len, out int total, out int visible) {
             x = y = len = total = visible = 0;
             if (RowLane) {
@@ -173,12 +179,12 @@ namespace NjTui {
             return false;
         }
 
-        // Width for the items: without the column of a vertical scroll lane.
+        /// <summary>Width for the items: without the column of a vertical scroll lane.</summary>
         int ItemW {
             get { return RowLane ? W - 1 : W; }
         }
 
-        // Width of a list-view column: the longest name plus room for the icon and a gap.
+        /// <summary>Width of a list-view column: the longest name plus room for the icon and a gap.</summary>
         int ListColWidth() {
             int m = 4;
             for (int i = 0; i < Items.Count; i++) {
@@ -187,17 +193,17 @@ namespace NjTui {
             return Math.Min(m, Math.Max(4, W - 1));
         }
 
-        // Rows of one cell of the icon view: the character and the name below it.
+        /// <summary>Rows of one cell of the icon view: the character and the name below it.</summary>
         int CellRows {
             get { return 2; }
         }
 
-        // Icons per row.
+        /// <summary>Icons per row.</summary>
         int PerRow {
             get { return Math.Max(1, ItemW / IconCell); }
         }
 
-        // Keeps the selection in view.
+        /// <summary>Keeps the selection in view.</summary>
         void Fit() {
             if (Mode == ListViewMode.Details) {
                 int rows = Math.Max(1, H - 1);
@@ -230,7 +236,7 @@ namespace NjTui {
             _top = Math.Max(0, _top);
         }
 
-        // Draws the view of the current mode.
+        /// <summary>Draws the view of the current mode.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Order();
@@ -257,15 +263,17 @@ namespace NjTui {
             }
         }
 
-        // The colour of an item's cells.
-        // Details and list views show the marks of a Multi view in a check column ("[X]"), so only the cursor item gets
-        // the selection colour there; the icon view has no room for it and colours marked items as well.
+        /// <summary>
+        /// The colour of an item's cells.
+        /// Details and list views show the marks of a Multi view in a check column ("[X]"), so only the cursor item gets
+        /// the selection colour there; the icon view has no room for it and colours marked items as well.
+        /// </summary>
         byte ItemAttr(Theme t, int k) {
             bool marked = Multi && _shown[k].Marked && Mode == ListViewMode.Icons;
             return ListNav.RowAttr(t, k == Selected || marked, Focused && k == Selected, t.List);
         }
 
-        // The check column of a Multi view ("[X] " or "[ ] "), else "".
+        /// <summary>The check column of a Multi view ("[X] " or "[ ] "), else "".</summary>
         string Box(int k) {
             if (!Multi) {
                 return "";
@@ -273,7 +281,7 @@ namespace NjTui {
             return _shown[k].Marked ? "[X] " : "[ ] ";
         }
 
-        // A text cut to a width.
+        /// <summary>A text cut to a width.</summary>
         static string Cut(string s, int w) {
             if (w <= 0) {
                 return "";
@@ -281,7 +289,7 @@ namespace NjTui {
             return s.Length > w ? s.Substring(0, Math.Max(0, w - 1)) + "…" : s;
         }
 
-        // Details: the heads (with ▴/▾ on the sort column), then one row per item.
+        /// <summary>Details: the heads (with ▴/▾ on the sort column), then one row per item.</summary>
         void DrawDetails(Screen s, Theme t) {
             int ncol = Math.Max(1, Columns.Count);
             int x = Bounds.X;
@@ -323,7 +331,7 @@ namespace NjTui {
             }
         }
 
-        // List: names with their icon in columns from top to bottom.
+        /// <summary>List: names with their icon in columns from top to bottom.</summary>
         void DrawList(Screen s, Theme t) {
             int cw = ListColWidth();
             int per = PerColumn;
@@ -341,7 +349,7 @@ namespace NjTui {
             }
         }
 
-        // Icons: a grid of cells, the icon in the first row, the name below.
+        /// <summary>Icons: a grid of cells, the icon in the first row, the name below.</summary>
         void DrawIcons(Screen s, Theme t) {
             int per = PerRow;
             int cr = CellRows;
@@ -362,7 +370,7 @@ namespace NjTui {
             }
         }
 
-        // Moves the selection and reports it.
+        /// <summary>Moves the selection and reports it.</summary>
         void Move(int k) {
             if (_shown.Count == 0) {
                 return;
@@ -375,7 +383,7 @@ namespace NjTui {
             }
         }
 
-        // Sorts by a column; the same column again turns the order around.
+        /// <summary>Sorts by a column; the same column again turns the order around.</summary>
         public void SortBy(int c) {
             ListViewItem keep = SelectedItem;
             if (SortColumn == c) {
@@ -390,7 +398,7 @@ namespace NjTui {
             }
         }
 
-        // Keys of the view.
+        /// <summary>Keys of the view.</summary>
         public override bool OnKey(KeyEvent e) {
             Order();
             int side = Mode == ListViewMode.Details ? 0 : (Mode == ListViewMode.List ? PerColumn : 1);
@@ -445,7 +453,7 @@ namespace NjTui {
             return false;
         }
 
-        // Type-ahead over the item texts.
+        /// <summary>Type-ahead over the item texts.</summary>
         void TypeAhead(char c) {
             if ((DateTime.Now - _typedAt).TotalMilliseconds > 1000) {
                 _typed = "";
@@ -465,13 +473,13 @@ namespace NjTui {
             }
         }
 
-        // The shown item (index in the shown order) at a screen cell, or -1.
+        /// <summary>The shown item (index in the shown order) at a screen cell, or -1.</summary>
         public int IndexAt(int x, int y) {
             Order();
             return ItemAt(x, y);
         }
 
-        // The item at a screen cell, or -1.
+        /// <summary>The item at a screen cell, or -1.</summary>
         int ItemAt(int x, int y) {
             int cx = x - Bounds.X;
             int cy = y - Bounds.Y;
@@ -491,7 +499,7 @@ namespace NjTui {
             return k < _shown.Count ? k : -1;
         }
 
-        // The details column whose head contains a column x (relative), and whether x is on its right edge.
+        /// <summary>The details column whose head contains a column x (relative), and whether x is on its right edge.</summary>
         int HeadAt(int cx, out bool edge) {
             edge = false;
             int x = 0;
@@ -507,7 +515,7 @@ namespace NjTui {
             return -1;
         }
 
-        // Clicks, double clicks, heads (sort, size) and the wheel.
+        /// <summary>Clicks, double clicks, heads (sort, size) and the wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             Order();
             int lx, ly, ll, lt, lv;

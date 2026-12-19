@@ -7,16 +7,20 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A DockingPane with one list view that fills it, whose items come from a function.
+    /// <summary>A DockingPane with one list view that fills it, whose items come from a function.</summary>
     public class ListViewWindow : DockingPane {
         public readonly ListView List = new ListView(1, 1, 1, 1);
         public Func<List<ListViewItem>> Source;
-        public Action<ListViewItem> DeleteItem;         // Del on an item
-        public Action AddItem;                          // Ins, or Enter while there are no items
-        public Func<ListViewItem, Menu> ItemMenu;       // right click (the item under the pointer selected first; null: no item)
-        public List<string> EmptyText = new List<string>();  // lines shown while there are no items
+        /// <summary>Del on an item</summary>
+        public Action<ListViewItem> DeleteItem;
+        /// <summary>Ins, or Enter while there are no items</summary>
+        public Action AddItem;
+        /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
+        public Func<ListViewItem, Menu> ItemMenu;
+        /// <summary>lines shown while there are no items</summary>
+        public List<string> EmptyText = new List<string>();
 
-        // Pane with a title, column heads and an item source.
+        /// <summary>Pane with a title, column heads and an item source.</summary>
         public ListViewWindow(UiApp app, string title, Func<List<ListViewItem>> source, params string[] columns) : base(app, title, 1, 1) {
             Source = source;
             List.Mode = ListViewMode.Details;
@@ -27,13 +31,13 @@ namespace NjTui {
             Add(List);
         }
 
-        // Enter or double click on an item.
+        /// <summary>Enter or double click on an item.</summary>
         public Action<ListViewItem> Activate {
             get { return List.Activate; }
             set { List.Activate = value; }
         }
 
-        // Fetches the items again; the selection keeps its row.
+        /// <summary>Fetches the items again; the selection keeps its row.</summary>
         public override void Refresh() {
             if (Source != null) {
                 List.Items = Source();
@@ -43,7 +47,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the heads and items, or the empty text below the heads.
+        /// <summary>Draws the heads and items, or the empty text below the heads.</summary>
         public override void DrawContent(Screen s) {
             base.DrawContent(s);
             if (List.Items.Count == 0) {
@@ -54,7 +58,7 @@ namespace NjTui {
             }
         }
 
-        // Del removes the selected item, Ins adds one; the other keys go to the list.
+        /// <summary>Del removes the selected item, Ins adds one; the other keys go to the list.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Del && !e.Ctrl && !e.Alt && DeleteItem != null && List.SelectedItem != null) {
                 DeleteItem(List.SelectedItem);
@@ -69,7 +73,7 @@ namespace NjTui {
             return base.OnKey(e);
         }
 
-        // Right click: the item under the pointer gets selected, its menu opens.
+        /// <summary>Right click: the item under the pointer gets selected, its menu opens.</summary>
         public override Menu ContextMenu(int x, int y) {
             if (ItemMenu == null || !Inner.Contains(x, y)) {
                 return null;

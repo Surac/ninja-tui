@@ -7,10 +7,10 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
-    // Reads the .editorconfig files above a file.
+    /// <summary>Reads the .editorconfig files above a file.</summary>
     public static class EditorConfig {
 
-        // The properties (lower-case keys and values) that apply to a file; nearer files and later sections win.
+        /// <summary>The properties (lower-case keys and values) that apply to a file; nearer files and later sections win.</summary>
         public static Dictionary<string, string> For(string path) {
             Dictionary<string, string> props = new Dictionary<string, string>(StringComparer.Ordinal);
             List<string> files = new List<string>();
@@ -31,7 +31,7 @@ namespace NjTui {
             return props;
         }
 
-        // True when the file's preamble says root = true.
+        /// <summary>True when the file's preamble says root = true.</summary>
         static bool IsRoot(string cfg) {
             string[] lines;
             try {
@@ -51,7 +51,7 @@ namespace NjTui {
             return false;
         }
 
-        // Adds the properties of the sections of a file that match the path.
+        /// <summary>Adds the properties of the sections of a file that match the path.</summary>
         static void Apply(string cfg, string path, Dictionary<string, string> props) {
             string[] lines;
             try {
@@ -77,7 +77,7 @@ namespace NjTui {
             }
         }
 
-        // True when a section glob matches the file (a glob without a slash matches the name at any depth).
+        /// <summary>True when a section glob matches the file (a glob without a slash matches the name at any depth).</summary>
         static bool Matches(string glob, string baseDir, string path) {
             string rel = path.Substring(baseDir.Length).TrimStart(Path.DirectorySeparatorChar, '/').Replace('\\', '/');
             string g = glob;
@@ -93,7 +93,7 @@ namespace NjTui {
             }
         }
 
-        // Converts an EditorConfig glob (*, **, ?, [seq], [!seq], {a,b}, {n..m}) to a regular expression.
+        /// <summary>Converts an EditorConfig glob (*, **, ?, [seq], [!seq], {a,b}, {n..m}) to a regular expression.</summary>
         static string GlobToRegex(string g) {
             StringBuilder b = new StringBuilder();
             int braces = 0;

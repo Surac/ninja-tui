@@ -3,17 +3,17 @@ using System;
 
 namespace NjTui {
 
-    // Sample screen drawn in the colours of the theme in use (the Environment dialog applies a chosen theme live).
+    /// <summary>Sample screen drawn in the colours of the theme in use (the Environment dialog applies a chosen theme live).</summary>
     public sealed class ThemePreview : Control {
 
-        // Preview control (not focusable).
+        /// <summary>Preview control (not focusable).</summary>
         public ThemePreview(int w, int h) {
             W = w;
             H = h;
             Focusable = false;
         }
 
-        // Draws the sample.
+        /// <summary>Draws the sample.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             int x = Bounds.X;

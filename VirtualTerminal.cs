@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace NjTui {
 
-    // Terminal without a console, driven by code.
+    /// <summary>Terminal without a console, driven by code.</summary>
     public sealed class VirtualTerminal : ITerminal {
         readonly object _lock = new object();
         readonly Queue<byte> _input = new Queue<byte>();
@@ -21,11 +21,14 @@ namespace NjTui {
         bool _boundary;                 // the decoder waits for the first byte of an event
         bool _raw;                      // raw input on (between Enter and Leave, or SetRaw)
         readonly StringBuilder _output = new StringBuilder();
-        public bool KeepOutput;         // keep the written text in Output (tests); otherwise only counted
-        public long OutputBytes;        // characters written so far
-        public bool Sixel;              // what HasSixel answers
+        /// <summary>keep the written text in Output (tests); otherwise only counted</summary>
+        public bool KeepOutput;
+        /// <summary>characters written so far</summary>
+        public long OutputBytes;
+        /// <summary>what HasSixel answers</summary>
+        public bool Sixel;
 
-        // Terminal of the given size.
+        /// <summary>Terminal of the given size.</summary>
         public VirtualTerminal(int width, int height) {
             _width = Math.Max(20, width);
             _height = Math.Max(6, height);
@@ -47,7 +50,8 @@ namespace NjTui {
             get { return false; }
         }
 
-        public bool KeyRecords { get; set; }    // asked for, never in effect: the input stays bytes
+        /// <summary>asked for, never in effect: the input stays bytes</summary>
+        public bool KeyRecords { get; set; }
 
         public int MouseX {
             get { return 0; }
@@ -57,7 +61,7 @@ namespace NjTui {
             get { return 0; }
         }
 
-        // No key records: the input is bytes.
+        /// <summary>No key records: the input is bytes.</summary>
         public bool ReadKeyRecord(int ms, out int vk, out bool down, out char ch, out uint ctrl) {
             vk = 0;
             down = false;
@@ -66,24 +70,24 @@ namespace NjTui {
             return false;
         }
 
-        // Raw input on.
+        /// <summary>Raw input on.</summary>
         public void Enter() {
             _raw = true;
         }
 
-        // Raw input off.
+        /// <summary>Raw input off.</summary>
         public void Leave() {
             _raw = false;
         }
 
-        // Raw input on or off: while it is off, a Ctrl+C sent raises Interrupt as a console would.
+        /// <summary>Raw input on or off: while it is off, a Ctrl+C sent raises Interrupt as a console would.</summary>
         public void SetRaw(bool on) {
             _raw = on;
         }
 
         public event Action Interrupt;
 
-        // Takes over a size set by Resize; true when it changed.
+        /// <summary>Takes over a size set by Resize; true when it changed.</summary>
         public bool UpdateSize() {
             lock (_lock) {
                 if (_newWidth == _width && _newHeight == _height) {
@@ -95,7 +99,7 @@ namespace NjTui {
             }
         }
 
-        // Counts (and keeps) the output.
+        /// <summary>Counts (and keeps) the output.</summary>
         public void Write(string s) {
             lock (_lock) {
                 OutputBytes += s.Length;
@@ -105,7 +109,7 @@ namespace NjTui {
             }
         }
 
-        // Ends a running wait.
+        /// <summary>Ends a running wait.</summary>
         public void Wake() {
             lock (_lock) {
                 _wake = true;
@@ -113,7 +117,7 @@ namespace NjTui {
             }
         }
 
-        // Waits for queued input, a wake or the end of the input.
+        /// <summary>Waits for queued input, a wake or the end of the input.</summary>
         public bool WaitInput(int ms) {
             long end = ms < 0 ? long.MaxValue : Environment.TickCount64 + ms;
             lock (_lock) {
@@ -141,7 +145,7 @@ namespace NjTui {
             }
         }
 
-        // Next queued byte; -1 after ms milliseconds without one, -2 once closed and empty.
+        /// <summary>Next queued byte; -1 after ms milliseconds without one, -2 once closed and empty.</summary>
         public int ReadByte(int ms) {
             if (!WaitInput(ms)) {
                 lock (_lock) {
@@ -154,19 +158,19 @@ namespace NjTui {
             }
         }
 
-        // The decoder starts a new event.
+        /// <summary>The decoder starts a new event.</summary>
         public void EventStart() {
             lock (_lock) {
                 _boundary = true;
             }
         }
 
-        // What Sixel says.
+        /// <summary>What Sixel says.</summary>
         public bool HasSixel() {
             return Sixel;
         }
 
-        // Queues input bytes (from any thread); a Ctrl+C while raw input is off raises Interrupt instead.
+        /// <summary>Queues input bytes (from any thread); a Ctrl+C while raw input is off raises Interrupt instead.</summary>
         public void Send(byte[] data) {
             if (!_raw && Array.IndexOf(data, (byte)3) >= 0) {
                 Action a = Interrupt;
@@ -183,13 +187,15 @@ namespace NjTui {
             }
         }
 
-        // Queues text as UTF-8.
+        /// <summary>Queues text as UTF-8.</summary>
         public void Send(string text) {
             Send(Encoding.UTF8.GetBytes(text));
         }
 
-        // Sets a new size; the UI takes it on its next UpdateSize. Like the console (Terminal.UpdateSize) the UI never
-        // sees less than 20 columns and 6 rows.
+        /// <summary>
+        /// Sets a new size; the UI takes it on its next UpdateSize. Like the console (Terminal.UpdateSize) the UI never
+        /// sees less than 20 columns and 6 rows.
+        /// </summary>
         public void Resize(int width, int height) {
             lock (_lock) {
                 _newWidth = Math.Max(20, width);
@@ -199,7 +205,7 @@ namespace NjTui {
             }
         }
 
-        // Ends the input: reads return -2 once the queue is empty.
+        /// <summary>Ends the input: reads return -2 once the queue is empty.</summary>
         public void Close() {
             lock (_lock) {
                 _closed = true;
@@ -207,7 +213,7 @@ namespace NjTui {
             }
         }
 
-        // Bytes still waiting to be read.
+        /// <summary>Bytes still waiting to be read.</summary>
         public int Pending {
             get {
                 lock (_lock) {
@@ -216,7 +222,7 @@ namespace NjTui {
             }
         }
 
-        // Waits until the program has read all input and waits for more at an event boundary, or the terminal was closed; false after ms.
+        /// <summary>Waits until the program has read all input and waits for more at an event boundary, or the terminal was closed; false after ms.</summary>
         public bool WaitIdle(int ms) {
             long end = Environment.TickCount64 + ms;
             lock (_lock) {
@@ -234,7 +240,7 @@ namespace NjTui {
             }
         }
 
-        // The text written so far (KeepOutput) and clears it.
+        /// <summary>The text written so far (KeepOutput) and clears it.</summary>
         public string TakeOutput() {
             lock (_lock) {
                 string s = _output.ToString();

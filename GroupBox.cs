@@ -5,12 +5,13 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A frame with a title around controls; it is drawn under them, so add it before its members.
+    /// <summary>A frame with a title around controls; it is drawn under them, so add it before its members.</summary>
     public sealed class GroupBox : Control {
-        public string Title;            // in the top frame line; a hot letter focuses the first member
+        /// <summary>in the top frame line; a hot letter focuses the first member</summary>
+        public string Title;
         public List<Control> Members = new List<Control>();
 
-        // A group box around controls: the frame lies one column left and right of them and one row above and below.
+        /// <summary>A group box around controls: the frame lies one column left and right of them and one row above and below.</summary>
         public GroupBox(string title, params Control[] members) {
             Title = title ?? "";
             Members.AddRange(members);
@@ -18,7 +19,7 @@ namespace NjTui {
             Fit();
         }
 
-        // A frame at a fixed place (dialog coordinates), without members.
+        /// <summary>A frame at a fixed place (dialog coordinates), without members.</summary>
         public GroupBox(int x, int y, int w, int h, string title) {
             Title = title ?? "";
             RX = x;
@@ -28,12 +29,12 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // True for a frame around members: its place follows them (the dialog does not scale or move it itself).
+        /// <summary>True for a frame around members: its place follows them (the dialog does not scale or move it itself).</summary>
         public bool Follows {
             get { return Members.Count > 0; }
         }
 
-        // Places the frame around the members where they are now.
+        /// <summary>Places the frame around the members where they are now.</summary>
         public void Fit() {
             if (Members.Count == 0) {
                 return;
@@ -52,13 +53,15 @@ namespace NjTui {
             H = y1 - y0 + 2;
         }
 
-        // The rows the frame needs (Flow): its size as placed; members that grow push the controls below themselves,
-        // and the frame follows them when it is drawn.
+        /// <summary>
+        /// The rows the frame needs (Flow): its size as placed; members that grow push the controls below themselves,
+        /// and the frame follows them when it is drawn.
+        /// </summary>
         public override int Measure(int width) {
             return H;
         }
 
-        // The frame and the title; the title is shown in the focus color while a member has the focus.
+        /// <summary>The frame and the title; the title is shown in the focus color while a member has the focus.</summary>
         public override void Draw(Screen s) {
             Fit();
             Layout();
@@ -81,12 +84,12 @@ namespace NjTui {
             }
         }
 
-        // The title's hot letter focuses the first member.
+        /// <summary>The title's hot letter focuses the first member.</summary>
         public override char HotKey {
             get { return Members.Count > 0 ? Hot.Letter(Title) : '\0'; }
         }
 
-        // Focuses the first focusable member.
+        /// <summary>Focuses the first focusable member.</summary>
         public override void Press() {
             for (int i = 0; i < Members.Count; i++) {
                 if (Members[i].Focusable) {
@@ -97,11 +100,11 @@ namespace NjTui {
         }
     }
 
-    // A horizontal line across a dialog (a separator), with an optional text in it.
+    /// <summary>A horizontal line across a dialog (a separator), with an optional text in it.</summary>
     public sealed class Rule : Control {
         public string Text;
 
-        // A line at a row from a column over a width.
+        /// <summary>A line at a row from a column over a width.</summary>
         public Rule(int x, int y, int w, string text) {
             RX = x;
             RY = y;
@@ -111,7 +114,7 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // The line and the text after two line characters.
+        /// <summary>The line and the text after two line characters.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             char c = s.Ascii ? '-' : '─';

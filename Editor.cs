@@ -8,60 +8,75 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
-    // One reversible change of the text.
+    /// <summary>One reversible change of the text.</summary>
     sealed class UndoStep {
-        public bool Insert;             // true: Text was inserted at (L, C); false: Text was deleted from (L, C)
+        /// <summary>true: Text was inserted at (L, C); false: Text was deleted from (L, C)</summary>
+        public bool Insert;
         public int L;
         public int C;
         public string Text;
         public int Group;
-        public int CurL;                // cursor before the change
+        /// <summary>cursor before the change</summary>
+        public int CurL;
         public int CurC;
     }
 
-    // How a file is stored: shared by all views of one text, set from the file and from .editorconfig.
+    /// <summary>How a file is stored: shared by all views of one text, set from the file and from .editorconfig.</summary>
     public sealed class FileFormat {
-        public string Encoding = "utf-8";   // one of TextEncoding.Names
-        public string LineEnd = "\n";       // "\n", "\r\n" or "\r"
-        public int FinalNewline = -1;       // 1: Save makes sure the text ends with a line end, 0: without one, -1: as it is
-        public bool TrimTrailing;           // Save removes spaces and tabs at the line ends
-        public DateTime DiskTime;           // write time of the file when it was last loaded or saved (UTC)
+        /// <summary>one of TextEncoding.Names</summary>
+        public string Encoding = "utf-8";
+        /// <summary>"\n", "\r\n" or "\r"</summary>
+        public string LineEnd = "\n";
+        /// <summary>1: Save makes sure the text ends with a line end, 0: without one, -1: as it is</summary>
+        public int FinalNewline = -1;
+        /// <summary>Save removes spaces and tabs at the line ends</summary>
+        public bool TrimTrailing;
+        /// <summary>write time of the file when it was last loaded or saved (UTC)</summary>
+        public DateTime DiskTime;
 
-        // True for the defaults (UTF-8, LF): nothing worth showing.
+        /// <summary>True for the defaults (UTF-8, LF): nothing worth showing.</summary>
         public bool IsDefault {
             get { return Encoding == "utf-8" && LineEnd == "\n"; }
         }
 
-        // Short text for the status bar, for example "UTF-8 CRLF".
+        /// <summary>Short text for the status bar, for example "UTF-8 CRLF".</summary>
         public string Label {
             get { return Encoding.ToUpperInvariant() + " " + (LineEnd == "\r\n" ? "CRLF" : LineEnd == "\r" ? "CR" : "LF"); }
         }
     }
 
-    // Options shared by all editors.
+    /// <summary>Options shared by all editors.</summary>
     public sealed class EditorOptions {
-        // A copy for one file (EditorConfig changes tab and indent settings of a single file only).
+        /// <summary>A copy for one file (EditorConfig changes tab and indent settings of a single file only).</summary>
         public EditorOptions Clone() {
             return (EditorOptions)MemberwiseClone();
         }
 
         public int TabSize = 8;
-        public bool UseTabs = false;    // Tab inserts spaces up to the next tab stop
+        /// <summary>Tab inserts spaces up to the next tab stop</summary>
+        public bool UseTabs = false;
         public int IndentSize = 4;
         public bool AutoIndent = true;
         public bool Highlight = true;
         public bool GroupUndo = true;
         public bool PersistentBlocks = false;
-        public bool LineNumbers = true;     // a gutter with line numbers left of the text
-        public bool WordWrap = false;       // long lines continue on the next screen rows
-        public bool ShowWhitespace = false; // spaces as a middle dot, tabs as an arrow
-        public bool AutoPairs = true;       // typing ( [ { " ' adds the closing character; the matching bracket is marked
-        public bool Ruler = false;          // a column ruler above the text
-        public int WrapGuide = 0;           // column of the wrap guide, a vertical line where lines should end (0: none)
-        public bool WrapAtGuide = true;     // word wrap breaks at the wrap guide (when one is set) instead of the window edge
+        /// <summary>a gutter with line numbers left of the text</summary>
+        public bool LineNumbers = true;
+        /// <summary>long lines continue on the next screen rows</summary>
+        public bool WordWrap = false;
+        /// <summary>spaces as a middle dot, tabs as an arrow</summary>
+        public bool ShowWhitespace = false;
+        /// <summary>typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
+        public bool AutoPairs = true;
+        /// <summary>a column ruler above the text</summary>
+        public bool Ruler = false;
+        /// <summary>column of the wrap guide, a vertical line where lines should end (0: none)</summary>
+        public int WrapGuide = 0;
+        /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
+        public bool WrapAtGuide = true;
     }
 
-    // Search settings (shared by Find, Replace and Search again).
+    /// <summary>Search settings (shared by Find, Replace and Search again).</summary>
     public sealed class SearchOptions {
         public string Find = "";
         public string Replace = "";
@@ -75,19 +90,24 @@ namespace NjTui {
         public bool ReplaceAll;
     }
 
-    // The editor window.
+    /// <summary>The editor window.</summary>
     public class EditorWindow : Window {
         public List<string> Lines = new List<string>();
-        public string FileName;         // null: unnamed
+        /// <summary>null: unnamed</summary>
+        public string FileName;
         bool[] _modified = new bool[1]; // shared by all views of the text
-        public FileFormat Format = new FileFormat();   // shared by all views of the text
+        /// <summary>shared by all views of the text</summary>
+        public FileFormat Format = new FileFormat();
         List<EditorWindow> _views;      // the views of this text (split editor); null: only this one
         public bool ReadOnly;
-        public static string[] EmptyHint;   // shown in an empty editor (the application's first steps); null: nothing
-        public SourceKind Kind = SourceKinds.Plain;     // the language module: colours, breakpoint margin, default board
-        public static Func<EditorWindow, string> ArchHint;     // the CPU (--arch or family) a program's .asm files are for (IDE: the target), null: x86
+        /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
+        public static string[] EmptyHint;
+        /// <summary>the language module: colours, breakpoint margin, default board</summary>
+        public SourceKind Kind = SourceKinds.Plain;
+        /// <summary>the CPU (--arch or family) a program's .asm files are for (IDE: the target), null: x86</summary>
+        public static Func<EditorWindow, string> ArchHint;
 
-        // The kind of text; setting it picks the first module of that kind.
+        /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
         public Lang Language {
             get { return Kind.Lang; }
             set { Kind = SourceKinds.ForLang(value); }
@@ -95,18 +115,26 @@ namespace NjTui {
         public int CurL;
         public int CurC;
         public int TopL;
-        public int TopSub;              // with word wrap: first visible row of line TopL
+        /// <summary>with word wrap: first visible row of line TopL</summary>
+        public int TopSub;
         public int LeftCol;
-        public int AnchorL = -1;        // selection anchor (-1: no selection)
+        /// <summary>selection anchor (-1: no selection)</summary>
+        public int AnchorL = -1;
         public int AnchorC;
         public bool Overwrite;
         public EditorOptions Options;
-        public Func<int, bool> IsBreakLine; // line (0-based) has a breakpoint
-        public Action<int> BreakClick;      // click into the breakpoint margin of a line (0-based); null: no margin
-        public Action<int> LineEnter;       // Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source
-        public int ExecLine = -1;       // execution point
-        public int ErrorLine = -1;      // last compiler error
-        public string ErrorText = "";   // its message, shown after the end of the line
+        /// <summary>line (0-based) has a breakpoint</summary>
+        public Func<int, bool> IsBreakLine;
+        /// <summary>click into the breakpoint margin of a line (0-based); null: no margin</summary>
+        public Action<int> BreakClick;
+        /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
+        public Action<int> LineEnter;
+        /// <summary>execution point</summary>
+        public int ExecLine = -1;
+        /// <summary>last compiler error</summary>
+        public int ErrorLine = -1;
+        /// <summary>its message, shown after the end of the line</summary>
+        public string ErrorText = "";
         List<UndoStep> _undo = new List<UndoStep>();   // shared by all views of the text
         List<UndoStep> _redo = new List<UndoStep>();
         int _group;
@@ -120,12 +148,17 @@ namespace NjTui {
         bool _mouseSel;
         DateTime _lastClick;
         public static string Clipboard = "";
-        public static Action<string> ClipboardOut; // copies to the terminal clipboard (OSC 52)
-        public static List<string> ClipRing = new List<string>();  // earlier clipboard texts, newest first
-        public static int ClipRingSize = 20;       // how many ClipRing keeps (setting cliphistory)
+        /// <summary>copies to the terminal clipboard (OSC 52)</summary>
+        public static Action<string> ClipboardOut;
+        /// <summary>earlier clipboard texts, newest first</summary>
+        public static List<string> ClipRing = new List<string>();
+        /// <summary>how many ClipRing keeps (setting cliphistory)</summary>
+        public static int ClipRingSize = 20;
 
-        // Puts text on the clipboard: it is remembered in the clipboard history (newest first, once) and sent to the
-        // terminal's clipboard.
+        /// <summary>
+        /// Puts text on the clipboard: it is remembered in the clipboard history (newest first, once) and sent to the
+        /// terminal's clipboard.
+        /// </summary>
         public static void SetClipboard(string text) {
             Clipboard = text;
             if (text.Length > 0) {
@@ -140,7 +173,7 @@ namespace NjTui {
             }
         }
 
-        // The text to paste: the host clipboard (so text copied in other programs comes in), else ninja's own.
+        /// <summary>The text to paste: the host clipboard (so text copied in other programs comes in), else ninja's own.</summary>
         public static string ClipboardText() {
             string host = HostClipboard.Get();
             if (host != null && host.Length > 0) {
@@ -157,7 +190,7 @@ namespace NjTui {
             return Clipboard;
         }
 
-        // Empty editor.
+        /// <summary>Empty editor.</summary>
         public EditorWindow(UiApp app, EditorOptions options) {
             App = app;
             Options = options;
@@ -175,14 +208,16 @@ namespace NjTui {
             HBar = true;
         }
 
-        // True when the text has changes that are not saved (all views of a text share it).
+        /// <summary>True when the text has changes that are not saved (all views of a text share it).</summary>
         public bool Modified {
             get { return _modified[0]; }
             set { _modified[0] = value; }
         }
 
-        // Makes another editor a second view of this text (split editor): the same lines, undo and save state, its
-        // own cursor and scroll position.
+        /// <summary>
+        /// Makes another editor a second view of this text (split editor): the same lines, undo and save state, its
+        /// own cursor and scroll position.
+        /// </summary>
         public void ShareWith(EditorWindow other) {
             if (_views == null) {
                 _views = new List<EditorWindow>();
@@ -205,7 +240,7 @@ namespace NjTui {
             other.TopL = TopL;
         }
 
-        // True when another open window shows the same text.
+        /// <summary>True when another open window shows the same text.</summary>
         bool OtherViewOpen() {
             if (_views == null) {
                 return false;
@@ -218,7 +253,7 @@ namespace NjTui {
             return false;
         }
 
-        // Gives the other views the file name after a save under a new name.
+        /// <summary>Gives the other views the file name after a save under a new name.</summary>
         void ShareName() {
             if (_views == null) {
                 return;
@@ -230,20 +265,20 @@ namespace NjTui {
             }
         }
 
-        // Vertical scroll bar: lines of the file.
+        /// <summary>Vertical scroll bar: lines of the file.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = Lines.Count;
             top = TopL;
             visible = TextArea.H;
         }
 
-        // Scrolls by the vertical bar (the cursor stays where it is).
+        /// <summary>Scrolls by the vertical bar (the cursor stays where it is).</summary>
         public override void SetVTop(int top) {
             TopL = Math.Max(0, Math.Min(Lines.Count - 1, top));
             TopSub = 0;
         }
 
-        // Horizontal scroll bar: the longest line (with word wrap everything is in view).
+        /// <summary>Horizontal scroll bar: the longest line (with word wrap everything is in view).</summary>
         public override void HScroll(out int total, out int left, out int visible) {
             visible = TextArea.W;
             if (Options.WordWrap) {
@@ -261,7 +296,7 @@ namespace NjTui {
             left = LeftCol;
         }
 
-        // Scrolls by the horizontal bar.
+        /// <summary>Scrolls by the horizontal bar.</summary>
         public override void SetHLeft(int left) {
             if (Options.WordWrap) {
                 return;
@@ -271,7 +306,7 @@ namespace NjTui {
             LeftCol = Math.Max(0, Math.Min(Math.Max(0, total - visible), left));
         }
 
-        // Loads a file (a missing file gives an empty buffer with that name).
+        /// <summary>Loads a file (a missing file gives an empty buffer with that name).</summary>
         public void Load(string path) {
             FileName = Path.GetFullPath(path);
             Title = FileName;
@@ -297,7 +332,7 @@ namespace NjTui {
             _redo.Clear();
         }
 
-        // Reads the file again with a chosen encoding (the bytes on the disk are not changed); false without a file.
+        /// <summary>Reads the file again with a chosen encoding (the bytes on the disk are not changed); false without a file.</summary>
         public bool ReloadAs(string enc) {
             if (FileName == null || !File.Exists(FileName)) {
                 return false;
@@ -317,14 +352,14 @@ namespace NjTui {
             return true;
         }
 
-        // True when the file was changed on disk since it was loaded or saved.
+        /// <summary>True when the file was changed on disk since it was loaded or saved.</summary>
         public bool ChangedOnDisk {
             get {
                 return FileName != null && File.Exists(FileName) && File.GetLastWriteTimeUtc(FileName) != Format.DiskTime;
             }
         }
 
-        // Reads the file again, the cursor stays where it was as far as the new text allows.
+        /// <summary>Reads the file again, the cursor stays where it was as far as the new text allows.</summary>
         public void Reload() {
             int l = CurL;
             int c = CurC;
@@ -336,8 +371,10 @@ namespace NjTui {
             AnchorL = -1;
         }
 
-        // Applies the .editorconfig files above the file: tab and indent settings for this window, storage settings for
-        // the text (an existing file keeps the encoding and line ends it has unless the config names them).
+        /// <summary>
+        /// Applies the .editorconfig files above the file: tab and indent settings for this window, storage settings for
+        /// the text (an existing file keeps the encoding and line ends it has unless the config names them).
+        /// </summary>
         void ApplyEditorConfig(string path, bool exists) {
             Dictionary<string, string> p = EditorConfig.For(path);
             if (p.Count == 0 || Options == null) {
@@ -378,7 +415,7 @@ namespace NjTui {
             Format.TrimTrailing = p.TryGetValue("trim_trailing_whitespace", out v) && v == "true";
         }
 
-        // The bytes Save writes: trailing blanks and the final line end as configured, line ends and encoding of the file.
+        /// <summary>The bytes Save writes: trailing blanks and the final line end as configured, line ends and encoding of the file.</summary>
         public byte[] FileBytes() {
             string text;
             if (Format.TrimTrailing) {
@@ -401,7 +438,7 @@ namespace NjTui {
             return TextEncoding.Encode(text, Format.Encoding);
         }
 
-        // Replaces the whole text (no undo).
+        /// <summary>Replaces the whole text (no undo).</summary>
         public void SetText(string text) {
             _folds.Clear();
             _hidden = new bool[0];
@@ -416,12 +453,12 @@ namespace NjTui {
             CurC = Math.Min(CurC, Lines[CurL].Length);
         }
 
-        // The whole text with LF line ends.
+        /// <summary>The whole text with LF line ends.</summary>
         public string GetText() {
             return string.Join("\n", Lines);
         }
 
-        // Writes the file; false with a message on failure.
+        /// <summary>Writes the file; false with a message on failure.</summary>
         public bool Save() {
             if (FileName == null) {
                 return false;
@@ -447,7 +484,7 @@ namespace NjTui {
             return true;
         }
 
-        // Asks to save a modified file before closing (not while another view of it stays open).
+        /// <summary>Asks to save a modified file before closing (not while another view of it stays open).</summary>
         public override bool CanClose() {
             if (!Modified || ReadOnly || OtherViewOpen()) {
                 return true;
@@ -469,7 +506,7 @@ namespace NjTui {
 
         // ---- positions ----
 
-        // Screen column of a character index in a line (tabs expanded).
+        /// <summary>Screen column of a character index in a line (tabs expanded).</summary>
         public int ColOf(string s, int idx) {
             int col = 0;
             for (int i = 0; i < idx && i < s.Length; i++) {
@@ -478,7 +515,7 @@ namespace NjTui {
             return col + Math.Max(0, idx - s.Length);
         }
 
-        // Character index at a screen column.
+        /// <summary>Character index at a screen column.</summary>
         public int IdxOf(string s, int col) {
             int c = 0;
             for (int i = 0; i < s.Length; i++) {
@@ -491,12 +528,12 @@ namespace NjTui {
             return s.Length;
         }
 
-        // True when a selection exists.
+        /// <summary>True when a selection exists.</summary>
         public bool HasSelection {
             get { return AnchorL >= 0 && (AnchorL != CurL || AnchorC != CurC); }
         }
 
-        // Start and end of the selection, ordered.
+        /// <summary>Start and end of the selection, ordered.</summary>
         public void SelRange(out int l1, out int c1, out int l2, out int c2) {
             if (AnchorL < CurL || (AnchorL == CurL && AnchorC <= CurC)) {
                 l1 = AnchorL;
@@ -511,8 +548,10 @@ namespace NjTui {
             }
         }
 
-        // Text position under a screen cell (line, column); margin: the cell is in the breakpoint margin. False when
-        // the cell is outside the text area.
+        /// <summary>
+        /// Text position under a screen cell (line, column); margin: the cell is in the breakpoint margin. False when
+        /// the cell is outside the text area.
+        /// </summary>
         public bool PosAt(int x, int y, out int line, out int col, out bool margin) {
             Rect r = Inner;
             line = CurL;
@@ -533,7 +572,7 @@ namespace NjTui {
             return true;
         }
 
-        // True when a text position lies inside the selection.
+        /// <summary>True when a text position lies inside the selection.</summary>
         public bool InSelection(int line, int col) {
             if (!HasSelection) {
                 return false;
@@ -545,7 +584,7 @@ namespace NjTui {
             return afterStart && beforeEnd;
         }
 
-        // Selected text ("" without selection).
+        /// <summary>Selected text ("" without selection).</summary>
         public string SelectedText() {
             if (!HasSelection) {
                 return "";
@@ -555,13 +594,13 @@ namespace NjTui {
             return TextRange(l1, c1, l2, c2);
         }
 
-        // Moves a position into the text: the cursor may stand behind the end of a line, text positions may not.
+        /// <summary>Moves a position into the text: the cursor may stand behind the end of a line, text positions may not.</summary>
         void ClampPos(ref int l, ref int c) {
             l = Math.Max(0, Math.Min(l, Lines.Count - 1));
             c = Math.Max(0, Math.Min(c, Lines[l].Length));
         }
 
-        // Text between two positions.
+        /// <summary>Text between two positions.</summary>
         string TextRange(int l1, int c1, int l2, int c2) {
             ClampPos(ref l1, ref c1);
             ClampPos(ref l2, ref c2);
@@ -580,7 +619,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Word under the cursor (for Ctrl+F1 and Find).
+        /// <summary>Word under the cursor (for Ctrl+F1 and Find).</summary>
         public string WordAtCursor() {
             string s = Lines[CurL];
             int a = Math.Min(CurC, s.Length);
@@ -594,14 +633,14 @@ namespace NjTui {
             return s.Substring(a, b - a);
         }
 
-        // Characters of words.
+        /// <summary>Characters of words.</summary>
         static bool WordChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '%' || c == '$' || c == '?' || c == '@' || c == '-' || c == '>' || c == '!';
         }
 
         // ---- changes (all go through Insert and Delete for undo) ----
 
-        // Inserts text (may contain LF) at a position; returns the end position.
+        /// <summary>Inserts text (may contain LF) at a position; returns the end position.</summary>
         void RawInsert(int l, int c, string text, out int el, out int ec) {
             string[] parts = text.Split('\n');
             string line = Lines[l];
@@ -628,7 +667,7 @@ namespace NjTui {
             MarksChanged(l, add.Count);
         }
 
-        // Removes the text between two positions and returns it.
+        /// <summary>Removes the text between two positions and returns it.</summary>
         string RawDelete(int l1, int c1, int l2, int c2) {
             string removed = TextRange(l1, c1, l2, c2);
             string head = Lines[l1].Substring(0, c1);
@@ -641,7 +680,7 @@ namespace NjTui {
             return removed;
         }
 
-        // Starts a new undo group unless the change continues the last one of the same kind.
+        /// <summary>Starts a new undo group unless the change continues the last one of the same kind.</summary>
         void UndoGroup(string kind) {
             if (!Options.GroupUndo || kind != _lastKind || kind == "") {
                 _group++;
@@ -649,7 +688,7 @@ namespace NjTui {
             _lastKind = kind;
         }
 
-        // Inserts text with undo; the cursor moves behind it.
+        /// <summary>Inserts text with undo; the cursor moves behind it.</summary>
         public void Insert(string text, string kind) {
             if (ReadOnly || text.Length == 0) {
                 return;
@@ -671,7 +710,7 @@ namespace NjTui {
             _redo.Clear();
         }
 
-        // Deletes a range with undo; the cursor goes to its start.
+        /// <summary>Deletes a range with undo; the cursor goes to its start.</summary>
         public void Delete(int l1, int c1, int l2, int c2, string kind) {
             ClampPos(ref l1, ref c1);
             ClampPos(ref l2, ref c2);
@@ -687,7 +726,7 @@ namespace NjTui {
             _redo.Clear();
         }
 
-        // Records one change.
+        /// <summary>Records one change.</summary>
         UndoStep AddUndo(bool insert, int l, int c, string text) {
             UndoStep u = new UndoStep();
             u.Insert = insert;
@@ -701,7 +740,7 @@ namespace NjTui {
             return u;
         }
 
-        // End position of a text inserted at (l, c).
+        /// <summary>End position of a text inserted at (l, c).</summary>
         static void EndOf(int l, int c, string text, out int el, out int ec) {
             int nl = text.LastIndexOf('\n');
             if (nl < 0) {
@@ -719,7 +758,7 @@ namespace NjTui {
             ec = text.Length - nl - 1;
         }
 
-        // Reverses the last group of changes.
+        /// <summary>Reverses the last group of changes.</summary>
         public void Undo() {
             if (_undo.Count == 0) {
                 return;
@@ -745,7 +784,7 @@ namespace NjTui {
             Modified = true;
         }
 
-        // Repeats the last undone group.
+        /// <summary>Repeats the last undone group.</summary>
         public void Redo() {
             if (_redo.Count == 0) {
                 return;
@@ -772,7 +811,7 @@ namespace NjTui {
             Modified = true;
         }
 
-        // Deletes the selection (if any); true when something was deleted.
+        /// <summary>Deletes the selection (if any); true when something was deleted.</summary>
         public bool DeleteSelection() {
             if (!HasSelection) {
                 return false;
@@ -786,7 +825,7 @@ namespace NjTui {
 
         // ---- clipboard ----
 
-        // Copies the selection.
+        /// <summary>Copies the selection.</summary>
         public void Copy() {
             if (!HasSelection) {
                 return;
@@ -794,7 +833,7 @@ namespace NjTui {
             SetClipboard(SelectedText());
         }
 
-        // Copies and deletes the selection.
+        /// <summary>Copies and deletes the selection.</summary>
         public void Cut() {
             if (!HasSelection || ReadOnly) {
                 return;
@@ -803,7 +842,7 @@ namespace NjTui {
             DeleteSelection();
         }
 
-        // Inserts the clipboard (replacing the selection).
+        /// <summary>Inserts the clipboard (replacing the selection).</summary>
         public void Paste(string text) {
             if (ReadOnly) {
                 return;
@@ -818,7 +857,7 @@ namespace NjTui {
 
         // ---- cursor ----
 
-        // Selects the whole text (Ctrl+A).
+        /// <summary>Selects the whole text (Ctrl+A).</summary>
         public void SelectAll() {
             AnchorL = 0;
             AnchorC = 0;
@@ -827,7 +866,7 @@ namespace NjTui {
             _lastKind = "";
         }
 
-        // Moves the cursor; with select the selection grows, otherwise it ends.
+        /// <summary>Moves the cursor; with select the selection grows, otherwise it ends.</summary>
         public void MoveTo(int l, int c, bool select) {
             if (select) {
                 if (AnchorL < 0 || !HasSelection) {
@@ -847,12 +886,12 @@ namespace NjTui {
             _lastKind = "";
         }
 
-        // True when the editor shows a breakpoint margin (source languages with a click handler).
+        /// <summary>True when the editor shows a breakpoint margin (source languages with a click handler).</summary>
         public bool HasBreakMargin {
             get { return BreakClick != null && Kind.Code && Inner.W > 12; }
         }
 
-        // Columns of the gutter: breakpoint margin and line numbers (0 when both are off).
+        /// <summary>Columns of the gutter: breakpoint margin and line numbers (0 when both are off).</summary>
         public int GutterWidth {
             get {
                 int w = HasBreakMargin ? 2 : 0;
@@ -866,8 +905,10 @@ namespace NjTui {
 
         // ---- word wrap ----
 
-        // Character indices where the screen rows of a line start: several with word wrap (breaking after blanks
-        // where possible), else only 0.
+        /// <summary>
+        /// Character indices where the screen rows of a line start: several with word wrap (breaking after blanks
+        /// where possible), else only 0.
+        /// </summary>
         public List<int> RowStarts(string s, int width) {
             List<int> starts = new List<int>();
             starts.Add(0);
@@ -899,7 +940,7 @@ namespace NjTui {
             return starts;
         }
 
-        // Row (index into RowStarts) that shows character index c.
+        /// <summary>Row (index into RowStarts) that shows character index c.</summary>
         static int RowOf(List<int> starts, int c) {
             int k = 0;
             while (k + 1 < starts.Count && starts[k + 1] <= c) {
@@ -908,7 +949,7 @@ namespace NjTui {
             return k;
         }
 
-        // Screen rows from the top of the window to row k of line l; stops counting above limit.
+        /// <summary>Screen rows from the top of the window to row k of line l; stops counting above limit.</summary>
         int RowsFromTop(int l, int k, int width, int limit) {
             int n = -TopSub;
             for (int i = TopL; i < l && i < Lines.Count; i++) {
@@ -920,7 +961,7 @@ namespace NjTui {
             return n + k;
         }
 
-        // The part of the interior that shows text (right of the gutter).
+        /// <summary>The part of the interior that shows text (right of the gutter).</summary>
         public Rect TextArea {
             get {
                 Rect r = Inner;
@@ -929,7 +970,7 @@ namespace NjTui {
             }
         }
 
-        // Keeps the cursor inside the window.
+        /// <summary>Keeps the cursor inside the window.</summary>
         public void ScrollToCursor() {
             Rect r = TextArea;
             if (Options.WordWrap) {
@@ -992,7 +1033,7 @@ namespace NjTui {
             }
         }
 
-        // Shows a line near the middle of the window (jumps from messages and the debugger).
+        /// <summary>Shows a line near the middle of the window (jumps from messages and the debugger).</summary>
         public void GotoLine(int l, int c) {
             l = Math.Max(0, Math.Min(Lines.Count - 1, l));
             _lastL = CurL;
@@ -1008,7 +1049,7 @@ namespace NjTui {
             ScrollToCursor();
         }
 
-        // Moves one word left or right.
+        /// <summary>Moves one word left or right.</summary>
         void WordMove(int dir, bool select) {
             int l = CurL;
             int c = CurC;
@@ -1046,7 +1087,7 @@ namespace NjTui {
             }
         }
 
-        // Moves vertically keeping the wanted screen column.
+        /// <summary>Moves vertically keeping the wanted screen column.</summary>
         void VertMove(int dl, bool select) {
             if (Options.WordWrap) {
                 WrapMove(dl, select);
@@ -1061,7 +1102,7 @@ namespace NjTui {
             _wantCol = keep;
         }
 
-        // Moves by screen rows with word wrap, keeping the wanted column inside the row.
+        /// <summary>Moves by screen rows with word wrap, keeping the wanted column inside the row.</summary>
         void WrapMove(int dl, bool select) {
             int w = TextArea.W;
             List<int> st = RowStarts(Lines[CurL], w);
@@ -1111,7 +1152,7 @@ namespace NjTui {
         int _colAnchorCol;
         int _colCur;                        // the cursor's screen column (may lie beyond a short line's end)
 
-        // Starts or extends the column selection by an arrow key (dl lines, dc columns).
+        /// <summary>Starts or extends the column selection by an arrow key (dl lines, dc columns).</summary>
         void ColMove(int dl, int dc) {
             if (!ColSel) {
                 ColSel = true;
@@ -1126,7 +1167,7 @@ namespace NjTui {
             CurC = IdxOf(Lines[l], _colCur);
         }
 
-        // The lines and screen columns of the rectangle.
+        /// <summary>The lines and screen columns of the rectangle.</summary>
         void ColRect(out int l1, out int l2, out int c1, out int c2) {
             l1 = Math.Min(_colAnchorL, CurL);
             l2 = Math.Max(_colAnchorL, CurL);
@@ -1134,7 +1175,7 @@ namespace NjTui {
             c2 = Math.Max(_colAnchorCol, _colCur);
         }
 
-        // The text of the rectangle, one line per line of it.
+        /// <summary>The text of the rectangle, one line per line of it.</summary>
         string ColText() {
             int l1, l2, c1, c2;
             ColRect(out l1, out l2, out c1, out c2);
@@ -1151,7 +1192,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Removes the rectangle's text from every line (a width of 0 removes cnt characters before or at the column).
+        /// <summary>Removes the rectangle's text from every line (a width of 0 removes cnt characters before or at the column).</summary>
         void ColDelete(int before, int after) {
             int l1, l2, c1, c2;
             ColRect(out l1, out l2, out c1, out c2);
@@ -1173,7 +1214,7 @@ namespace NjTui {
             CurC = IdxOf(Lines[CurL], col);
         }
 
-        // Types text into every line of the rectangle: the rectangle's text is replaced, short lines are filled with blanks.
+        /// <summary>Types text into every line of the rectangle: the rectangle's text is replaced, short lines are filled with blanks.</summary>
         void ColType(string text) {
             int l1, l2, c1, c2;
             ColRect(out l1, out l2, out c1, out c2);
@@ -1195,7 +1236,7 @@ namespace NjTui {
             CurC = IdxOf(Lines[CurL], col);
         }
 
-        // Inserts text at a position of a line as one change.
+        /// <summary>Inserts text at a position of a line as one change.</summary>
         void Insert2(int l, int c, string text) {
             int sl = CurL;
             int sc = CurC;
@@ -1206,7 +1247,7 @@ namespace NjTui {
             CurC = sc;
         }
 
-        // Keys while a column selection exists; true when the key was used.
+        /// <summary>Keys while a column selection exists; true when the key was used.</summary>
         bool ColKey(KeyEvent e) {
             if (e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.Left || e.Code == KeyCode.Right) {
                 if (e.Alt && e.Shift) {
@@ -1253,10 +1294,13 @@ namespace NjTui {
         bool[] _hidden = new bool[0];       // per line: hidden by a fold (built when needed)
         int _foldLines = -1;                // the number of lines the folds were made for
 
-        public readonly HashSet<int> Bookmarks = new HashSet<int>();   // marked lines (Alt+K), they move with the text
+        /// <summary>marked lines (Alt+K), they move with the text</summary>
+        public readonly HashSet<int> Bookmarks = new HashSet<int>();
 
-        // Lines after line at moved by delta (lines inserted after it, or the lines at+1..at-delta removed): folds and
-        // bookmarks follow; a fold whose header was edited or whose lines went is dropped.
+        /// <summary>
+        /// Lines after line at moved by delta (lines inserted after it, or the lines at+1..at-delta removed): folds and
+        /// bookmarks follow; a fold whose header was edited or whose lines went is dropped.
+        /// </summary>
         void MarksChanged(int at, int delta) {
             if (_folds.Count > 0) {
                 List<KeyValuePair<int, int>> old = new List<KeyValuePair<int, int>>(_folds);
@@ -1289,14 +1333,14 @@ namespace NjTui {
             _foldLines = Lines.Count;
         }
 
-        // Alt+K: sets or removes the bookmark of the cursor line.
+        /// <summary>Alt+K: sets or removes the bookmark of the cursor line.</summary>
         public void ToggleBookmark() {
             if (!Bookmarks.Remove(CurL)) {
                 Bookmarks.Add(CurL);
             }
         }
 
-        // Alt+. and Alt+,: the cursor goes to the next (or previous) bookmark, round the end.
+        /// <summary>Alt+. and Alt+,: the cursor goes to the next (or previous) bookmark, round the end.</summary>
         public void GotoBookmark(int dir) {
             if (Bookmarks.Count == 0) {
                 App.Message = "No bookmarks (Alt+K sets one)";
@@ -1330,14 +1374,14 @@ namespace NjTui {
             GotoLine(target, 0);
         }
 
-        // True while any fold exists.
+        /// <summary>True while any fold exists.</summary>
         public bool HasFolds {
             get {
                 return _folds.Count > 0;
             }
         }
 
-        // Forgets the folds when lines were added or removed (their numbers no longer fit).
+        /// <summary>Forgets the folds when lines were added or removed (their numbers no longer fit).</summary>
         void CheckFolds() {
             if (_foldLines != Lines.Count) {
                 _folds.Clear();
@@ -1346,7 +1390,7 @@ namespace NjTui {
             }
         }
 
-        // The hidden-line table, built from the folds.
+        /// <summary>The hidden-line table, built from the folds.</summary>
         void BuildHidden() {
             CheckFolds();
             if (_hidden.Length != Lines.Count) {
@@ -1359,7 +1403,7 @@ namespace NjTui {
             }
         }
 
-        // True when a fold hides the line.
+        /// <summary>True when a fold hides the line.</summary>
         public bool Hidden(int l) {
             if (_folds.Count == 0 && _foldLines == Lines.Count) {
                 return false;
@@ -1368,7 +1412,7 @@ namespace NjTui {
             return l >= 0 && l < _hidden.Length && _hidden[l];
         }
 
-        // The next visible line after l in a direction (dir 1 or -1); l itself when there is none.
+        /// <summary>The next visible line after l in a direction (dir 1 or -1); l itself when there is none.</summary>
         int VisStep(int l, int dir) {
             int n = l + dir;
             while (n >= 0 && n < Lines.Count && Hidden(n)) {
@@ -1377,7 +1421,7 @@ namespace NjTui {
             return n >= 0 && n < Lines.Count ? n : l;
         }
 
-        // The visible line n steps from l (negative: up); stops at the ends.
+        /// <summary>The visible line n steps from l (negative: up); stops at the ends.</summary>
         int VisMove(int l, int n) {
             int dir = n < 0 ? -1 : 1;
             for (int i = Math.Abs(n); i > 0; i--) {
@@ -1390,7 +1434,7 @@ namespace NjTui {
             return l;
         }
 
-        // How many visible lines lie from line a up to (not including) line b.
+        /// <summary>How many visible lines lie from line a up to (not including) line b.</summary>
         int VisCount(int a, int b) {
             int n = 0;
             for (int i = a; i < b && i < Lines.Count; i++) {
@@ -1401,7 +1445,7 @@ namespace NjTui {
             return n;
         }
 
-        // The indentation of a line in columns; -1 for a blank line.
+        /// <summary>The indentation of a line in columns; -1 for a blank line.</summary>
         int IndentOf(int l) {
             string s = Lines[l];
             int col = 0;
@@ -1417,7 +1461,7 @@ namespace NjTui {
             return -1;
         }
 
-        // The last line of the block below a line (deeper indentation); -1 when the line has none.
+        /// <summary>The last line of the block below a line (deeper indentation); -1 when the line has none.</summary>
         public int BlockEnd(int l) {
             int ind = IndentOf(l);
             if (ind < 0) {
@@ -1437,7 +1481,7 @@ namespace NjTui {
             return end;
         }
 
-        // The fold at the cursor line or the nearest block around it: folds it, or opens it when it is folded.
+        /// <summary>The fold at the cursor line or the nearest block around it: folds it, or opens it when it is folded.</summary>
         public void ToggleFold() {
             CheckFolds();
             int l = CurL;
@@ -1464,7 +1508,7 @@ namespace NjTui {
             CurC = Math.Min(CurC, Lines[l].Length);
         }
 
-        // Folds every block that is not inside another one.
+        /// <summary>Folds every block that is not inside another one.</summary>
         public void FoldAll() {
             CheckFolds();
             _folds.Clear();
@@ -1482,13 +1526,13 @@ namespace NjTui {
             FixCursorFold();
         }
 
-        // Opens every fold.
+        /// <summary>Opens every fold.</summary>
         public void UnfoldAll() {
             _folds.Clear();
             _hidden = new bool[0];
         }
 
-        // A cursor inside a folded block moves to the line that holds the fold.
+        /// <summary>A cursor inside a folded block moves to the line that holds the fold.</summary>
         void FixCursorFold() {
             if (_folds.Count == 0) {
                 return;
@@ -1505,7 +1549,7 @@ namespace NjTui {
             }
         }
 
-        // Screen row of the window to line and row: false below the text.
+        /// <summary>Screen row of the window to line and row: false below the text.</summary>
         bool RowAt(int y, out int line, out int start, out int end) {
             int w = TextArea.W;
             int l = TopL;
@@ -1535,7 +1579,7 @@ namespace NjTui {
 
         // ---- keys ----
 
-        // Editing and movement keys, WordStar prefixes.
+        /// <summary>Editing and movement keys, WordStar prefixes.</summary>
         public override bool OnKey(KeyEvent e) {
             bool r = Key(e);
             if (r) {
@@ -1545,7 +1589,7 @@ namespace NjTui {
             return r;
         }
 
-        // The key handler proper.
+        /// <summary>The key handler proper.</summary>
         bool Key(KeyEvent e) {
             if (_prefix != 0) {
                 int p = _prefix;
@@ -1746,7 +1790,7 @@ namespace NjTui {
             return false;
         }
 
-        // Ctrl+K block commands.
+        /// <summary>Ctrl+K block commands.</summary>
         bool CtrlK(char c) {
             switch (c) {
                 case 'B': AnchorL = CurL; AnchorC = CurC; return true;
@@ -1800,7 +1844,7 @@ namespace NjTui {
             return true;
         }
 
-        // Ctrl+Q quick movement and search commands.
+        /// <summary>Ctrl+Q quick movement and search commands.</summary>
         bool CtrlQ(char c) {
             int h = Inner.H;
             switch (c) {
@@ -1825,14 +1869,16 @@ namespace NjTui {
             return true;
         }
 
-        // Moves the cursor but keeps the selection.
+        /// <summary>Moves the cursor but keeps the selection.</summary>
         void GotoKeep(int l, int c) {
             CurL = l;
             CurC = c;
         }
 
-        // Edit > Select next occurrence (Alt+;): with no selection the word under the cursor is selected; with one the next
-        // place (wrapping around) where the same text stands is selected, so typing replaces it.
+        /// <summary>
+        /// Edit &gt; Select next occurrence (Alt+;): with no selection the word under the cursor is selected; with one the next
+        /// place (wrapping around) where the same text stands is selected, so typing replaces it.
+        /// </summary>
         public void SelectNextOccurrence() {
             if (AnchorL < 0 || (AnchorL == CurL && AnchorC == CurC)) {
                 SelectWord();
@@ -1876,13 +1922,15 @@ namespace NjTui {
         int _compIdx;                       // the candidate in the text now
         int _compL, _compC;                 // where the completion ends
 
-        // True for a character of a word (letters, digits, _ and $).
+        /// <summary>True for a character of a word (letters, digits, _ and $).</summary>
         static bool IdChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '$';
         }
 
-        // Alt+/: completes the word before the cursor with a word that starts the same way in this text or in another open
-        // one (the nearest first); each further press takes the next candidate, then the typed word again.
+        /// <summary>
+        /// Alt+/: completes the word before the cursor with a word that starts the same way in this text or in another open
+        /// one (the nearest first); each further press takes the next candidate, then the typed word again.
+        /// </summary>
         public void CompleteWord() {
             if (ReadOnly) {
                 return;
@@ -1920,8 +1968,10 @@ namespace NjTui {
 
         int _compStart;
 
-        // Ctrl+Space: a list of the words that complete the word before the cursor (this text first, then the other open
-        // texts) below the cursor; the chosen one replaces the typed part.
+        /// <summary>
+        /// Ctrl+Space: a list of the words that complete the word before the cursor (this text first, then the other open
+        /// texts) below the cursor; the chosen one replaces the typed part.
+        /// </summary>
         public void CompleteList() {
             if (ReadOnly) {
                 return;
@@ -1960,8 +2010,10 @@ namespace NjTui {
             App.OpenPopup(m, Math.Max(0, App.Screen.CursorX - prefix.Length), App.Screen.CursorY, true);
         }
 
-        // The words that complete prefix (typed in the cursor line from column st): this text from the cursor line
-        // outwards, then the other open texts.
+        /// <summary>
+        /// The words that complete prefix (typed in the cursor line from column st): this text from the cursor line
+        /// outwards, then the other open texts.
+        /// </summary>
         List<string> Candidates(string prefix, int st) {
             List<string> found = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
@@ -1994,7 +2046,7 @@ namespace NjTui {
             return found;
         }
 
-        // Adds to into the words of a line that begin with a prefix and are longer than it; a word that ends at skipFrom is the typed one.
+        /// <summary>Adds to into the words of a line that begin with a prefix and are longer than it; a word that ends at skipFrom is the typed one.</summary>
         void CollectWords(List<string> into, string line, string prefix, HashSet<string> seen, int skipFrom) {
             int i = 0;
             while (i < line.Length) {
@@ -2016,15 +2068,17 @@ namespace NjTui {
             }
         }
 
-        // The opening and closing characters of the pairs the language adds, for example "()[]{}" (null: none).
+        /// <summary>The opening and closing characters of the pairs the language adds, for example "()[]{}" (null: none).</summary>
         string PairChars {
             get {
                 return Options.AutoPairs ? Kind.Pairs : null;
             }
         }
 
-        // Typing a closing character in front of the same one moves over it; typing an opening character adds the closing
-        // one (also around a selection). True when the character was handled.
+        /// <summary>
+        /// Typing a closing character in front of the same one moves over it; typing an opening character adds the closing
+        /// one (also around a selection). True when the character was handled.
+        /// </summary>
         bool TypePair(char ch) {
             string pairs = PairChars;
             if (pairs == null || Overwrite) {
@@ -2066,7 +2120,7 @@ namespace NjTui {
             return false;
         }
 
-        // Backspace between an empty pair removes both characters. True when it did.
+        /// <summary>Backspace between an empty pair removes both characters. True when it did.</summary>
         bool BackPair() {
             string pairs = PairChars;
             if (pairs == null || HasSelection || ReadOnly || CurC == 0 || CurC >= Lines[CurL].Length) {
@@ -2082,7 +2136,7 @@ namespace NjTui {
             return false;
         }
 
-        // The position of the bracket that matches the one at or before the cursor; false when there is none.
+        /// <summary>The position of the bracket that matches the one at or before the cursor; false when there is none.</summary>
         bool MatchBracket(out int bl, out int bc, out int ml, out int mc) {
             bl = CurL;
             bc = -1;
@@ -2138,7 +2192,7 @@ namespace NjTui {
             return false;
         }
 
-        // Types a character (insert or overwrite; replaces a non-persistent selection).
+        /// <summary>Types a character (insert or overwrite; replaces a non-persistent selection).</summary>
         void TypeChar(char ch) {
             if (ReadOnly) {
                 return;
@@ -2159,7 +2213,7 @@ namespace NjTui {
             Insert(ch.ToString(), char.IsWhiteSpace(ch) ? "space" : "type");
         }
 
-        // Enter: new line with the indentation of the current one.
+        /// <summary>Enter: new line with the indentation of the current one.</summary>
         void NewLine() {
             if (ReadOnly) {
                 if (LineEnter != null) {
@@ -2183,13 +2237,14 @@ namespace NjTui {
         }
 
         // Tab: a tab character or spaces up to the next stop.
-        List<SnipStop> _snipMirrors;    // repeated places: they take over the text of their first place when Tab leaves it
+        /// <summary>repeated places: they take over the text of their first place when Tab leaves it</summary>
+        List<SnipStop> _snipMirrors;
         List<SnipStop> _snip;           // the places of the snippet being filled in, null: none
         int _snipAt;                    // the place the cursor is in
         int _snipLines;                 // the number of lines when the snippet was expanded (a changed number ends it)
         int _snipLineLen;               // the length of the line of the current place at the last Tab
 
-        // Tab: expands the snippet whose prefix stands before the cursor, or goes to the next place of the snippet in progress.
+        /// <summary>Tab: expands the snippet whose prefix stands before the cursor, or goes to the next place of the snippet in progress.</summary>
         bool SnippetTab() {
             if (ReadOnly) {
                 return false;
@@ -2259,7 +2314,7 @@ namespace NjTui {
             return true;
         }
 
-        // The repeated places of a number get the text now in its first place.
+        /// <summary>The repeated places of a number get the text now in its first place.</summary>
         void SnipMirror(SnipStop first) {
             string text = Lines[first.Line].Substring(Math.Min(first.Col, Lines[first.Line].Length), Math.Max(0, Math.Min(first.Len, Lines[first.Line].Length - Math.Min(first.Col, Lines[first.Line].Length))));
             for (int i = 0; i < _snipMirrors.Count; i++) {
@@ -2292,7 +2347,7 @@ namespace NjTui {
             }
         }
 
-        // Puts the cursor on the current place (its default text selected); the last place ends the snippet.
+        /// <summary>Puts the cursor on the current place (its default text selected); the last place ends the snippet.</summary>
         void SnipGo() {
             SnipStop s = _snip[_snipAt];
             _snipLineLen = Lines[s.Line].Length;
@@ -2323,7 +2378,7 @@ namespace NjTui {
             Insert(new string(' ', next - col), "space");
         }
 
-        // Delete: character right of the cursor (joins lines at the end).
+        /// <summary>Delete: character right of the cursor (joins lines at the end).</summary>
         void DelChar() {
             if (DeleteSelection()) {
                 return;
@@ -2335,7 +2390,7 @@ namespace NjTui {
             }
         }
 
-        // Backspace: character left of the cursor (joins lines at the start).
+        /// <summary>Backspace: character left of the cursor (joins lines at the start).</summary>
         void BackChar() {
             if (DeleteSelection()) {
                 return;
@@ -2351,7 +2406,7 @@ namespace NjTui {
             }
         }
 
-        // Ctrl+Y: removes the line.
+        /// <summary>Ctrl+Y: removes the line.</summary>
         void DeleteLine() {
             AnchorL = -1;
             if (CurL + 1 < Lines.Count) {
@@ -2361,7 +2416,7 @@ namespace NjTui {
             }
         }
 
-        // Ctrl+T: removes the word right of the cursor.
+        /// <summary>Ctrl+T: removes the word right of the cursor.</summary>
         void DeleteWord() {
             string s = Lines[CurL];
             if (CurC >= s.Length) {
@@ -2382,7 +2437,7 @@ namespace NjTui {
             Delete(CurL, CurC, CurL, e, "");
         }
 
-        // Selects the word at the cursor.
+        /// <summary>Selects the word at the cursor.</summary>
         void SelectWord() {
             string s = Lines[CurL];
             int a = Math.Min(CurC, s.Length);
@@ -2398,8 +2453,10 @@ namespace NjTui {
             CurC = b;
         }
 
-        // Indents (dir 1) or unindents (-1) the selected lines (or the current line).
-        // Edit → Indent/Outdent lines: the cursor line or the selected lines one indentation step right or left.
+        /// <summary>
+        /// Indents (dir 1) or unindents (-1) the selected lines (or the current line).
+        /// Edit → Indent/Outdent lines: the cursor line or the selected lines one indentation step right or left.
+        /// </summary>
         public void ShiftLines(int dir) {
             if (ReadOnly) {
                 return;
@@ -2407,7 +2464,7 @@ namespace NjTui {
             Indent(dir);
         }
 
-        // The line comment of the file's language ("" when it has none).
+        /// <summary>The line comment of the file's language ("" when it has none).</summary>
         public string LineComment() {
             if (Kind != null && Kind != SourceKinds.Plain) {
                 return Kind.LineComment ?? "";
@@ -2420,8 +2477,10 @@ namespace NjTui {
             return "";
         }
 
-        // Edit → Toggle line comment: when every non-empty line of the cursor line or the selection starts with the
-        // language's comment, the comments go; else every non-empty line gets one in front of its text.
+        /// <summary>
+        /// Edit → Toggle line comment: when every non-empty line of the cursor line or the selection starts with the
+        /// language's comment, the comments go; else every non-empty line gets one in front of its text.
+        /// </summary>
         public void ToggleComment() {
             string mark = LineComment();
             if (ReadOnly || mark.Length == 0) {
@@ -2548,7 +2607,7 @@ namespace NjTui {
             Modified = true;
         }
 
-        // Upper-case (true) or lower-case (false) the selection.
+        /// <summary>Upper-case (true) or lower-case (false) the selection.</summary>
         void CaseBlock(bool upper) {
             if (!HasSelection) {
                 return;
@@ -2567,7 +2626,7 @@ namespace NjTui {
             CurC = cc;
         }
 
-        // Ctrl+Q [ / ]: jumps to the matching bracket.
+        /// <summary>Ctrl+Q [ / ]: jumps to the matching bracket.</summary>
         void MatchPair() {
             string s = Lines[CurL];
             if (CurC >= s.Length) {
@@ -2615,7 +2674,7 @@ namespace NjTui {
 
         // ---- search ----
 
-        // Finds the next match from the cursor; selects it and returns true.
+        /// <summary>Finds the next match from the cursor; selects it and returns true.</summary>
         public bool Find(SearchOptions o, bool fromStart) {
             if (o.Find.Length == 0) {
                 return false;
@@ -2667,7 +2726,7 @@ namespace NjTui {
             return false;
         }
 
-        // Regular expression for the search settings (null with a message when invalid).
+        /// <summary>Regular expression for the search settings (null with a message when invalid).</summary>
         public Regex MakeRegex(SearchOptions o) {
             string p = o.Regex ? o.Find : Regex.Escape(o.Find);
             if (o.WholeWords) {
@@ -2681,7 +2740,7 @@ namespace NjTui {
             }
         }
 
-        // Replaces the selected match (which Find selected) with the replacement text.
+        /// <summary>Replaces the selected match (which Find selected) with the replacement text.</summary>
         public void ReplaceSelection(SearchOptions o) {
             string sel = SelectedText();
             string rep = o.Replace;
@@ -2696,7 +2755,7 @@ namespace NjTui {
             Insert(rep, "");
         }
 
-        // Cursor position, changed mark and read-only mark for the status bar.
+        /// <summary>Cursor position, changed mark and read-only mark for the status bar.</summary>
         public override string StatusInfo() {
             string r = "Ln " + (CurL + 1) + ", Col " + (ColOf(Lines[CurL], CurC) + 1);
             if (Overwrite) {
@@ -2714,9 +2773,11 @@ namespace NjTui {
             return r;
         }
 
-        // The status bar parts of an edit window, like other editors show them (rightmost first): position and
-        // selection, state, line ends, encoding, language, indentation and the size of the text; a click on a part
-        // changes it (go to line, line ends, encoding, language, editor options).
+        /// <summary>
+        /// The status bar parts of an edit window, like other editors show them (rightmost first): position and
+        /// selection, state, line ends, encoding, language, indentation and the size of the text; a click on a part
+        /// changes it (go to line, line ends, encoding, language, editor options).
+        /// </summary>
         public override void StatusSegments(List<StatusSegment> into, Theme t) {
             string pos = "Ln " + (CurL + 1) + ", Col " + (ColOf(Lines[CurL], CurC) + 1);
             if (HasSelection) {
@@ -2758,7 +2819,7 @@ namespace NjTui {
             into.Add(size);
         }
 
-        // The status bar name of an encoding.
+        /// <summary>The status bar name of an encoding.</summary>
         public static string EncodingLabel(string enc) {
             switch (enc) {
                 case "utf-8": return "UTF-8";
@@ -2770,7 +2831,7 @@ namespace NjTui {
             return enc.ToUpperInvariant();
         }
 
-        // The status bar name of a language module (its short name with a capital letter).
+        /// <summary>The status bar name of a language module (its short name with a capital letter).</summary>
         static string LanguageLabel(string name) {
             if (string.IsNullOrEmpty(name)) {
                 return "Plain text";
@@ -2778,14 +2839,14 @@ namespace NjTui {
             return char.ToUpperInvariant(name[0]) + name.Substring(1);
         }
 
-        // The ruler row above the text.
+        /// <summary>The ruler row above the text.</summary>
         public override int InnerTop {
             get { return Options != null && Options.Ruler && Bounds.H > 6 ? 1 : 0; }
         }
 
         // ---- drawing ----
 
-        // The wrap guide: a thin line in the blank cells of the guide column (text that is longer stays visible).
+        /// <summary>The wrap guide: a thin line in the blank cells of the guide column (text that is longer stays visible).</summary>
         void DrawGuide(Screen s, Rect r, Theme t) {
             if (Options.WrapGuide <= 0) {
                 return;
@@ -2801,8 +2862,10 @@ namespace NjTui {
             }
         }
 
-        // The ruler above the text: a dot per column, | every 5, the tens digit every 10, the cursor column and the
-        // wrap guide marked.
+        /// <summary>
+        /// The ruler above the text: a dot per column, | every 5, the tens digit every 10, the cursor column and the
+        /// wrap guide marked.
+        /// </summary>
         void DrawRuler(Screen s, Rect r, int gw, Theme t) {
             if (InnerTop == 0) {
                 return;
@@ -2836,18 +2899,18 @@ namespace NjTui {
             s.Clip = clip;
         }
 
-        // The key of the line state cache: a line's text (by reference, lines are immutable strings) and the state before it.
+        /// <summary>The key of the line state cache: a line's text (by reference, lines are immutable strings) and the state before it.</summary>
         struct LineStateKey : IEquatable<LineStateKey> {
             public readonly string Text;
             public readonly int In;
 
-            // Key of a line and its incoming state.
+            /// <summary>Key of a line and its incoming state.</summary>
             public LineStateKey(string text, int input) {
                 Text = text;
                 In = input;
             }
 
-            // Same string object and same state.
+            /// <summary>Same string object and same state.</summary>
             public bool Equals(LineStateKey o) {
                 return ReferenceEquals(Text, o.Text) && In == o.In;
             }
@@ -2861,12 +2924,14 @@ namespace NjTui {
             }
         }
 
-        public const int LargeLines = 50000;       // above this many lines the editor works in large-file mode
-        public const int LargeScanWindow = 3000;   // large-file mode: lines above the view scanned for the highlight state
+        /// <summary>above this many lines the editor works in large-file mode</summary>
+        public const int LargeLines = 50000;
+        /// <summary>large-file mode: lines above the view scanned for the highlight state</summary>
+        public const int LargeScanWindow = 3000;
         readonly Dictionary<LineStateKey, int> _stateCache = new Dictionary<LineStateKey, int>();
         SourceKind _stateKind;
 
-        // Draws the visible lines with colors, selection and markers; with word wrap a line takes several rows.
+        /// <summary>Draws the visible lines with colors, selection and markers; with word wrap a line takes several rows.</summary>
         public override void DrawContent(Screen s) {
             CheckFolds();
             CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));     // another view may have removed lines
@@ -3100,7 +3165,7 @@ namespace NjTui {
             }
         }
 
-        // Line:column and the modified mark on the bottom frame.
+        /// <summary>Line:column and the modified mark on the bottom frame.</summary>
         public override void DrawFrameExtras(Screen s) {
             byte fa = Active ? FrameAttr : FrameIdleAttr;
             string pos = " " + (CurL + 1) + ":" + (ColOf(Lines[CurL], CurC) + 1) + " ";
@@ -3114,7 +3179,7 @@ namespace NjTui {
             }
         }
 
-        // Mouse: click sets the cursor, drag selects, double click selects a word, the wheel scrolls.
+        /// <summary>Mouse: click sets the cursor, drag selects, double click selects a word, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Inner;
             if (e.Mouse == MouseKind.WheelUp) {

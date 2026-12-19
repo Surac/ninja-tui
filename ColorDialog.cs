@@ -6,16 +6,19 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A grid of colour cells.
+    /// <summary>A grid of colour cells.</summary>
     public sealed class ColorGrid : Control {
-        public List<int> Colors = new List<int>();     // RGB of each cell
+        /// <summary>RGB of each cell</summary>
+        public List<int> Colors = new List<int>();
         public int Cols = 8;
         public int CellW = 3;
         public int Selected = -1;
-        public Action<int> Changed;     // a cell was chosen (its index)
-        public Action Activate;         // Enter or a double click
+        /// <summary>a cell was chosen (its index)</summary>
+        public Action<int> Changed;
+        /// <summary>Enter or a double click</summary>
+        public Action Activate;
 
-        // Grid at a position with a column count and cell width; its height follows the colours.
+        /// <summary>Grid at a position with a column count and cell width; its height follows the colours.</summary>
         public ColorGrid(int x, int y, int cols, int cellW, List<int> colors) {
             RX = x;
             RY = y;
@@ -26,12 +29,12 @@ namespace NjTui {
             H = (colors.Count + Cols - 1) / Cols;
         }
 
-        // Selects the cell of a colour (or none).
+        /// <summary>Selects the cell of a colour (or none).</summary>
         public void SelectColor(int rgb) {
             Selected = Colors.IndexOf(rgb);
         }
 
-        // Draws each cell in its colour; the chosen one with brackets (bold while focused).
+        /// <summary>Draws each cell in its colour; the chosen one with brackets (bold while focused).</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             for (int i = 0; i < Colors.Count; i++) {
@@ -67,7 +70,7 @@ namespace NjTui {
             }
         }
 
-        // Moves to a cell and reports it.
+        /// <summary>Moves to a cell and reports it.</summary>
         void Choose(int i) {
             if (Colors.Count == 0) {
                 return;
@@ -78,7 +81,7 @@ namespace NjTui {
             }
         }
 
-        // Arrows move the choice, Home/End go to the first and last cell, Enter activates.
+        /// <summary>Arrows move the choice, Home/End go to the first and last cell, Enter activates.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Ctrl || e.Alt) {
                 return false;
@@ -108,7 +111,7 @@ namespace NjTui {
         DateTime _lastClick;
         int _lastCell = -1;
 
-        // A click chooses the cell under the pointer, a double click also activates.
+        /// <summary>A click chooses the cell under the pointer, a double click also activates.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse != MouseKind.Press) {
                 return true;
@@ -129,11 +132,11 @@ namespace NjTui {
         }
     }
 
-    // A field that shows one colour.
+    /// <summary>A field that shows one colour.</summary>
     public sealed class ColorSwatch : Control {
         public int Rgb;
 
-        // Swatch at a position with a size.
+        /// <summary>Swatch at a position with a size.</summary>
         public ColorSwatch(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -142,7 +145,7 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // Fills the field with the colour.
+        /// <summary>Fills the field with the colour.</summary>
         public override void Draw(Screen s) {
             for (int y = 0; y < H; y++) {
                 for (int x = 0; x < W; x++) {
@@ -155,13 +158,13 @@ namespace NjTui {
 
     public static class ColorDialog {
 
-        // The 16 basic colours (the VGA palette).
+        /// <summary>The 16 basic colours (the VGA palette).</summary>
         public static readonly int[] Basic = {
             0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
             0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
         };
 
-        // The 256-colour palette above the 16 basic entries: the 6x6x6 cube, then 24 grays.
+        /// <summary>The 256-colour palette above the 16 basic entries: the 6x6x6 cube, then 24 grays.</summary>
         public static List<int> Palette256() {
             int[] lv = { 0, 95, 135, 175, 215, 255 };
             List<int> r = new List<int>();
@@ -179,12 +182,12 @@ namespace NjTui {
             return r;
         }
 
-        // "#RRGGBB" of a colour.
+        /// <summary>"#RRGGBB" of a colour.</summary>
         public static string Hex(int rgb) {
             return "#" + (rgb & 0xFFFFFF).ToString("X6");
         }
 
-        // A colour from "#RRGGBB", "RRGGBB" or "0xRRGGBB"; -1 when the text is none.
+        /// <summary>A colour from "#RRGGBB", "RRGGBB" or "0xRRGGBB"; -1 when the text is none.</summary>
         public static int Parse(string t) {
             string v = (t ?? "").Trim();
             if (v.StartsWith("#")) {
@@ -199,7 +202,7 @@ namespace NjTui {
             return -1;
         }
 
-        // Asks for a colour starting at rgb; the chosen RGB, or -1 on Cancel.
+        /// <summary>Asks for a colour starting at rgb; the chosen RGB, or -1 on Cancel.</summary>
         public static int Ask(UiApp app, string title, int rgb) {
             int w = 62;
             int h = 20;

@@ -7,7 +7,7 @@ using System.Text;
 
 namespace NjTui {
 
-    // The controlling terminal: switches raw mode on and off and moves bytes.
+    /// <summary>The controlling terminal: switches raw mode on and off and moves bytes.</summary>
     public sealed class Terminal : ITerminal {
         Stream _in;
         Stream _out;
@@ -15,7 +15,8 @@ namespace NjTui {
         uint _savedIn;                  // console modes saved (Windows)
         uint _savedOut;
         bool _raw;
-        public bool Mouse = true;       // report mouse events (SGR 1006)
+        /// <summary>report mouse events (SGR 1006)</summary>
+        public bool Mouse = true;
         public int Width = 80;
         public int Height = 25;
         readonly byte[] _buf = new byte[4096];
@@ -55,36 +56,42 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool ReadConsoleInputW(IntPtr handle, [Out] InputRecord[] buffer, uint length, out uint read);
 
-        // INPUT_RECORD of the Windows console (only the fields of KEY_EVENT_RECORD that are needed).
+        /// <summary>INPUT_RECORD of the Windows console (only the fields of KEY_EVENT_RECORD that are needed).</summary>
         [StructLayout(LayoutKind.Explicit, Size = 20)]
         struct InputRecord {
-            [FieldOffset(0)] public ushort EventType;      // 1 = KEY_EVENT
+            /// <summary>1 = KEY_EVENT</summary>
+            [FieldOffset(0)] public ushort EventType;
             [FieldOffset(4)] public int KeyDown;
             [FieldOffset(10)] public ushort VirtualKeyCode;
             [FieldOffset(14)] public char UnicodeChar;
             [FieldOffset(16)] public uint ControlKeyState;
-            [FieldOffset(4)] public short MouseX;           // MOUSE_EVENT (2): position, buttons, flags
+            /// <summary>MOUSE_EVENT (2): position, buttons, flags</summary>
+            [FieldOffset(4)] public short MouseX;
             [FieldOffset(6)] public short MouseY;
             [FieldOffset(8)] public uint ButtonState;
             [FieldOffset(16)] public uint EventFlags;
         }
 
-        // Windows with KeyRecords and Mouse: the last mouse press read by ReadKeyRecord (vk -1): 1-based cell.
+        /// <summary>Windows with KeyRecords and Mouse: the last mouse press read by ReadKeyRecord (vk -1): 1-based cell.</summary>
         public int MouseX { get; set; }
         public int MouseY { get; set; }
 
-        // Windows: key presses and releases with virtual key codes instead of VT input (games need the releases);
-        // set before Enter. Read them with ReadKeyRecord.
+        /// <summary>
+        /// Windows: key presses and releases with virtual key codes instead of VT input (games need the releases);
+        /// set before Enter. Read them with ReadKeyRecord.
+        /// </summary>
         public bool KeyRecords { get; set; }
 
-        // KeyRecords is in effect (Windows console).
+        /// <summary>KeyRecords is in effect (Windows console).</summary>
         public bool HasKeyRecords {
             get { return KeyRecords && OperatingSystem.IsWindows(); }
         }
 
-        // Windows with KeyRecords: the next key press or release within ms milliseconds (false: none). vk is the
-        // virtual key code, ch the character (0 for none), ctrl the control key state (bit 3 left Ctrl, 2 right Ctrl,
-        // 1 left Alt, 0 right Alt, 4 Shift; 8 enhanced key).
+        /// <summary>
+        /// Windows with KeyRecords: the next key press or release within ms milliseconds (false: none). vk is the
+        /// virtual key code, ch the character (0 for none), ctrl the control key state (bit 3 left Ctrl, 2 right Ctrl,
+        /// 1 left Alt, 0 right Alt, 4 Shift; 8 enhanced key).
+        /// </summary>
         public bool ReadKeyRecord(int ms, out int vk, out bool down, out char ch, out uint ctrl) {
             vk = 0;
             down = false;
@@ -137,7 +144,7 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool GetConsoleScreenBufferInfo(IntPtr h, out ScreenBufferInfo info);
 
-        // Windows: the first buffer line shown in the window (mouse records count from the buffer's top).
+        /// <summary>Windows: the first buffer line shown in the window (mouse records count from the buffer's top).</summary>
         static int WindowTop() {
             ScreenBufferInfo i;
             return GetConsoleScreenBufferInfo(GetStdHandle(-11), out i) ? i.Top : 0;
@@ -162,14 +169,14 @@ namespace NjTui {
             set { Mouse = value; }
         }
 
-        // Nothing to do for a real console.
+        /// <summary>Nothing to do for a real console.</summary>
         public void EventStart() {
         }
 
         Action _interrupt;
         bool _cancelHooked;
 
-        // Ctrl+C in cooked mode (the console's cancel key); the process is not ended while someone listens.
+        /// <summary>Ctrl+C in cooked mode (the console's cancel key); the process is not ended while someone listens.</summary>
         public event Action Interrupt {
             add {
                 _interrupt += value;
@@ -189,7 +196,7 @@ namespace NjTui {
             }
         }
 
-        // Opens the standard streams.
+        /// <summary>Opens the standard streams.</summary>
         public Terminal() {
             _in = Console.OpenStandardInput();
             _out = Console.OpenStandardOutput();
@@ -197,12 +204,12 @@ namespace NjTui {
             UpdateSize();
         }
 
-        // True when both standard input and output are a terminal.
+        /// <summary>True when both standard input and output are a terminal.</summary>
         public static bool IsInteractive {
             get { return !Console.IsInputRedirected && !Console.IsOutputRedirected; }
         }
 
-        // Raw input, alternate screen, mouse and bracketed paste on.
+        /// <summary>Raw input, alternate screen, mouse and bracketed paste on.</summary>
         public void Enter() {
             SetRaw(true);
             string s = "\u001b[?1049h\u001b[?7l\u001b[?2004h\u001b[?25l";
@@ -213,13 +220,13 @@ namespace NjTui {
             UpdateSize();
         }
 
-        // Everything back as it was: normal screen, cooked input.
+        /// <summary>Everything back as it was: normal screen, cooked input.</summary>
         public void Leave() {
             Write("\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?2004l\u001b[0m\u001b[?7h\u001b[?25h\u001b[?1049l");
             SetRaw(false);
         }
 
-        // Switches the terminal into or out of raw mode.
+        /// <summary>Switches the terminal into or out of raw mode.</summary>
         public void SetRaw(bool on) {
             if (on == _raw) {
                 return;
@@ -256,7 +263,7 @@ namespace NjTui {
             _raw = on;
         }
 
-        // Reads the terminal size; true when it changed.
+        /// <summary>Reads the terminal size; true when it changed.</summary>
         public bool UpdateSize() {
             int w = 80;
             int h = 25;
@@ -278,7 +285,7 @@ namespace NjTui {
             return changed;
         }
 
-        // Writes text as UTF-8.
+        /// <summary>Writes text as UTF-8.</summary>
         public void Write(string s) {
             byte[] b = Encoding.UTF8.GetBytes(s);
             _out.Write(b, 0, b.Length);
@@ -287,13 +294,15 @@ namespace NjTui {
 
         volatile bool _wake;
 
-        // Ends a running WaitInput early (from any thread): the UI loop then runs posted work.
+        /// <summary>Ends a running WaitInput early (from any thread): the UI loop then runs posted work.</summary>
         public void Wake() {
             _wake = true;
         }
 
-        // Waits up to ms milliseconds (negative: forever) for input; true when a byte can be read. Waits in slices
-        // of 50 ms so that Wake can end it.
+        /// <summary>
+        /// Waits up to ms milliseconds (negative: forever) for input; true when a byte can be read. Waits in slices
+        /// of 50 ms so that Wake can end it.
+        /// </summary>
         public bool WaitInput(int ms) {
             if (_bufPos < _bufLen) {
                 return true;
@@ -314,7 +323,7 @@ namespace NjTui {
             }
         }
 
-        // One wait for input of at most ms milliseconds.
+        /// <summary>One wait for input of at most ms milliseconds.</summary>
         bool WaitSlice(int ms) {
             if (OperatingSystem.IsWindows()) {
                 IntPtr h = GetStdHandle(-10);
@@ -330,9 +339,11 @@ namespace NjTui {
             return n > 0;
         }
 
-        // Windows: the console handle is also signaled by records that carry no text (window size, focus, menu,
-        // key releases); ReadFile would then block until the next key. Such records are removed here, so the
-        // loop goes on (and notices a new window size); true when a record with text is waiting.
+        /// <summary>
+        /// Windows: the console handle is also signaled by records that carry no text (window size, focus, menu,
+        /// key releases); ReadFile would then block until the next key. Such records are removed here, so the
+        /// loop goes on (and notices a new window size); true when a record with text is waiting.
+        /// </summary>
         bool HasTextInput(IntPtr h) {
             uint n;
             if (!PeekConsoleInputW(h, _records, (uint)_records.Length, out n)) {
@@ -351,7 +362,7 @@ namespace NjTui {
             return false;
         }
 
-        // Next input byte, or -1 when none arrives within ms milliseconds (or the input ended).
+        /// <summary>Next input byte, or -1 when none arrives within ms milliseconds (or the input ended).</summary>
         public int ReadByte(int ms) {
             if (_bufPos >= _bufLen) {
                 if (!WaitInput(ms)) {
@@ -371,8 +382,10 @@ namespace NjTui {
             return _buf[_bufPos++];
         }
 
-        // Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
-        // consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        /// <summary>
+        /// Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
+        /// consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        /// </summary>
         public bool HasSixel() {
             if (HasKeyRecords) {
                 return Environment.GetEnvironmentVariable("WT_SESSION") != null;

@@ -8,20 +8,22 @@ using System.Text;
 
 namespace NjTui {
 
-    // One place of an expanded snippet.
+    /// <summary>One place of an expanded snippet.</summary>
     public sealed class SnipStop {
-        public int Index;               // 1.., 0 = the end
+        /// <summary>1.., 0 = the end</summary>
+        public int Index;
         public int Line;
         public int Col;
         public int Len;
-        public bool Mirror;             // a repeated place: it shows the text of the first place with the same number
+        /// <summary>a repeated place: it shows the text of the first place with the same number</summary>
+        public bool Mirror;
     }
 
-    // The snippet store.
+    /// <summary>The snippet store.</summary>
     public static class Snippets {
         static readonly Dictionary<string, Dictionary<string, string>> _byKind = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
-        // Loads every *.snippets file of a folder; the file name (without extension) is the name of the language module.
+        /// <summary>Loads every *.snippets file of a folder; the file name (without extension) is the name of the language module.</summary>
         public static int LoadFolder(string dir) {
             int n = 0;
             if (!Directory.Exists(dir)) {
@@ -55,7 +57,7 @@ namespace NjTui {
             return n;
         }
 
-        // The body of the snippet of a language with this prefix, or null.
+        /// <summary>The body of the snippet of a language with this prefix, or null.</summary>
         public static string Find(string kind, string prefix) {
             Dictionary<string, string> d;
             string body;
@@ -65,7 +67,7 @@ namespace NjTui {
             return null;
         }
 
-        // The prefixes of a language, sorted.
+        /// <summary>The prefixes of a language, sorted.</summary>
         public static List<string> Prefixes(string kind) {
             List<string> l = new List<string>();
             Dictionary<string, string> d;
@@ -76,8 +78,10 @@ namespace NjTui {
             return l;
         }
 
-        // Expands a body: the text to insert (lines after the first start with indent) and the places in it, relative to its start
-        // (Line 0 columns are relative to the insert column: the caller adds it).
+        /// <summary>
+        /// Expands a body: the text to insert (lines after the first start with indent) and the places in it, relative to its start
+        /// (Line 0 columns are relative to the insert column: the caller adds it).
+        /// </summary>
         public static string Expand(string body, string indent, List<SnipStop> stops) {
             StringBuilder sb = new StringBuilder();
             int line = 0;

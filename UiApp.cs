@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A key that runs a command.
+    /// <summary>A key that runs a command.</summary>
     public sealed class KeyBinding {
         public KeyCode Code;
         public char Ch;
@@ -13,9 +13,10 @@ namespace NjTui {
         public bool Alt;
         public bool Shift;
         public string Command;
-        public string Text;             // the key as written ("Ctrl+F9")
+        /// <summary>the key as written ("Ctrl+F9")</summary>
+        public string Text;
 
-        // True when the event is this key.
+        /// <summary>True when the event is this key.</summary>
         public bool Matches(KeyEvent e) {
             if (e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
                 return false;
@@ -24,13 +25,15 @@ namespace NjTui {
         }
     }
 
-    // The running UI.
+    /// <summary>The running UI.</summary>
     public partial class UiApp {
         public ITerminal Term;
         public InputDecoder Input;
-        public Action<Exception> ErrorSink;    // told about every error the main loop catches (tests, fuzzing)
+        /// <summary>told about every error the main loop catches (tests, fuzzing)</summary>
+        public Action<Exception> ErrorSink;
         public Screen Screen;
-        public HashSet<string> Overflows;       // check mode (UI fuzzer): dialog parts whose text was cut at the frame
+        /// <summary>check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
+        public HashSet<string> Overflows;
         public Theme Theme = new Theme();
         public List<Menu> Menus = new List<Menu>();
         public List<StatusItem> Status = new List<StatusItem>();
@@ -39,8 +42,10 @@ namespace NjTui {
         public View Capture;
         public bool Quit;
         public string Hint = "";
-        public string Message = "";     // one-line message in the status line until the next key or MessageMs
-        public int MessageMs = 4000;    // milliseconds a message stays (0: until the next key)
+        /// <summary>one-line message in the status line until the next key or MessageMs</summary>
+        public string Message = "";
+        /// <summary>milliseconds a message stays (0: until the next key)</summary>
+        public int MessageMs = 4000;
         string _shownMessage = "";
         long _messageSince;
         readonly Dictionary<string, Action> _commands = new Dictionary<string, Action>(StringComparer.Ordinal);
@@ -50,44 +55,55 @@ namespace NjTui {
         Menu _popup;                    // a menu opened at the pointer (_menu == Menus.Count while it is open)
         int _popupX;
         int _popupY;
-        public string Hover = "";       // what the thing under the pointer does (status line)
-        public string AppName = "";     // shown as an accent block at the left of the menu bar (workbench)
-        public string MenuRight = "";   // a field at the right of the menu bar (workbench), MenuRightCommand runs on a click
+        /// <summary>what the thing under the pointer does (status line)</summary>
+        public string Hover = "";
+        /// <summary>shown as an accent block at the left of the menu bar (workbench)</summary>
+        public string AppName = "";
+        /// <summary>a field at the right of the menu bar (workbench), MenuRightCommand runs on a click</summary>
+        public string MenuRight = "";
         public string MenuRightCommand = "";
         bool _menuRightShown;           // MenuRight was drawn (it gives way to the tool bar on a narrow screen)
-        public List<ToolButton> ToolBar = new List<ToolButton>();   // buttons in the menu bar after the titles (workbench)
-        public int PointerX = -1;       // where the pointer is (moves without a button)
+        /// <summary>buttons in the menu bar after the titles (workbench)</summary>
+        public List<ToolButton> ToolBar = new List<ToolButton>();
+        /// <summary>where the pointer is (moves without a button)</summary>
+        public int PointerX = -1;
         public int PointerY = -1;
-        public int MouseX;              // where the pointer was last pressed
+        /// <summary>where the pointer was last pressed</summary>
+        public int MouseX;
         public int MouseY;
-        public Func<string> HelpHook;   // F1 inside modal views asks for help here (topic name)
-        public Action<string> ShowHelp; // opens the help on a topic
+        /// <summary>F1 inside modal views asks for help here (topic name)</summary>
+        public Func<string> HelpHook;
+        /// <summary>opens the help on a topic</summary>
+        public Action<string> ShowHelp;
         readonly string _keyLog = Environment.GetEnvironmentVariable("NINJA_KEYLOG");
-        public Action Idle;             // called when no input arrives for a while
-        public Func<Window, DockSite> DefaultDock;  // workbench: where a newly added window goes
-        public Func<KeyEvent, bool> PreviewKey; // sees every key first (recorder, macros)
+        /// <summary>called when no input arrives for a while</summary>
+        public Action Idle;
+        /// <summary>workbench: where a newly added window goes</summary>
+        public Func<Window, DockSite> DefaultDock;
+        /// <summary>sees every key first (recorder, macros)</summary>
+        public Func<KeyEvent, bool> PreviewKey;
 
-        // The window that gets the keys (topmost on the desktop).
+        /// <summary>The window that gets the keys (topmost on the desktop).</summary>
         public Window ActiveWindow {
             get { return Windows.Count > 0 ? Windows[Windows.Count - 1] : null; }
         }
 
-        // The area between menu bar and status line.
+        /// <summary>The area between menu bar and status line.</summary>
         public Rect DesktopArea {
             get { return new Rect(0, 1, Screen.Width, Screen.Height - 2); }
         }
 
-        // Registers a command.
+        /// <summary>Registers a command.</summary>
         public void Command(string name, Action a) {
             _commands[name] = a;
         }
 
-        // True when a command exists.
+        /// <summary>True when a command exists.</summary>
         public bool HasCommand(string name) {
             return _commands.ContainsKey(name);
         }
 
-        // Runs a command by name (through CommandHook when the program has one).
+        /// <summary>Runs a command by name (through CommandHook when the program has one).</summary>
         public void Execute(string name) {
             if (name != null && CommandHook != null && _commands.ContainsKey(name) && CommandHook(name)) {
                 return;
@@ -95,7 +111,7 @@ namespace NjTui {
             RunBuiltin(name);
         }
 
-        // Runs a command's own action, past CommandHook.
+        /// <summary>Runs a command's own action, past CommandHook.</summary>
         public void RunBuiltin(string name) {
             Action a;
             if (name != null && _commands.TryGetValue(name, out a)) {
@@ -103,15 +119,15 @@ namespace NjTui {
             }
         }
 
-        // The names of all commands.
+        /// <summary>The names of all commands.</summary>
         public List<string> CommandNames() {
             return new List<string>(_commands.Keys);
         }
 
-        // Sees every command before it runs; true when it ran the command itself (a script language, macros).
+        /// <summary>Sees every command before it runs; true when it ran the command itself (a script language, macros).</summary>
         public Func<string, bool> CommandHook;
 
-        // Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command.
+        /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command.</summary>
         public void Bind(string key, string command) {
             KeyBinding b = new KeyBinding();
             b.Command = command;
@@ -139,7 +155,7 @@ namespace NjTui {
             _keys.Add(b);
         }
 
-        // Switches the color scheme and recolors the open windows.
+        /// <summary>Switches the color scheme and recolors the open windows.</summary>
         public void SetTheme(Theme t) {
             Theme = t;
             for (int i = 0; i < Windows.Count; i++) {
@@ -150,11 +166,14 @@ namespace NjTui {
             }
         }
 
-        public string ColorMode = "auto";       // auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)
+        /// <summary>auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)</summary>
+        public string ColorMode = "auto";
         int _detected = -1;
 
-        // True when colors go out as indexes of the 256-color palette (the theme's RGB mapped to the nearest entry);
-        // NINJA_COLORS=256|16 overrides the setting.
+        /// <summary>
+        /// True when colors go out as indexes of the 256-color palette (the theme's RGB mapped to the nearest entry);
+        /// NINJA_COLORS=256|16 overrides the setting.
+        /// </summary>
         public bool Use256Colors() {
             string mode = Environment.GetEnvironmentVariable("NINJA_COLORS");
             if (string.IsNullOrEmpty(mode)) {
@@ -172,8 +191,10 @@ namespace NjTui {
             return _detected == 1;
         }
 
-        // Guesses 256-color support: COLORTERM set, Windows Terminal, the Windows console (VT mode, Windows 10 and
-        // later), known terminal programs and TERM names with 256color, direct or truecolor.
+        /// <summary>
+        /// Guesses 256-color support: COLORTERM set, Windows Terminal, the Windows console (VT mode, Windows 10 and
+        /// later), known terminal programs and TERM names with 256color, direct or truecolor.
+        /// </summary>
         public static bool Detect256Colors() {
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("COLORTERM"))) {
                 return true;
@@ -189,12 +210,12 @@ namespace NjTui {
             return term != null && (term.Contains("256color") || term.EndsWith("-direct", StringComparison.Ordinal) || term.Contains("truecolor"));
         }
 
-        // Starts the UI on the console.
+        /// <summary>Starts the UI on the console.</summary>
         public void Open() {
             Open(null);
         }
 
-        // Starts the UI on a terminal (null: the console).
+        /// <summary>Starts the UI on a terminal (null: the console).</summary>
         public void Open(ITerminal term) {
             Term = term ?? new Terminal();
             Input = new InputDecoder(Term);
@@ -202,16 +223,17 @@ namespace NjTui {
             Screen = new Screen(Term.Width, Term.Height);
         }
 
-        // Leaves the UI and restores the terminal.
+        /// <summary>Leaves the UI and restores the terminal.</summary>
         public void Close() {
             Term.Leave();
         }
 
-        public int CellPixelW = 10;     // pixels of one character cell (Sixel pictures are made for this size)
+        /// <summary>pixels of one character cell (Sixel pictures are made for this size)</summary>
+        public int CellPixelW = 10;
         public int CellPixelH = 20;
         int _sixel = -1;                // the terminal has Sixel: -1 not asked yet
 
-        // True when the terminal shows Sixel graphics (asked once).
+        /// <summary>True when the terminal shows Sixel graphics (asked once).</summary>
         public bool HasSixel {
             get {
                 if (_sixel < 0) {
@@ -227,26 +249,27 @@ namespace NjTui {
             set { _sixel = value ? 1 : 0; }
         }
 
-        // One step of the main loop (draw, wait for one event, dispatch it): for a host that waits on other work.
+        /// <summary>One step of the main loop (draw, wait for one event, dispatch it): for a host that waits on other work.</summary>
         public void RunStep() {
             Guarded(null);
         }
 
-        // The menu bar's tool button at a column, or null.
+        /// <summary>The menu bar's tool button at a column, or null.</summary>
         public ToolButton ToolBarButtonAt(int x) {
             return ToolButtonAt(x);
         }
 
-        // Main loop until Quit.
+        /// <summary>Main loop until Quit.</summary>
         public void Run() {
             while (!Quit) {
                 Guarded(null);
             }
         }
 
-        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-crash.log");   // where errors of the program are written
+        /// <summary>where errors of the program are written</summary>
+        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-crash.log");
 
-        // One step; an error of the program does not end it: the message says what happened, the log has the details.
+        /// <summary>One step; an error of the program does not end it: the message says what happened, the log has the details.</summary>
         void Guarded(Dialog modal) {
             try {
                 Step(modal);
@@ -258,8 +281,10 @@ namespace NjTui {
         string _lastError = "";
         long _lastErrorAt;
 
-        // An error of the program: into the crash log (the same error again within a second only once, a failing
-        // redraw would fill the disk otherwise), to the ErrorSink and into the status line.
+        /// <summary>
+        /// An error of the program: into the crash log (the same error again within a second only once, a failing
+        /// redraw would fill the disk otherwise), to the ErrorSink and into the status line.
+        /// </summary>
         public void ReportError(Exception ex) {
             string text = ex.ToString();
             long now = Environment.TickCount64;
@@ -278,8 +303,10 @@ namespace NjTui {
             Message = "Internal error: " + ex.GetType().Name + ": " + ex.Message + " (details: " + CrashLog + ")";
         }
 
-        // Runs a modal view until its Done flag is set. A dialog can be run again (callers loop on invalid input);
-        // when the program quits meanwhile, the dialog ends as cancelled (Result 0).
+        /// <summary>
+        /// Runs a modal view until its Done flag is set. A dialog can be run again (callers loop on invalid input);
+        /// when the program quits meanwhile, the dialog ends as cancelled (Result 0).
+        /// </summary>
         public void Exec(Dialog d) {
             d.Done = false;
             Modal.Add(d);
@@ -295,8 +322,10 @@ namespace NjTui {
 
         DateTime _settle = DateTime.MinValue;
 
-        // Follows a new terminal size. Terminals reflow their buffer while the window is dragged (Windows Terminal),
-        // so for a short time afterwards the size is read on every tick and the screen is painted again in full.
+        /// <summary>
+        /// Follows a new terminal size. Terminals reflow their buffer while the window is dragged (Windows Terminal),
+        /// so for a short time afterwards the size is read on every tick and the screen is painted again in full.
+        /// </summary>
         protected void CheckResize() {
             if (!Term.UpdateSize()) {
                 return;
@@ -325,7 +354,7 @@ namespace NjTui {
             }
         }
 
-        // Draws, waits for one event and dispatches it.
+        /// <summary>Draws, waits for one event and dispatches it.</summary>
         void Step(Dialog modal) {
             try {
                 // a timer or drawing that fails must not stop the input: the user can still close or resize
@@ -364,7 +393,7 @@ namespace NjTui {
 
         bool _quietMove;
 
-        // Clears the status message once it was shown for MessageMs.
+        /// <summary>Clears the status message once it was shown for MessageMs.</summary>
         void ExpireMessage() {
             if (Message != _shownMessage) {
                 _shownMessage = Message;
@@ -377,7 +406,7 @@ namespace NjTui {
             }
         }
 
-        // Repaints everything and sends the changes to the terminal.
+        /// <summary>Repaints everything and sends the changes to the terminal.</summary>
         public void Redraw() {
             if (Term != null) {
                 CheckResize();
@@ -437,7 +466,7 @@ namespace NjTui {
             }
         }
 
-        // Sends an event to the menu, the modal view, the key bindings or the active window.
+        /// <summary>Sends an event to the menu, the modal view, the key bindings or the active window.</summary>
         public void Dispatch(KeyEvent e) {
             if (PreviewKey != null && PreviewKey(e)) {
                 return;
@@ -505,7 +534,7 @@ namespace NjTui {
             }
         }
 
-        // Mouse: captured view, menus, modal view, status line, windows.
+        /// <summary>Mouse: captured view, menus, modal view, status line, windows.</summary>
         void DispatchMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Move) {
                 Hover = _menu >= 0 || Modal.Count > 0 ? "" : HoverAt(e.X, e.Y);
@@ -614,9 +643,10 @@ namespace NjTui {
             }
         }
 
-        public Action<Window> Activated;       // after a window came to the front (the IDE shows its file in the trees)
+        /// <summary>after a window came to the front (the IDE shows its file in the trees)</summary>
+        public Action<Window> Activated;
 
-        // Brings a window to the front.
+        /// <summary>Brings a window to the front.</summary>
         public void Activate(Window w) {
             Windows.Remove(w);
             Windows.Add(w);
@@ -642,7 +672,7 @@ namespace NjTui {
             }
         }
 
-        // Adds a window on top; gives it the lowest free number 1-9.
+        /// <summary>Adds a window on top; gives it the lowest free number 1-9.</summary>
         public void AddWindow(Window w) {
             w.App = this;
             if (w.Number == 0) {
@@ -675,7 +705,7 @@ namespace NjTui {
             }
         }
 
-        // Closes a window when it agrees.
+        /// <summary>Closes a window when it agrees.</summary>
         public bool CloseWindow(Window w) {
             if (!w.CanClose()) {
                 return false;
@@ -690,7 +720,7 @@ namespace NjTui {
 
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
 
-        // Shows the menus and entries that apply right now (Visible conditions); runs while no menu is open.
+        /// <summary>Shows the menus and entries that apply right now (Visible conditions); runs while no menu is open.</summary>
         public void SyncMenus() {
             if (_menuMaster == null) {
                 _menuMaster = new List<Menu>(Menus);
@@ -719,7 +749,7 @@ namespace NjTui {
             }
         }
 
-        // Index of the first selectable entry of a menu.
+        /// <summary>Index of the first selectable entry of a menu.</summary>
         int FirstItem(int menu) {
             Menu m;
             if (menu == Menus.Count && _popup != null) {
@@ -738,16 +768,17 @@ namespace NjTui {
             return -1;
         }
 
-        // Opens a menu of the bar by index (for tests and Alt keys).
+        /// <summary>Opens a menu of the bar by index (for tests and Alt keys).</summary>
         public void OpenMenu(int index) {
             _menu = index;
             _item = FirstItem(index);
         }
 
         // Opens a menu below a point of the screen (a window's menu button); it closes like a drop-down.
-        public Func<Window, int, int, Menu> ContextMenuFor;     // right click menus the application gives windows
+        /// <summary>right click menus the application gives windows</summary>
+        public Func<Window, int, int, Menu> ContextMenuFor;
 
-        // A right click on a window opens its context menu (its own, else the application's); true when one opened.
+        /// <summary>A right click on a window opens its context menu (its own, else the application's); true when one opened.</summary>
         public bool TryContextMenu(Window w, KeyEvent e) {
             if (e.Mouse != MouseKind.Press || e.Button != 2 || Modal.Count > 0) {
                 return false;
@@ -766,8 +797,10 @@ namespace NjTui {
             return true;
         }
 
-        // One command language: an item without a key shows the key bound to its command; an item of a context menu
-        // shows the hint of the same command in the menu bar when it gives none; hints start with a capital letter.
+        /// <summary>
+        /// One command language: an item without a key shows the key bound to its command; an item of a context menu
+        /// shows the hint of the same command in the menu bar when it gives none; hints start with a capital letter.
+        /// </summary>
         public void Normalize(Menu m) {
             UniqueHotLetters(m);
             for (int i = 0; i < m.Items.Count; i++) {
@@ -792,8 +825,10 @@ namespace NjTui {
             }
         }
 
-        // Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes the first free
-        // letter of its text.
+        /// <summary>
+        /// Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes the first free
+        /// letter of its text.
+        /// </summary>
         static void UniqueHotLetters(Menu m) {
             HashSet<char> used = new HashSet<char>();
             for (int i = 0; i < m.Items.Count; i++) {
@@ -818,7 +853,7 @@ namespace NjTui {
             }
         }
 
-        // The first key bound to a command ("" when none).
+        /// <summary>The first key bound to a command ("" when none).</summary>
         public string KeyOf(string command) {
             for (int i = 0; i < _keys.Count; i++) {
                 if (_keys[i].Command == command && _keys[i].Text != null) {
@@ -828,7 +863,7 @@ namespace NjTui {
             return "";
         }
 
-        // The menu bar's item of a command (null when the menu bar has none).
+        /// <summary>The menu bar's item of a command (null when the menu bar has none).</summary>
         public MenuItem MainItem(string command) {
             for (int i = 0; i < Menus.Count; i++) {
                 for (int k = 0; k < Menus[i].All.Count; k++) {
@@ -842,12 +877,12 @@ namespace NjTui {
 
         bool _popupRight;               // the popup opens to the right of its point (a right click), else to its left (a menu button)
 
-        // Opens a menu at a screen cell (context menus, the "…" menu of a tab row).
+        /// <summary>Opens a menu at a screen cell (context menus, the "…" menu of a tab row).</summary>
         public void OpenPopup(Menu m, int x, int y) {
             OpenPopup(m, x, y, false);
         }
 
-        // Opens a menu at a screen cell; right: it opens to the right of the cell (a right click, a completion list).
+        /// <summary>Opens a menu at a screen cell; right: it opens to the right of the cell (a right click, a completion list).</summary>
         public void OpenPopup(Menu m, int x, int y, bool right) {
             m.Refresh();
             if (m.Items.Count == 0) {
@@ -865,13 +900,15 @@ namespace NjTui {
             }
         }
 
-        // The open drop-down: a menu of the bar or the popup.
+        /// <summary>The open drop-down: a menu of the bar or the popup.</summary>
         Menu CurrentMenu() {
             return _menu == Menus.Count && _popup != null ? _popup : Menus[_menu];
         }
 
-        // What the thing under the pointer does, for the status line ("" for nothing); the workbench knows its
-        // buttons, tabs and activity bar.
+        /// <summary>
+        /// What the thing under the pointer does, for the status line ("" for nothing); the workbench knows its
+        /// buttons, tabs and activity bar.
+        /// </summary>
         string HoverAt(int x, int y) {
             if (y == 0) {
                 ToolButton b = ToolButtonAt(x);
@@ -883,12 +920,12 @@ namespace NjTui {
             return "";
         }
 
-        // True when the menu bar has the keyboard.
+        /// <summary>True when the menu bar has the keyboard.</summary>
         public bool MenuActive {
             get { return _menu >= 0; }
         }
 
-        // Keys while the menu bar or a drop-down is active.
+        /// <summary>Keys while the menu bar or a drop-down is active.</summary>
         void MenuKey(KeyEvent e) {
             Menu m = CurrentMenu();
             if (_menu == Menus.Count && (e.Code == KeyCode.Left || e.Code == KeyCode.Right)) {
@@ -965,7 +1002,7 @@ namespace NjTui {
             }
         }
 
-        // Runs the selected menu entry.
+        /// <summary>Runs the selected menu entry.</summary>
         void Choose() {
             MenuItem it = CurrentMenu().Items[_item];
             _menu = -1;
@@ -980,7 +1017,7 @@ namespace NjTui {
             Execute(it.Command);
         }
 
-        // Draws the menu bar.
+        /// <summary>Draws the menu bar.</summary>
         void DrawMenuBar(Screen s) {
             s.Fill(new Rect(0, 0, s.Width, 1), ' ', Theme.Menu);
             // the titles get a space on both sides; on a narrow screen only before them, then the name block goes
@@ -1035,7 +1072,7 @@ namespace NjTui {
 
         NjTui.ToolBar _toolBar;     // the control that draws ToolBar in the menu bar
 
-        // The menu bar's tool bar control (its buttons are the list ToolBar).
+        /// <summary>The menu bar's tool bar control (its buttons are the list ToolBar).</summary>
         NjTui.ToolBar MenuToolBar {
             get {
                 if (_toolBar == null) {
@@ -1049,7 +1086,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the tool bar buttons from x on, as many as fit before right; groups are parted by a thin line.
+        /// <summary>Draws the tool bar buttons from x on, as many as fit before right; groups are parted by a thin line.</summary>
         void DrawToolBar(Screen s, int x, int right) {
             NjTui.ToolBar tb = MenuToolBar;
             if (!Workbench || ToolBar.Count == 0) {
@@ -1063,7 +1100,7 @@ namespace NjTui {
             tb.Draw(s);
         }
 
-        // Columns the tool bar needs in the menu bar (0 without buttons).
+        /// <summary>Columns the tool bar needs in the menu bar (0 without buttons).</summary>
         int ToolBarWidth() {
             if (!Workbench || ToolBar.Count == 0) {
                 return 0;
@@ -1071,12 +1108,12 @@ namespace NjTui {
             return MenuToolBar.Needed();
         }
 
-        // The tool bar button at column x of the menu bar, or null.
+        /// <summary>The tool bar button at column x of the menu bar, or null.</summary>
         ToolButton ToolButtonAt(int x) {
             return MenuToolBar.At(x);
         }
 
-        // Rectangle of the open drop-down.
+        /// <summary>Rectangle of the open drop-down.</summary>
         Rect DropDownRect() {
             Menu m = CurrentMenu();
             int w = 0;
@@ -1105,7 +1142,7 @@ namespace NjTui {
             return new Rect(x, y, w, m.Items.Count + 2);
         }
 
-        // Draws the open drop-down with its shadow.
+        /// <summary>Draws the open drop-down with its shadow.</summary>
         void DrawDropDown(Screen s) {
             Menu m = CurrentMenu();
             Normalize(m);
@@ -1149,7 +1186,7 @@ namespace NjTui {
 
         StatusBar _footer;              // the control that draws the status line
 
-        // The status line control, placed on the last row of the screen.
+        /// <summary>The status line control, placed on the last row of the screen.</summary>
         StatusBar Footer(Screen s) {
             if (_footer == null) {
                 _footer = new StatusBar(0, 0, 1);
@@ -1160,7 +1197,7 @@ namespace NjTui {
             return _footer;
         }
 
-        // Draws the status line: messages, the hint of the selected menu entry or the key list.
+        /// <summary>Draws the status line: messages, the hint of the selected menu entry or the key list.</summary>
         void DrawStatus(Screen s) {
             StatusBar bar = Footer(s);
             bar.Blocks = false;
@@ -1182,8 +1219,10 @@ namespace NjTui {
             bar.Draw(s);
         }
 
-        // The status line text for the selected menu entry: its hint, for a grayed entry first why it is not available;
-        // cut with "…" to the screen width.
+        /// <summary>
+        /// The status line text for the selected menu entry: its hint, for a grayed entry first why it is not available;
+        /// cut with "…" to the screen width.
+        /// </summary>
         string MenuStatusText(Screen s) {
             MenuItem mi = CurrentMenu().Items[_item];
             string h = mi.Hint;
@@ -1197,7 +1236,7 @@ namespace NjTui {
             return h;
         }
 
-        // Shows a message box; returns the index of the chosen button (or -1 for Esc).
+        /// <summary>Shows a message box; returns the index of the chosen button (or -1 for Esc).</summary>
         public int MessageBox(string title, string text, params string[] buttons) {
             Dialog d = new Dialog(title, 0, 0);
             string[] lines = text.Split('\n');
@@ -1254,7 +1293,7 @@ namespace NjTui {
             return d.Result;
         }
 
-        // Asks for one line of text; null when cancelled.
+        /// <summary>Asks for one line of text; null when cancelled.</summary>
         public string InputBox(string title, string label, string value) {
             Dialog d = new Dialog(title, 0, 0);
             d.HelpContext = "dialog:" + title;
@@ -1272,12 +1311,12 @@ namespace NjTui {
             return d.Result == 1 ? il.Text : null;
         }
 
-        // Columns one status item takes, the gap after it included.
+        /// <summary>Columns one status item takes, the gap after it included.</summary>
         int StatusStep(StatusItem it) {
             return Hot.Length(it.Text) + (Workbench ? 3 : 2);
         }
 
-        // Footer keys while a dialog is open; a click on one acts like the key ("key:" commands).
+        /// <summary>Footer keys while a dialog is open; a click on one acts like the key ("key:" commands).</summary>
         List<StatusItem> DialogKeys(Dialog d) {
             List<StatusItem> k = new List<StatusItem>();
             if (d.HelpContext.Length > 0 && ShowHelp != null) {
@@ -1295,7 +1334,7 @@ namespace NjTui {
             return k;
         }
 
-        // The key event a "key:" footer command stands for.
+        /// <summary>The key event a "key:" footer command stands for.</summary>
         static KeyEvent FooterKey(string name) {
             KeyEvent e = new KeyEvent();
             if (name == "Space") {
@@ -1307,10 +1346,13 @@ namespace NjTui {
             return e;
         }
 
-        public Func<List<StatusItem>> FooterFor;    // keys of the moment (a debug session), else null
+        /// <summary>keys of the moment (a debug session), else null</summary>
+        public Func<List<StatusItem>> FooterFor;
 
-        // The keys the footer shows now: those of the application's moment, else of the active window, else the
-        // standard ones.
+        /// <summary>
+        /// The keys the footer shows now: those of the application's moment, else of the active window, else the
+        /// standard ones.
+        /// </summary>
         public List<StatusItem> FooterKeys() {
             if (Modal.Count > 0 && Modal[Modal.Count - 1] is Dialog) {
                 return DialogKeys((Dialog)Modal[Modal.Count - 1]);

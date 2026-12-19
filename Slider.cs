@@ -5,7 +5,7 @@ using System;
 
 namespace NjTui {
 
-    // A horizontal track bar.
+    /// <summary>A horizontal track bar.</summary>
     public sealed class Slider : Control {
         public int Min;
         public int Max = 100;
@@ -15,7 +15,7 @@ namespace NjTui {
         int _value;
         bool _drag;
 
-        // Slider at a position, w columns long.
+        /// <summary>Slider at a position, w columns long.</summary>
         public Slider(int x, int y, int w) {
             RX = x;
             RY = y;
@@ -23,7 +23,7 @@ namespace NjTui {
             H = 1;
         }
 
-        // The value, kept between Min and Max.
+        /// <summary>The value, kept between Min and Max.</summary>
         public int Value {
             get { return _value; }
             set {
@@ -37,20 +37,20 @@ namespace NjTui {
             }
         }
 
-        // The column of the knob within the slider.
+        /// <summary>The column of the knob within the slider.</summary>
         int KnobAt() {
             int range = Math.Max(1, Max - Min);
             return (int)((long)(_value - Min) * (W - 1) / range);
         }
 
-        // The value at a column within the slider.
+        /// <summary>The value at a column within the slider.</summary>
         int ValueAt(int col) {
             col = Math.Max(0, Math.Min(W - 1, col));
             int range = Max - Min;
             return Min + (int)Math.Round((double)range * col / Math.Max(1, W - 1));
         }
 
-        // Draws the line and the knob; the knob in the focus colour while focused.
+        /// <summary>Draws the line and the knob; the knob in the focus colour while focused.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             int body = (t.Dialog >> 4) & 15;
@@ -66,7 +66,7 @@ namespace NjTui {
             }
         }
 
-        // Arrows step, PgUp/PgDn page, Home/End go to the ends.
+        /// <summary>Arrows step, PgUp/PgDn page, Home/End go to the ends.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Ctrl || e.Alt) {
                 return false;
@@ -88,7 +88,7 @@ namespace NjTui {
             return false;
         }
 
-        // A click moves the knob there, dragging moves it along, the wheel steps.
+        /// <summary>A click moves the knob there, dragging moves it along, the wheel steps.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.WheelUp) {
                 Value = _value + Step;

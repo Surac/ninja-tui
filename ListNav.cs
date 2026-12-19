@@ -12,24 +12,34 @@ using System;
 
 namespace NjTui {
 
-    // Selection, scrolling, keys and mouse of a list with Count rows of which Rows are visible.
+    /// <summary>Selection, scrolling, keys and mouse of a list with Count rows of which Rows are visible.</summary>
     public sealed class ListNav {
-        public int Count;               // number of items
-        public int Rows = 1;            // visible rows
-        public int Selected = -1;       // selected item (-1: none yet)
-        public int Top;                 // first visible item
-        public Func<int, string> Label; // the text type-ahead compares (null: no type-ahead)
-        public Action<int> Changed;     // the selection moved
-        public Action<int> Activate;    // Enter, double click
-        public Action<int> Delete;      // Del
-        public Action<int, bool> Fold;  // Right (true) opens, Left (false) closes a tree branch
-        public bool ClickActivates;     // one click opens
+        /// <summary>number of items</summary>
+        public int Count;
+        /// <summary>visible rows</summary>
+        public int Rows = 1;
+        /// <summary>selected item (-1: none yet)</summary>
+        public int Selected = -1;
+        /// <summary>first visible item</summary>
+        public int Top;
+        /// <summary>the text type-ahead compares (null: no type-ahead)</summary>
+        public Func<int, string> Label;
+        /// <summary>the selection moved</summary>
+        public Action<int> Changed;
+        /// <summary>Enter, double click</summary>
+        public Action<int> Activate;
+        /// <summary>Del</summary>
+        public Action<int> Delete;
+        /// <summary>Right (true) opens, Left (false) closes a tree branch</summary>
+        public Action<int, bool> Fold;
+        /// <summary>one click opens</summary>
+        public bool ClickActivates;
         string _typed = "";
         DateTime _typedAt;
         DateTime _lastClick;
         int _lastClickItem = -1;
 
-        // Keeps Top in range and, when keep is set, the selection in view.
+        /// <summary>Keeps Top in range and, when keep is set, the selection in view.</summary>
         public void Fit(bool keep) {
             if (Selected >= Count) {
                 Selected = Count - 1;
@@ -45,7 +55,7 @@ namespace NjTui {
             Top = Math.Max(0, Math.Min(Top, Math.Max(0, Count - Rows)));
         }
 
-        // Selects an item (clamped) and scrolls it into view.
+        /// <summary>Selects an item (clamped) and scrolls it into view.</summary>
         public void Move(int to) {
             if (Count == 0) {
                 Selected = -1;
@@ -59,13 +69,13 @@ namespace NjTui {
             }
         }
 
-        // Scrolls the view without moving the selection.
+        /// <summary>Scrolls the view without moving the selection.</summary>
         public void Scroll(int by) {
             Top += by;
             Fit(false);
         }
 
-        // The list keys; false for keys a list does not use.
+        /// <summary>The list keys; false for keys a list does not use.</summary>
         public bool Key(KeyEvent e) {
             int from = Selected < 0 ? Top - 1 : Selected;
             switch (e.Code) {
@@ -102,7 +112,7 @@ namespace NjTui {
             return false;
         }
 
-        // Type-ahead: within a second the typed letters form a prefix; the same letter again goes to the next match.
+        /// <summary>Type-ahead: within a second the typed letters form a prefix; the same letter again goes to the next match.</summary>
         void TypeAhead(char c) {
             if ((DateTime.Now - _typedAt).TotalMilliseconds > 1000) {
                 _typed = "";
@@ -123,7 +133,7 @@ namespace NjTui {
             }
         }
 
-        // True when the item's text (without tree marks and leading spaces) starts with the prefix.
+        /// <summary>True when the item's text (without tree marks and leading spaces) starts with the prefix.</summary>
         bool Matches(int k, string prefix) {
             string it = Label(k);
             if (it == null) {
@@ -133,8 +143,10 @@ namespace NjTui {
             return it.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        // The mouse on the list: row is the screen row from the top of the list (any value outside 0..Rows-1 is
-        // outside); true when used.
+        /// <summary>
+        /// The mouse on the list: row is the screen row from the top of the list (any value outside 0..Rows-1 is
+        /// outside); true when used.
+        /// </summary>
         public bool Mouse(KeyEvent e, int row) {
             if (e.Mouse == MouseKind.WheelUp) {
                 Scroll(-3);
@@ -162,7 +174,7 @@ namespace NjTui {
             return false;
         }
 
-        // The attribute of a row: the selection colours, else the list's own.
+        /// <summary>The attribute of a row: the selection colours, else the list's own.</summary>
         public static byte RowAttr(Theme t, bool selected, bool focused, byte normal) {
             if (!selected) {
                 return normal;
@@ -171,19 +183,26 @@ namespace NjTui {
         }
     }
 
-    // The one scroll lane of the program (windows, dialog lists, trees, tall dialogs): arrows at both ends, a track
-    // and a thumb of at least two cells (three on long lanes). The modern look draws it as a coloured lane with a
-    // block thumb, the classic look as ░ track with a █ thumb. Mouse (LaneGrip): a click on an arrow scrolls one
-    // line, on the track one page towards the click, the thumb is dragged.
+    /// <summary>
+    /// The one scroll lane of the program (windows, dialog lists, trees, tall dialogs): arrows at both ends, a track
+    /// and a thumb of at least two cells (three on long lanes). The modern look draws it as a coloured lane with a
+    /// block thumb, the classic look as ░ track with a █ thumb. Mouse (LaneGrip): a click on an arrow scrolls one
+    /// line, on the track one page towards the click, the thumb is dragged.
+    /// </summary>
     public static class ScrollLane {
         public const int HitNone = 0;
-        public const int HitUp = 1;          // the top (left) arrow
-        public const int HitDown = 2;        // the bottom (right) arrow
-        public const int HitPageUp = 3;      // the track before the thumb
-        public const int HitPageDown = 4;    // the track after the thumb
-        public const int HitThumb = 5;       // the thumb
+        /// <summary>the top (left) arrow</summary>
+        public const int HitUp = 1;
+        /// <summary>the bottom (right) arrow</summary>
+        public const int HitDown = 2;
+        /// <summary>the track before the thumb</summary>
+        public const int HitPageUp = 3;
+        /// <summary>the track after the thumb</summary>
+        public const int HitPageDown = 4;
+        /// <summary>the thumb</summary>
+        public const int HitThumb = 5;
 
-        // The shortest thumb on a track of the given length.
+        /// <summary>The shortest thumb on a track of the given length.</summary>
         public static int MinThumb(int track) {
             if (track >= 12) {
                 return 3;
@@ -194,7 +213,7 @@ namespace NjTui {
             return 1;
         }
 
-        // Thumb of a bar: start and length within the track.
+        /// <summary>Thumb of a bar: start and length within the track.</summary>
         public static void Thumb(int track, int total, int pos, int visible, out int start, out int len) {
             if (track <= 0) {
                 start = 0;
@@ -211,7 +230,7 @@ namespace NjTui {
             start = (int)((long)(track - len) * Math.Max(0, Math.Min(pos, range)) / range);
         }
 
-        // Draws a vertical lane of h rows at x, y over a background colour (0-15).
+        /// <summary>Draws a vertical lane of h rows at x, y over a background colour (0-15).</summary>
         public static void DrawV(Screen s, Theme t, bool modern, int x, int y, int h, int body, int total, int top, int visible) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
@@ -248,7 +267,7 @@ namespace NjTui {
             }
         }
 
-        // Draws a horizontal lane of w columns at x, y (arrows ◄ ►, track, thumb).
+        /// <summary>Draws a horizontal lane of w columns at x, y (arrows ◄ ►, track, thumb).</summary>
         public static void DrawH(Screen s, Theme t, bool modern, int x, int y, int w, int body, int total, int left, int visible) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
@@ -284,8 +303,10 @@ namespace NjTui {
             }
         }
 
-        // What cell i of a lane of h cells is: an arrow, the track before or after the thumb, or the thumb (grab: the
-        // cell of the thumb that was hit).
+        /// <summary>
+        /// What cell i of a lane of h cells is: an arrow, the track before or after the thumb, or the thumb (grab: the
+        /// cell of the thumb that was hit).
+        /// </summary>
         public static int Hit(int i, int h, int total, int top, int visible, out int grab) {
             grab = 0;
             if (i < 0 || i >= h) {
@@ -310,7 +331,7 @@ namespace NjTui {
             return HitThumb;
         }
 
-        // The first visible item while the thumb is dragged: i is the pointer cell, grab the grabbed thumb cell.
+        /// <summary>The first visible item while the thumb is dragged: i is the pointer cell, grab the grabbed thumb cell.</summary>
         public static int DragTop(int i, int grab, int h, int total, int visible) {
             int start, len;
             Thumb(h - 2, total, 0, visible, out start, out len);
@@ -320,18 +341,22 @@ namespace NjTui {
         }
     }
 
-    // The mouse on a scroll lane, shared by every list, tree and tall dialog: arrows step one line, the track pages,
-    // the thumb is dragged (the owner gets the mouse capture while dragging).
+    /// <summary>
+    /// The mouse on a scroll lane, shared by every list, tree and tall dialog: arrows step one line, the track pages,
+    /// the thumb is dragged (the owner gets the mouse capture while dragging).
+    /// </summary>
     public sealed class LaneGrip {
         int _grab = -1;
 
-        // True while the thumb is dragged.
+        /// <summary>True while the thumb is dragged.</summary>
         public bool Dragging {
             get { return _grab >= 0; }
         }
 
-        // A mouse event for the lane: i is the cell within the lane (row of a vertical lane), h its length, onLane
-        // whether the pointer is on the lane; top is the first visible item. True when the lane took the event.
+        /// <summary>
+        /// A mouse event for the lane: i is the cell within the lane (row of a vertical lane), h its length, onLane
+        /// whether the pointer is on the lane; top is the first visible item. True when the lane took the event.
+        /// </summary>
         public bool Mouse(KeyEvent e, View owner, bool onLane, int i, int h, int total, int visible, ref int top) {
             if (_grab >= 0) {
                 if (e.Mouse == MouseKind.Drag) {
@@ -366,7 +391,7 @@ namespace NjTui {
             return true;
         }
 
-        // Keeps the first visible item in range.
+        /// <summary>Keeps the first visible item in range.</summary>
         static void Clamp(int total, int visible, ref int top) {
             top = Math.Max(0, Math.Min(top, Math.Max(0, total - visible)));
         }

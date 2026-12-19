@@ -8,23 +8,27 @@ using System;
 
 namespace NjTui {
 
-    // The side a drawer folds to.
+    /// <summary>The side a drawer folds to.</summary>
     public enum DrawerSide {
         Left, Right, Top, Bottom
     }
 
-    // A folding container for one control (or a drawing callback).
+    /// <summary>A folding container for one control (or a drawing callback).</summary>
     public sealed class Drawer : Control {
         public string Title;
         public DrawerSide Side;
         public bool Open = true;
-        public int Size = 10;                   // the content's columns (left, right) or rows (top, bottom) when open
-        public Control Content;                 // drawn in the open drawer (its Bounds are set here)
-        public Action<Screen, Rect> DrawContent;   // or a drawing of the program's own
-        public Action<bool> Toggled;            // after it opened (true) or folded
+        /// <summary>the content's columns (left, right) or rows (top, bottom) when open</summary>
+        public int Size = 10;
+        /// <summary>drawn in the open drawer (its Bounds are set here)</summary>
+        public Control Content;
+        /// <summary>or a drawing of the program's own</summary>
+        public Action<Screen, Rect> DrawContent;
+        /// <summary>after it opened (true) or folded</summary>
+        public Action<bool> Toggled;
         public const int StripWidth = 3;
 
-        // Drawer with a title on a side.
+        /// <summary>Drawer with a title on a side.</summary>
         public Drawer(string title, DrawerSide side, int size) {
             Title = title ?? "";
             Side = side;
@@ -32,18 +36,20 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // True for a drawer at the left or right.
+        /// <summary>True for a drawer at the left or right.</summary>
         bool Vertical {
             get { return Side == DrawerSide.Left || Side == DrawerSide.Right; }
         }
 
-        // Columns (left, right) or rows (top, bottom) the drawer takes: the strip when folded, else the title row or
-        // strip plus the content.
+        /// <summary>
+        /// Columns (left, right) or rows (top, bottom) the drawer takes: the strip when folded, else the title row or
+        /// strip plus the content.
+        /// </summary>
         public int Extent {
             get { return Open ? Size + (Vertical ? 0 : 1) : (Vertical ? StripWidth : 1); }
         }
 
-        // The cells of the content (open drawer): below the title row.
+        /// <summary>The cells of the content (open drawer): below the title row.</summary>
         public Rect ContentRect {
             get {
                 Rect b = Bounds;
@@ -51,7 +57,7 @@ namespace NjTui {
             }
         }
 
-        // The mark that opens (folded) or folds (open) the drawer.
+        /// <summary>The mark that opens (folded) or folds (open) the drawer.</summary>
         char Mark(bool ascii) {
             bool toward = Open;         // open: the mark points to the side it folds to
             switch (Side) {
@@ -62,7 +68,7 @@ namespace NjTui {
             }
         }
 
-        // Opens or folds the drawer.
+        /// <summary>Opens or folds the drawer.</summary>
         public void Toggle() {
             Open = !Open;
             if (Toggled != null) {
@@ -70,7 +76,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the strip (folded) or the title row and the content (open).
+        /// <summary>Draws the strip (folded) or the title row and the content (open).</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rect b = Bounds;
@@ -111,9 +117,11 @@ namespace NjTui {
             }
         }
 
-        // Draws one title block of a folded strip, the same in drawers and the workbench's folded areas: vertical, a
-        // block width columns wide with a blank row, the letters down the middle column and a blank row; horizontal,
-        // the text with a blank at each side. Returns the cells the block covers (for clicks).
+        /// <summary>
+        /// Draws one title block of a folded strip, the same in drawers and the workbench's folded areas: vertical, a
+        /// block width columns wide with a blank row, the letters down the middle column and a blank row; horizontal,
+        /// the text with a blank at each side. Returns the cells the block covers (for clicks).
+        /// </summary>
         public static Rect StripBlock(Screen s, int x, int y, int width, string text, byte attr, bool vertical) {
             if (vertical) {
                 Rect r = new Rect(x, y, width, text.Length + 2);
@@ -127,12 +135,12 @@ namespace NjTui {
             return new Rect(x, y, text.Length + 2, 1);
         }
 
-        // The title without its '~' marks.
+        /// <summary>The title without its '~' marks.</summary>
         string Plain {
             get { return Title.Replace("~", ""); }
         }
 
-        // Writes the title (hot letter marked when it fits, else shortened) and returns the column after it.
+        /// <summary>Writes the title (hot letter marked when it fits, else shortened) and returns the column after it.</summary>
         int TitleText(Screen s, int x, int y, int width, byte attr) {
             if (width <= 0) {
                 return x;
@@ -145,17 +153,17 @@ namespace NjTui {
             return x + cut.Length;
         }
 
-        // The hot letter of the title (Alt+letter opens or folds the drawer).
+        /// <summary>The hot letter of the title (Alt+letter opens or folds the drawer).</summary>
         public override char HotKey {
             get { return Hot.Letter(Title); }
         }
 
-        // The hot letter opens or folds the drawer.
+        /// <summary>The hot letter opens or folds the drawer.</summary>
         public override void Press() {
             Toggle();
         }
 
-        // True when a cell is on the strip (folded) or on the title row (open).
+        /// <summary>True when a cell is on the strip (folded) or on the title row (open).</summary>
         public bool OnHandle(int x, int y) {
             Rect b = Bounds;
             if (!Open) {
@@ -164,7 +172,7 @@ namespace NjTui {
             return y == b.Y && x >= b.X && x < b.X + b.W;
         }
 
-        // A click on the strip or the title row opens or folds; other mouse events go to the content.
+        /// <summary>A click on the strip or the title row opens or folds; other mouse events go to the content.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && e.Button == 0 && OnHandle(e.X, e.Y)) {
                 Toggle();
@@ -176,7 +184,7 @@ namespace NjTui {
             return false;
         }
 
-        // Keys go to the content while it is open.
+        /// <summary>Keys go to the content while it is open.</summary>
         public override bool OnKey(KeyEvent e) {
             if (Open && Content != null) {
                 return Content.OnKey(e);

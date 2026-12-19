@@ -9,11 +9,14 @@ using System.Text;
 
 namespace NjTui {
 
-    // A pane that shows a program's console and sends it the keys.
+    /// <summary>A pane that shows a program's console and sends it the keys.</summary>
     public sealed class ProgramView : TextView {
-        public Action<int> KeyInput;        // a key for the program (a byte)
-        public Action Interrupt;            // Ctrl+C
-        public bool Running;                // the program runs: keys go to it
+        /// <summary>a key for the program (a byte)</summary>
+        public Action<int> KeyInput;
+        /// <summary>Ctrl+C</summary>
+        public Action Interrupt;
+        /// <summary>the program runs: keys go to it</summary>
+        public bool Running;
         public static int MaxLines = 5000;
         readonly List<string> _lines = new List<string>();
         readonly StringBuilder _cur = new StringBuilder();
@@ -23,7 +26,7 @@ namespace NjTui {
         readonly Decoder _utf8 = new UTF8Encoding(false).GetDecoder();
         readonly char[] _chars = new char[8192];
 
-        // Program pane with a title.
+        /// <summary>Program pane with a title.</summary>
         public ProgramView(UiApp app, string title) : base(app, title, null) {
             Pick = false;
             Follow = true;
@@ -33,7 +36,7 @@ namespace NjTui {
             HelpContext = "window:program";
         }
 
-        // The lines and the line being written.
+        /// <summary>The lines and the line being written.</summary>
         List<string> Snapshot() {
             lock (_lines) {
                 List<string> l = new List<string>(_lines);
@@ -42,7 +45,7 @@ namespace NjTui {
             }
         }
 
-        // Empties the pane.
+        /// <summary>Empties the pane.</summary>
         public void Clear() {
             lock (_lines) {
                 _lines.Clear();
@@ -52,7 +55,7 @@ namespace NjTui {
             }
         }
 
-        // Adds a whole line of the IDE's own (a start or end note) after the output.
+        /// <summary>Adds a whole line of the IDE's own (a start or end note) after the output.</summary>
         public void Note(string text) {
             lock (_lines) {
                 if (_cur.Length > 0) {
@@ -63,7 +66,7 @@ namespace NjTui {
             }
         }
 
-        // Output of the program (any thread).
+        /// <summary>Output of the program (any thread).</summary>
         public void Append(byte[] data, int count) {
             lock (_lines) {
                 int off = 0;
@@ -78,7 +81,7 @@ namespace NjTui {
             }
         }
 
-        // One character at the cursor.
+        /// <summary>One character at the cursor.</summary>
         void Put(char c) {
             if (_esc == 1) {
                 _esc = c == '[' || c == ']' ? 2 : 0;
@@ -108,7 +111,7 @@ namespace NjTui {
             PutChar(c);
         }
 
-        // A printable character at the cursor (overwrites).
+        /// <summary>A printable character at the cursor (overwrites).</summary>
         void PutChar(char c) {
             if (_col >= _columns) {
                 NewLine();
@@ -124,7 +127,7 @@ namespace NjTui {
             _col++;
         }
 
-        // Ends the current line.
+        /// <summary>Ends the current line.</summary>
         void NewLine() {
             _lines.Add(_cur.ToString());
             _cur.Clear();
@@ -134,7 +137,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the lines and, while the program runs and the pane is active, the cursor.
+        /// <summary>Draws the lines and, while the program runs and the pane is active, the cursor.</summary>
         public override void DrawContent(Screen s) {
             _columns = Math.Max(20, Inner.W - 3);
             base.DrawContent(s);
@@ -152,7 +155,7 @@ namespace NjTui {
             }
         }
 
-        // Sends a key to the program; false when it is not one.
+        /// <summary>Sends a key to the program; false when it is not one.</summary>
         bool Send(KeyEvent e) {
             if (KeyInput == null) {
                 return false;
@@ -186,7 +189,7 @@ namespace NjTui {
             return false;
         }
 
-        // Sends the UTF-8 bytes of a text.
+        /// <summary>Sends the UTF-8 bytes of a text.</summary>
         void SendText(string t) {
             byte[] b = Encoding.UTF8.GetBytes(t);
             for (int i = 0; i < b.Length; i++) {
@@ -194,7 +197,7 @@ namespace NjTui {
             }
         }
 
-        // While the program runs: Ctrl+C interrupts, PgUp/PgDn scroll, the other keys go to the program.
+        /// <summary>While the program runs: Ctrl+C interrupts, PgUp/PgDn scroll, the other keys go to the program.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) {
                 Follow = e.Code == KeyCode.PgDn && Top >= Math.Max(0, Lines.Count - Inner.H);
@@ -213,7 +216,7 @@ namespace NjTui {
             return base.OnKey(e);
         }
 
-        // Footer keys of the pane.
+        /// <summary>Footer keys of the pane.</summary>
         public override List<StatusItem> FooterKeys() {
             List<StatusItem> k = new List<StatusItem>();
             k.Add(new StatusItem("~F1~ Help", "help.context"));

@@ -7,25 +7,37 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // Colours one line: attrs gets one attribute per character; state carries open block comments to the next line.
+    /// <summary>Colours one line: attrs gets one attribute per character; state carries open block comments to the next line.</summary>
     public delegate void LinePainter(string line, byte[] attrs, Theme t, ref int state);
 
-    // One language module.
+    /// <summary>One language module.</summary>
     public sealed class SourceKind {
-        public string Name;             // short name
-        public string[] Names;          // the name and other names a Markdown code block may give
-        public Lang Lang;               // the kind of text (assembler, Forth, C, Markdown, plain)
-        public string[] Extensions;     // file extensions with the dot, lower case
-        public LinePainter Paint;       // null: no colours
-        public bool Code;               // program source: breakpoint margin and debugger
-        public string Board;            // the board a build uses when no target is chosen (null: the host or the target's)
-        public string LineComment;      // what starts a comment to the end of the line (Ctrl+/), null: none
-        public bool Stateful;           // a line's colours depend on the lines above (C block comments, assembler arch lines)
-        public string Pairs;            // what typing adds: opening and closing characters in turn, for example "()[]{}\"\"''" (null: nothing)
-        public Func<List<string>, List<SourceSymbol>> Symbols;   // the named things of a text (functions, classes ...) for Go to symbol; null: none
-        public string Arch;             // assembler: the dialect (AsmDialects) of the file's own CPU, null: the editor's
+        /// <summary>short name</summary>
+        public string Name;
+        /// <summary>the name and other names a Markdown code block may give</summary>
+        public string[] Names;
+        /// <summary>the kind of text (assembler, Forth, C, Markdown, plain)</summary>
+        public Lang Lang;
+        /// <summary>file extensions with the dot, lower case</summary>
+        public string[] Extensions;
+        /// <summary>null: no colours</summary>
+        public LinePainter Paint;
+        /// <summary>program source: breakpoint margin and debugger</summary>
+        public bool Code;
+        /// <summary>the board a build uses when no target is chosen (null: the host or the target's)</summary>
+        public string Board;
+        /// <summary>what starts a comment to the end of the line (Ctrl+/), null: none</summary>
+        public string LineComment;
+        /// <summary>a line's colours depend on the lines above (C block comments, assembler arch lines)</summary>
+        public bool Stateful;
+        /// <summary>what typing adds: opening and closing characters in turn, for example "()[]{}\"\"''" (null: nothing)</summary>
+        public string Pairs;
+        /// <summary>the named things of a text (functions, classes ...) for Go to symbol; null: none</summary>
+        public Func<List<string>, List<SourceSymbol>> Symbols;
+        /// <summary>assembler: the dialect (AsmDialects) of the file's own CPU, null: the editor's</summary>
+        public string Arch;
 
-        // A module.
+        /// <summary>A module.</summary>
         public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code, string board) {
             Names = names.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             Name = Names[0];
@@ -39,20 +51,21 @@ namespace NjTui {
         }
     }
 
-    // A named thing in a source text: where it is, its name and what it is.
+    /// <summary>A named thing in a source text: where it is, its name and what it is.</summary>
     public sealed class SourceSymbol {
         public int Line;
         public int Col;
         public string Name;
-        public string Kind;                 // for example "function", "class"
+        /// <summary>for example "function", "class"</summary>
+        public string Kind;
     }
 
-    // The registry of language modules.
+    /// <summary>The registry of language modules.</summary>
     public static class SourceKinds {
         static readonly List<SourceKind> _all = new List<SourceKind>();
         public static readonly SourceKind Plain = new SourceKind("text", Lang.Plain, "", null, false, null);
 
-        // The first module of a kind of text (Plain for Lang.Plain).
+        /// <summary>The first module of a kind of text (Plain for Lang.Plain).</summary>
         public static SourceKind ForLang(Lang l) {
             if (l == Lang.Plain) {
                 return Plain;                   // grammar modules are Lang.Plain too: plain text must not get one of them
@@ -65,8 +78,10 @@ namespace NjTui {
             return Plain;
         }
 
-        // The built-in modules (a later registration of the same extension wins); a program adds its own with
-        // Register (ninja: one module per CPU family, see Xasm.Cpu.CpuModules.RegisterEditor).
+        /// <summary>
+        /// The built-in modules (a later registration of the same extension wins); a program adds its own with
+        /// Register (ninja: one module per CPU family, see Xasm.Cpu.CpuModules.RegisterEditor).
+        /// </summary>
         static SourceKinds() {
             Register(new SourceKind("asm nasm x86 riscv s gas", Lang.Asm, ".asm .s .inc .mac .nasm", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Asm, s, a, t, ref st); }, true, null));
             Register(new SourceKind("forth fs fth 4th", Lang.Forth, ".fs .fth .4th .forth", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Forth, s, a, t, ref st); }, true, null));
@@ -75,17 +90,17 @@ namespace NjTui {
             Register(new SourceKind("markdown md", Lang.Markdown, ".md", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Markdown, s, a, t, ref st); }, false, null));
         }
 
-        // Adds a module.
+        /// <summary>Adds a module.</summary>
         public static void Register(SourceKind k) {
             _all.Add(k);
         }
 
-        // All modules in the order of registration.
+        /// <summary>All modules in the order of registration.</summary>
         public static List<SourceKind> All {
             get { return _all; }
         }
 
-        // The module of a file (Plain when none takes its extension).
+        /// <summary>The module of a file (Plain when none takes its extension).</summary>
         public static SourceKind Of(string file) {
             if (file == null) {
                 return Plain;
@@ -99,8 +114,10 @@ namespace NjTui {
             return Plain;
         }
 
-        // The module of a name (the info string of a Markdown code block: "asm", "forth", "c", "picoblaze" ... or an
-        // extension without the dot); Plain when unknown.
+        /// <summary>
+        /// The module of a name (the info string of a Markdown code block: "asm", "forth", "c", "picoblaze" ... or an
+        /// extension without the dot); Plain when unknown.
+        /// </summary>
         public static SourceKind Named(string name) {
             if (name == null) {
                 return Plain;

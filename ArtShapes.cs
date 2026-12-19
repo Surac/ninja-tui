@@ -21,7 +21,7 @@ using System.Text;
 
 namespace NjTui {
 
-    // What a shape is.
+    /// <summary>What a shape is.</summary>
     public enum ShapeKind {
         Box,
         Line,
@@ -30,15 +30,19 @@ namespace NjTui {
         Image
     }
 
-    // One end of a line: glued to a side of a box (Box >= 0) or free at X, Y.
+    /// <summary>One end of a line: glued to a side of a box (Box &gt;= 0) or free at X, Y.</summary>
     public sealed class ArtEnd {
-        public int Box = -1;            // id of the box the end is glued to, -1 when free
-        public int Side;                // 0 top, 1 right, 2 bottom, 3 left
-        public int Offset;              // cell along the side, from its top or left edge
-        public int X;                   // position of a free end
+        /// <summary>id of the box the end is glued to, -1 when free</summary>
+        public int Box = -1;
+        /// <summary>0 top, 1 right, 2 bottom, 3 left</summary>
+        public int Side;
+        /// <summary>cell along the side, from its top or left edge</summary>
+        public int Offset;
+        /// <summary>position of a free end</summary>
+        public int X;
         public int Y;
 
-        // Copy of the end.
+        /// <summary>Copy of the end.</summary>
         public ArtEnd Clone() {
             ArtEnd e = new ArtEnd();
             e.Box = Box;
@@ -50,38 +54,58 @@ namespace NjTui {
         }
     }
 
-    // A box, line or text of a picture.
+    /// <summary>A box, line or text of a picture.</summary>
     public sealed class ArtShape {
         public int Id;
         public ShapeKind Kind;
-        public int X;                   // box and text: top left cell
+        /// <summary>box and text: top left cell</summary>
+        public int X;
         public int Y;
-        public int W = 1;               // box: size including the frame
+        /// <summary>box: size including the frame</summary>
+        public int W = 1;
         public int H = 1;
-        public int Style;               // index into ArtShapes.StyleNames
-        public int Fg = -1;             // colors (-1: page color); a box with Bg >= 0 is filled
+        /// <summary>index into ArtShapes.StyleNames</summary>
+        public int Style;
+        /// <summary>colors (-1: page color); a box with Bg &gt;= 0 is filled</summary>
+        public int Fg = -1;
         public int Bg = -1;
-        public string Text = "";        // box label (centered) or the text of a text shape; '\n' separates rows
-        public string Title = "";       // box: title in the top edge, or in a header row
-        public bool Header;             // box: the title gets a row of its own under a dividing line
-        public int Align = 1;           // box and text: rows left, centered or right; index into AlignNames
-        public int Font;                // text style bits of the shape's texts (Screen.StyleBold ...)
-        public int VAlign = -1;         // box: text at the top, middle or bottom (VAlignNames); -1: top when left, else middle
+        /// <summary>box label (centered) or the text of a text shape; '\n' separates rows</summary>
+        public string Text = "";
+        /// <summary>box: title in the top edge, or in a header row</summary>
+        public string Title = "";
+        /// <summary>box: the title gets a row of its own under a dividing line</summary>
+        public bool Header;
+        /// <summary>box and text: rows left, centered or right; index into AlignNames</summary>
+        public int Align = 1;
+        /// <summary>text style bits of the shape's texts (Screen.StyleBold ...)</summary>
+        public int Font;
+        /// <summary>box: text at the top, middle or bottom (VAlignNames); -1: top when left, else middle</summary>
+        public int VAlign = -1;
         public ArtEnd From = new ArtEnd();
         public ArtEnd To = new ArtEnd();
-        public int StartHead;           // index into ArtShapes.HeadNames
+        /// <summary>index into ArtShapes.HeadNames</summary>
+        public int StartHead;
         public int EndHead;
-        public int Route;               // index into ArtShapes.RouteNames
-        public List<int[]> Via = new List<int[]>();     // line: corners set by hand (x, y), in order
-        public int Group;               // shapes with the same group number (> 0) move together
-        public bool Container;          // box: moving it moves the shapes lying inside it
-        public bool Grid;               // table: rules between all rows
-        public List<int> Cols = new List<int>();        // table: width of each column's text (a blank on each side and the rules come on top)
-        public int Rows = 1;            // table: number of rows
-        public List<string> Cells = new List<string>(); // table: cell texts row by row
-        public AsciiArt Pic;            // image: the cells (blank cells without background are transparent)
+        /// <summary>index into ArtShapes.RouteNames</summary>
+        public int Route;
+        /// <summary>line: corners set by hand (x, y), in order</summary>
+        public List<int[]> Via = new List<int[]>();
+        /// <summary>shapes with the same group number (&gt; 0) move together</summary>
+        public int Group;
+        /// <summary>box: moving it moves the shapes lying inside it</summary>
+        public bool Container;
+        /// <summary>table: rules between all rows</summary>
+        public bool Grid;
+        /// <summary>table: width of each column's text (a blank on each side and the rules come on top)</summary>
+        public List<int> Cols = new List<int>();
+        /// <summary>table: number of rows</summary>
+        public int Rows = 1;
+        /// <summary>table: cell texts row by row</summary>
+        public List<string> Cells = new List<string>();
+        /// <summary>image: the cells (blank cells without background are transparent)</summary>
+        public AsciiArt Pic;
 
-        // Copy of the shape.
+        /// <summary>Copy of the shape.</summary>
         public ArtShape Clone() {
             ArtShape s = (ArtShape)MemberwiseClone();
             s.From = From.Clone();
@@ -99,13 +123,13 @@ namespace NjTui {
         }
     }
 
-    // Geometry, drawing and text form of shapes.
+    /// <summary>Geometry, drawing and text form of shapes.</summary>
     public static class ArtShapes {
         public static readonly string[] StyleNames = { "single", "double", "round", "heavy", "dashed", "ascii", "none" };
         public static readonly string[] HeadNames = { "none", "arrow", "open", "dot", "diamond" };
         public static readonly string[] RouteNames = { "auto", "hv", "vh", "zh", "zv", "direct" };
         public const string SideNames = "trbl";
-        // box drawing characters by direction bits (1 up, 2 right, 4 down, 8 left), one row per style
+        /// <summary>box drawing characters by direction bits (1 up, 2 right, 4 down, 8 left), one row per style</summary>
         static readonly string[] Sets = {
             " │─└││┌├─┘─┴┐┤┬┼",
             " ║═╚║║╔╠═╝═╩╗╣╦╬",
@@ -119,15 +143,16 @@ namespace NjTui {
         public const int NoFrame = 6;
         public static readonly string[] AlignNames = { "left", "center", "right" };
         public static readonly string[] VAlignNames = { "top", "middle", "bottom" };
-        public static readonly string[] FontNames = { "bold", "italic", "underline", "strike" };    // bit 0, 1, 2, 3 of ArtShape.Font
+        /// <summary>bit 0, 1, 2, 3 of ArtShape.Font</summary>
+        public static readonly string[] FontNames = { "bold", "italic", "underline", "strike" };
 
-        // Box drawing character of a style for direction bits.
+        /// <summary>Box drawing character of a style for direction bits.</summary>
         public static char LineChar(int style, int bits) {
             string set = Sets[Math.Max(0, Math.Min(Sets.Length - 1, style))];
             return set[bits & 15];
         }
 
-        // Direction bits of a box drawing character in any style (-1: no line character).
+        /// <summary>Direction bits of a box drawing character in any style (-1: no line character).</summary>
         public static int BitsOf(char c) {
             if (c == ' ') {
                 return 0;
@@ -141,7 +166,7 @@ namespace NjTui {
             return -1;
         }
 
-        // The shape with an id, or null.
+        /// <summary>The shape with an id, or null.</summary>
         public static ArtShape Find(List<ArtShape> shapes, int id) {
             for (int i = 0; i < shapes.Count; i++) {
                 if (shapes[i].Id == id) {
@@ -151,7 +176,7 @@ namespace NjTui {
             return null;
         }
 
-        // A free id for a new shape.
+        /// <summary>A free id for a new shape.</summary>
         public static int NewId(List<ArtShape> shapes) {
             int id = 1;
             for (int i = 0; i < shapes.Count; i++) {
@@ -160,18 +185,18 @@ namespace NjTui {
             return id;
         }
 
-        // True for shapes that are rectangles lines can glue to (boxes, tables, images).
+        /// <summary>True for shapes that are rectangles lines can glue to (boxes, tables, images).</summary>
         public static bool IsRect(ShapeKind k) {
             return k == ShapeKind.Box || k == ShapeKind.Table || k == ShapeKind.Image;
         }
 
-        // Text of a table cell ("" outside the table).
+        /// <summary>Text of a table cell ("" outside the table).</summary>
         public static string Cell(ArtShape t, int row, int col) {
             int i = row * t.Cols.Count + col;
             return col >= 0 && col < t.Cols.Count && row >= 0 && i < t.Cells.Count ? t.Cells[i] : "";
         }
 
-        // Sets the text of a table cell (the cell list grows as needed).
+        /// <summary>Sets the text of a table cell (the cell list grows as needed).</summary>
         public static void SetCell(ArtShape t, int row, int col, string text) {
             int i = row * t.Cols.Count + col;
             while (t.Cells.Count <= i) {
@@ -180,7 +205,7 @@ namespace NjTui {
             t.Cells[i] = text;
         }
 
-        // Inserts a column before index col (width w), keeping the cell texts in their columns.
+        /// <summary>Inserts a column before index col (width w), keeping the cell texts in their columns.</summary>
         public static void InsertColumn(ArtShape t, int col, int w) {
             List<string> cells = new List<string>();
             int n = t.Cols.Count;
@@ -194,7 +219,7 @@ namespace NjTui {
             Fit(t);
         }
 
-        // Removes a column (a table keeps at least one).
+        /// <summary>Removes a column (a table keeps at least one).</summary>
         public static void RemoveColumn(ArtShape t, int col) {
             if (t.Cols.Count <= 1 || col < 0 || col >= t.Cols.Count) {
                 return;
@@ -212,7 +237,7 @@ namespace NjTui {
             Fit(t);
         }
 
-        // Inserts an empty row before index row.
+        /// <summary>Inserts an empty row before index row.</summary>
         public static void InsertRow(ArtShape t, int row) {
             int n = t.Cols.Count;
             while (t.Cells.Count < t.Rows * n) {
@@ -225,7 +250,7 @@ namespace NjTui {
             Fit(t);
         }
 
-        // Removes a row (a table keeps at least one).
+        /// <summary>Removes a row (a table keeps at least one).</summary>
         public static void RemoveRow(ArtShape t, int row) {
             int n = t.Cols.Count;
             if (t.Rows <= 1 || row < 0 || row >= t.Rows) {
@@ -240,8 +265,10 @@ namespace NjTui {
             Fit(t);
         }
 
-        // Size of a table from its columns and rows: a rule between columns, rows separated by rules when the
-        // table has a header (after the first row) or a grid.
+        /// <summary>
+        /// Size of a table from its columns and rows: a rule between columns, rows separated by rules when the
+        /// table has a header (after the first row) or a grid.
+        /// </summary>
         public static void Fit(ArtShape t) {
             if (t.Kind != ShapeKind.Table) {
                 return;
@@ -258,7 +285,7 @@ namespace NjTui {
             t.H = 2 + t.Rows + RuleCount(t);
         }
 
-        // Number of horizontal rules inside a table.
+        /// <summary>Number of horizontal rules inside a table.</summary>
         static int RuleCount(ArtShape t) {
             if (t.Grid) {
                 return Math.Max(0, t.Rows - 1);
@@ -266,7 +293,7 @@ namespace NjTui {
             return t.Header && t.Rows > 1 ? 1 : 0;
         }
 
-        // Screen row (relative to the table's top) of a table row.
+        /// <summary>Screen row (relative to the table's top) of a table row.</summary>
         public static int RowY(ArtShape t, int row) {
             if (t.Grid) {
                 return 1 + 2 * row;
@@ -274,8 +301,10 @@ namespace NjTui {
             return 1 + row + (t.Header && row > 0 ? 1 : 0);
         }
 
-        // Column (relative to the table's left) where a table column's cells begin (a blank on each side of the
-        // text belongs to the cell).
+        /// <summary>
+        /// Column (relative to the table's left) where a table column's cells begin (a blank on each side of the
+        /// text belongs to the cell).
+        /// </summary>
         public static int ColX(ArtShape t, int col) {
             int x = 1;
             for (int i = 0; i < col && i < t.Cols.Count; i++) {
@@ -284,7 +313,7 @@ namespace NjTui {
             return x;
         }
 
-        // The table cell at a cell of the picture: row and column, or false on a rule or outside.
+        /// <summary>The table cell at a cell of the picture: row and column, or false on a rule or outside.</summary>
         public static bool CellAt(ArtShape t, int x, int y, out int row, out int col) {
             row = -1;
             col = -1;
@@ -302,7 +331,7 @@ namespace NjTui {
             return row >= 0 && col >= 0;
         }
 
-        // Cell of a line end: on the side of its box when glued (the box still existing), else the free position.
+        /// <summary>Cell of a line end: on the side of its box when glued (the box still existing), else the free position.</summary>
         public static void EndCell(List<ArtShape> shapes, ArtEnd e, out int x, out int y) {
             ArtShape b = e.Box >= 0 ? Find(shapes, e.Box) : null;
             if (b == null || !IsRect(b.Kind)) {
@@ -326,20 +355,22 @@ namespace NjTui {
             }
         }
 
-        // True when the end is glued to a box that exists.
+        /// <summary>True when the end is glued to a box that exists.</summary>
         public static bool Glued(List<ArtShape> shapes, ArtEnd e) {
             ArtShape b = e.Box >= 0 ? Find(shapes, e.Box) : null;
             return b != null && IsRect(b.Kind);
         }
 
-        // Direction a glued end leaves its box (dx, dy), outward from the side.
+        /// <summary>Direction a glued end leaves its box (dx, dy), outward from the side.</summary>
         static void Outward(int side, out int dx, out int dy) {
             dx = side == 1 ? 1 : side == 3 ? -1 : 0;
             dy = side == 2 ? 1 : side == 0 ? -1 : 0;
         }
 
-        // The corner points of a line from its start to its end: it leaves a glued end straight out of the box and
-        // bends at right angles (at most twice). A glued end stops at the box, in the cell next to its frame.
+        /// <summary>
+        /// The corner points of a line from its start to its end: it leaves a glued end straight out of the box and
+        /// bends at right angles (at most twice). A glued end stops at the box, in the cell next to its frame.
+        /// </summary>
         public static List<int[]> Route(List<ArtShape> shapes, ArtShape l) {
             int x0;
             int y0;
@@ -417,7 +448,7 @@ namespace NjTui {
             return p;
         }
 
-        // Head character for an arrival direction (dx, dy: the direction the line moves into its end).
+        /// <summary>Head character for an arrival direction (dx, dy: the direction the line moves into its end).</summary>
         static char HeadChar(int head, int dx, int dy, bool ascii) {
             if (head == 3) {
                 return ascii ? 'o' : '●';
@@ -438,7 +469,7 @@ namespace NjTui {
             return ascii ? 'v' : open ? '▽' : '▼';
         }
 
-        // Smallest rectangle (as x0, y0, x1, y1 exclusive) that holds every shape; all zero without shapes.
+        /// <summary>Smallest rectangle (as x0, y0, x1, y1 exclusive) that holds every shape; all zero without shapes.</summary>
         public static void Extent(List<ArtShape> shapes, out int w, out int h) {
             w = 0;
             h = 0;
@@ -463,9 +494,11 @@ namespace NjTui {
             }
         }
 
-        // Draws the shapes onto a picture (which must already be large enough) in their order (z-order: later
-        // shapes lie on top). Lines collect direction bits so that crossings and ends glued to a frame join; a box,
-        // text or head covers the bits below it.
+        /// <summary>
+        /// Draws the shapes onto a picture (which must already be large enough) in their order (z-order: later
+        /// shapes lie on top). Lines collect direction bits so that crossings and ends glued to a frame join; a box,
+        /// text or head covers the bits below it.
+        /// </summary>
         public static void Draw(AsciiArt a, List<ArtShape> shapes) {
             int[] bits = new int[a.W * a.H];
             int[] style = new int[a.W * a.H];
@@ -504,7 +537,7 @@ namespace NjTui {
             }
         }
 
-        // One box: covers what lies below, its frame (joining lines already there are covered), title and text.
+        /// <summary>One box: covers what lies below, its frame (joining lines already there are covered), title and text.</summary>
         static void DrawBox(AsciiArt a, int[] bits, int[] style, int[] color, ArtShape s) {
             for (int y = s.Y; y < s.Y + s.H; y++) {
                 for (int x = s.X; x < s.X + s.W; x++) {
@@ -560,7 +593,7 @@ namespace NjTui {
             }
         }
 
-        // One table: a box with rules between the columns (and rows) and the cell texts.
+        /// <summary>One table: a box with rules between the columns (and rows) and the cell texts.</summary>
         static void DrawTable(AsciiArt a, int[] bits, int[] style, int[] color, ArtShape s) {
             Fit(s);
             ArtShape frame = s.Clone();
@@ -609,7 +642,7 @@ namespace NjTui {
             }
         }
 
-        // One image: its cells; blank cells without a background let what lies below show through.
+        /// <summary>One image: its cells; blank cells without a background let what lies below show through.</summary>
         static void DrawImage(AsciiArt a, int[] bits, ArtShape s) {
             if (s.Pic == null) {
                 return;
@@ -631,7 +664,7 @@ namespace NjTui {
             }
         }
 
-        // One line: its cells (box drawing bits, or ╱ ╲ for a direct line), heads and text.
+        /// <summary>One line: its cells (box drawing bits, or ╱ ╲ for a direct line), heads and text.</summary>
         static void DrawLine(AsciiArt a, int[] bits, int[] style, int[] color, List<ArtShape> shapes, ArtShape s) {
             List<int[]> p = Route(shapes, s);
             bool ascii = s.Style == AsciiStyle;
@@ -687,7 +720,7 @@ namespace NjTui {
             }
         }
 
-        // Every cell a line passes through, from its start to its end.
+        /// <summary>Every cell a line passes through, from its start to its end.</summary>
         public static List<int[]> LineCells(List<ArtShape> shapes, ArtShape l) {
             List<int[]> p = Route(shapes, l);
             if (l.Route == 5) {
@@ -709,8 +742,10 @@ namespace NjTui {
             return cells;
         }
 
-        // Attach points of a box as side (0 top, 1 right, 2 bottom, 3 left) and offset along it: the middle of each
-        // side, on long sides also the quarters.
+        /// <summary>
+        /// Attach points of a box as side (0 top, 1 right, 2 bottom, 3 left) and offset along it: the middle of each
+        /// side, on long sides also the quarters.
+        /// </summary>
         public static List<int[]> AttachPoints(ArtShape b) {
             List<int[]> p = new List<int[]>();
             for (int side = 0; side < 4; side++) {
@@ -728,7 +763,7 @@ namespace NjTui {
             return p;
         }
 
-        // Frame cell of an attach point.
+        /// <summary>Frame cell of an attach point.</summary>
         public static void AttachCell(ArtShape b, int side, int offset, out int x, out int y) {
             switch (side) {
                 case 0: x = b.X + offset; y = b.Y; break;
@@ -738,8 +773,10 @@ namespace NjTui {
             }
         }
 
-        // Glues a line end to the nearest attach point of the topmost box under or next to a cell (other than the
-        // shape skip); without a box the end is free at the cell. True when it was glued.
+        /// <summary>
+        /// Glues a line end to the nearest attach point of the topmost box under or next to a cell (other than the
+        /// shape skip); without a box the end is free at the cell. True when it was glued.
+        /// </summary>
         public static bool Snap(List<ArtShape> shapes, int x, int y, int skip, ArtEnd e) {
             for (int i = shapes.Count - 1; i >= 0; i--) {
                 ArtShape b = shapes[i];
@@ -771,7 +808,7 @@ namespace NjTui {
             return false;
         }
 
-        // The topmost shape at a cell (texts and lines before boxes), or null.
+        /// <summary>The topmost shape at a cell (texts and lines before boxes), or null.</summary>
         public static ArtShape HitTest(List<ArtShape> shapes, int x, int y) {
             for (int pass = 0; pass < 3; pass++) {
                 for (int i = shapes.Count - 1; i >= 0; i--) {
@@ -802,7 +839,7 @@ namespace NjTui {
             return null;
         }
 
-        // Frees the ends glued to a box (they stay where they are); used before the box is deleted.
+        /// <summary>Frees the ends glued to a box (they stay where they are); used before the box is deleted.</summary>
         public static void Unglue(List<ArtShape> shapes, int boxId) {
             for (int i = 0; i < shapes.Count; i++) {
                 ArtShape l = shapes[i];
@@ -823,7 +860,7 @@ namespace NjTui {
             }
         }
 
-        // Breaks a text into rows of at most width characters at blanks ('\n' always breaks); longer words are cut.
+        /// <summary>Breaks a text into rows of at most width characters at blanks ('\n' always breaks); longer words are cut.</summary>
         public static List<string> Wrap(string text, int width) {
             List<string> rows = new List<string>();
             string[] paras = text.Split('\n');
@@ -848,7 +885,7 @@ namespace NjTui {
             return rows;
         }
 
-        // The cells of a straight line from (x0, y0) to (x1, y1) (Bresenham).
+        /// <summary>The cells of a straight line from (x0, y0) to (x1, y1) (Bresenham).</summary>
         public static List<int[]> DirectCells(int x0, int y0, int x1, int y1) {
             List<int[]> list = new List<int[]>();
             int dx = Math.Abs(x1 - x0);
@@ -876,7 +913,7 @@ namespace NjTui {
             return list;
         }
 
-        // Draws a direct line: ─ and │ for straight steps, ╱ and ╲ for diagonal ones.
+        /// <summary>Draws a direct line: ─ and │ for straight steps, ╱ and ╲ for diagonal ones.</summary>
         static void DrawDirect(AsciiArt a, int[] bits, List<ArtShape> shapes, ArtShape s) {
             List<int[]> r = Route(shapes, s);
             List<int[]> p = DirectCells(r[0][0], r[0][1], r[r.Count - 1][0], r[r.Count - 1][1]);
@@ -901,8 +938,10 @@ namespace NjTui {
             }
         }
 
-        // Puts the text of a line in the middle of its longest piece: on a horizontal piece over the line (with a
-        // blank on both sides), beside a vertical piece.
+        /// <summary>
+        /// Puts the text of a line in the middle of its longest piece: on a horizontal piece over the line (with a
+        /// blank on both sides), beside a vertical piece.
+        /// </summary>
         static void DrawLineLabel(AsciiArt a, int[] bits, List<ArtShape> shapes, ArtShape s) {
             List<int[]> p = Route(shapes, s);
             int best = 0;
@@ -933,7 +972,7 @@ namespace NjTui {
             }
         }
 
-        // Adds direction bits to a cell of the line layer (in the shape's style and color).
+        /// <summary>Adds direction bits to a cell of the line layer (in the shape's style and color).</summary>
         static void Mark(AsciiArt a, int[] bits, int[] style, int[] color, int x, int y, int b, ArtShape s) {
             if (!a.Inside(x, y)) {
                 return;
@@ -948,7 +987,7 @@ namespace NjTui {
             color[i] = s.Fg;
         }
 
-        // Puts a line head, keeping the cell's background.
+        /// <summary>Puts a line head, keeping the cell's background.</summary>
         static void PutHead(AsciiArt a, int[] bits, int x, int y, char c, int fg) {
             if (a.Inside(x, y)) {
                 bits[y * a.W + x] = -1;
@@ -956,7 +995,7 @@ namespace NjTui {
             }
         }
 
-        // Puts a row of text in a text style; a text without background keeps the cells' backgrounds.
+        /// <summary>Puts a row of text in a text style; a text without background keeps the cells' backgrounds.</summary>
         static void PutText(AsciiArt a, int[] bits, int x, int y, string t, int fg, int bg, int font) {
             // the style covers the words and the blanks between them, not the padding around them
             int first = 0;
@@ -978,7 +1017,7 @@ namespace NjTui {
             }
         }
 
-        // Style bits of a "bold+italic" list (unknown names are skipped).
+        /// <summary>Style bits of a "bold+italic" list (unknown names are skipped).</summary>
         static int FontBits(string val) {
             int bits = 0;
             string[] parts = val.Split('+');
@@ -991,7 +1030,7 @@ namespace NjTui {
             return bits;
         }
 
-        // The text form of one shape (one line, see the head of this file).
+        /// <summary>The text form of one shape (one line, see the head of this file).</summary>
         public static string Format(ArtShape s) {
             StringBuilder sb = new StringBuilder();
             string kind = s.Kind == ShapeKind.Box ? "box" : s.Kind == ShapeKind.Line ? "line" : s.Kind == ShapeKind.Table ? "table" : s.Kind == ShapeKind.Image ? "image" : "text";
@@ -1079,7 +1118,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Text form of a line end.
+        /// <summary>Text form of a line end.</summary>
         static string FormatEnd(ArtEnd e) {
             if (e.Box >= 0) {
                 return "#" + e.Box + "." + SideNames[e.Side & 3] + "." + e.Offset;
@@ -1087,7 +1126,7 @@ namespace NjTui {
             return e.X + "," + e.Y;
         }
 
-        // Appends " key=\"value\"" with \n, \" and \\ escaped.
+        /// <summary>Appends " key=\"value\"" with \n, \" and \\ escaped.</summary>
         static void Quoted(StringBuilder sb, string key, string v) {
             sb.Append(' ').Append(key).Append("=\"");
             for (int i = 0; i < v.Length; i++) {
@@ -1103,7 +1142,7 @@ namespace NjTui {
             sb.Append('"');
         }
 
-        // Reads one shape line; null when it is no shape.
+        /// <summary>Reads one shape line; null when it is no shape.</summary>
         public static ArtShape Parse(string line) {
             string t = line.Trim();
             int sp = t.IndexOf(' ');
@@ -1171,7 +1210,7 @@ namespace NjTui {
             return s;
         }
 
-        // Sets one key of a shape from its text form.
+        /// <summary>Sets one key of a shape from its text form.</summary>
         static void Apply(ArtShape s, string key, string val) {
             switch (key) {
                 case "id": int.TryParse(val, out s.Id); break;
@@ -1234,7 +1273,7 @@ namespace NjTui {
             }
         }
 
-        // Reads "#id.side.offset" or "x,y".
+        /// <summary>Reads "#id.side.offset" or "x,y".</summary>
         static ArtEnd ParseEnd(string val) {
             ArtEnd e = new ArtEnd();
             if (val.StartsWith("#", StringComparison.Ordinal)) {
@@ -1250,7 +1289,7 @@ namespace NjTui {
             return e;
         }
 
-        // Reads "a<sep>b" as two numbers (0 where unreadable).
+        /// <summary>Reads "a&lt;sep&gt;b" as two numbers (0 where unreadable).</summary>
         static void Pair(string val, char sep, out int a, out int b) {
             string[] p = val.Split(sep);
             a = 0;

@@ -6,16 +6,16 @@ using System.Text;
 
 namespace NjTui.Testing {
 
-    // Changes file contents at random (a few mutations per call).
+    /// <summary>Changes file contents at random (a few mutations per call).</summary>
     public sealed class FileMutator {
         readonly Random _r;
 
-        // Mutator with its own random source.
+        /// <summary>Mutator with its own random source.</summary>
         public FileMutator(int seed) {
             _r = new Random(seed);
         }
 
-        // A mutated copy of data: 1 to 8 mutations.
+        /// <summary>A mutated copy of data: 1 to 8 mutations.</summary>
         public byte[] Mutate(byte[] data) {
             List<byte> b = new List<byte>(data);
             int n = _r.Next(1, 9);
@@ -25,7 +25,7 @@ namespace NjTui.Testing {
             return b.ToArray();
         }
 
-        // One mutation in place.
+        /// <summary>One mutation in place.</summary>
         void MutateOnce(List<byte> b) {
             int pos = b.Count == 0 ? 0 : _r.Next(b.Count + 1);
             switch (_r.Next(12)) {

@@ -9,33 +9,43 @@ using System.Text;
 
 namespace NjTui {
 
-    // One change of the hex editor (for undo and redo).
+    /// <summary>One change of the hex editor (for undo and redo).</summary>
     public struct HexEdit {
-        public int Kind;                // 0 set, 1 insert, 2 delete
+        /// <summary>0 set, 1 insert, 2 delete</summary>
+        public int Kind;
         public int Pos;
         public byte Old;
         public byte New;
     }
 
-    // The hex editor window.
+    /// <summary>The hex editor window.</summary>
     public sealed class HexView : Window {
         public List<byte> Data = new List<byte>();
         public string FileName;
         public bool Modified;
-        public EditorWindow Source;     // the edit window this view stands for (its text as UTF-8), or null
-        public int Pos;                 // cursor byte
-        public bool Low;                // cursor on the low nibble
-        public bool InText;             // cursor in the character column
-        public int Top;                 // first row shown
-        public int Anchor = -1;         // the other end of the selection (Shift+keys, mouse drag), -1: none
-        public static int DefaultUnit = 1;      // the unit new hex windows start with
+        /// <summary>the edit window this view stands for (its text as UTF-8), or null</summary>
+        public EditorWindow Source;
+        /// <summary>cursor byte</summary>
+        public int Pos;
+        /// <summary>cursor on the low nibble</summary>
+        public bool Low;
+        /// <summary>cursor in the character column</summary>
+        public bool InText;
+        /// <summary>first row shown</summary>
+        public int Top;
+        /// <summary>the other end of the selection (Shift+keys, mouse drag), -1: none</summary>
+        public int Anchor = -1;
+        /// <summary>the unit new hex windows start with</summary>
+        public static int DefaultUnit = 1;
         public static bool DefaultBig;
-        public int Unit = DefaultUnit;  // bytes shown as one value: 1, 2, 4 or 8 (8, 16, 32, 64 bit)
-        public bool BigEndian = DefaultBig;     // values of 2+ bytes: most significant byte first
+        /// <summary>bytes shown as one value: 1, 2, 4 or 8 (8, 16, 32, 64 bit)</summary>
+        public int Unit = DefaultUnit;
+        /// <summary>values of 2+ bytes: most significant byte first</summary>
+        public bool BigEndian = DefaultBig;
         readonly List<HexEdit> _undo = new List<HexEdit>();
         readonly List<HexEdit> _redo = new List<HexEdit>();
 
-        // Hex window on an app.
+        /// <summary>Hex window on an app.</summary>
         public HexView(UiApp app) {
             App = app;
             Title = "Hex";
@@ -45,7 +55,7 @@ namespace NjTui {
             VBar = true;
         }
 
-        // Loads a file's bytes.
+        /// <summary>Loads a file's bytes.</summary>
         public void Load(string path) {
             FileName = path;
             Data = new List<byte>(File.ReadAllBytes(path));
@@ -55,7 +65,7 @@ namespace NjTui {
             UpdateTitle();
         }
 
-        // Shows the text of an edit window as UTF-8 bytes.
+        /// <summary>Shows the text of an edit window as UTF-8 bytes.</summary>
         public void LoadText(EditorWindow e) {
             Source = e;
             FileName = e.FileName;
@@ -64,12 +74,12 @@ namespace NjTui {
             UpdateTitle();
         }
 
-        // The title: "Hex - name", with the edit window's name when it stands for one.
+        /// <summary>The title: "Hex - name", with the edit window's name when it stands for one.</summary>
         public void UpdateTitle() {
             Title = "Hex - " + (FileName != null ? Path.GetFileName(FileName) : Source != null ? Source.Title : "untitled");
         }
 
-        // Saves the bytes into the file; false (with a message box) when that fails.
+        /// <summary>Saves the bytes into the file; false (with a message box) when that fails.</summary>
         public bool Save() {
             try {
                 File.WriteAllBytes(FileName, Data.ToArray());
@@ -81,7 +91,7 @@ namespace NjTui {
             }
         }
 
-        // Asks to save changed bytes before closing (not when the view stands for an edit window: they go back to it).
+        /// <summary>Asks to save changed bytes before closing (not when the view stands for an edit window: they go back to it).</summary>
         public override bool CanClose() {
             if (!Modified || Source != null) {
                 return true;
@@ -93,7 +103,7 @@ namespace NjTui {
             return r == 1;
         }
 
-        // Bytes per row: 16 when the window is wide enough, else 8 or 4 (never less than one value).
+        /// <summary>Bytes per row: 16 when the window is wide enough, else 8 or 4 (never less than one value).</summary>
         public int PerRow {
             get {
                 int w = Inner.W;
@@ -104,13 +114,15 @@ namespace NjTui {
             }
         }
 
-        // Columns of the hex part for per bytes: each value takes two digits per byte and a blank.
+        /// <summary>Columns of the hex part for per bytes: each value takes two digits per byte and a blank.</summary>
         int HexWidth(int per) {
             return per / Unit * (Unit * 2 + 1);
         }
 
-        // Column (from the hex part's start) of byte i of a row: inside a value of several bytes the bytes stand in
-        // the order of the value (little endian: the last byte first).
+        /// <summary>
+        /// Column (from the hex part's start) of byte i of a row: inside a value of several bytes the bytes stand in
+        /// the order of the value (little endian: the last byte first).
+        /// </summary>
         int HexCol(int i) {
             int g = i / Unit;
             int k = i % Unit;
@@ -118,7 +130,7 @@ namespace NjTui {
             return g * (Unit * 2 + 1) + slot * 2;
         }
 
-        // Sets the unit (1, 2, 4, 8 bytes) and the byte order; new windows take them over.
+        /// <summary>Sets the unit (1, 2, 4, 8 bytes) and the byte order; new windows take them over.</summary>
         public void SetUnit(int unit, bool big) {
             Unit = unit;
             BigEndian = big;
@@ -127,7 +139,7 @@ namespace NjTui {
             ScrollToCursor();
         }
 
-        // The value of Unit bytes at p in the chosen byte order (fewer at the end of the data).
+        /// <summary>The value of Unit bytes at p in the chosen byte order (fewer at the end of the data).</summary>
         ulong ValueAt(int p, out int n) {
             ulong v = 0;
             n = Math.Min(Unit, Data.Count - p);
@@ -138,24 +150,24 @@ namespace NjTui {
             return v;
         }
 
-        // Rows of the whole file (one more for the end position).
+        /// <summary>Rows of the whole file (one more for the end position).</summary>
         int Rows {
             get { return Data.Count / PerRow + 1; }
         }
 
-        // Vertical scroll bar: the rows.
+        /// <summary>Vertical scroll bar: the rows.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = Rows;
             top = Top;
             visible = Inner.H;
         }
 
-        // Scrolls by the bar.
+        /// <summary>Scrolls by the bar.</summary>
         public override void SetVTop(int top) {
             Top = Math.Max(0, Math.Min(Math.Max(0, Rows - Inner.H), top));
         }
 
-        // Keeps the cursor row on the screen.
+        /// <summary>Keeps the cursor row on the screen.</summary>
         void ScrollToCursor() {
             int row = Pos / PerRow;
             int h = Math.Max(1, Inner.H);
@@ -166,22 +178,22 @@ namespace NjTui {
             }
         }
 
-        // Moves the cursor to a byte (0..Count) and keeps it visible.
+        /// <summary>Moves the cursor to a byte (0..Count) and keeps it visible.</summary>
         public int SelStart {
             get { return Anchor < 0 ? Pos : Math.Min(Anchor, Pos); }
         }
 
-        // The byte behind the selection (the cursor byte belongs to it).
+        /// <summary>The byte behind the selection (the cursor byte belongs to it).</summary>
         public int SelEnd {
             get { return Anchor < 0 ? Pos : Math.Min(Data.Count, Math.Max(Anchor, Pos) + 1); }
         }
 
-        // True while bytes are selected.
+        /// <summary>True while bytes are selected.</summary>
         public bool HasSelection {
             get { return Anchor >= 0 && Data.Count > 0; }
         }
 
-        // Moves the cursor; with select the selection reaches from where it started to the new place.
+        /// <summary>Moves the cursor; with select the selection reaches from where it started to the new place.</summary>
         void MoveSel(int p, bool select) {
             if (select && Anchor < 0) {
                 Anchor = Math.Min(Pos, Math.Max(0, Data.Count - 1));
@@ -194,14 +206,14 @@ namespace NjTui {
             }
         }
 
-        // Moves the cursor to a byte (the start of the selection, for the first of the keys above).
+        /// <summary>Moves the cursor to a byte (the start of the selection, for the first of the keys above).</summary>
         public void MoveTo(int p) {
             Pos = Math.Max(0, Math.Min(Data.Count, p));
             Low = false;
             ScrollToCursor();
         }
 
-        // Draws offset, hex bytes and characters; the cursor byte is marked in both columns.
+        /// <summary>Draws offset, hex bytes and characters; the cursor byte is marked in both columns.</summary>
         public override void DrawContent(Screen s) {
             Theme t = App.Theme;
             Rect r = Inner;
@@ -239,7 +251,7 @@ namespace NjTui {
             }
         }
 
-        // Status bar: offset, the value at the cursor (in the chosen unit) and size.
+        /// <summary>Status bar: offset, the value at the cursor (in the chosen unit) and size.</summary>
         public override string StatusInfo() {
             string v = "  end";
             if (Pos < Data.Count) {
@@ -252,7 +264,7 @@ namespace NjTui {
             return "0x" + Pos.ToString("X") + " (" + Pos + ")" + v + sel + "  " + Data.Count + " bytes" + (Modified ? "  *" : "");
         }
 
-        // Footer keys of the hex editor.
+        /// <summary>Footer keys of the hex editor.</summary>
         public override List<StatusItem> FooterKeys() {
             List<StatusItem> k = new List<StatusItem>();
             k.Add(new StatusItem("~F1~ Help", "help.context"));
@@ -265,7 +277,7 @@ namespace NjTui {
             return k;
         }
 
-        // Applies one change (forward) and records it for undo.
+        /// <summary>Applies one change (forward) and records it for undo.</summary>
         void Apply(HexEdit h, bool record) {
             if (h.Kind == 0) {
                 Data[h.Pos] = h.New;
@@ -281,7 +293,7 @@ namespace NjTui {
             }
         }
 
-        // Takes back one change.
+        /// <summary>Takes back one change.</summary>
         void Revert(HexEdit h) {
             if (h.Kind == 0) {
                 Data[h.Pos] = h.Old;
@@ -293,7 +305,7 @@ namespace NjTui {
             Modified = true;
         }
 
-        // Overwrites the cursor byte (appends at the end) with a new value.
+        /// <summary>Overwrites the cursor byte (appends at the end) with a new value.</summary>
         void SetByte(byte v) {
             HexEdit h = new HexEdit();
             h.Pos = Pos;
@@ -310,7 +322,7 @@ namespace NjTui {
         static readonly SearchOptions HexSearch = new SearchOptions();
         static readonly List<string> HexHistory = new List<string>();
 
-        // Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.
+        /// <summary>Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.</summary>
         public void Find() {
             string word = HasSelection ? HexOf(Math.Min(Anchor, Pos), Math.Abs(Pos - Anchor) + 1) : "";
             if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (hex: 4E 49 4E) or \"text\"") < 1) {
@@ -319,7 +331,7 @@ namespace NjTui {
             FindNext(!HexSearch.FromCursor);
         }
 
-        // F3: finds the last bytes again (from the start when top); a message when they are not there.
+        /// <summary>F3: finds the last bytes again (from the start when top); a message when they are not there.</summary>
         public void FindNext(bool top) {
             byte[] pat = Pattern(HexSearch.Find);
             if (pat == null || pat.Length == 0 || Data.Count == 0) {
@@ -354,14 +366,16 @@ namespace NjTui {
             App.MessageBox("Find", "Not found: " + HexSearch.Find, "O~K~");
         }
 
-        // True when a search string is text in quotes.
+        /// <summary>True when a search string is text in quotes.</summary>
         static bool IsText(string f) {
             string t = f.Trim();
             return t.Length >= 2 && t[0] == '"' && t[t.Length - 1] == '"';
         }
 
-        // The bytes of a search string: "text" as UTF-8, else hex digit pairs (blanks allowed); a string that is not
-        // hex counts as text.
+        /// <summary>
+        /// The bytes of a search string: "text" as UTF-8, else hex digit pairs (blanks allowed); a string that is not
+        /// hex counts as text.
+        /// </summary>
         static byte[] Pattern(string f) {
             string t = f.Trim();
             if (IsText(t)) {
@@ -384,7 +398,7 @@ namespace NjTui {
             return Encoding.UTF8.GetBytes(t);
         }
 
-        // Bytes as "4E 49 4E" (at most 16).
+        /// <summary>Bytes as "4E 49 4E" (at most 16).</summary>
         string HexOf(int from, int n) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < Math.Min(16, n) && from + i < Data.Count; i++) {
@@ -396,7 +410,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Ctrl+G: asks for an offset (hex with 0x or $, else decimal) and goes there.
+        /// <summary>Ctrl+G: asks for an offset (hex with 0x or $, else decimal) and goes there.</summary>
         void GoToOffset() {
             string v = App.InputBox("Go to Offset", "~O~ffset (0x1F, $1F or 31)", "0x" + Pos.ToString("X"));
             if (v == null) {
@@ -417,7 +431,7 @@ namespace NjTui {
             }
         }
 
-        // Keys: moving, typing over bytes, Ins/Del, Tab, Ctrl+G, undo and redo.
+        /// <summary>Keys: moving, typing over bytes, Ins/Del, Tab, Ctrl+G, undo and redo.</summary>
         public override bool OnKey(KeyEvent e) {
             int per = PerRow;
             int page = Math.Max(1, Inner.H - 1) * per;
@@ -575,7 +589,7 @@ namespace NjTui {
             return true;
         }
 
-        // Mouse: a click puts the cursor on a byte (hex or character column), the wheel scrolls.
+        /// <summary>Mouse: a click puts the cursor on a byte (hex or character column), the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Inner;
             if (e.Mouse == MouseKind.WheelUp) {

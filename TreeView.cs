@@ -8,39 +8,42 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // One node of a tree.
+    /// <summary>One node of a tree.</summary>
     public sealed class TreeNode {
         public string Text;
-        public char Icon;               // a character before the text ('\0': none)
+        /// <summary>a character before the text ('\0': none)</summary>
+        public char Icon;
         public List<TreeNode> Children = new List<TreeNode>();
         public bool Open;
-        public bool HasLazyChildren;    // shows ▸ before its children exist (TreeView.Expanding fills them)
+        /// <summary>shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
+        public bool HasLazyChildren;
         public TreeNode Parent;
-        public object Tag;              // the program's own data
+        /// <summary>the program's own data</summary>
+        public object Tag;
 
-        // Node with a text.
+        /// <summary>Node with a text.</summary>
         public TreeNode(string text) {
             Text = text ?? "";
         }
 
-        // Adds a child; returns it.
+        /// <summary>Adds a child; returns it.</summary>
         public TreeNode Add(TreeNode child) {
             child.Parent = this;
             Children.Add(child);
             return child;
         }
 
-        // Adds a child with a text; returns it.
+        /// <summary>Adds a child with a text; returns it.</summary>
         public TreeNode Add(string text) {
             return Add(new TreeNode(text));
         }
 
-        // True when the node can open.
+        /// <summary>True when the node can open.</summary>
         public bool Branch {
             get { return Children.Count > 0 || HasLazyChildren; }
         }
 
-        // Depth below the root nodes (0 for a root node).
+        /// <summary>Depth below the root nodes (0 for a root node).</summary>
         public int Depth {
             get {
                 int d = 0;
@@ -55,16 +58,21 @@ namespace NjTui {
     public sealed class TreeView : Control {
         public List<TreeNode> Roots = new List<TreeNode>();
         public readonly ListNav Nav = new ListNav();
-        public Action<TreeNode> Activate;       // Enter or a double click on a node without children (or any node with ActivateBranches)
+        /// <summary>Enter or a double click on a node without children (or any node with ActivateBranches)</summary>
+        public Action<TreeNode> Activate;
         public Action<TreeNode> SelectionChanged;
-        public Action<TreeNode> Expanding;      // a node opens: a chance to fill its children
-        public bool ActivateBranches;           // Enter on a branch activates it instead of opening it
-        public Action<TreeNode, bool> Fold;     // a branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips
-        public Func<int, int> RowRgb;           // RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray
+        /// <summary>a node opens: a chance to fill its children</summary>
+        public Action<TreeNode> Expanding;
+        /// <summary>Enter on a branch activates it instead of opening it</summary>
+        public bool ActivateBranches;
+        /// <summary>a branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips</summary>
+        public Action<TreeNode, bool> Fold;
+        /// <summary>RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray</summary>
+        public Func<int, int> RowRgb;
         List<TreeNode> _rows = new List<TreeNode>();
         readonly LaneGrip _lane = new LaneGrip();       // mouse on the scroll lane
 
-        // The visible nodes in order, one per row; a new list after every change of the tree.
+        /// <summary>The visible nodes in order, one per row; a new list after every change of the tree.</summary>
         public List<TreeNode> Rows {
             get {
                 Rebuild();
@@ -72,7 +80,7 @@ namespace NjTui {
             }
         }
 
-        // Tree at a position with a size.
+        /// <summary>Tree at a position with a size.</summary>
         public TreeView(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -89,14 +97,14 @@ namespace NjTui {
             Nav.Fold = delegate(int k, bool open) { FoldRow(k, open); };
         }
 
-        // Adds a root node; returns it.
+        /// <summary>Adds a root node; returns it.</summary>
         public TreeNode Add(string text) {
             TreeNode n = new TreeNode(text);
             Roots.Add(n);
             return n;
         }
 
-        // The selected node, or null.
+        /// <summary>The selected node, or null.</summary>
         public TreeNode Selected {
             get {
                 Rebuild();
@@ -104,7 +112,7 @@ namespace NjTui {
             }
         }
 
-        // Selects a node (its parents open).
+        /// <summary>Selects a node (its parents open).</summary>
         public void Select(TreeNode n) {
             for (TreeNode p = n.Parent; p != null; p = p.Parent) {
                 p.Open = true;
@@ -113,7 +121,7 @@ namespace NjTui {
             Nav.Move(_rows.IndexOf(n));
         }
 
-        // The visible nodes in order.
+        /// <summary>The visible nodes in order.</summary>
         void Rebuild() {
             _rows = new List<TreeNode>();
             for (int i = 0; i < Roots.Count; i++) {
@@ -123,7 +131,7 @@ namespace NjTui {
             Nav.Rows = H;
         }
 
-        // A node and, when open, its visible children.
+        /// <summary>A node and, when open, its visible children.</summary>
         void AddRows(TreeNode n) {
             _rows.Add(n);
             if (n.Open) {
@@ -136,7 +144,7 @@ namespace NjTui {
             }
         }
 
-        // Opens or closes a node.
+        /// <summary>Opens or closes a node.</summary>
         public void SetOpen(TreeNode n, bool open) {
             if (Fold != null) {
                 if (n.Branch && n.Open != open) {
@@ -151,7 +159,7 @@ namespace NjTui {
             Rebuild();
         }
 
-        // Right/Left on a row: open (or go to the first child) / close (or go to the parent).
+        /// <summary>Right/Left on a row: open (or go to the first child) / close (or go to the parent).</summary>
         void FoldRow(int k, bool open) {
             if (k < 0 || k >= _rows.Count) {
                 return;
@@ -172,7 +180,7 @@ namespace NjTui {
             }
         }
 
-        // Enter or a double click: a leaf is activated, a branch opens or closes (unless ActivateBranches).
+        /// <summary>Enter or a double click: a leaf is activated, a branch opens or closes (unless ActivateBranches).</summary>
         void ActivateRow(int k) {
             if (k < 0 || k >= _rows.Count) {
                 return;
@@ -187,7 +195,7 @@ namespace NjTui {
             }
         }
 
-        // Opens a node and everything below it.
+        /// <summary>Opens a node and everything below it.</summary>
         void OpenAll(TreeNode n) {
             SetOpen(n, true);
             for (int i = 0; i < n.Children.Count; i++) {
@@ -197,13 +205,13 @@ namespace NjTui {
             }
         }
 
-        // The text of a row: indentation, the open/close mark, the icon, the text.
+        /// <summary>The text of a row: indentation, the open/close mark, the icon, the text.</summary>
         public static string RowText(TreeNode n, bool ascii) {
             string mark = n.Branch ? (n.Open ? (ascii ? "-" : "▾") : (ascii ? "+" : "▸")) : " ";
             return new string(' ', n.Depth * 2) + mark + " " + (n.Icon != '\0' ? n.Icon + " " : "") + n.Text;
         }
 
-        // Draws the visible rows and the scroll lane.
+        /// <summary>Draws the visible rows and the scroll lane.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rebuild();
@@ -234,7 +242,7 @@ namespace NjTui {
             }
         }
 
-        // True while the filter line that steers this tree has the focus.
+        /// <summary>True while the filter line that steers this tree has the focus.</summary>
         bool SteeredFocus {
             get {
                 if (Owner == null || Owner.Focus == null) {
@@ -245,7 +253,7 @@ namespace NjTui {
             }
         }
 
-        // Tree keys: + - * besides the list keys.
+        /// <summary>Tree keys: + - * besides the list keys.</summary>
         public override bool OnKey(KeyEvent e) {
             Rebuild();
             TreeNode n = Selected;
@@ -266,7 +274,7 @@ namespace NjTui {
             return Nav.Key(e);
         }
 
-        // A click on ▸/▾ opens or closes the node; other clicks go to the list behaviour.
+        /// <summary>A click on ▸/▾ opens or closes the node; other clicks go to the list behaviour.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rebuild();
             int row = e.Y - Bounds.Y;

@@ -47,10 +47,10 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern IntPtr GlobalFree(IntPtr mem);
 
-        // NINJA_CLIPBOARD=off keeps ninja to its own clipboard (tests, or hosts whose clipboard tools hang).
+        /// <summary>NINJA_CLIPBOARD=off keeps ninja to its own clipboard (tests, or hosts whose clipboard tools hang).</summary>
         static readonly bool Off = Environment.GetEnvironmentVariable("NINJA_CLIPBOARD") == "off";
 
-        // Puts text on the host clipboard; false when there is no host clipboard or it is busy.
+        /// <summary>Puts text on the host clipboard; false when there is no host clipboard or it is busy.</summary>
         public static bool Set(string text) {
             if (Off) {
                 return false;
@@ -66,7 +66,7 @@ namespace NjTui {
             }
         }
 
-        // The text on the host clipboard (lines end in \n), or null when there is none or no host clipboard.
+        /// <summary>The text on the host clipboard (lines end in \n), or null when there is none or no host clipboard.</summary>
         public static string Get() {
             if (Off) {
                 return null;
@@ -85,7 +85,7 @@ namespace NjTui {
             }
         }
 
-        // The program and its arguments that copy (set) or paste on this host, or null.
+        /// <summary>The program and its arguments that copy (set) or paste on this host, or null.</summary>
         static string[] Tool(bool set) {
             if (OperatingSystem.IsMacOS()) {
                 return set ? new string[] { "pbcopy", "" } : new string[] { "pbpaste", "" };
@@ -99,7 +99,7 @@ namespace NjTui {
             return null;
         }
 
-        // True when a program of that name is in one of the PATH folders.
+        /// <summary>True when a program of that name is in one of the PATH folders.</summary>
         static bool OnPath(string name) {
             string path = Environment.GetEnvironmentVariable("PATH");
             if (path == null) {
@@ -114,7 +114,7 @@ namespace NjTui {
             return false;
         }
 
-        // Runs a clipboard program: writes input to it (set) or reads its output (get); null on failure or after 2 s.
+        /// <summary>Runs a clipboard program: writes input to it (set) or reads its output (get); null on failure or after 2 s.</summary>
         static string Run(string file, string args, string input) {
             ProcessStartInfo si = new ProcessStartInfo(file, args);
             si.UseShellExecute = false;
@@ -138,8 +138,10 @@ namespace NjTui {
             }
         }
 
-        // Opens the Windows clipboard for the console's window (with no owner EmptyClipboard makes SetClipboardData
-        // fail, see OpenClipboard on learn.microsoft.com), trying again for a moment while another program holds it.
+        /// <summary>
+        /// Opens the Windows clipboard for the console's window (with no owner EmptyClipboard makes SetClipboardData
+        /// fail, see OpenClipboard on learn.microsoft.com), trying again for a moment while another program holds it.
+        /// </summary>
         static bool WinOpen() {
             IntPtr owner = GetConsoleWindow();
             for (int i = 0; i < 10; i++) {
@@ -151,7 +153,7 @@ namespace NjTui {
             return false;
         }
 
-        // Windows: the text as CF_UNICODETEXT (the system owns the memory once SetClipboardData succeeded).
+        /// <summary>Windows: the text as CF_UNICODETEXT (the system owns the memory once SetClipboardData succeeded).</summary>
         static bool WinSet(string text) {
             if (!WinOpen()) {
                 return false;
@@ -181,7 +183,7 @@ namespace NjTui {
             }
         }
 
-        // Windows: the CF_UNICODETEXT on the clipboard, or null.
+        /// <summary>Windows: the CF_UNICODETEXT on the clipboard, or null.</summary>
         static string WinGet() {
             if (!IsClipboardFormatAvailable(CfUnicodeText) || !WinOpen()) {
                 return null;

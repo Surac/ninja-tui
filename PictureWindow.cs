@@ -5,18 +5,19 @@ using System;
 
 namespace NjTui {
 
-    // A DockingPane with one picture box that fills it.
+    /// <summary>A DockingPane with one picture box that fills it.</summary>
     public class PictureWindow : DockingPane {
         public readonly PictureBox Picture = new PictureBox(1, 1, 1, 1);
-        public string EmptyText = "";                   // shown while there is no picture
+        /// <summary>shown while there is no picture</summary>
+        public string EmptyText = "";
 
-        // Pane with a title.
+        /// <summary>Pane with a title.</summary>
         public PictureWindow(UiApp app, string title) : base(app, title, 1, 1) {
             Picture.Anchors = Anchor.All;
             Add(Picture);
         }
 
-        // Draws the picture, or the empty text while there is none.
+        /// <summary>Draws the picture, or the empty text while there is none.</summary>
         public override void DrawContent(Screen s) {
             base.DrawContent(s);
             if (!Picture.HasPicture && EmptyText.Length > 0) {
@@ -26,7 +27,7 @@ namespace NjTui {
             }
         }
 
-        // Right click: the picture's modes.
+        /// <summary>Right click: the picture's modes.</summary>
         public override Menu ContextMenu(int x, int y) {
             if (!Inner.Contains(x, y)) {
                 return null;
@@ -40,7 +41,7 @@ namespace NjTui {
             return m;
         }
 
-        // Adds a switch to the window's menu: its text, what it does, when it is on.
+        /// <summary>Adds a switch to the window's menu: its text, what it does, when it is on.</summary>
         static void Entry(Menu m, string text, Action run, Func<bool> on) {
             m.Add(text, "", null, "");
             MenuItem it = m.All[m.All.Count - 1];

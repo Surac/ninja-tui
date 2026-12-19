@@ -4,12 +4,12 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // Source languages the editor colors.
+    /// <summary>Source languages the editor colors.</summary>
     public enum Lang {
         Plain, Asm, Forth, C, Markdown
     }
 
-    // Colors one line at a time; State carries open block comments from line to line (C).
+    /// <summary>Colors one line at a time; State carries open block comments from line to line (C).</summary>
     public static class Highlight {
         static readonly HashSet<string> AsmRegs = Words(
             "al cl dl bl ah ch dh bh ax cx dx bx sp bp si di eax ecx edx ebx esp ebp esi edi rax rcx rdx rbx rsp rbp rsi rdi " +
@@ -31,7 +31,7 @@ namespace NjTui {
             "register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while " +
             "_Bool bool true false NULL uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t size_t");
 
-        // A set of lower-case words.
+        /// <summary>A set of lower-case words.</summary>
         static HashSet<string> Words(string s) {
             HashSet<string> h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string[] w = s.Split(' ');
@@ -43,12 +43,12 @@ namespace NjTui {
             return h;
         }
 
-        // Language from a file name.
+        /// <summary>Language from a file name.</summary>
         public static Lang Of(string file) {
             return SourceKinds.Of(file).Lang;
         }
 
-        // Fills attrs (one per character) for a line; state is 1 inside a C block comment.
+        /// <summary>Fills attrs (one per character) for a line; state is 1 inside a C block comment.</summary>
         public static void Line(Lang lang, string s, byte[] attrs, Theme t, ref int state) {
             for (int i = 0; i < s.Length; i++) {
                 attrs[i] = t.EditText;
@@ -61,20 +61,22 @@ namespace NjTui {
             }
         }
 
-        // Paints a range.
+        /// <summary>Paints a range.</summary>
         static void Paint(byte[] a, int from, int to, byte v) {
             for (int i = from; i < to && i < a.Length; i++) {
                 a[i] = v;
             }
         }
 
-        // True for identifier characters of assembler source.
+        /// <summary>True for identifier characters of assembler source.</summary>
         static bool IdChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '$' || c == '%' || c == '@' || c == '?' || c == '#';
         }
 
-        // Assembler: comment ';', strings, numbers, label, the first word (mnemonic or directive), registers of the
-        // line state's dialect (AsmDialects); an "arch NAME" line sets the dialect for the lines below.
+        /// <summary>
+        /// Assembler: comment ';', strings, numbers, label, the first word (mnemonic or directive), registers of the
+        /// line state's dialect (AsmDialects); an "arch NAME" line sets the dialect for the lines below.
+        /// </summary>
         static void Asm(string s, byte[] a, Theme t, ref int state) {
             int i = 0;
             bool first = true;
@@ -136,7 +138,7 @@ namespace NjTui {
             }
         }
 
-        // A register of the dialect (null: x86 and RISC-V names); "d0.w" and "af'" count by their register name.
+        /// <summary>A register of the dialect (null: x86 and RISC-V names); "d0.w" and "af'" count by their register name.</summary>
         static bool IsAsmReg(AsmDialect d, string w) {
             if (d == null) {
                 return AsmRegs.Contains(w) || IsVecReg(w);
@@ -151,7 +153,7 @@ namespace NjTui {
             return false;
         }
 
-        // xmm0..31, ymm, zmm, k0-7, RISC-V x0-x31, f0-f31, v0-v31.
+        /// <summary>xmm0..31, ymm, zmm, k0-7, RISC-V x0-x31, f0-f31, v0-v31.</summary>
         static bool IsVecReg(string w) {
             string l = w.ToLowerInvariant();
             string[] pre = { "xmm", "ymm", "zmm", "tmm", "k", "x", "f", "v", "ft", "fs", "fa" };
@@ -171,7 +173,7 @@ namespace NjTui {
             return false;
         }
 
-        // Forth: "\ " comments, "( )" comments, strings, numbers, defining and control words, CODE bodies as text.
+        /// <summary>Forth: "\ " comments, "( )" comments, strings, numbers, defining and control words, CODE bodies as text.</summary>
         static void Forth(string s, byte[] a, Theme t) {
             int i = 0;
             bool defName = false;
@@ -220,7 +222,7 @@ namespace NjTui {
             }
         }
 
-        // Forth number forms: 123, -5, $FF, #10, %101, 'c'.
+        /// <summary>Forth number forms: 123, -5, $FF, #10, %101, 'c'.</summary>
         static bool IsNumber(string w) {
             if (w.Length == 0) {
                 return false;
@@ -243,7 +245,7 @@ namespace NjTui {
             return char.IsDigit(w[w.Length - 1]) || w[0] == '$';
         }
 
-        // C: comments, strings, numbers, keywords, preprocessor lines.
+        /// <summary>C: comments, strings, numbers, keywords, preprocessor lines.</summary>
         static void CLine(string s, byte[] a, Theme t, ref int state) {
             int i = 0;
             string trimmed = s.TrimStart();
@@ -301,7 +303,7 @@ namespace NjTui {
             }
         }
 
-        // Markdown: headings, code spans and table bars.
+        /// <summary>Markdown: headings, code spans and table bars.</summary>
         static void Markdown(string s, byte[] a, Theme t) {
             if (s.StartsWith("#", StringComparison.Ordinal)) {
                 Paint(a, 0, s.Length, t.EditKeyword);

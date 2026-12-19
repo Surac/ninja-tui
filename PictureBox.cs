@@ -10,25 +10,28 @@ using System.Text;
 
 namespace NjTui {
 
-    // How a picture box draws.
+    /// <summary>How a picture box draws.</summary>
     public enum PictureMode {
         Auto, Blocks, Sixel
     }
 
-    // The characters of block mode.
+    /// <summary>The characters of block mode.</summary>
     public enum PictureCells {
         Half, Quadrant
     }
 
-    // A control that shows a picture.
+    /// <summary>A control that shows a picture.</summary>
     public sealed class PictureBox : Control {
         public PictureMode Mode = PictureMode.Auto;
         public PictureCells Cells = PictureCells.Half;
-        public bool Stretch;                // fill the control, aspect ignored
-        public int Background = 0x000000;   // the colour around the picture
-        public Action<int, int, KeyEvent> PictureMouse;     // a mouse event on the picture: its pixel
+        /// <summary>fill the control, aspect ignored</summary>
+        public bool Stretch;
+        /// <summary>the colour around the picture</summary>
+        public int Background = 0x000000;
+        /// <summary>a mouse event on the picture: its pixel</summary>
+        public Action<int, int, KeyEvent> PictureMouse;
 
-        // True once a picture was set.
+        /// <summary>True once a picture was set.</summary>
         public bool HasPicture {
             get { return _px.Length > 0; }
         }
@@ -42,7 +45,7 @@ namespace NjTui {
         string _sixel;
         long _sixelVersion = -1;
 
-        // Picture box at a position with a size in cells.
+        /// <summary>Picture box at a position with a size in cells.</summary>
         public PictureBox(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -51,7 +54,7 @@ namespace NjTui {
             Focusable = false;
         }
 
-        // Sets the picture (any thread): w x h pixels 0xRRGGBB, row by row; aspect = width / height of one pixel.
+        /// <summary>Sets the picture (any thread): w x h pixels 0xRRGGBB, row by row; aspect = width / height of one pixel.</summary>
         public void SetPicture(int[] px, int w, int h, double aspect) {
             lock (_lock) {
                 _px = px ?? new int[0];
@@ -62,13 +65,13 @@ namespace NjTui {
             }
         }
 
-        // The mode in effect: Auto becomes Sixel where the terminal has it.
+        /// <summary>The mode in effect: Auto becomes Sixel where the terminal has it.</summary>
         public bool UsesSixel(Screen s) {
             bool sixel = Mode == PictureMode.Sixel || (Mode == PictureMode.Auto && App != null && App.HasSixel);
             return sixel && s.GraphicsAllowed;
         }
 
-        // The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).
+        /// <summary>The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).</summary>
         Rect Fit(int w, int h, double aspect) {
             Rect b = Bounds;
             if (w <= 0 || h <= 0 || b.W <= 0 || b.H <= 0) {
@@ -87,7 +90,7 @@ namespace NjTui {
             return new Rect(b.X + (b.W - cw) / 2, b.Y + (b.H - ch) / 2, cw, ch);
         }
 
-        // Draws the picture.
+        /// <summary>Draws the picture.</summary>
         public override void Draw(Screen s) {
             int[] px;
             int w, h;
@@ -121,14 +124,14 @@ namespace NjTui {
             }
         }
 
-        // The pixel at a position of a cols x rows grid laid over the picture (nearest pixel).
+        /// <summary>The pixel at a position of a cols x rows grid laid over the picture (nearest pixel).</summary>
         static int Sample(int[] px, int w, int h, int gx, int gy, int cols, int rows) {
             int sx = (int)((long)gx * w / cols);
             int sy = (int)((long)gy * h / rows);
             return px[Math.Min(h - 1, sy) * w + Math.Min(w - 1, sx)];
         }
 
-        // Half blocks: ▀ with the upper pixel as foreground and the lower as background.
+        /// <summary>Half blocks: ▀ with the upper pixel as foreground and the lower as background.</summary>
         void DrawHalves(Screen s, Rect r, int[] px, int w, int h) {
             for (int y = 0; y < r.H; y++) {
                 for (int x = 0; x < r.W; x++) {
@@ -143,7 +146,7 @@ namespace NjTui {
 
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
-        // Quadrants: 2 x 2 pixels per cell, split into two colours (the two farthest apart, each pixel to the nearer).
+        /// <summary>Quadrants: 2 x 2 pixels per cell, split into two colours (the two farthest apart, each pixel to the nearer).</summary>
         void DrawQuadrants(Screen s, Rect r, int[] px, int w, int h) {
             int[] q = new int[4];
             for (int y = 0; y < r.H; y++) {
@@ -179,7 +182,7 @@ namespace NjTui {
             }
         }
 
-        // Squared distance of two colours.
+        /// <summary>Squared distance of two colours.</summary>
         static int Distance(int a, int b) {
             int dr = ((a >> 16) & 255) - ((b >> 16) & 255);
             int dg = ((a >> 8) & 255) - ((b >> 8) & 255);
@@ -187,7 +190,7 @@ namespace NjTui {
             return dr * dr + dg * dg + db * db;
         }
 
-        // Sixel: the picture scaled to the cells' pixels (CellPixelW x CellPixelH each) in the graphics layer.
+        /// <summary>Sixel: the picture scaled to the cells' pixels (CellPixelW x CellPixelH each) in the graphics layer.</summary>
         void DrawSixel(Screen s, Rect r, int[] px, int w, int h, long version) {
             int pw = r.W * App.CellPixelW;
             int ph = r.H * App.CellPixelH;
@@ -206,7 +209,7 @@ namespace NjTui {
             s.AddGraphic(r.X, r.Y, r.W, r.H, _sixel, ((long)key << 20) ^ version);
         }
 
-        // The picture pixel under a cell; false outside the picture.
+        /// <summary>The picture pixel under a cell; false outside the picture.</summary>
         public bool PixelAt(int col, int row, out int x, out int y) {
             x = -1;
             y = -1;
@@ -223,7 +226,7 @@ namespace NjTui {
             return true;
         }
 
-        // Mouse events on the picture go to PictureMouse with the pixel.
+        /// <summary>Mouse events on the picture go to PictureMouse with the pixel.</summary>
         public override bool OnMouse(KeyEvent e) {
             int x, y;
             if (PictureMouse != null && PixelAt(e.X, e.Y, out x, out y)) {
@@ -234,10 +237,10 @@ namespace NjTui {
         }
     }
 
-    // Sixel graphics: a picture as a DCS q sequence (palette of up to 256 colours; more are reduced to a 6x7x6 cube).
+    /// <summary>Sixel graphics: a picture as a DCS q sequence (palette of up to 256 colours; more are reduced to a 6x7x6 cube).</summary>
     public static class SixelCodec {
 
-        // The Sixel sequence of w x h pixels (0xRRGGBB, row by row) at the cursor.
+        /// <summary>The Sixel sequence of w x h pixels (0xRRGGBB, row by row) at the cursor.</summary>
         public static string Encode(int[] px, int w, int h) {
             HashSet<int> seen = new HashSet<int>();
             for (int i = 0; i < px.Length && seen.Count <= 256; i++) {
@@ -314,7 +317,7 @@ namespace NjTui {
             return s.ToString();
         }
 
-        // Writes run columns of sixel value bits (0 = empty); empty columns wait until something follows them.
+        /// <summary>Writes run columns of sixel value bits (0 = empty); empty columns wait until something follows them.</summary>
         static void Run(StringBuilder s, int bits, int run, ref int blank) {
             if (run <= 0 || bits < 0) {
                 return;
@@ -330,7 +333,7 @@ namespace NjTui {
             Repeat(s, (char)(63 + bits), run);
         }
 
-        // One sixel character count times (!count from 4 on).
+        /// <summary>One sixel character count times (!count from 4 on).</summary>
         static void Repeat(StringBuilder s, char c, int count) {
             if (count >= 4) {
                 s.Append('!').Append(count).Append(c);

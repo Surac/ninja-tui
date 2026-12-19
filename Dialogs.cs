@@ -5,8 +5,10 @@ using System.IO;
 
 namespace NjTui {
 
-    // The window edges a control follows when its pane is resized: only Left and Top = fixed place; Left and Right = stretches
-    // with the width; Right alone = moves with the right edge; the same for Top and Bottom.
+    /// <summary>
+    /// The window edges a control follows when its pane is resized: only Left and Top = fixed place; Left and Right = stretches
+    /// with the width; Right alone = moves with the right edge; the same for Top and Bottom.
+    /// </summary>
     [Flags]
     public enum Anchor {
         None = 0,
@@ -17,61 +19,73 @@ namespace NjTui {
         All = 15
     }
 
-    // A control inside a dialog; positions are relative to the dialog's top-left corner.
+    /// <summary>A control inside a dialog; positions are relative to the dialog's top-left corner.</summary>
     public class Control : View {
         public int RX;
         public int RY;
         public int W = 1;
         public int H = 1;
         public bool Focusable = true;
-        public ControlSurface Owner;   // the dialog or pane that holds the control
-        public Window Host;             // a window that shows this control alone (no dialog): focused while the window is active
+        /// <summary>the dialog or pane that holds the control</summary>
+        public ControlSurface Owner;
+        /// <summary>a window that shows this control alone (no dialog): focused while the window is active</summary>
+        public Window Host;
 
-        // True when this control has the focus.
+        /// <summary>True when this control has the focus.</summary>
         public bool Focused {
             get { return Owner != null ? Owner.Focus == this && Owner.FocusShown : Host != null && Host.Active; }
         }
 
-        public Anchor Anchors = Anchor.Left | Anchor.Top;   // which window edges the control keeps its distance to when a DockingPane is resized
-        public int DesignRX, DesignRY, DesignW, DesignH;    // the place the program gave before Add (a DockingPane resizes from it)
+        /// <summary>which window edges the control keeps its distance to when a DockingPane is resized</summary>
+        public Anchor Anchors = Anchor.Left | Anchor.Top;
+        /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
+        public int DesignRX, DesignRY, DesignW, DesignH;
 
-        public int BaseRY = -1;         // the row and height the program gave, before texts were wrapped (Flow)
+        /// <summary>the row and height the program gave, before texts were wrapped (Flow)</summary>
+        public int BaseRY = -1;
         public int BaseH;
-        public int FlowRY = -1, FlowH = -1;     // the row and height Flow set last (a different value: the program moved it)
-        public int BaseRX = -1, BaseW;          // the column and width the program gave, for the dialog's full width
-        public int FlowRX = -1, FlowW = -1;     // the column and width Flow set last (Fit, a narrower screen)
+        /// <summary>the row and height Flow set last (a different value: the program moved it)</summary>
+        public int FlowRY = -1, FlowH = -1;
+        /// <summary>the column and width the program gave, for the dialog's full width</summary>
+        public int BaseRX = -1, BaseW;
+        /// <summary>the column and width Flow set last (Fit, a narrower screen)</summary>
+        public int FlowRX = -1, FlowW = -1;
 
-        // The rows the control needs when it may be width columns wide (wrapping controls grow; others keep H).
+        /// <summary>The rows the control needs when it may be width columns wide (wrapping controls grow; others keep H).</summary>
         public virtual int Measure(int width) {
             return H;
         }
 
-        // Screen position from the owner's position.
+        /// <summary>Screen position from the owner's position.</summary>
         public void Layout() {
             Bounds = new Rect(Owner.Bounds.X + RX, Owner.Bounds.Y + RY - Owner.ScrollY, W, H);
         }
 
-        // Hot letter that moves the focus here (or presses the control).
+        /// <summary>Hot letter that moves the focus here (or presses the control).</summary>
         public virtual char HotKey {
             get { return '\0'; }
         }
 
-        // The hot letter was pressed (Alt+letter or the letter on a non-text control).
+        /// <summary>The hot letter was pressed (Alt+letter or the letter on a non-text control).</summary>
         public virtual void Press() {
         }
     }
 
-    // A window that holds controls: the focus, Tab order, hot keys, mouse routing and scrolling that a modal Dialog and a
-    // docked pane share.
+    /// <summary>
+    /// A window that holds controls: the focus, Tab order, hot keys, mouse routing and scrolling that a modal Dialog and a
+    /// docked pane share.
+    /// </summary>
     public abstract class ControlSurface : Window {
         public List<Control> Controls = new List<Control>();
         public Control Focus;
-        public Func<KeyEvent, bool> KeyHook;    // sees every key before the controls
-        public int ScrollY;             // rows the content is scrolled up (content taller than the window)
+        /// <summary>sees every key before the controls</summary>
+        public Func<KeyEvent, bool> KeyHook;
+        /// <summary>rows the content is scrolled up (content taller than the window)</summary>
+        public int ScrollY;
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane of tall content
         Control _shownFocus;            // the focus the scrolling followed last (the wheel may move away from it)
 
-        // Adds a control; the first focusable one gets the focus.
+        /// <summary>Adds a control; the first focusable one gets the focus.</summary>
         public virtual Control Add(Control c) {
             c.Owner = this;
             c.App = App;
@@ -82,31 +96,31 @@ namespace NjTui {
             return c;
         }
 
-        // Moves the focus to a control.
+        /// <summary>Moves the focus to a control.</summary>
         public void FocusOn(Control c) {
             Focus = c;
         }
 
-        // True when the focused control shows its focus (a dialog always does; a docked pane only while it is the active window).
+        /// <summary>True when the focused control shows its focus (a dialog always does; a docked pane only while it is the active window).</summary>
         public virtual bool FocusShown {
             get { return true; }
         }
 
-        // A control asks the window to end (a button with a result); a dialog closes, a pane ignores it.
+        /// <summary>A control asks the window to end (a button with a result); a dialog closes, a pane ignores it.</summary>
         public virtual void Finish(int result) {
         }
 
-        // Escape reached no control: true when the window handled it (a dialog closes).
+        /// <summary>Escape reached no control: true when the window handled it (a dialog closes).</summary>
         protected virtual bool OnEscape() {
             return false;
         }
 
-        // Enter reached no control: true when the window handled it (a dialog presses its default button).
+        /// <summary>Enter reached no control: true when the window handled it (a dialog presses its default button).</summary>
         protected virtual bool OnEnter() {
             return false;
         }
 
-        // The rows of the content below the frame line, down to the lowest control's bottom row.
+        /// <summary>The rows of the content below the frame line, down to the lowest control's bottom row.</summary>
         protected int ContentRows() {
             int bottom = 1;
             for (int i = 0; i < Controls.Count; i++) {
@@ -115,8 +129,10 @@ namespace NjTui {
             return bottom - 1;              // rows below the title row (RY 1 is the first content row)
         }
 
-        // Scrolls content taller than the frame so that a newly focused control is in sight, and keeps the scroll
-        // position inside the content.
+        /// <summary>
+        /// Scrolls content taller than the frame so that a newly focused control is in sight, and keeps the scroll
+        /// position inside the content.
+        /// </summary>
         protected void ScrollToFocus() {
             int inner = Bounds.H - 2;
             int max = Math.Max(0, ContentRows() - inner);
@@ -131,7 +147,7 @@ namespace NjTui {
             ScrollY = Math.Max(0, Math.Min(ScrollY, max));
         }
 
-        // Moves the focus to the next (dir 1) or previous (-1) focusable control.
+        /// <summary>Moves the focus to the next (dir 1) or previous (-1) focusable control.</summary>
         public void MoveFocus(int dir) {
             if (Controls.Count == 0) {
                 return;
@@ -146,7 +162,7 @@ namespace NjTui {
             }
         }
 
-        // Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.
+        /// <summary>Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.</summary>
         public override bool OnKey(KeyEvent e) {
             if (KeyHook != null && KeyHook(e)) {
                 return true;
@@ -186,7 +202,7 @@ namespace NjTui {
             return false;
         }
 
-        // Mouse inside the frame: the wheel and scroll lane of tall content, then the control under the pointer.
+        /// <summary>Mouse inside the frame: the wheel and scroll lane of tall content, then the control under the pointer.</summary>
         protected bool RouteMouse(KeyEvent e) {
             bool inside = e.Y > Bounds.Y && e.Y < Bounds.Y + Bounds.H - 1;
             if (ContentRows() > Bounds.H - 2 && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && inside) {
@@ -220,15 +236,18 @@ namespace NjTui {
         }
     }
 
-    // A modal dialog with controls.
+    /// <summary>A modal dialog with controls.</summary>
     public class Dialog : ControlSurface {
         public bool Done;
         public int Result = -1;
-        public bool GrowTall = true;        // on a tall terminal the biggest list grows by the spare rows (the controls below move down)
-        public bool GrowWide = true;        // on a wide terminal the dialog grows (to 1.5 times) and its wide controls with it
-        public Action<Dialog> Relayout;     // set by DialogBuilder: sizes and arranges the dialog again for the terminal
+        /// <summary>on a tall terminal the biggest list grows by the spare rows (the controls below move down)</summary>
+        public bool GrowTall = true;
+        /// <summary>on a wide terminal the dialog grows (to 1.5 times) and its wide controls with it</summary>
+        public bool GrowWide = true;
+        /// <summary>set by DialogBuilder: sizes and arranges the dialog again for the terminal</summary>
+        public Action<Dialog> Relayout;
 
-        // Dialog with a title and size (use Center to place it).
+        /// <summary>Dialog with a title and size (use Center to place it).</summary>
         public Dialog(string title, int w, int h) {
             Title = title;
             Bounds = new Rect(0, 0, w, h);
@@ -236,20 +255,22 @@ namespace NjTui {
             Closable = true;
         }
 
-        // The largest dialog on a screen: 75 % of its width and 85 % of its height (user rule 2026-12-18). A small
-        // terminal (below 100 columns or 30 rows, the 80x24 minimum) lets a dialog use the whole room instead, so that
-        // it stays usable there.
+        /// <summary>
+        /// The largest dialog on a screen: 75 % of its width and 85 % of its height (user rule 2026-12-18). A small
+        /// terminal (below 100 columns or 30 rows, the 80x24 minimum) lets a dialog use the whole room instead, so that
+        /// it stays usable there.
+        /// </summary>
         public static int MaxWidth(Screen s) {
             return s.Width < 100 ? s.Width : s.Width * 3 / 4;
         }
 
-        // The tallest dialog on a screen (see MaxWidth); always between the menu bar and the footer line.
+        /// <summary>The tallest dialog on a screen (see MaxWidth); always between the menu bar and the footer line.</summary>
         public static int MaxHeight(Screen s) {
             int room = Math.Max(3, s.Height - 2);
             return s.Height < 30 ? room : Math.Min(room, s.Height * 85 / 100);
         }
 
-        // Puts the dialog in the middle of the screen.
+        /// <summary>Puts the dialog in the middle of the screen.</summary>
         public void Center(int w, int h, UiApp app) {
             App = app;
             Theme t = app.Theme;
@@ -258,24 +279,24 @@ namespace NjTui {
             Bounds = new Rect(Math.Max(0, (app.Screen.Width - w) / 2), Math.Max(1, (app.Screen.Height - h) / 2), w, h);   // too wide: the left part stays visible
         }
 
-        // Ends the dialog with a result.
+        /// <summary>Ends the dialog with a result.</summary>
         public void Close(int result) {
             Result = result;
             Done = true;
         }
 
-        // A button with a result ends the dialog.
+        /// <summary>A button with a result ends the dialog.</summary>
         public override void Finish(int result) {
             Close(result);
         }
 
-        // Escape closes the dialog without a result.
+        /// <summary>Escape closes the dialog without a result.</summary>
         protected override bool OnEscape() {
             Close(-1);
             return true;
         }
 
-        // Enter presses the default button (and is used up even without one).
+        /// <summary>Enter presses the default button (and is used up even without one).</summary>
         protected override bool OnEnter() {
             for (int i = 0; i < Controls.Count; i++) {
                 Button b = Controls[i] as Button;
@@ -288,15 +309,18 @@ namespace NjTui {
         }
 
         // The dialog is active while it is shown.
-        int _baseH = -1;                // the height the program gave the dialog (Flow)
+        /// <summary>the height the program gave the dialog (Flow)</summary>
+        int _baseH = -1;
         int _flowH = -1;                // the height Flow set last
         int _baseW = -1;                // the width the program gave the dialog (Fit)
         int _flowW = -1;                // the width Fit set last
 
-        // Fits the dialog's width to the screen: narrower than the program made it when the screen is narrower (back
-        // to that width when it is wide again). Columns and the widths of wide controls (lists, input lines, longer
-        // texts) scale with it, so a list cuts its lines with "…" instead of running out of the frame; buttons follow
-        // the frame (ArrangeButtons).
+        /// <summary>
+        /// Fits the dialog's width to the screen: narrower than the program made it when the screen is narrower (back
+        /// to that width when it is wide again). Columns and the widths of wide controls (lists, input lines, longer
+        /// texts) scale with it, so a list cuts its lines with "…" instead of running out of the frame; buttons follow
+        /// the frame (ArrangeButtons).
+        /// </summary>
         void Fit() {
             if (_baseW < 0 || Bounds.W != _flowW) {
                 _baseW = Bounds.W;
@@ -366,8 +390,10 @@ namespace NjTui {
             _flowW = Bounds.W;
         }
 
-        // Wraps the texts of the controls to the room they have (up to the next control on their rows, else the
-        // frame) and moves what lies below a grown control down; the dialog grows with them, within the screen.
+        /// <summary>
+        /// Wraps the texts of the controls to the room they have (up to the next control on their rows, else the
+        /// frame) and moves what lies below a grown control down; the dialog grows with them, within the screen.
+        /// </summary>
         public void Flow() {
             if (Relayout != null) {             // a dialog built by the layouter arranges itself
                 Relayout(this);
@@ -512,10 +538,12 @@ namespace NjTui {
             }
         }
 
-        // The one button layout of every dialog. A row of buttons (no other control on it) sits at the right edge, two
-        // columns apart, in the order they were added with Cancel last. Buttons alone on their rows form a column at the
-        // right edge with their left edges in line (a button alone on its row in the right half). Other rows with
-        // buttons keep their places.
+        /// <summary>
+        /// The one button layout of every dialog. A row of buttons (no other control on it) sits at the right edge, two
+        /// columns apart, in the order they were added with Cancel last. Buttons alone on their rows form a column at the
+        /// right edge with their left edges in line (a button alone on its row in the right half). Other rows with
+        /// buttons keep their places.
+        /// </summary>
         void ArrangeButtons() {
             int loneW = 0;
             for (int pass = 0; pass < 2; pass++) {
@@ -611,7 +639,7 @@ namespace NjTui {
             }
         }
 
-        // Mouse: close box, then the control under the pointer.
+        /// <summary>Mouse: close box, then the control under the pointer.</summary>
         public override bool OnMouse(KeyEvent e) {
             int cx = App.Workbench ? Bounds.X + Bounds.W - 3 : Bounds.X + 2;
             if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + (App.Workbench ? 1 : 2)) {
@@ -622,12 +650,12 @@ namespace NjTui {
         }
     }
 
-    // Static text; with a link it moves the focus to that control by its hot letter.
+    /// <summary>Static text; with a link it moves the focus to that control by its hot letter.</summary>
     public sealed class Label : Control {
         public string Text;
         public Control Link;
 
-        // Label at a position.
+        /// <summary>Label at a position.</summary>
         public Label(int x, int y, string text, Control link) {
             RX = x;
             RY = y;
@@ -639,9 +667,10 @@ namespace NjTui {
 
         List<string> _rows;             // the text wrapped to the label's room (Measure)
 
-        public int MaxRows = 3;         // a longer text ends its last row with "…" (1: a heading that never wraps)
+        /// <summary>a longer text ends its last row with "…" (1: a heading that never wraps)</summary>
+        public int MaxRows = 3;
 
-        // Rows of the text wrapped to width columns, at most MaxRows.
+        /// <summary>Rows of the text wrapped to width columns, at most MaxRows.</summary>
         public override int Measure(int width) {
             _rows = Hot.Wrap(Text, width);
             if (_rows.Count > MaxRows) {
@@ -653,7 +682,7 @@ namespace NjTui {
             return _rows.Count;
         }
 
-        // Draws the text with its hot letter, wrapped at blanks to the room the dialog gives it.
+        /// <summary>Draws the text with its hot letter, wrapped at blanks to the room the dialog gives it.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             bool f = Link != null && Link.Focused;
@@ -666,12 +695,12 @@ namespace NjTui {
             }
         }
 
-        // The hot letter of the label.
+        /// <summary>The hot letter of the label.</summary>
         public override char HotKey {
             get { return Link != null ? Hot.Letter(Text) : '\0'; }
         }
 
-        // Focuses the linked control.
+        /// <summary>Focuses the linked control.</summary>
         public override void Press() {
             if (Link != null) {
                 Owner.FocusOn(Link);
@@ -679,22 +708,29 @@ namespace NjTui {
         }
     }
 
-    // One line of editable text.
+    /// <summary>One line of editable text.</summary>
     public sealed class InputLine : Control {
         public string Text;
         public int Pos;
         int _scroll;
         bool _selectAll = true;
         public List<string> History;
-        public Action Changed;          // called after the text changed
-        public Control Steers;          // a filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused
-        public string Placeholder = ""; // dim text in the empty line: what to type there
-        public List<string> Choices;    // a drop-down with edit: values offered by the ▾ list (Alt+Down, F4, a click on ▾)
-        public List<string> ChoiceTexts;    // what the list shows for each choice (null: the choices themselves)
-        public bool Password;           // shows • for each character; the text cannot be copied
-        public bool ReadOnly;           // the text can be read, scrolled and copied, not changed
+        /// <summary>called after the text changed</summary>
+        public Action Changed;
+        /// <summary>a filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused</summary>
+        public Control Steers;
+        /// <summary>dim text in the empty line: what to type there</summary>
+        public string Placeholder = "";
+        /// <summary>a drop-down with edit: values offered by the ▾ list (Alt+Down, F4, a click on ▾)</summary>
+        public List<string> Choices;
+        /// <summary>what the list shows for each choice (null: the choices themselves)</summary>
+        public List<string> ChoiceTexts;
+        /// <summary>shows • for each character; the text cannot be copied</summary>
+        public bool Password;
+        /// <summary>the text can be read, scrolled and copied, not changed</summary>
+        public bool ReadOnly;
 
-        // Input line with a width and initial text.
+        /// <summary>Input line with a width and initial text.</summary>
         public InputLine(int x, int y, int w, string text) {
             RX = x;
             RY = y;
@@ -703,7 +739,7 @@ namespace NjTui {
             Pos = Text.Length;
         }
 
-        // Draws the visible part of the text and the cursor.
+        /// <summary>Draws the visible part of the text and the cursor.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             int vw = Math.Max(0, W - (Choices != null ? 4 : 2));    // visible text columns (a dialog squeezed by a tiny screen: none)
@@ -744,7 +780,7 @@ namespace NjTui {
             }
         }
 
-        // Editing keys; Changed runs when the text changed; a filter line gives the list keys to its list.
+        /// <summary>Editing keys; Changed runs when the text changed; a filter line gives the list keys to its list.</summary>
         public override bool OnKey(KeyEvent e) {
             if (Choices != null && ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4)) {
                 OpenChoices();
@@ -766,7 +802,7 @@ namespace NjTui {
             return r;
         }
 
-        // The editing keys proper.
+        /// <summary>The editing keys proper.</summary>
         bool EditKey(KeyEvent e) {
             bool sel = _selectAll;
             _selectAll = false;
@@ -871,7 +907,7 @@ namespace NjTui {
             return false;
         }
 
-        // A key that would change the text (read-only lines refuse it).
+        /// <summary>A key that would change the text (read-only lines refuse it).</summary>
         bool ChangesText(KeyEvent e) {
             if (e.Code == KeyCode.Char) {
                 if (!e.Ctrl && !e.Alt) {
@@ -886,7 +922,7 @@ namespace NjTui {
             return (e.Code == KeyCode.Up || e.Code == KeyCode.Down) && History != null;
         }
 
-        // Click sets the cursor.
+        /// <summary>Click sets the cursor.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && Choices != null && !ReadOnly && e.X >= Bounds.X + W - 3) {
                 OpenChoices();                  // the ▾ at the right end
@@ -899,7 +935,7 @@ namespace NjTui {
             return true;
         }
 
-        // Opens the list of Choices below the line; the chosen value replaces the text.
+        /// <summary>Opens the list of Choices below the line; the chosen value replaces the text.</summary>
         public void OpenChoices() {
             if (App == null || Choices == null || Choices.Count == 0 || ReadOnly) {
                 return;
@@ -919,17 +955,20 @@ namespace NjTui {
         }
     }
 
-    // A push button that ends the dialog with its result (or runs an action).
-    // A text field of several rows: Enter starts a new row, Tab leaves the field.
+    /// <summary>
+    /// A push button that ends the dialog with its result (or runs an action).
+    /// A text field of several rows: Enter starts a new row, Tab leaves the field.
+    /// </summary>
     public sealed class Memo : Control {
         public List<string> Lines = new List<string>();
         public int Row;
         public int Col;
         int _top;
         int _left;
-        public bool ReadOnly;           // the rows can be read, scrolled and copied (Ctrl+C: all), not changed
+        /// <summary>the rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
+        public bool ReadOnly;
 
-        // Field at a position with a size and an initial text ('\n' separates the rows).
+        /// <summary>Field at a position with a size and an initial text ('\n' separates the rows).</summary>
         public Memo(int x, int y, int w, int h, string text) {
             RX = x;
             RY = y;
@@ -938,7 +977,7 @@ namespace NjTui {
             Text = text;
         }
 
-        // The whole text, rows joined by '\n'.
+        /// <summary>The whole text, rows joined by '\n'.</summary>
         public string Text {
             get { return string.Join("\n", Lines); }
             set {
@@ -948,7 +987,7 @@ namespace NjTui {
             }
         }
 
-        // Draws the visible rows and the cursor.
+        /// <summary>Draws the visible rows and the cursor.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (Row < _top) {
@@ -982,7 +1021,7 @@ namespace NjTui {
             }
         }
 
-        // Inserts text at the cursor ('\n' starts a new row).
+        /// <summary>Inserts text at the cursor ('\n' starts a new row).</summary>
         void Insert(string text) {
             string[] parts = text.Replace("\r", "").Split('\n');
             string rest = Lines[Row].Substring(Col);
@@ -995,7 +1034,7 @@ namespace NjTui {
             Lines[Row] += rest;
         }
 
-        // Editing and cursor keys; Tab and Esc go to the dialog.
+        /// <summary>Editing and cursor keys; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c')) {
                 EditorWindow.SetClipboard(Text);        // the field has no partial selection: all of it
@@ -1086,7 +1125,7 @@ namespace NjTui {
             return false;
         }
 
-        // A click puts the cursor on the cell.
+        /// <summary>A click puts the cursor on the cell.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && Bounds.Contains(e.X, e.Y)) {
                 Row = Math.Min(Lines.Count - 1, _top + e.Y - Bounds.Y);
@@ -1102,9 +1141,10 @@ namespace NjTui {
         public int Result;
         public bool Default;
         public Action Action;
-        public bool RightColumn;        // ArrangeButtons put it into the column at the right edge (it stays there)
+        /// <summary>ArrangeButtons put it into the column at the right edge (it stays there)</summary>
+        public bool RightColumn;
 
-        // Button at a position.
+        /// <summary>Button at a position.</summary>
         public Button(int x, int y, string text, int result) {
             RX = x;
             RY = y;
@@ -1113,7 +1153,7 @@ namespace NjTui {
             W = Hot.Length(text) + 4;
         }
 
-        // Draws the button as "[ Text ]" without a shadow; the focused button has its own color.
+        /// <summary>Draws the button as "[ Text ]" without a shadow; the focused button has its own color.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.ButtonFocus : t.Button;
@@ -1123,7 +1163,7 @@ namespace NjTui {
             s.Put(Bounds.X + W - 1, Bounds.Y, ']', a);
         }
 
-        // Space or Enter presses the focused button.
+        /// <summary>Space or Enter presses the focused button.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt)) {
                 Press();
@@ -1132,12 +1172,12 @@ namespace NjTui {
             return false;
         }
 
-        // Hot letter of the button.
+        /// <summary>Hot letter of the button.</summary>
         public override char HotKey {
             get { return Hot.Letter(Text); }
         }
 
-        // Runs the action or closes the dialog.
+        /// <summary>Runs the action or closes the dialog.</summary>
         public override void Press() {
             if (Action != null) {
                 Action();
@@ -1146,7 +1186,7 @@ namespace NjTui {
             Owner.Finish(Result);
         }
 
-        // Click presses the button.
+        /// <summary>Click presses the button.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Release || e.Mouse == MouseKind.Press) {
                 if (e.Mouse == MouseKind.Press) {
@@ -1157,18 +1197,22 @@ namespace NjTui {
         }
     }
 
-    // A group of check boxes or radio buttons (one per line).
+    /// <summary>A group of check boxes or radio buttons (one per line).</summary>
     public sealed class CheckGroup : Control {
         public string[] Items;
         public bool Radio;
         public bool[] Checked;
-        public bool ThreeState;         // check boxes cycle [ ] -> [X] -> [-]
-        public bool[] Mixed;            // three-state: the box shows [-] (neither on nor off)
-        public int Value;               // radio: the chosen index
-        public Action<int> Changed;     // called with the item after a toggle or choice
+        /// <summary>check boxes cycle [ ] -&gt; [X] -&gt; [-]</summary>
+        public bool ThreeState;
+        /// <summary>three-state: the box shows [-] (neither on nor off)</summary>
+        public bool[] Mixed;
+        /// <summary>radio: the chosen index</summary>
+        public int Value;
+        /// <summary>called with the item after a toggle or choice</summary>
+        public Action<int> Changed;
         int _cur;
 
-        // Group at a position.
+        /// <summary>Group at a position.</summary>
         public CheckGroup(int x, int y, int w, string[] items, bool radio) {
             RX = x;
             RY = y;
@@ -1183,7 +1227,7 @@ namespace NjTui {
         List<string>[] _rows;           // each item wrapped to the group's width (Measure)
         int[] _top;                     // the first row of each item
 
-        // Rows of all items when each wraps to the group's own width (the text starts in column 5).
+        /// <summary>Rows of all items when each wraps to the group's own width (the text starts in column 5).</summary>
         public override int Measure(int width) {
             int room = Math.Max(1, Math.Min(W, width) - 5);
             _rows = new List<string>[Items.Length];
@@ -1200,7 +1244,7 @@ namespace NjTui {
             return n;
         }
 
-        // Draws the boxes; an item too long for the group continues on the rows below its box.
+        /// <summary>Draws the boxes; an item too long for the group continues on the rows below its box.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (_rows == null || _rows.Length != Items.Length) {
@@ -1229,7 +1273,7 @@ namespace NjTui {
             }
         }
 
-        // The item shown on a row of the group, or -1.
+        /// <summary>The item shown on a row of the group, or -1.</summary>
         int ItemAt(int row) {
             if (_top == null) {
                 return row < Items.Length ? row : -1;
@@ -1242,7 +1286,7 @@ namespace NjTui {
             return -1;
         }
 
-        // Up/Down move, Space toggles or chooses.
+        /// <summary>Up/Down move, Space toggles or chooses.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Up) {
                 _cur = (_cur + Items.Length - 1) % Items.Length;
@@ -1275,7 +1319,7 @@ namespace NjTui {
             return false;
         }
 
-        // Toggles or chooses the item with this hot letter; false when no item has it.
+        /// <summary>Toggles or chooses the item with this hot letter; false when no item has it.</summary>
         public bool PressLetter(char c) {
             for (int i = 0; i < Items.Length; i++) {
                 if (Hot.Letter(Items[i]) == c) {
@@ -1287,7 +1331,7 @@ namespace NjTui {
             return false;
         }
 
-        // Toggles a check box or chooses a radio button.
+        /// <summary>Toggles a check box or chooses a radio button.</summary>
         void Toggle(int i) {
             if (Radio) {
                 Value = i;
@@ -1312,7 +1356,7 @@ namespace NjTui {
             }
         }
 
-        // Click toggles the item under the pointer.
+        /// <summary>Click toggles the item under the pointer.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press) {
                 int i = ItemAt(e.Y - Bounds.Y);
@@ -1325,54 +1369,58 @@ namespace NjTui {
         }
     }
 
-    // A scrolling list; Enter or a double click runs Activate.
+    /// <summary>A scrolling list; Enter or a double click runs Activate.</summary>
     public sealed class ListBox : Control {
         public List<string> Items = new List<string>();
-        public readonly ListNav Nav = new ListNav();     // the program's one list behaviour
-        public bool Multi;              // several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click
-        public List<bool> Checked = new List<bool>();   // Multi: the marked items (kept as long as Items)
-        public Func<int, bool> IsHeading;   // Multi: true for a row that only heads a group (no check box, cannot be marked)
+        /// <summary>the program's one list behaviour</summary>
+        public readonly ListNav Nav = new ListNav();
+        /// <summary>several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click</summary>
+        public bool Multi;
+        /// <summary>Multi: the marked items (kept as long as Items)</summary>
+        public List<bool> Checked = new List<bool>();
+        /// <summary>Multi: true for a row that only heads a group (no check box, cannot be marked)</summary>
+        public Func<int, bool> IsHeading;
         int _anchor = -1;               // Multi: where a Shift range starts
         bool _show;                     // the selection was set from outside: bring it into view at the next paint
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
 
-        // The selected item.
+        /// <summary>The selected item.</summary>
         public int Selected {
             get { return Nav.Selected; }
             set { Nav.Selected = value; _show = true; }
         }
 
-        // The first visible item.
+        /// <summary>The first visible item.</summary>
         public int Top {
             get { return Nav.Top; }
             set { Nav.Top = value; }
         }
 
-        // Enter or double click on an item.
+        /// <summary>Enter or double click on an item.</summary>
         public Action<int> Activate {
             get { return Nav.Activate; }
             set { Nav.Activate = value; }
         }
 
-        // One click opens an item (else a double click).
+        /// <summary>One click opens an item (else a double click).</summary>
         public bool ClickActivates {
             get { return Nav.ClickActivates; }
             set { Nav.ClickActivates = value; }
         }
 
-        // The selection moved.
+        /// <summary>The selection moved.</summary>
         public Action<int> Changed {
             get { return Nav.Changed; }
             set { Nav.Changed = value; }
         }
 
-        // A tree: Right (true) opens, Left (false) closes the item's branch.
+        /// <summary>A tree: Right (true) opens, Left (false) closes the item's branch.</summary>
         public Action<int, bool> Fold {
             get { return Nav.Fold; }
             set { Nav.Fold = value; }
         }
 
-        // List at a position.
+        /// <summary>List at a position.</summary>
         public ListBox(int x, int y, int w, int h) {
             RX = x;
             RY = y;
@@ -1382,7 +1430,7 @@ namespace NjTui {
             Nav.Label = delegate(int k) { return k < Items.Count ? Items[k] : null; };
         }
 
-        // Brings the list's numbers up to date.
+        /// <summary>Brings the list's numbers up to date.</summary>
         void Sync() {
             Nav.Count = Items.Count;
             Nav.Rows = H;
@@ -1399,8 +1447,10 @@ namespace NjTui {
 
         int[] _cols;                    // widths of the columns of items with tabs (null: no columns)
 
-        // Column widths for items with tab-separated cells: each column as wide as nine in ten of its cells (a few long
-        // ones are cut), then the widest column shrinks (to at least 6) until the row fits; the last one gets the rest.
+        /// <summary>
+        /// Column widths for items with tab-separated cells: each column as wide as nine in ten of its cells (a few long
+        /// ones are cut), then the widest column shrinks (to at least 6) until the row fits; the last one gets the rest.
+        /// </summary>
         void Columns(int width) {
             _cols = null;
             int n = 0;
@@ -1443,7 +1493,7 @@ namespace NjTui {
             _cols = c;
         }
 
-        // The text of an item in a width: its cells in the columns, cut with "…".
+        /// <summary>The text of an item in a width: its cells in the columns, cut with "…".</summary>
         string Row(string item, int width) {
             string[] p = item.Split('\t');
             if (_cols == null || p.Length == 1) {
@@ -1458,7 +1508,7 @@ namespace NjTui {
             return Fit(sb.ToString(), width);
         }
 
-        // A text cut to a width with "…".
+        /// <summary>A text cut to a width with "…".</summary>
         static string Fit(string s, int width) {
             if (width <= 0) {
                 return "";
@@ -1466,7 +1516,7 @@ namespace NjTui {
             return s.Length > width ? s.Substring(0, width - 1) + "…" : s;
         }
 
-        // True while the filter line that steers this list has the focus.
+        /// <summary>True while the filter line that steers this list has the focus.</summary>
         bool SteeredFocus {
             get {
                 if (Owner == null || Owner.Focus == null) {
@@ -1477,15 +1527,15 @@ namespace NjTui {
             }
         }
 
-        // Columns of the check column of a Multi list ("[X] ").
+        /// <summary>Columns of the check column of a Multi list ("[X] ").</summary>
         const int BoxCols = 4;
 
-        // True when the items need the scroll lane.
+        /// <summary>True when the items need the scroll lane.</summary>
         bool HasLane {
             get { return Items.Count > H; }
         }
 
-        // Draws the visible items and the scroll lane.
+        /// <summary>Draws the visible items and the scroll lane.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Sync();
@@ -1521,7 +1571,7 @@ namespace NjTui {
             }
         }
 
-        // The list keys (see ListNav); a Multi list also marks items.
+        /// <summary>The list keys (see ListNav); a Multi list also marks items.</summary>
         public override bool OnKey(KeyEvent e) {
             Sync();
             if (Multi && MultiKey(e)) {
@@ -1530,7 +1580,7 @@ namespace NjTui {
             return Nav.Key(e);
         }
 
-        // Marking keys of a Multi list: Space toggles, Shift+Up/Down/PgUp/PgDn/Home/End mark a range, Ctrl+A all.
+        /// <summary>Marking keys of a Multi list: Space toggles, Shift+Up/Down/PgUp/PgDn/Home/End mark a range, Ctrl+A all.</summary>
         bool MultiKey(KeyEvent e) {
             if (Items.Count == 0) {
                 return false;
@@ -1569,7 +1619,7 @@ namespace NjTui {
             return false;
         }
 
-        // Marks exactly the items from a to b (either order).
+        /// <summary>Marks exactly the items from a to b (either order).</summary>
         void MarkRange(int a, int b) {
             int lo = Math.Min(a, b);
             int hi = Math.Max(a, b);
@@ -1579,7 +1629,7 @@ namespace NjTui {
             MarksChanged();
         }
 
-        // Number of marked items.
+        /// <summary>Number of marked items.</summary>
         public int MarkedCount() {
             int n = 0;
             for (int i = 0; i < Checked.Count; i++) {
@@ -1590,7 +1640,7 @@ namespace NjTui {
             return n;
         }
 
-        // The marked items, or the selected one when none is marked.
+        /// <summary>The marked items, or the selected one when none is marked.</summary>
         public List<int> MarkedOrSelected() {
             Sync();
             List<int> r = new List<int>();
@@ -1605,16 +1655,17 @@ namespace NjTui {
             return r;
         }
 
-        public Action MarksChangedAction;   // Multi: called after the marks changed
+        /// <summary>Multi: called after the marks changed</summary>
+        public Action MarksChangedAction;
 
-        // Tells the owner that the marks changed.
+        /// <summary>Tells the owner that the marks changed.</summary>
         void MarksChanged() {
             if (MarksChangedAction != null) {
                 MarksChangedAction();
             }
         }
 
-        // The list mouse (see ListNav); a click on the scroll lane moves the view.
+        /// <summary>The list mouse (see ListNav); a click on the scroll lane moves the view.</summary>
         public override bool OnMouse(KeyEvent e) {
             Sync();
             int top = Top;
@@ -1645,37 +1696,41 @@ namespace NjTui {
         }
     }
 
-    // File open/save dialog, the same in the whole IDE: name line, folder tree on the left (the path from the drive down
-    // to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
+    /// <summary>
+    /// File open/save dialog, the same in the whole IDE: name line, folder tree on the left (the path from the drive down
+    /// to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
+    /// </summary>
     public static class FileDialog {
 
-        // Asks for a file name; mask such as "*.asm;*.fs"; null when cancelled.
+        /// <summary>Asks for a file name; mask such as "*.asm;*.fs"; null when cancelled.</summary>
         public static string Ask(UiApp app, string title, string mask, bool save) {
             return Ask(app, title, mask, save, null);
         }
 
-        // Asks for a file name, starting in the folder start (the current folder when null or missing).
+        /// <summary>Asks for a file name, starting in the folder start (the current folder when null or missing).</summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start) {
             return Ask(app, title, mask, save, start, null, false);
         }
 
-        // Asks for a folder: the dialog's current folder when Select is pressed; null when cancelled.
+        /// <summary>Asks for a folder: the dialog's current folder when Select is pressed; null when cancelled.</summary>
         public static string AskFolder(UiApp app, string title, string start) {
             return Ask(app, title, "*", false, start, null, true);
         }
 
-        // The dialog: name preset in the name line (else empty, the mask filters the list), folder = choose a folder.
+        /// <summary>The dialog: name preset in the name line (else empty, the mask filters the list), folder = choose a folder.</summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder) {
             return Ask(app, title, mask, save, start, preset, folder, null);
         }
 
-        // The dialog with its own text for the main button (such as "~C~reate"; null: Open, Save or Select).
+        /// <summary>The dialog with its own text for the main button (such as "~C~reate"; null: Open, Save or Select).</summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText) {
             return Ask(app, title, mask, save, start, preset, folder, okText, false);
         }
 
-        // The dialog; create: opening a name that does not exist offers to create the file (the editor's Open), else
-        // the dialog says that it does not exist and stays open (a file to read, such as a dump or a ROM).
+        /// <summary>
+        /// The dialog; create: opening a name that does not exist offers to create the file (the editor's Open), else
+        /// the dialog says that it does not exist and stays open (a file to read, such as a dump or a ROM).
+        /// </summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create) {
             if (preset != null && start == null) {
                 string pd = Path.GetDirectoryName(Path.GetFullPath(preset));

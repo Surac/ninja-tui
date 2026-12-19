@@ -5,31 +5,37 @@ using System.Text;
 
 namespace NjTui {
 
-    // Key and event kinds.
+    /// <summary>Key and event kinds.</summary>
     public enum KeyCode {
         None, Char, Enter, Esc, Tab, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Ins, Del,
         F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, Mouse, Paste, Resize, Timeout, Closed
     }
 
-    // Mouse actions.
+    /// <summary>Mouse actions.</summary>
     public enum MouseKind {
-        Press, Release, Drag, WheelUp, WheelDown, Move   // Move: the pointer moved with no button down
+        Press, Release, Drag, WheelUp, WheelDown, /// <summary>Move: the pointer moved with no button down</summary>
+Move
     }
 
-    // One input event.
+    /// <summary>One input event.</summary>
     public sealed class KeyEvent {
         public KeyCode Code;
-        public char Ch;                 // Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)
+        /// <summary>Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)</summary>
+        public char Ch;
         public bool Ctrl;
         public bool Alt;
         public bool Shift;
         public MouseKind Mouse;
-        public int Button;              // 0 left, 1 middle, 2 right
-        public int X;                   // mouse column, 0-based
-        public int Y;                   // mouse row, 0-based
-        public string Text;             // Paste: the pasted text
+        /// <summary>0 left, 1 middle, 2 right</summary>
+        public int Button;
+        /// <summary>mouse column, 0-based</summary>
+        public int X;
+        /// <summary>mouse row, 0-based</summary>
+        public int Y;
+        /// <summary>Paste: the pasted text</summary>
+        public string Text;
 
-        // Short readable name such as "Ctrl+F9" or "Alt+X" (for tests and the status line).
+        /// <summary>Short readable name such as "Ctrl+F9" or "Alt+X" (for tests and the status line).</summary>
         public override string ToString() {
             string m = (Ctrl ? "Ctrl+" : "") + (Alt ? "Alt+" : "") + (Shift ? "Shift+" : "");
             if (Code == KeyCode.Char) {
@@ -38,29 +44,31 @@ namespace NjTui {
             return m + Code;
         }
 
-        // True for this character with exactly these modifiers (letters compare case-insensitively).
+        /// <summary>True for this character with exactly these modifiers (letters compare case-insensitively).</summary>
         public bool Is(char c, bool ctrl, bool alt) {
             return Code == KeyCode.Char && char.ToUpperInvariant(Ch) == char.ToUpperInvariant(c) && Ctrl == ctrl && Alt == alt;
         }
 
-        // True for this key with exactly these modifiers.
+        /// <summary>True for this key with exactly these modifiers.</summary>
         public bool Is(KeyCode k, bool ctrl, bool alt, bool shift) {
             return Code == k && Ctrl == ctrl && Alt == alt && Shift == shift;
         }
     }
 
-    // Reads events from a terminal.
+    /// <summary>Reads events from a terminal.</summary>
     public sealed class InputDecoder {
         readonly ITerminal _t;
-        public int EscapeMs = 60;       // how long a lone ESC waits for the rest of a sequence
-        public int MaxPaste = 32 << 20; // longest bracketed paste in bytes
+        /// <summary>how long a lone ESC waits for the rest of a sequence</summary>
+        public int EscapeMs = 60;
+        /// <summary>longest bracketed paste in bytes</summary>
+        public int MaxPaste = 32 << 20;
 
-        // Decoder for this terminal.
+        /// <summary>Decoder for this terminal.</summary>
         public InputDecoder(ITerminal t) {
             _t = t;
         }
 
-        // Next event, or a Timeout event when nothing arrives within ms milliseconds (negative: wait forever).
+        /// <summary>Next event, or a Timeout event when nothing arrives within ms milliseconds (negative: wait forever).</summary>
         public KeyEvent Read(int ms) {
             _t.EventStart();
             int b = _t.ReadByte(ms);
@@ -99,7 +107,7 @@ namespace NjTui {
             return Plain(b);
         }
 
-        // A key from a single byte (or a UTF-8 sequence that starts with it).
+        /// <summary>A key from a single byte (or a UTF-8 sequence that starts with it).</summary>
         KeyEvent Plain(int b) {
             KeyEvent e = new KeyEvent();
             if (b == 13 || b == 10) {
@@ -143,7 +151,7 @@ namespace NjTui {
             return e;
         }
 
-        // Applies an xterm modifier parameter (1 + bit0 Shift, bit1 Alt, bit2 Ctrl).
+        /// <summary>Applies an xterm modifier parameter (1 + bit0 Shift, bit1 Alt, bit2 Ctrl).</summary>
         static void Modifiers(KeyEvent e, int m) {
             if (m < 2) {
                 return;
@@ -154,7 +162,7 @@ namespace NjTui {
             e.Ctrl = (m & 4) != 0;
         }
 
-        // ESC O x: cursor and F1-F4 keys (SS3).
+        /// <summary>ESC O x: cursor and F1-F4 keys (SS3).</summary>
         KeyEvent Ss3(KeyEvent e, int d, int mod) {
             Modifiers(e, mod);
             switch (d) {
@@ -176,7 +184,7 @@ namespace NjTui {
             return e;
         }
 
-        // ESC [ ...: CSI sequences (keys, modifiers, mouse, paste).
+        /// <summary>ESC [ ...: CSI sequences (keys, modifiers, mouse, paste).</summary>
         KeyEvent Csi(KeyEvent e) {
             StringBuilder p = new StringBuilder();
             int f;
@@ -252,7 +260,7 @@ namespace NjTui {
             return Ss3(e, f, parts.Length > 1 ? mod : 1);
         }
 
-        // Integer parameter i of a CSI sequence, or def.
+        /// <summary>Integer parameter i of a CSI sequence, or def.</summary>
         static int Num(string[] parts, int i, int def) {
             int v;
             if (i < parts.Length && int.TryParse(parts[i], out v)) {
@@ -261,7 +269,7 @@ namespace NjTui {
             return def;
         }
 
-        // SGR mouse report: button;x;y with M (press/drag) or m (release).
+        /// <summary>SGR mouse report: button;x;y with M (press/drag) or m (release).</summary>
         KeyEvent MouseSgr(KeyEvent e, string ps, bool release) {
             string[] parts = ps.Split(';');
             int b = Num(parts, 0, 0);
@@ -280,7 +288,7 @@ namespace NjTui {
             return e;
         }
 
-        // Bracketed paste: the text up to ESC [ 201 ~.
+        /// <summary>Bracketed paste: the text up to ESC [ 201 ~.</summary>
         KeyEvent Paste(KeyEvent e) {
             StringBuilder sb = new StringBuilder();
             byte[] tail = { 27, (byte)'[', (byte)'2', (byte)'0', (byte)'1', (byte)'~' };

@@ -8,9 +8,11 @@ namespace NjTui {
 
     public static class FindDialog {
 
-        // Asks for a search; fills o and returns 1 (Find / Replace), 2 (Replace all) or 0 (Cancel). word is the
-        // proposed text (empty: the last one), history the earlier texts (Up/Down in the line; the new text is
-        // added), words false hides Whole words and Regular expression (byte searches).
+        /// <summary>
+        /// Asks for a search; fills o and returns 1 (Find / Replace), 2 (Replace all) or 0 (Cancel). word is the
+        /// proposed text (empty: the last one), history the earlier texts (Up/Down in the line; the new text is
+        /// added), words false hides Whole words and Regular expression (byte searches).
+        /// </summary>
         public static int Ask(UiApp app, SearchOptions o, bool replace, string word, List<string> history, bool words, string label) {
             Dialog d = new Dialog(replace ? "Replace" : "Find", 0, 0);
             int h = replace ? 21 : 18;           // the group boxes keep a blank column and row between them

@@ -6,16 +6,19 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // A window of the workbench whose content is a list of controls.
+    /// <summary>A window of the workbench whose content is a list of controls.</summary>
     public class DockingPane : ControlSurface {
-        public DockSite Site = DockSite.Right;          // where the workbench docks the pane
-        public Action Refreshing;                       // what Refresh does: fetch the data again (called before each paint when AutoRefresh is set)
+        /// <summary>where the workbench docks the pane</summary>
+        public DockSite Site = DockSite.Right;
+        /// <summary>what Refresh does: fetch the data again (called before each paint when AutoRefresh is set)</summary>
+        public Action Refreshing;
         public bool AutoRefresh;
-        public bool TabCycles = true;                   // Tab on the last control wraps to the first; false: the key goes on to the next window
+        /// <summary>Tab on the last control wraps to the first; false: the key goes on to the next window</summary>
+        public bool TabCycles = true;
         int _designW = -1;                              // the inner size the controls were placed for (the size at the first paint when not set)
         int _designH = -1;
 
-        // Pane with a title; the controls are added like those of a dialog, placed for an inner size of w by h columns and rows.
+        /// <summary>Pane with a title; the controls are added like those of a dialog, placed for an inner size of w by h columns and rows.</summary>
         public DockingPane(UiApp app, string title, int w, int h) {
             App = app;
             Title = title;
@@ -26,19 +29,19 @@ namespace NjTui {
             _designH = h;
         }
 
-        // The pane shows the focus of its control only while it is the active window.
+        /// <summary>The pane shows the focus of its control only while it is the active window.</summary>
         public override bool FocusShown {
             get { return Active; }
         }
 
-        // Brings the pane's data up to date (a subclass overrides it); the default runs Refreshing.
+        /// <summary>Brings the pane's data up to date (a subclass overrides it); the default runs Refreshing.</summary>
         public virtual void Refresh() {
             if (Refreshing != null) {
                 Refreshing();
             }
         }
 
-        // Adds a control; its position and size are those it has now (control coordinates: 1,1 is the first inner cell).
+        /// <summary>Adds a control; its position and size are those it has now (control coordinates: 1,1 is the first inner cell).</summary>
         public override Control Add(Control c) {
             c.DesignRX = c.RX;
             c.DesignRY = c.RY;
@@ -47,8 +50,10 @@ namespace NjTui {
             return base.Add(c);
         }
 
-        // Places the controls by their anchors for the current inner size and gives them their screen positions (also done
-        // before each paint; keys and mouse use it first, so they work before the first paint).
+        /// <summary>
+        /// Places the controls by their anchors for the current inner size and gives them their screen positions (also done
+        /// before each paint; keys and mouse use it first, so they work before the first paint).
+        /// </summary>
         public void Arrange() {
             VBar = ContentRows() > Bounds.H - 2;
             LayoutControls();
@@ -57,7 +62,7 @@ namespace NjTui {
             }
         }
 
-        // Places the controls by their anchors for the current inner size.
+        /// <summary>Places the controls by their anchors for the current inner size.</summary>
         void LayoutControls() {
             Rect r = Inner;
             int dx = _designW > 0 ? r.W - _designW : 0;
@@ -84,7 +89,7 @@ namespace NjTui {
             }
         }
 
-        // Scroll bar state: the content taller than the pane scrolls.
+        /// <summary>Scroll bar state: the content taller than the pane scrolls.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             total = ContentRows();
             top = ScrollY;
@@ -95,7 +100,7 @@ namespace NjTui {
             ScrollY = Math.Max(0, Math.Min(top, Math.Max(0, ContentRows() - Inner.H)));
         }
 
-        // Lays the controls out and draws them, the focused one last.
+        /// <summary>Lays the controls out and draws them, the focused one last.</summary>
         public override void DrawContent(Screen s) {
             if (AutoRefresh) {
                 Refresh();
@@ -113,7 +118,7 @@ namespace NjTui {
             }
         }
 
-        // Keys: Tab leaves the pane at its last control when TabCycles is off; everything else as in a dialog.
+        /// <summary>Keys: Tab leaves the pane at its last control when TabCycles is off; everything else as in a dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             Arrange();
             if (!TabCycles && e.Code == KeyCode.Tab && Controls.Count > 0) {
@@ -132,7 +137,7 @@ namespace NjTui {
             return base.OnKey(e);
         }
 
-        // Mouse inside the content goes to the controls; the frame keeps its own mouse (move, size, close, scroll bar).
+        /// <summary>Mouse inside the content goes to the controls; the frame keeps its own mouse (move, size, close, scroll bar).</summary>
         public override bool OnMouse(KeyEvent e) {
             Arrange();
             if (Inner.Contains(e.X, e.Y) && !Dragging && RouteMouse(e)) {

@@ -4,17 +4,17 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // Colours one line of PASM2 source.
+    /// <summary>Colours one line of PASM2 source.</summary>
     public static class P2Highlight {
         static readonly string[] Directives = { "org", "orgh", "orgf", "org", "res", "byte", "word", "long", "alignl", "alignw", "fit", "equ", "times", "file", "dat", "con" };
         static readonly string[] Registers = { "ptra", "ptrb", "pa", "pb", "dira", "dirb", "outa", "outb", "ina", "inb", "ijmp1", "ijmp2", "ijmp3", "iret1", "iret2", "iret3", "pr0", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7" };
 
-        // True for characters of names and numbers.
+        /// <summary>True for characters of names and numbers.</summary>
         static bool IdChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '$' || c == '%';
         }
 
-        // True when the word is in the list.
+        /// <summary>True when the word is in the list.</summary>
         static bool In(string[] list, string w) {
             for (int i = 0; i < list.Length; i++) {
                 if (string.Equals(list[i], w, StringComparison.OrdinalIgnoreCase)) {
@@ -24,11 +24,11 @@ namespace NjTui {
             return false;
         }
 
-        // The instruction names and the conditions (if_z, _ret_ ...), from the assembler's language list (AsmLanguages).
+        /// <summary>The instruction names and the conditions (if_z, _ret_ ...), from the assembler's language list (AsmLanguages).</summary>
         public static readonly HashSet<string> Mnemonics = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static readonly HashSet<string> Conditions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Comment ', labels, conditions (if_z, _ret_), instructions, directives, registers, numbers.
+        /// <summary>Comment ', labels, conditions (if_z, _ret_), instructions, directives, registers, numbers.</summary>
         public static void Line(string s, byte[] a, Theme t, ref int state) {
             for (int k = 0; k < s.Length; k++) {
                 a[k] = t.EditText;
@@ -79,7 +79,7 @@ namespace NjTui {
             }
         }
 
-        // Paints a range.
+        /// <summary>Paints a range.</summary>
         static void Fill(byte[] a, int from, int to, byte v) {
             for (int k = from; k < to && k < a.Length; k++) {
                 a[k] = v;

@@ -6,31 +6,43 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    // One kind of source file of a processor family.
+    /// <summary>One kind of source file of a processor family.</summary>
     public sealed class AsmSource {
-        public string Names;            // the names of the language module (space separated): family, arch, extensions
-        public string[] Extensions;     // file extensions with the dot
-        public string Arch;             // the --arch of these files
-        public string Board;            // the board a build uses when no target is chosen, null: none
+        /// <summary>the names of the language module (space separated): family, arch, extensions</summary>
+        public string Names;
+        /// <summary>file extensions with the dot</summary>
+        public string[] Extensions;
+        /// <summary>the --arch of these files</summary>
+        public string Arch;
+        /// <summary>the board a build uses when no target is chosen, null: none</summary>
+        public string Board;
     }
 
-    // One processor family for the editor.
+    /// <summary>One processor family for the editor.</summary>
     public sealed class AsmLanguage {
-        public string Family;           // family name (z80, m68k, ...)
-        public string Names;            // arch and CPU names an "arch" line may use (space separated)
-        public string Registers;        // register names and condition codes (space separated)
-        public string Numbered;         // numbered registers: "PREFIXES:MAX" groups, e.g. "x f v:31 ft:11" (null: none)
-        public string Style;            // the painter: null for the common assembler painter, "picoblaze" or "p2"
-        public string LineComment;      // what starts a comment (null: the painter's own)
-        public string[] Mnemonics;      // style picoblaze/p2: the instruction names
-        public string[] Conditions;     // style p2: the condition prefixes (if_z, _ret_ ...)
+        /// <summary>family name (z80, m68k, ...)</summary>
+        public string Family;
+        /// <summary>arch and CPU names an "arch" line may use (space separated)</summary>
+        public string Names;
+        /// <summary>register names and condition codes (space separated)</summary>
+        public string Registers;
+        /// <summary>numbered registers: "PREFIXES:MAX" groups, e.g. "x f v:31 ft:11" (null: none)</summary>
+        public string Numbered;
+        /// <summary>the painter: null for the common assembler painter, "picoblaze" or "p2"</summary>
+        public string Style;
+        /// <summary>what starts a comment (null: the painter's own)</summary>
+        public string LineComment;
+        /// <summary>style picoblaze/p2: the instruction names</summary>
+        public string[] Mnemonics;
+        /// <summary>style p2: the condition prefixes (if_z, _ret_ ...)</summary>
+        public string[] Conditions;
         public AsmSource[] Sources;
     }
 
-    // Registers AsmLanguage entries with the editor (AsmDialects and SourceKinds).
+    /// <summary>Registers AsmLanguage entries with the editor (AsmDialects and SourceKinds).</summary>
     public static class AsmLanguages {
 
-        // Registers one family: its register dialect and one language module per kind of source file.
+        /// <summary>Registers one family: its register dialect and one language module per kind of source file.</summary>
         public static void Register(AsmLanguage l) {
             if (l.Style == "picoblaze" || l.Style == "p2") {
                 RegisterStyled(l);
@@ -51,7 +63,7 @@ namespace NjTui {
             }
         }
 
-        // The families with a painter of their own (PicoBlaze, Propeller 2): their word lists and language module.
+        /// <summary>The families with a painter of their own (PicoBlaze, Propeller 2): their word lists and language module.</summary>
         static void RegisterStyled(AsmLanguage l) {
             LinePainter paint;
             if (l.Style == "picoblaze") {
@@ -73,7 +85,7 @@ namespace NjTui {
             }
         }
 
-        // Adds the words of a list (null: none) to a set.
+        /// <summary>Adds the words of a list (null: none) to a set.</summary>
         static void AddAll(HashSet<string> set, string[] words) {
             if (words == null) {
                 return;
@@ -83,7 +95,7 @@ namespace NjTui {
             }
         }
 
-        // True when the word matches one group of a "PREFIXES:MAX" spec ("x f v:31 ft:11": x0..x31, f0..f31, v0..v31, ft0..ft11).
+        /// <summary>True when the word matches one group of a "PREFIXES:MAX" spec ("x f v:31 ft:11": x0..x31, f0..f31, v0..v31, ft0..ft11).</summary>
         public static bool NumberedSpec(string w, string spec) {
             string[] groups = spec.Split(',');
             for (int i = 0; i < groups.Length; i++) {
@@ -95,7 +107,7 @@ namespace NjTui {
             return false;
         }
 
-        // True for a prefix (one of the space separated list) followed by a number from 0 to max ("r12", "d7").
+        /// <summary>True for a prefix (one of the space separated list) followed by a number from 0 to max ("r12", "d7").</summary>
         public static bool Numbered(string w, string prefixes, int max) {
             string l = w.ToLowerInvariant();
             string[] p = prefixes.Split(' ', StringSplitOptions.RemoveEmptyEntries);

@@ -8,10 +8,12 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
-    // One rule of a grammar: a match, a begin/end (or begin/while) region, or a list of patterns.
+    /// <summary>One rule of a grammar: a match, a begin/end (or begin/while) region, or a list of patterns.</summary>
     sealed class TmRule {
-        public string Name;                 // scope of the whole match or region
-        public string ContentName;          // scope of the text between begin and end
+        /// <summary>scope of the whole match or region</summary>
+        public string Name;
+        /// <summary>scope of the text between begin and end</summary>
+        public string ContentName;
         public string MatchSrc;
         public string BeginSrc;
         public string EndSrc;
@@ -25,49 +27,57 @@ namespace NjTui {
         public Dictionary<int, TmCap> BeginCaptures = new Dictionary<int, TmCap>();
         public Dictionary<int, TmCap> EndCaptures = new Dictionary<int, TmCap>();
         public List<TmRule> Patterns = new List<TmRule>();
-        public List<TmRule> Flat;           // Patterns with every include resolved
+        /// <summary>Patterns with every include resolved</summary>
+        public List<TmRule> Flat;
         public bool IsRegion { get { return BeginSrc != null; } }
     }
 
-    // A capture group of a rule: its scope and, optionally, patterns that colour the captured text.
+    /// <summary>A capture group of a rule: its scope and, optionally, patterns that colour the captured text.</summary>
     sealed class TmCap {
         public string Name;
         public List<TmRule> Patterns = new List<TmRule>();
-        public TmRule Pseudo;               // a rule that holds Patterns, to scan the captured text with
+        /// <summary>a rule that holds Patterns, to scan the captured text with</summary>
+        public TmRule Pseudo;
     }
 
-    // An open begin/end region on the stack of a line.
+    /// <summary>An open begin/end region on the stack of a line.</summary>
     sealed class TmFrame {
         public TmRule Rule;
-        public Regex End;                   // the end (or while) pattern with the begin captures filled in
+        /// <summary>the end (or while) pattern with the begin captures filled in</summary>
+        public Regex End;
         public bool IsWhile;
-        public int NameAttr;                // colour of the region (-1: inherited)
-        public int ContentAttr;             // colour of the text inside
+        /// <summary>colour of the region (-1: inherited)</summary>
+        public int NameAttr;
+        /// <summary>colour of the text inside</summary>
+        public int ContentAttr;
         public string Key;
     }
 
-    // A loaded grammar: scope name, file types and the rules.
+    /// <summary>A loaded grammar: scope name, file types and the rules.</summary>
     public sealed class TmGrammar {
         public string Name;
         public string ScopeName;
         public string[] FileTypes = new string[0];
-        public string Pairs;                // non-standard key "ninjaPairs": characters typing closes, opening and closing in turn
-        public string LineComment;          // non-standard key "lineComment": what Ctrl+/ inserts
+        /// <summary>non-standard key "ninjaPairs": characters typing closes, opening and closing in turn</summary>
+        public string Pairs;
+        /// <summary>non-standard key "lineComment": what Ctrl+/ inserts</summary>
+        public string LineComment;
         internal TmRule Root = new TmRule();
         internal Dictionary<string, TmRule> Repository = new Dictionary<string, TmRule>(StringComparer.Ordinal);
         internal List<List<TmFrame>> Stacks = new List<List<TmFrame>>();
         internal Dictionary<string, int> StackIds = new Dictionary<string, int>(StringComparer.Ordinal);
     }
 
-    // Loads grammars and colours lines with them.
+    /// <summary>Loads grammars and colours lines with them.</summary>
     public static class TextMate {
         static readonly Dictionary<string, TmGrammar> ByScope = new Dictionary<string, TmGrammar>(StringComparer.Ordinal);
         static readonly object Lock = new object();
         [ThreadStatic] static List<SourceSymbol> _symbols;      // set while Symbols scans: the entity.name tokens go here
         [ThreadStatic] static int _symbolLine;
-        public static readonly List<string> Failures = new List<string>();     // patterns .NET could not compile (for tests and diagnostics)
+        /// <summary>patterns .NET could not compile (for tests and diagnostics)</summary>
+        public static readonly List<string> Failures = new List<string>();
 
-        // Loads a grammar from JSON text; throws on malformed JSON.
+        /// <summary>Loads a grammar from JSON text; throws on malformed JSON.</summary>
         public static TmGrammar Parse(string json) {
             TmGrammar g = new TmGrammar();
             JsonDocumentOptions o = new JsonDocumentOptions();
@@ -100,7 +110,7 @@ namespace NjTui {
             return g;
         }
 
-        // Registers a grammar so that "include": "source.x" and file types find it.
+        /// <summary>Registers a grammar so that "include": "source.x" and file types find it.</summary>
         public static void Register(TmGrammar g) {
             lock (Lock) {
                 if (g.ScopeName != null) {
@@ -109,7 +119,7 @@ namespace NjTui {
             }
         }
 
-        // Loads every *.tmLanguage.json of a folder and registers each as a source kind; returns how many were loaded.
+        /// <summary>Loads every *.tmLanguage.json of a folder and registers each as a source kind; returns how many were loaded.</summary>
         public static int LoadFolder(string dir) {
             int n = 0;
             if (!Directory.Exists(dir)) {
@@ -143,7 +153,7 @@ namespace NjTui {
             return n;
         }
 
-        // The named things (scopes entity.name.*) of a text, in text order.
+        /// <summary>The named things (scopes entity.name.*) of a text, in text order.</summary>
         public static List<SourceSymbol> Symbols(TmGrammar g, List<string> lines) {
             List<SourceSymbol> found = new List<SourceSymbol>();
             Theme t = new Theme();
@@ -166,7 +176,7 @@ namespace NjTui {
             return found;
         }
 
-        // Records a token of a scope entity.name.* while Symbols scans.
+        /// <summary>Records a token of a scope entity.name.* while Symbols scans.</summary>
         static void NoteSymbol(string scope, string text, int from, int to) {
             if (_symbols == null || scope == null || to <= from || to > text.Length) {
                 return;
@@ -188,7 +198,7 @@ namespace NjTui {
             }
         }
 
-        // Compiles every match and begin pattern of a grammar; the patterns .NET cannot read are listed in Failures.
+        /// <summary>Compiles every match and begin pattern of a grammar; the patterns .NET cannot read are listed in Failures.</summary>
         public static int CheckAll(TmGrammar g) {
             int before = Failures.Count;
             List<TmRule> todo = new List<TmRule>(g.Repository.Values);
@@ -206,7 +216,7 @@ namespace NjTui {
             return Failures.Count - before;
         }
 
-        // Reads a string property or null.
+        /// <summary>Reads a string property or null.</summary>
         static string Str(JsonElement e, string key) {
             JsonElement v;
             if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out v) && v.ValueKind == JsonValueKind.String) {
@@ -215,7 +225,7 @@ namespace NjTui {
             return null;
         }
 
-        // Reads a captures object: group number to scope name and patterns.
+        /// <summary>Reads a captures object: group number to scope name and patterns.</summary>
         static void ReadCaptures(JsonElement e, string key, Dictionary<int, TmCap> into) {
             JsonElement c;
             if (!e.TryGetProperty(key, out c) || c.ValueKind != JsonValueKind.Object) {
@@ -241,7 +251,7 @@ namespace NjTui {
             }
         }
 
-        // Builds a rule from its JSON object.
+        /// <summary>Builds a rule from its JSON object.</summary>
         static TmRule Rule(JsonElement e) {
             TmRule r = new TmRule();
             r.Name = Str(e, "name");
@@ -274,7 +284,7 @@ namespace NjTui {
             return r;
         }
 
-        // Index of the parenthesis that closes the one at open; -1 when there is none.
+        /// <summary>Index of the parenthesis that closes the one at open; -1 when there is none.</summary>
         static int FindClose(string p, int open) {
             int depth = 0;
             bool cls = false;
@@ -306,7 +316,7 @@ namespace NjTui {
             return -1;
         }
 
-        // The pattern text with every capturing group made non-capturing.
+        /// <summary>The pattern text with every capturing group made non-capturing.</summary>
         static string NoCapture(string p) {
             StringBuilder b = new StringBuilder();
             bool cls = false;
@@ -342,7 +352,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Replaces \g<name> (a call of a named group, recursive in Oniguruma) by the group's text, to a depth of 3.
+        /// <summary>Replaces \g&lt;name&gt; (a call of a named group, recursive in Oniguruma) by the group's text, to a depth of 3.</summary>
         static string InlineCalls(string p) {
             for (int round = 0; round < 4 && p.IndexOf("\\g<", StringComparison.Ordinal) >= 0; round++) {
                 StringBuilder b = new StringBuilder();
@@ -374,7 +384,7 @@ namespace NjTui {
             return p;
         }
 
-        // Replaces the absence operator (?~X) by (?:(?!X).)*.
+        /// <summary>Replaces the absence operator (?~X) by (?:(?!X).)*.</summary>
         static string AbsenceOps(string p) {
             int k;
             while ((k = p.IndexOf("(?~", StringComparison.Ordinal)) >= 0) {
@@ -387,7 +397,7 @@ namespace NjTui {
             return p;
         }
 
-        // Turns named groups into numbered ones (Oniguruma numbers all groups from left to right, .NET numbers the named last).
+        /// <summary>Turns named groups into numbered ones (Oniguruma numbers all groups from left to right, .NET numbers the named last).</summary>
         static string Unname(string p) {
             if (p.IndexOf("\\k<", StringComparison.Ordinal) >= 0) {
                 return p;
@@ -420,7 +430,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).
+        /// <summary>Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).</summary>
         static string Convert(string p) {
             p = Unname(AbsenceOps(InlineCalls(p)));
             StringBuilder b = new StringBuilder();
@@ -475,7 +485,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Compiles a pattern; null when .NET cannot read it.
+        /// <summary>Compiles a pattern; null when .NET cannot read it.</summary>
         static Regex Compile(string src) {
             if (src == null) {
                 return null;
@@ -488,7 +498,7 @@ namespace NjTui {
             }
         }
 
-        // Compiles the patterns of a rule once.
+        /// <summary>Compiles the patterns of a rule once.</summary>
         static void Prepare(TmRule r) {
             if (r.Compiled) {
                 return;
@@ -498,7 +508,7 @@ namespace NjTui {
             r.Begin = Compile(r.BeginSrc);
         }
 
-        // Resolves a rule's patterns, following includes, into a flat list of match and region rules.
+        /// <summary>Resolves a rule's patterns, following includes, into a flat list of match and region rules.</summary>
         static List<TmRule> Flat(TmGrammar g, TmRule r) {
             if (r.Flat != null) {
                 return r.Flat;
@@ -509,7 +519,7 @@ namespace NjTui {
             return l;
         }
 
-        // Adds rules to a list, replacing include rules by what they name.
+        /// <summary>Adds rules to a list, replacing include rules by what they name.</summary>
         static void AddFlat(TmGrammar g, List<TmRule> src, List<TmRule> into, int depth) {
             if (depth > 16) {
                 return;
@@ -558,7 +568,7 @@ namespace NjTui {
             }
         }
 
-        // The editor colour for a scope name, -1 when the scope has none.
+        /// <summary>The editor colour for a scope name, -1 when the scope has none.</summary>
         static int AttrOf(string scope, Theme t) {
             if (scope == null) {
                 return -1;
@@ -590,7 +600,7 @@ namespace NjTui {
             return res;
         }
 
-        // Fills a range of attrs with a colour when it has one.
+        /// <summary>Fills a range of attrs with a colour when it has one.</summary>
         static void Paint(byte[] a, int from, int to, int attr, int len) {
             if (attr < 0) {
                 return;
@@ -600,7 +610,7 @@ namespace NjTui {
             }
         }
 
-        // Interns the stack of open regions as a number for the line state.
+        /// <summary>Interns the stack of open regions as a number for the line state.</summary>
         static int StackId(TmGrammar g, List<TmFrame> st) {
             StringBuilder k = new StringBuilder();
             for (int i = 0; i < st.Count; i++) {
@@ -616,7 +626,7 @@ namespace NjTui {
             return id;
         }
 
-        // Replaces \1..\9 in an end pattern by the escaped text of the begin match's groups.
+        /// <summary>Replaces \1..\9 in an end pattern by the escaped text of the begin match's groups.</summary>
         static string FillBackrefs(string end, Match m) {
             if (end.IndexOf('\\') < 0) {
                 return end;
@@ -637,14 +647,14 @@ namespace NjTui {
             return b.ToString();
         }
 
-        // Colours one line; state is the interned stack of open regions from the lines above (0: none).
+        /// <summary>Colours one line; state is the interned stack of open regions from the lines above (0: none).</summary>
         public static void Line(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             lock (Lock) {
                 LineLocked(g, s, attrs, t, ref state);
             }
         }
 
-        // The work of Line.
+        /// <summary>The work of Line.</summary>
         static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             int len = s.Length;
             string text = s + "\n";
@@ -674,7 +684,7 @@ namespace NjTui {
             state = st.Count == 0 ? 0 : StackId(g, st);
         }
 
-        // Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.
+        /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
         static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth) {
             int guard = 0;
             while (pos <= len && guard++ < 4 * (len + 8)) {
@@ -759,7 +769,7 @@ namespace NjTui {
             }
         }
 
-        // Paints the captured groups of a match with their scopes, and scans them with their own patterns.
+        /// <summary>Paints the captured groups of a match with their scopes, and scans them with their own patterns.</summary>
         static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, Dictionary<int, TmCap> caps, Theme t, int len, int depth) {
             if (caps.Count == 0) {
                 return;
@@ -792,7 +802,7 @@ namespace NjTui {
             }
         }
 
-        // A short identity of a rule for the interned stack key (its position in the grammar's flat lists is not stable).
+        /// <summary>A short identity of a rule for the interned stack key (its position in the grammar's flat lists is not stable).</summary>
         static string RuleKey(TmGrammar g, TmRule r) {
             return (r.Name ?? "") + "/" + (r.ContentName ?? "") + "/" + (r.BeginSrc ?? "");
         }

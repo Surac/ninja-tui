@@ -29,7 +29,7 @@ using System.Text;
 
 namespace NjTui {
 
-    // An ASCII art picture: characters plus two color layers (-1 = page color).
+    /// <summary>An ASCII art picture: characters plus two color layers (-1 = page color).</summary>
     public sealed class AsciiArt {
         public int W;
         public int H;
@@ -37,48 +37,49 @@ namespace NjTui {
         sbyte[] _fg = new sbyte[0];
         sbyte[] _bg = new sbyte[0];
         byte[] _st = new byte[0];       // text style bits per cell (Screen.StyleBold ...)
-        public List<ArtShape> Shapes = new List<ArtShape>();    // vector objects over the cells
+        /// <summary>vector objects over the cells</summary>
+        public List<ArtShape> Shapes = new List<ArtShape>();
 
         public const string CodeChars = "0123456789abcdef";
 
-        // Empty picture of a size (spaces, page colors).
+        /// <summary>Empty picture of a size (spaces, page colors).</summary>
         public AsciiArt(int w, int h) {
             Resize(Math.Max(1, w), Math.Max(1, h));
         }
 
-        // Character of a cell (space outside).
+        /// <summary>Character of a cell (space outside).</summary>
         public char Char(int x, int y) {
             return Inside(x, y) ? _ch[y * W + x] : ' ';
         }
 
-        // Foreground color of a cell (-1: page color).
+        /// <summary>Foreground color of a cell (-1: page color).</summary>
         public int Fg(int x, int y) {
             return Inside(x, y) ? _fg[y * W + x] : -1;
         }
 
-        // Background color of a cell (-1: page color).
+        /// <summary>Background color of a cell (-1: page color).</summary>
         public int Bg(int x, int y) {
             return Inside(x, y) ? _bg[y * W + x] : -1;
         }
 
-        // Text style bits of a cell (Screen.StyleBold ...; 0 outside).
+        /// <summary>Text style bits of a cell (Screen.StyleBold ...; 0 outside).</summary>
         public int Style(int x, int y) {
             return Inside(x, y) ? _st[y * W + x] : 0;
         }
 
-        // Sets the text style bits of a cell inside the picture.
+        /// <summary>Sets the text style bits of a cell inside the picture.</summary>
         public void SetStyle(int x, int y, int bits) {
             if (Inside(x, y)) {
                 _st[y * W + x] = (byte)bits;
             }
         }
 
-        // True when the cell lies in the picture.
+        /// <summary>True when the cell lies in the picture.</summary>
         public bool Inside(int x, int y) {
             return x >= 0 && y >= 0 && x < W && y < H;
         }
 
-        // Sets a cell; the picture grows when the cell lies right of or below it.
+        /// <summary>Sets a cell; the picture grows when the cell lies right of or below it.</summary>
         public void Set(int x, int y, char c, int fg, int bg) {
             if (x < 0 || y < 0) {
                 return;
@@ -93,7 +94,7 @@ namespace NjTui {
             _st[i] = 0;
         }
 
-        // Changes the size; the content stays at the top left, new cells are blank.
+        /// <summary>Changes the size; the content stays at the top left, new cells are blank.</summary>
         public void Resize(int w, int h) {
             w = Math.Max(1, w);
             h = Math.Max(1, h);
@@ -122,7 +123,7 @@ namespace NjTui {
             H = h;
         }
 
-        // Copy of the picture (undo).
+        /// <summary>Copy of the picture (undo).</summary>
         public AsciiArt Clone() {
             AsciiArt a = new AsciiArt(W, H);
             Array.Copy(_ch, a._ch, _ch.Length);
@@ -135,7 +136,7 @@ namespace NjTui {
             return a;
         }
 
-        // The picture as it is shown: the cells with the shapes drawn over them, large enough for every shape.
+        /// <summary>The picture as it is shown: the cells with the shapes drawn over them, large enough for every shape.</summary>
         public AsciiArt Render() {
             if (Shapes.Count == 0) {
                 return this;
@@ -158,29 +159,29 @@ namespace NjTui {
             return a;
         }
 
-        // Color code character for a color (-1: '.').
+        /// <summary>Color code character for a color (-1: '.').</summary>
         public static char CodeOf(int color) {
             return color < 0 || color > 15 ? '.' : CodeChars[color];
         }
 
-        // Color of a code character (-1 for '.', ' ' and unknown characters).
+        /// <summary>Color of a code character (-1 for '.', ' ' and unknown characters).</summary>
         public static int ColorOf(char c) {
             int i = CodeChars.IndexOf(char.ToLowerInvariant(c));
             return i;
         }
 
-        // True when the text starts like an ASCII art file.
+        /// <summary>True when the text starts like an ASCII art file.</summary>
         public static bool LooksLikeArt(string text) {
             return text.StartsWith("::art", StringComparison.Ordinal) || text.StartsWith("::nart", StringComparison.Ordinal);
         }
 
-        // Reads a picture from its text form (file content or the lines of a fenced block).
+        /// <summary>Reads a picture from its text form (file content or the lines of a fenced block).</summary>
         public static AsciiArt Parse(string text) {
             string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             return Parse(new List<string>(lines));
         }
 
-        // Reads a picture from lines.
+        /// <summary>Reads a picture from lines.</summary>
         public static AsciiArt Parse(List<string> lines) {
             List<ArtShape> shapes = new List<ArtShape>();
             for (int i = 0; i < lines.Count; i++) {
@@ -200,7 +201,7 @@ namespace NjTui {
             return art;
         }
 
-        // Reads the cells of a picture (lines without the shapes section).
+        /// <summary>Reads the cells of a picture (lines without the shapes section).</summary>
         static AsciiArt ParseCells(List<string> lines) {
             List<string> pic = new List<string>();
             List<string> fg = new List<string>();
@@ -276,7 +277,7 @@ namespace NjTui {
             return a;
         }
 
-        // Reads the compressed form; header is the index of the "::nart WxH br" line.
+        /// <summary>Reads the compressed form; header is the index of the "::nart WxH br" line.</summary>
         static AsciiArt ParseStream(List<string> lines, int header) {
             string spec = lines[header].Substring(6).Trim();
             if (spec.EndsWith(" br", StringComparison.Ordinal)) {
@@ -299,7 +300,7 @@ namespace NjTui {
             return a;
         }
 
-        // The cells as one Base64 string of the compressed planes (no line breaks; images inside shapes).
+        /// <summary>The cells as one Base64 string of the compressed planes (no line breaks; images inside shapes).</summary>
         public string PackCells() {
             string t = Serialize();
             int nl = t.IndexOf('\n');
@@ -311,17 +312,19 @@ namespace NjTui {
             return body.Replace("\n", "");
         }
 
-        // A picture of a size from the Base64 string of PackCells.
+        /// <summary>A picture of a size from the Base64 string of PackCells.</summary>
         public static AsciiArt FromPacked(int w, int h, string b64) {
             AsciiArt a = new AsciiArt(Math.Max(1, w), Math.Max(1, h));
             a.Unpack(b64);
             return a;
         }
 
-        // Compressed form: "::nart WxH br", then Base64 (76 columns) of the Brotli-compressed cell planes: the
-        // characters as UTF-16 (little endian), then one byte per cell for the foreground and one for the background (code + 1,
-        // 0 = page color), then, only when a cell has one, one byte per cell of text style bits (bold 1, italic 2,
-        // underline 4, strike 8). Planes compress better than mixed cells because each plane repeats on its own.
+        /// <summary>
+        /// Compressed form: "::nart WxH br", then Base64 (76 columns) of the Brotli-compressed cell planes: the
+        /// characters as UTF-16 (little endian), then one byte per cell for the foreground and one for the background (code + 1,
+        /// 0 = page color), then, only when a cell has one, one byte per cell of text style bits (bold 1, italic 2,
+        /// underline 4, strike 8). Planes compress better than mixed cells because each plane repeats on its own.
+        /// </summary>
         public string Serialize() {
             MemoryStream raw = new MemoryStream();
             for (int i = 0; i < _ch.Length; i++) {
@@ -363,7 +366,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // Fills the cells from the Base64 text of the compressed form (a damaged stream leaves blanks).
+        /// <summary>Fills the cells from the Base64 text of the compressed form (a damaged stream leaves blanks).</summary>
         void Unpack(string b64) {
             byte[] data;
             try {
@@ -387,7 +390,7 @@ namespace NjTui {
             }
         }
 
-        // Screen attribute of a cell on a page whose own attribute is pageAttr.
+        /// <summary>Screen attribute of a cell on a page whose own attribute is pageAttr.</summary>
         public byte Attr(int x, int y, byte pageAttr) {
             int f = Fg(x, y);
             int b = Bg(x, y);
@@ -396,7 +399,7 @@ namespace NjTui {
             return Color.Attr(f >= 0 ? f : pf, b >= 0 ? b : pb);
         }
 
-        // The picture as text with 256-color or 16-color escape sequences (command line output); rgb = palette or null.
+        /// <summary>The picture as text with 256-color or 16-color escape sequences (command line output); rgb = palette or null.</summary>
         public string ToAnsi(int[] rgb) {
             StringBuilder sb = new StringBuilder();
             for (int y = 0; y < H; y++) {
@@ -432,7 +435,7 @@ namespace NjTui {
             return sb.ToString();
         }
 
-        // SGR parameters for one palette color.
+        /// <summary>SGR parameters for one palette color.</summary>
         static string Sgr(int c, int[] rgb, bool back) {
             if (rgb != null && c < rgb.Length) {
                 int v = rgb[c];

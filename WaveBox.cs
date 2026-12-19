@@ -8,16 +8,17 @@ namespace NjTui {
     public sealed class WaveBox : Control {
         public WaveRender Render;
         public long Cursor;
-        public Action<string> Info;             // told the cursor time and the values under it
+        /// <summary>told the cursor time and the values under it</summary>
+        public Action<string> Info;
         int _name = 8;
 
-        // Shows a time window: from a time, a number of time units wide.
+        /// <summary>Shows a time window: from a time, a number of time units wide.</summary>
         public void Show(long from, long span) {
             Render.T0 = from;
             Render.UnitsPerCell = Math.Max(1e-3, (double)span / Math.Max(1, W - _name - 1));
         }
 
-        // A wave box on a dump; it shows all channels, rows beyond its height are cut.
+        /// <summary>A wave box on a dump; it shows all channels, rows beyond its height are cut.</summary>
         public WaveBox(int x, int y, int w, int h, WaveData data) {
             RX = x;
             RY = y;
@@ -32,7 +33,7 @@ namespace NjTui {
             Render.Fit(Math.Max(1, w - _name - 1));
         }
 
-        // Tells the program where the cursor is.
+        /// <summary>Tells the program where the cursor is.</summary>
         void Report() {
             if (Info == null) {
                 return;
@@ -45,18 +46,20 @@ namespace NjTui {
             Info(t);
         }
 
-        // Rows from one channel to the next: 2 (a blank row between the traces, and below the ruler) when all channels
-        // fit that way, else 1.
+        /// <summary>
+        /// Rows from one channel to the next: 2 (a blank row between the traces, and below the ruler) when all channels
+        /// fit that way, else 1.
+        /// </summary>
         int Pitch {
             get { return Render.Order.Count > 0 && 2 * Render.Order.Count + 1 <= H ? 2 : 1; }
         }
 
-        // The row of channel k inside the box (row 0 is the time ruler).
+        /// <summary>The row of channel k inside the box (row 0 is the time ruler).</summary>
         static int RowOf(int k, int pitch) {
             return 1 + k * pitch + (pitch - 1);
         }
 
-        // Draws ruler, names with the values at the cursor, traces; the cursor column in the selection colour.
+        /// <summary>Draws ruler, names with the values at the cursor, traces; the cursor column in the selection colour.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rect b = Bounds;
@@ -87,7 +90,7 @@ namespace NjTui {
             }
         }
 
-        // The keys of the box.
+        /// <summary>The keys of the box.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Alt) {
                 return false;
@@ -129,7 +132,7 @@ namespace NjTui {
             return true;
         }
 
-        // A click puts the cursor on that time; Ctrl+wheel zooms.
+        /// <summary>A click puts the cursor on that time; Ctrl+wheel zooms.</summary>
         public override bool OnMouse(KeyEvent e) {
             int cells = Math.Max(1, W - _name - 1);
             int cell = Math.Max(0, Math.Min(cells - 1, e.X - Bounds.X - _name - 1));

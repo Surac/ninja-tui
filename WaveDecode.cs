@@ -10,8 +10,10 @@ namespace NjTui {
 
     public static class WaveDecode {
 
-        // Adds a decoder channel from a spec: "uart:RX:9600[:8N1]", "spi:CLK,DATA[,CS][:MODE]", "i2c:SCL,SDA".
-        // Returns the new channel or null with an error text.
+        /// <summary>
+        /// Adds a decoder channel from a spec: "uart:RX:9600[:8N1]", "spi:CLK,DATA[,CS][:MODE]", "i2c:SCL,SDA".
+        /// Returns the new channel or null with an error text.
+        /// </summary>
         public static WaveChannel Add(WaveData d, string spec, out string error) {
             error = null;
             string[] p = spec.Split(':');
@@ -66,14 +68,16 @@ namespace NjTui {
             return r;
         }
 
-        // The level of a bit channel at a time (false before its first change and while x or z).
+        /// <summary>The level of a bit channel at a time (false before its first change and while x or z).</summary>
         static bool At(WaveChannel c, long t) {
             int i = c.IndexAt(t);
             return i >= 0 && c.States[i] == WaveState.Known && c.Values[i] != 0;
         }
 
-        // UART: idle high; a falling edge starts a frame, each bit is sampled in its middle; a low stop bit or a
-        // wrong parity makes the frame unknown (x).
+        /// <summary>
+        /// UART: idle high; a falling edge starts a frame, each bit is sampled in its middle; a low stop bit or a
+        /// wrong parity makes the frame unknown (x).
+        /// </summary>
         public static WaveChannel Uart(WaveData d, WaveChannel rx, double baud, int bits, char parity) {
             WaveChannel r = new WaveChannel(rx.Name + " uart", 8);
             r.Group = rx.Group;
@@ -112,8 +116,10 @@ namespace NjTui {
             return r;
         }
 
-        // SPI: bits on the sampling edge of the clock (mode 0 and 3: rising, 1 and 2: falling), MSB first; a byte
-        // lasts from its first to its eighth sampling edge; chip select high (when given) starts a new byte.
+        /// <summary>
+        /// SPI: bits on the sampling edge of the clock (mode 0 and 3: rising, 1 and 2: falling), MSB first; a byte
+        /// lasts from its first to its eighth sampling edge; chip select high (when given) starts a new byte.
+        /// </summary>
         public static WaveChannel Spi(WaveData d, WaveChannel clk, WaveChannel data, WaveChannel cs, int mode) {
             WaveChannel r = new WaveChannel(data.Name + " spi", 8);
             r.Group = data.Group;
@@ -158,9 +164,11 @@ namespace NjTui {
             return r;
         }
 
-        // I2C: start (SDA falls while SCL is high), 8 data bits and the acknowledge bit on SCL rising, stop (SDA
-        // rises while SCL is high). The byte lasts from its first to its ninth clock; a not acknowledged byte is
-        // unknown (x) so it stands out.
+        /// <summary>
+        /// I2C: start (SDA falls while SCL is high), 8 data bits and the acknowledge bit on SCL rising, stop (SDA
+        /// rises while SCL is high). The byte lasts from its first to its ninth clock; a not acknowledged byte is
+        /// unknown (x) so it stands out.
+        /// </summary>
         public static WaveChannel I2c(WaveData d, WaveChannel scl, WaveChannel sda) {
             WaveChannel r = new WaveChannel(sda.Name + " i2c", 8);
             r.Group = sda.Group;

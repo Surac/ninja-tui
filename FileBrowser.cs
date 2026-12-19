@@ -8,24 +8,33 @@ using System.IO;
 
 namespace NjTui {
 
-    // One line of the folder tree.
+    /// <summary>One line of the folder tree.</summary>
     public sealed class FolderLine {
-        public string Path;                     // full path of the folder
-        public string Name;                     // shown name
-        public int Depth;                       // indentation level
-        public bool Current;                    // the folder whose files are shown
-        public bool OnPath;                     // a folder above the current one (or the current one)
+        /// <summary>full path of the folder</summary>
+        public string Path;
+        /// <summary>shown name</summary>
+        public string Name;
+        /// <summary>indentation level</summary>
+        public int Depth;
+        /// <summary>the folder whose files are shown</summary>
+        public bool Current;
+        /// <summary>a folder above the current one (or the current one)</summary>
+        public bool OnPath;
     }
 
-    // Folders and files of a current folder.
+    /// <summary>Folders and files of a current folder.</summary>
     public sealed class FileBrowser {
-        public string Dir;                      // the current folder
-        public string[] Masks;                  // file masks such as "*.asm" (empty: every file)
+        /// <summary>the current folder</summary>
+        public string Dir;
+        /// <summary>file masks such as "*.asm" (empty: every file)</summary>
+        public string[] Masks;
         public readonly List<FolderLine> Folders = new List<FolderLine>();
-        public readonly List<string> Files = new List<string>();     // names in Dir
-        public string Error;                    // a folder that could not be read
+        /// <summary>names in Dir</summary>
+        public readonly List<string> Files = new List<string>();
+        /// <summary>a folder that could not be read</summary>
+        public string Error;
 
-        // A browser for the masks, starting in dir (the current folder when null or missing).
+        /// <summary>A browser for the masks, starting in dir (the current folder when null or missing).</summary>
         public FileBrowser(string dir, string[] masks) {
             Masks = masks ?? new string[0];
             if (dir == null || !Directory.Exists(dir)) {
@@ -34,7 +43,7 @@ namespace NjTui {
             Load(Path.GetFullPath(dir));
         }
 
-        // Masks from a list such as "*.asm;*.inc".
+        /// <summary>Masks from a list such as "*.asm;*.inc".</summary>
         public static string[] SplitMasks(string list) {
             List<string> r = new List<string>();
             string[] parts = (list ?? "").Split(';');
@@ -47,7 +56,7 @@ namespace NjTui {
             return r.ToArray();
         }
 
-        // Masks from file extensions such as ".tap".
+        /// <summary>Masks from file extensions such as ".tap".</summary>
         public static string[] ExtensionMasks(string[] extensions) {
             List<string> r = new List<string>();
             for (int i = 0; extensions != null && i < extensions.Length; i++) {
@@ -56,7 +65,7 @@ namespace NjTui {
             return r.ToArray();
         }
 
-        // Shows a folder: the tree around it and its files; false (Error set) when it cannot be read.
+        /// <summary>Shows a folder: the tree around it and its files; false (Error set) when it cannot be read.</summary>
         public bool Load(string dir) {
             List<string> subs = new List<string>();
             List<string> files = new List<string>();
@@ -104,7 +113,7 @@ namespace NjTui {
             return true;
         }
 
-        // The tree: other drives, the chain from the root down to Dir, then Dir's subfolders one level deeper.
+        /// <summary>The tree: other drives, the chain from the root down to Dir, then Dir's subfolders one level deeper.</summary>
         void BuildTree(List<string> subs) {
             Folders.Clear();
             List<string> chain = new List<string>();
@@ -145,7 +154,7 @@ namespace NjTui {
             }
         }
 
-        // A tree line.
+        /// <summary>A tree line.</summary>
         static FolderLine Line(string path, string name, int depth, bool current, bool onPath) {
             FolderLine l = new FolderLine();
             l.Path = path;
@@ -156,7 +165,7 @@ namespace NjTui {
             return l;
         }
 
-        // The index of the current folder's line.
+        /// <summary>The index of the current folder's line.</summary>
         public int CurrentIndex {
             get {
                 for (int i = 0; i < Folders.Count; i++) {
@@ -168,13 +177,13 @@ namespace NjTui {
             }
         }
 
-        // The text of a tree line: indentation, an open (▾) or closed (▸) mark and the name.
+        /// <summary>The text of a tree line: indentation, an open (▾) or closed (▸) mark and the name.</summary>
         public string FolderText(int i) {
             FolderLine l = Folders[i];
             return new string(' ', l.Depth * 2) + (l.OnPath ? "▾ " : "▸ ") + l.Name;
         }
 
-        // Goes to the parent folder; false at the root.
+        /// <summary>Goes to the parent folder; false at the root.</summary>
         public bool Up() {
             if (string.Equals(System.IO.Path.GetPathRoot(Dir), Dir, StringComparison.OrdinalIgnoreCase)) {
                 return false;
