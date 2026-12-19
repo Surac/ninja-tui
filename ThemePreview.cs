@@ -40,7 +40,7 @@ namespace NjTui {
                 if (dw >= 20 && dh >= 4) {
                     Rect r = new Rect(x + W - dw - 2, y + 2, dw, dh);
                     s.Fill(r, ' ', t.Dialog);
-                    s.Frame(r, t.DialogFrame, true);
+                    s.RoundFrame(r, t.DialogFrame);
                     s.Text(r.X + 2, r.Y + 1, "[X] Sample check box", t.Dialog);
                     s.Text(r.X + 2, r.Y + 2, "[ OK ]", t.Button);
                 }

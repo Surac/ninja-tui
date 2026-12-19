@@ -270,9 +270,9 @@ namespace NjTui {
             if (Lane(out lx, out ly, out ll, out lt, out lv)) {
                 if (Mode == ListViewMode.List) {
                     s.Fill(new Rect(lx, ly, ll, 1), ' ', t.List);
-                    ScrollLane.DrawH(s, t, App.Workbench, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
+                    ScrollLane.DrawH(s, t, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
                 } else {
-                    ScrollLane.DrawV(s, t, App.Workbench, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
+                    ScrollLane.DrawV(s, t, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
                 }
             }
             if (Focused) {

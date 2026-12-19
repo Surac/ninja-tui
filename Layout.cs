@@ -1,7 +1,8 @@
 // Automatic dialog layout (ideas from WPF Grid/StackPanel, Qt box layouts with stretch and CSS flexbox): a dialog is a
 // tree of nodes (stack, grid, spacer, leaf); every node reports a minimum and a preferred size, extra room is shared by
 // weights (Star), and the dialog sizes itself to its content within the terminal. DialogBuilder makes a Dialog from a tree
-// and arranges it again whenever the terminal changes its size.
+// and arranges it again whenever the terminal changes its size; Dialog.Icon gets a column at the left. An IconControl
+// is a leaf like any other control.
 using System;
 using System.Collections.Generic;
 
@@ -615,16 +616,25 @@ namespace NjTui {
             int sh = app.Screen.Height;
             int maxW = Math.Max(30, Math.Min(sw - 2, Dialog.MaxWidth(app.Screen)));     // at most 75 % of the screen (small terminals: all of it)
             int maxH = Math.Max(8, Math.Min(sh - 3, Dialog.MaxHeight(app.Screen)));    // at most 85 %, between menu bar and footer line
+            // Dialog.Icon: an icon column at the left (under the title), the tree to the right of it
+            int icon = d.Icon != null && TextIcons.IndexOf(d.Icon) >= 0 && maxW - (TextIcons.Width + 2) >= 30 ? TextIcons.Width + 2 : 0;
             root.Visible = true;
-            root.Prepare(maxW - 4, maxH - 4);
+            root.Prepare(maxW - 4 - icon, maxH - 4);
             root.Measure();
-            int w = fill ? maxW : Math.Min(maxW, Math.Max(root.PrefW + 4, 40));
+            int w = fill ? maxW : Math.Min(maxW, Math.Max(root.PrefW + 4 + icon, 40));
             if (!fill && sw >= w + 40) {
                 w = Math.Min(maxW, w * 3 / 2);                // a wide terminal: 1.5 times the width, Star parts take it
             }
             int h = fill ? maxH : Math.Min(maxH, root.PrefH + 4);         // a blank row below the title and above the frame, like every dialog
             List<Control> controls = new List<Control>();
             root.Collect(controls);
+            if (icon > 0) {
+                h = Math.Max(h, Math.Min(maxH, TextIcons.Height + 2));
+                if (d.IconView == null || TextIcons.Names[d.IconView.Icon] != d.Icon) {
+                    d.IconView = new IconControl(2, 1, d.Icon);
+                }
+                controls.Add(d.IconView);
+            }
             Control focus = d.Focus;
             d.Controls.Clear();
             d.Focus = null;
@@ -634,7 +644,7 @@ namespace NjTui {
             if (focus != null && controls.Contains(focus)) {
                 d.Focus = focus;
             }
-            root.Arrange(2, 2, w - 4, h - 4);
+            root.Arrange(2 + icon, 2, w - 4 - icon, h - 4);
             int x = Math.Max(0, (sw - w) / 2);
             int y = Math.Max(1, (sh - h) / 2);
             d.Bounds = new Rect(x, y, w, h);

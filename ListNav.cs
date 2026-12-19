@@ -185,9 +185,9 @@ namespace NjTui {
 
     /// <summary>
     /// The one scroll lane of the program (windows, dialog lists, trees, tall dialogs): arrows at both ends, a track
-    /// and a thumb of at least two cells (three on long lanes). The modern look draws it as a coloured lane with a
-    /// block thumb, the classic look as ░ track with a █ thumb. Mouse (LaneGrip): a click on an arrow scrolls one
-    /// line, on the track one page towards the click, the thumb is dragged.
+    /// and a thumb of at least two cells (three on long lanes), drawn as a coloured lane with a block thumb (on an
+    /// ASCII screen a : track with a # thumb). A lane whose content fits is not drawn unless always is set. Mouse
+    /// (LaneGrip): a click on an arrow scrolls one line, on the track one page towards the click, the thumb is dragged.
     /// </summary>
     public static class ScrollLane {
         /// <summary>Hit test result: not on the lane.</summary>
@@ -232,18 +232,18 @@ namespace NjTui {
         }
 
         /// <summary>Draws a vertical lane of h rows at x, y over a background colour (0-15).</summary>
-        public static void DrawV(Screen s, Theme t, bool modern, int x, int y, int h, int body, int total, int top, int visible) {
-            DrawV(s, t, modern, x, y, h, body, total, top, visible, false);
+        public static void DrawV(Screen s, Theme t, int x, int y, int h, int body, int total, int top, int visible) {
+            DrawV(s, t, x, y, h, body, total, top, visible, false);
         }
 
-        /// <summary>Draws a vertical lane; always: also in the modern look when everything fits.</summary>
-        public static void DrawV(Screen s, Theme t, bool modern, int x, int y, int h, int body, int total, int top, int visible, bool always) {
+        /// <summary>Draws a vertical lane; always: also when everything fits.</summary>
+        public static void DrawV(Screen s, Theme t, int x, int y, int h, int body, int total, int top, int visible, bool always) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
-            bool thin = modern && !s.Ascii;
+            bool thin = !s.Ascii;
             bool block = thin && s.Color256 && t.ScrollThumbRgb >= 0 && t.ScrollLaneRgb >= 0;
             if (thin && !always && total <= visible && top <= 0) {
-                return;                         // everything fits: no lane (the modern look shows bars only when needed)
+                return;                         // everything fits: no lane (bars show only when needed)
             }
             int track = h - 2;
             int start, len;
@@ -262,7 +262,7 @@ namespace NjTui {
                     } else if (th) {
                         c = s.Ascii ? '#' : '█';
                     } else {
-                        c = thin ? ' ' : (s.Ascii ? ':' : '░');
+                        c = thin ? ' ' : ':';
                     }
                 }
                 bool arrow = c == '▲' || c == '▼' || c == '^' || c == 'v';
@@ -274,15 +274,15 @@ namespace NjTui {
         }
 
         /// <summary>Draws a horizontal lane of w columns at x, y (arrows ◄ ►, track, thumb).</summary>
-        public static void DrawH(Screen s, Theme t, bool modern, int x, int y, int w, int body, int total, int left, int visible) {
-            DrawH(s, t, modern, x, y, w, body, total, left, visible, false);
+        public static void DrawH(Screen s, Theme t, int x, int y, int w, int body, int total, int left, int visible) {
+            DrawH(s, t, x, y, w, body, total, left, visible, false);
         }
 
-        /// <summary>Draws a horizontal lane; always: also in the modern look when everything fits.</summary>
-        public static void DrawH(Screen s, Theme t, bool modern, int x, int y, int w, int body, int total, int left, int visible, bool always) {
+        /// <summary>Draws a horizontal lane; always: also when everything fits.</summary>
+        public static void DrawH(Screen s, Theme t, int x, int y, int w, int body, int total, int left, int visible, bool always) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
-            bool thin = modern && !s.Ascii;
+            bool thin = !s.Ascii;
             bool block = thin && s.Color256 && t.ScrollThumbRgb >= 0 && t.ScrollLaneRgb >= 0;
             if (thin && !always && total <= visible && left <= 0) {
                 return;
@@ -303,7 +303,7 @@ namespace NjTui {
                     } else if (th) {
                         c = s.Ascii ? '#' : '█';
                     } else {
-                        c = thin ? ' ' : (s.Ascii ? ':' : '░');
+                        c = thin ? ' ' : ':';
                     }
                 }
                 bool arrow = c == '◄' || c == '►' || c == '<' || c == '>';

@@ -1,4 +1,4 @@
-// Views of the text UI in the style of Turbo Vision: windows on a desktop, menu bar, status line.
+// Views of the text UI: themes, windows (docked in the workbench or floating with a title bar), menu bar, status line.
 using System;
 using System.Collections.Generic;
 
@@ -681,7 +681,7 @@ namespace NjTui {
         public bool VBar;
         /// <summary>a horizontal scroll bar below the content</summary>
         public bool HBar;
-        /// <summary>Shows the scroll bars also when everything fits (the workbench look hides them then).</summary>
+        /// <summary>Shows the scroll bars also when everything fits (else they hide then).</summary>
         public bool BarsAlways;
         int _barDrag;                   // 1 vertical, 2 horizontal thumb dragged
         int _barGrab;                   // thumb offset where it was grabbed
@@ -719,17 +719,17 @@ namespace NjTui {
             int body = (BodyAttr >> 4) & 15;
             byte a = Color.Attr(App.Theme.ScrollThumb & 15, body);
             byte tr = Color.Attr(App.Theme.ScrollTrack & 15, body);
-            bool thin = App.Workbench && !s.Ascii;     // modern look: a colored lane with a block thumb, no arrows
+            bool thin = !s.Ascii;                       // a colored lane with a block thumb
             bool block = thin && s.Color256 && App.Theme.ScrollThumbRgb >= 0 && App.Theme.ScrollLaneRgb >= 0;
             if (VBar && Bounds.W > 6) {
                 int total, top, visible;
                 VScroll(out total, out top, out visible);
-                ScrollLane.DrawV(s, App.Theme, App.Workbench, r.X + r.W, r.Y, r.H, body, total, top, visible, BarsAlways);
+                ScrollLane.DrawV(s, App.Theme, r.X + r.W, r.Y, r.H, body, total, top, visible, BarsAlways);
             }
             if (HBar && Bounds.H > 5) {
                 int total, left, visible;
                 HScroll(out total, out left, out visible);
-                ScrollLane.DrawH(s, App.Theme, App.Workbench, r.X, r.Y + r.H, r.W, body, total, left, visible, BarsAlways);
+                ScrollLane.DrawH(s, App.Theme, r.X, r.Y + r.H, r.W, body, total, left, visible, BarsAlways);
                 if (VBar && Bounds.W > 6 && !(thin && !BarsAlways && total <= visible && left <= 0)) {
                     s.Put(r.X + r.W, r.Y + r.H, ' ', thin ? tr : a);
                     if (thin && App.Theme.ScrollLaneRgb >= 0) {
@@ -831,31 +831,16 @@ namespace NjTui {
             get { return App != null && App.ActiveWindow == this; }
         }
 
-        /// <summary>Draws frame and content.</summary>
+        /// <summary>
+        /// Draws the window: a floating one with its title bar and thin frame (DrawFloat), a docked one as its
+        /// interior on the area's content (the workbench draws the tabs; the frame lies outside the clip).
+        /// </summary>
         public override void Draw(Screen s) {
             if (FloatLook) {
                 DrawFloat(s);
                 return;
             }
-            byte fa = Active ? FrameAttr : FrameIdleAttr;
             s.Fill(Bounds, ' ', BodyAttr);
-            s.Frame(Bounds, fa, Active);
-            string t = Title.Length > Bounds.W - 10 ? "…" + Title.Substring(Title.Length - Math.Max(1, Bounds.W - 11)) : Title;
-            if (t.Length > 0) {
-                int tx = Bounds.X + (Bounds.W - t.Length - 2) / 2;
-                s.Text(tx, Bounds.Y, " " + t + " ", fa);
-            }
-            if (Active && Closable) {
-                s.Text(Bounds.X + 2, Bounds.Y, s.Ascii ? "[x]" : "[■]", fa);
-            }
-            if (Number > 0 && Number < 10) {
-                s.Text(Bounds.X + Bounds.W - (Active && Resizable ? 8 : 4), Bounds.Y, Number.ToString(), fa);
-            }
-            if (Active && Resizable) {
-                s.Text(Bounds.X + Bounds.W - 5, Bounds.Y, Zoomed ? (s.Ascii ? "[v]" : "[↕]") : (s.Ascii ? "[^]" : "[↑]"), fa);
-                s.Put(Bounds.X + Bounds.W - 1, Bounds.Y + Bounds.H - 1, s.Ascii ? '/' : '┘', fa);
-            }
-            DrawFrameButtons(s, fa);
             Rect clip = s.Clip;
             s.Clip = Inner;
             DrawContent(s);
@@ -864,12 +849,9 @@ namespace NjTui {
             DrawFrameExtras(s);
         }
 
-        /// <summary>
-        /// True for a floating window of the workbench: a colored title bar and a thin frame instead of the Turbo
-        /// Pascal frame.
-        /// </summary>
+        /// <summary>True for a floating window: a colored title bar and a thin frame (docked windows show tabs instead).</summary>
         bool FloatLook {
-            get { return App != null && App.Workbench && Dock == DockSite.Float; }
+            get { return Dock == DockSite.Float; }
         }
 
         /// <summary>Column of the close button of a floating window (×, at the right end of the title bar).</summary>
@@ -1028,28 +1010,6 @@ namespace NjTui {
             Resized();
         }
 
-        /// <summary>The window's title buttons in the top frame line, left of the number (floating windows of the workbench).</summary>
-        void DrawFrameButtons(Screen s, byte fa) {
-            _frameButtons.Clear();
-            if (!Active || App == null || !App.Workbench || Dock != DockSite.Float || App.WindowButtons == null) {
-                return;
-            }
-            List<TitleButton> list = App.WindowButtons(this);
-            int end = Bounds.X + Bounds.W - (Resizable ? 9 : 5);
-            int bw = UiApp.ButtonWidth;
-            int x = end - list.Count * bw - 1;
-            if (list.Count == 0 || x < Bounds.X + 6) {
-                return;
-            }
-            _frameButtonsX = x + 1;
-            s.Put(x, Bounds.Y, ' ', fa);
-            for (int i = 0; i < list.Count; i++) {
-                TitleButton b = list[i];
-                s.Put(x + 1 + i * bw, Bounds.Y, s.Ascii ? b.Ascii : b.Icon, b.IsOn ? App.Theme.BarButtonOn : fa);
-                s.Put(x + 2 + i * bw, Bounds.Y, ' ', fa);
-                _frameButtons.Add(b);
-            }
-        }
 
         /// <summary>The title button of the frame at a screen cell, or null.</summary>
         public TitleButton FrameButtonAt(int x, int y) {
@@ -1077,16 +1037,7 @@ namespace NjTui {
                         return true;
                     }
                 }
-                if (e.Y == Bounds.Y && !FloatLook) {
-                    if (Closable && e.X >= Bounds.X + 2 && e.X <= Bounds.X + 4) {
-                        App.CloseWindow(this);
-                        return true;
-                    }
-                    if (Resizable && e.X >= Bounds.X + Bounds.W - 5 && e.X <= Bounds.X + Bounds.W - 3) {
-                        ToggleZoom();
-                        return true;
-                    }
-                }
+
                 if (e.Y == Bounds.Y) {
                     _dragKind = 1;
                     _dragX = e.X - Bounds.X;
@@ -1103,7 +1054,7 @@ namespace NjTui {
             if (_dragKind != 0 && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
                 if (_dragKind == 1) {
                     Place(new Rect(e.X - _dragX, e.Y - _dragY, Bounds.W, Bounds.H));
-                    if (Dock == DockSite.Float && App.Workbench && Dockable) {
+                    if (Dock == DockSite.Float && Dockable) {
                         App.FloatDragged(this, e.X, e.Y, e.Mouse == MouseKind.Release);
                     }
                 } else {

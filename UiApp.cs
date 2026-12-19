@@ -43,8 +43,8 @@ namespace NjTui {
         public Screen Screen;
         /// <summary>check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
         public HashSet<string> Overflows;
-        /// <summary>The colors.</summary>
-        public Theme Theme = new Theme();
+        /// <summary>The colors (the dark scheme until SetTheme picks another).</summary>
+        public Theme Theme = Theme.Dark();
         /// <summary>The pull-down menus of the menu bar.</summary>
         public List<Menu> Menus = new List<Menu>();
         /// <summary>The key items of the status line.</summary>
@@ -358,7 +358,7 @@ namespace NjTui {
             }
             Screen.Resize(Term.Width, Term.Height);
             for (int i = 0; i < Windows.Count; i++) {
-                if (Workbench && Windows[i].Dock != DockSite.Float) {
+                if (Windows[i].Dock != DockSite.Float) {
                     continue;
                 }
                 if (Windows[i].Zoomed) {
@@ -453,22 +453,16 @@ namespace NjTui {
                 s.Invalidate();
             }
             s.GraphicsAllowed = Modal.Count == 0 && _menu < 0;
-            if (Workbench) {
-                DrawWorkbench(s);
-            } else {
-                s.Fill(DesktopArea, Theme.DesktopChar, Theme.Desktop);
-            }
+            DrawWorkbench(s);
             for (int i = 0; i < Windows.Count; i++) {
-                if (Workbench && Windows[i].Dock != DockSite.Float) {
+                if (Windows[i].Dock != DockSite.Float) {
                     continue;
                 }
                 s.Clip = new Rect(0, 0, s.Width, s.Height);
                 Windows[i].Draw(s);
             }
             s.Clip = new Rect(0, 0, s.Width, s.Height);
-            if (Workbench) {
-                DrawDropGuide(s);
-            }
+            DrawDropGuide(s);
             for (int i = 0; i < Modal.Count; i++) {
                 s.CursorX = -1;
                 s.GraphicsAllowed = i == Modal.Count - 1 && _menu < 0;
@@ -480,11 +474,7 @@ namespace NjTui {
                 s.CursorX = -1;
                 DrawDropDown(s);
             }
-            if (Workbench) {
-                DrawWorkbenchStatus(s);
-            } else {
-                DrawStatus(s);
-            }
+            DrawWorkbenchStatus(s);
             DrawTooltip(s);
             string d = s.Diff();
             if (d.Length > 0) {
@@ -650,23 +640,7 @@ namespace NjTui {
                 Modal[Modal.Count - 1].OnMouse(e);
                 return;
             }
-            if (Workbench) {
-                WorkbenchMouse(e);
-                return;
-            }
-            for (int i = Windows.Count - 1; i >= 0; i--) {
-                Window w = Windows[i];
-                if (w.Bounds.Contains(e.X, e.Y)) {
-                    if (w != ActiveWindow && e.Mouse == MouseKind.Press) {
-                        Activate(w);
-                    }
-                    if (TryContextMenu(w, e)) {
-                        return;
-                    }
-                    w.DispatchMouse(e);
-                    return;
-                }
-            }
+            WorkbenchMouse(e);
         }
 
         /// <summary>after a window came to the front (the IDE shows its file in the trees)</summary>
@@ -715,7 +689,7 @@ namespace NjTui {
                     }
                 }
             }
-            if (Workbench && w.Dock == DockSite.Float && DefaultDock != null) {
+            if (w.Dock == DockSite.Float && DefaultDock != null) {
                 w.Dock = DefaultDock(w);
                 if (w.Dock == DockSite.Editor) {
                     Window cur = ActiveWindow;
@@ -738,9 +712,7 @@ namespace NjTui {
             }
             Windows.Remove(w);
             _tabOrder.Remove(w);
-            if (Workbench) {
-                CompactGroups();
-            }
+            CompactGroups();
             return true;
         }
 
@@ -940,10 +912,7 @@ namespace NjTui {
                 ToolButton b = ToolButtonAt(x);
                 return b != null ? b.Hint + (b.Key.Length > 0 ? " (" + b.Key + ")" : "") : "";
             }
-            if (Workbench) {
-                return WorkbenchHover(x, y);
-            }
-            return "";
+            return WorkbenchHover(x, y);
         }
 
         /// <summary>True when the menu bar has the keyboard.</summary>
@@ -1051,7 +1020,7 @@ namespace NjTui {
             for (int i = 0; i < Menus.Count; i++) {
                 titles += Hot.Length(Menus[i].Title) + 1;
             }
-            bool logo = Workbench && AppName.Length > 0;
+            bool logo = AppName.Length > 0;
             int pad = 2;
             // the tool bar needs room: with less than that, the titles move closer together first
             if (ToolBarWidth() > 0 && 1 + (logo ? AppName.Length + 2 : 0) + titles + Menus.Count + 2 + ToolBarWidth() > s.Width) {
@@ -1065,7 +1034,7 @@ namespace NjTui {
             }
             int x = 1;
             if (logo) {
-                // modern look: the program's name as an accent block, a search field at the right
+                // the program's name as an accent block
                 s.Text(0, 0, " " + AppName + " ", Theme.TabActive);
                 x = AppName.Length + 3;
             }
@@ -1073,7 +1042,7 @@ namespace NjTui {
             _menuRightShown = false;
             int used = x + titles + (pad - 1) * Menus.Count + 1;
             bool tools = ToolBarWidth() > 0 && used + 2 + ToolBarWidth() <= s.Width;
-            if (Workbench && MenuRight.Length > 0 && s.Width > x + titles + (pad - 1) * Menus.Count + MenuRight.Length + 2
+            if (MenuRight.Length > 0 && s.Width > x + titles + (pad - 1) * Menus.Count + MenuRight.Length + 2
                 && (!tools || used + 2 + ToolBarWidth() + MenuRight.Length + 2 <= s.Width)) {
                 bool hover = PointerY == 0 && PointerX >= s.Width - MenuRight.Length - 1;
                 s.Text(s.Width - MenuRight.Length - 1, 0, MenuRight, hover ? Theme.Hover : Theme.Menu);
@@ -1115,7 +1084,7 @@ namespace NjTui {
         /// <summary>Draws the tool bar buttons from x on, as many as fit before right; groups are parted by a thin line.</summary>
         void DrawToolBar(Screen s, int x, int right) {
             NjTui.ToolBar tb = MenuToolBar;
-            if (!Workbench || ToolBar.Count == 0) {
+            if (ToolBar.Count == 0) {
                 for (int i = 0; i < ToolBar.Count; i++) {
                     ToolBar[i].X = -1;
                 }
@@ -1128,7 +1097,7 @@ namespace NjTui {
 
         /// <summary>Columns the tool bar needs in the menu bar (0 without buttons).</summary>
         int ToolBarWidth() {
-            if (!Workbench || ToolBar.Count == 0) {
+            if (ToolBar.Count == 0) {
                 return 0;
             }
             return MenuToolBar.Needed();
@@ -1174,11 +1143,7 @@ namespace NjTui {
             Normalize(m);
             Rect r = DropDownRect();
             s.Fill(r, ' ', Theme.Menu);
-            if (Workbench) {
-                s.RoundFrame(r, Theme.Menu);
-            } else {
-                s.Frame(r, Theme.Menu, false);
-            }
+            s.RoundFrame(r, Theme.Menu);
             for (int i = 0; i < m.Items.Count; i++) {
                 MenuItem it = m.Items[i];
                 int y = r.Y + 1 + i;
@@ -1221,28 +1186,6 @@ namespace NjTui {
             _footer.W = s.Width;
             _footer.Bounds = new Rect(0, s.Height - 1, s.Width, 1);
             return _footer;
-        }
-
-        /// <summary>Draws the status line: messages, the hint of the selected menu entry or the key list.</summary>
-        void DrawStatus(Screen s) {
-            StatusBar bar = Footer(s);
-            bar.Blocks = false;
-            bar.Padded = false;
-            bar.Items = FooterKeys();
-            bar.Segments.Clear();
-            bar.Text = "";
-            bar.TextAttr = 0;
-            if (Message.Length > 0) {
-                bar.Text = Message;
-            } else if (_menu >= 0 && _item >= 0) {
-                bar.Text = MenuStatusText(s);
-                bar.TextAttr = Theme.Status;
-            } else if (Hover.Length > 0 && !Tooltips) {
-                bar.Text = Hover;
-            } else {
-                bar.Segments.Add(new StatusSegment(Hint, Theme.Status));
-            }
-            bar.Draw(s);
         }
 
         /// <summary>
@@ -1339,7 +1282,7 @@ namespace NjTui {
 
         /// <summary>Columns one status item takes, the gap after it included.</summary>
         int StatusStep(StatusItem it) {
-            return Hot.Length(it.Text) + (Workbench ? 3 : 2);
+            return Hot.Length(it.Text) + 3;
         }
 
         /// <summary>Footer keys while a dialog is open; a click on one acts like the key ("key:" commands).</summary>

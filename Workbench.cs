@@ -66,8 +66,14 @@ namespace NjTui {
     }
 
     public partial class UiApp {
-        /// <summary>docked layout instead of overlapping windows</summary>
-        public bool Workbench;
+        /// <summary>
+        /// Always true: the docked workbench is the only look (side bars, editor groups, panel, floating windows with a
+        /// title bar). Setting it changes nothing; it stays so that programs which set it still compile.
+        /// </summary>
+        public bool Workbench {
+            get { return true; }
+            set { }
+        }
         /// <summary>Width of the left side bar.</summary>
         public int LeftWidth = 34;
         /// <summary>Width of the right side bar.</summary>
@@ -1363,9 +1369,6 @@ namespace NjTui {
 
         /// <summary>A floating window reports its title drag; on release it docks when dropped on a tab row or an edge.</summary>
         public void FloatDragged(Window w, int x, int y, bool released) {
-            if (!Workbench) {
-                return;
-            }
             _floatDrag = released ? null : w;
             _dragAtX = x;
             _dragAtY = y;

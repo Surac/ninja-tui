@@ -243,7 +243,7 @@ namespace NjTui {
                 }
             }
             if (lane) {
-                ScrollLane.DrawV(s, t, App.Workbench, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, _rows.Count, Nav.Top, H);
+                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, _rows.Count, Nav.Top, H);
             }
             if (Focused) {
                 s.CursorX = -1;

@@ -196,11 +196,7 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             s.Fill(Bounds, ' ', t.List);
-            if (App.Workbench) {
-                s.RoundFrame(Bounds, t.List);
-            } else {
-                s.Frame(Bounds, t.List, false);
-            }
+            s.RoundFrame(Bounds, t.List);
             if (_filter.Length > 0) {
                 string f = " " + _filter + " ";
                 if (f.Length > Bounds.W - 2) {

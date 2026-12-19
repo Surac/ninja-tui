@@ -67,11 +67,7 @@ namespace NjTui {
             Fit();
             Layout();
             Theme t = App.Theme;
-            if (App.Workbench) {
-                s.RoundFrame(Bounds, t.Dialog);
-            } else {
-                s.Frame(Bounds, t.Dialog, false);
-            }
+            s.RoundFrame(Bounds, t.Dialog);
             if (Title.Length > 0 && W > 4) {
                 bool f = false;
                 for (int i = 0; i < Members.Count; i++) {

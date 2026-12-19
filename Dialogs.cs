@@ -265,10 +265,12 @@ namespace NjTui {
         /// <summary>
         /// Name of a text icon (TextIcons.Names) shown at the left under the title; the dialog grows by its width and
         /// the controls move right (a dialog that gets too wide narrows as usual, its controls stay right of the icon).
-        /// Null: no icon. Not shown on a screen too narrow for it, and not in dialogs built by DialogBuilder.
+        /// In a dialog built by DialogBuilder the icon takes a column left of the layout tree. Null: no icon. Not shown on a screen too narrow for it.
         /// </summary>
         public string Icon;
         bool _iconPlaced;               // PlaceIcon ran (once, at the first Flow)
+        /// <summary>the control that shows Icon in a dialog built by DialogBuilder (made by DialogBuilder.Arrange)</summary>
+        internal IconControl IconView;
 
         /// <summary>Dialog with a title and size (use Center to place it).</summary>
         public Dialog(string title, int w, int h) {
@@ -547,24 +549,16 @@ namespace NjTui {
             Flow();
             byte fa = FrameAttr;
             s.Fill(Bounds, ' ', BodyAttr);
-            if (App.Workbench) {
-                // modern look: a thin round frame in the color of the title bar (the dialog stands out from the
-                // windows below), the title as a colored bar with × at the right
-                byte bar = App.Theme.WinBar;
-                if ((bar >> 4) != (BodyAttr >> 4)) {
-                    fa = Color.Attr(bar >> 4, BodyAttr >> 4);
-                }
-                s.RoundFrame(Bounds, fa);
-                s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
-                s.Text(Bounds.X + 2, Bounds.Y, Hot.Shorten(Title, Math.Max(0, Bounds.W - 6)), bar);
-                s.Put(Bounds.X + Bounds.W - 3, Bounds.Y, s.Ascii ? 'x' : '×', bar);
-            } else {
-                s.Frame(Bounds, fa, true);
-                if (Title.Length > 0) {
-                    s.Text(Bounds.X + (Bounds.W - Title.Length - 2) / 2, Bounds.Y, " " + Title + " ", fa);
-                }
-                s.Text(Bounds.X + 2, Bounds.Y, s.Ascii ? "[x]" : "[■]", fa);
+            // a thin round frame in the color of the title bar (the dialog stands out from the windows below), the
+            // title as a colored bar with × at the right
+            byte bar = App.Theme.WinBar;
+            if ((bar >> 4) != (BodyAttr >> 4)) {
+                fa = Color.Attr(bar >> 4, BodyAttr >> 4);
             }
+            s.RoundFrame(Bounds, fa);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
+            s.Text(Bounds.X + 2, Bounds.Y, Hot.Shorten(Title, Math.Max(0, Bounds.W - 6)), bar);
+            s.Put(Bounds.X + Bounds.W - 3, Bounds.Y, s.Ascii ? 'x' : '×', bar);
             ArrangeButtons();
             ScrollToFocus();
             // controls draw inside the frame only: a text longer than its room is cut at the border
@@ -590,7 +584,7 @@ namespace NjTui {
             s.Clip = clip;
             int total = ContentRows();
             if (total > Bounds.H - 2) {
-                ScrollLane.DrawV(s, App.Theme, App.Workbench, Bounds.X + Bounds.W - 1, Bounds.Y + 1, Bounds.H - 2, BodyAttr >> 4, total, ScrollY, Bounds.H - 2);
+                ScrollLane.DrawV(s, App.Theme, Bounds.X + Bounds.W - 1, Bounds.Y + 1, Bounds.H - 2, BodyAttr >> 4, total, ScrollY, Bounds.H - 2);
             }
         }
 
@@ -697,8 +691,8 @@ namespace NjTui {
 
         /// <summary>Mouse: close box, then the control under the pointer.</summary>
         public override bool OnMouse(KeyEvent e) {
-            int cx = App.Workbench ? Bounds.X + Bounds.W - 3 : Bounds.X + 2;
-            if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + (App.Workbench ? 1 : 2)) {
+            int cx = Bounds.X + Bounds.W - 3;
+            if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + 1) {
                 Close(-1);
                 return true;
             }
@@ -1637,7 +1631,7 @@ namespace NjTui {
                 }
             }
             if (HasLane) {
-                ScrollLane.DrawV(s, t, App.Workbench, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, Items.Count, Top, H);
+                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, Items.Count, Top, H);
             }
             if (Focused) {
                 s.CursorX = -1;

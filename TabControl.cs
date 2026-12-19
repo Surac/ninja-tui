@@ -122,10 +122,8 @@ namespace NjTui {
                 for (int k = 0; k < W; k++) {
                     s.Put(Bounds.X + k, Bounds.Y + 1, s.Ascii ? '-' : '─', t.Dialog);
                 }
-            } else if (App.Workbench) {
-                s.RoundFrame(Bounds, t.Dialog);
             } else {
-                s.Frame(Bounds, t.Dialog, false);
+                s.RoundFrame(Bounds, t.Dialog);
             }
             _x = new int[Titles.Count];
             _len = new int[Titles.Count];
