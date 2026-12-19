@@ -22,8 +22,10 @@ namespace NjTui {
     public sealed class ListViewItem {
         /// <summary>The item's text (the first column).</summary>
         public string Text;
-        /// <summary>a smiley stands for every icon until the icon set is made anew (user 18.12.)</summary>
+        /// <summary>The one-cell icon of the list and details views (and of the icon view for items without TextIcon).</summary>
         public char Icon = '☺';
+        /// <summary>Name of a text icon (TextIcons.Names) for the icon view, drawn 11 x 5 cells large; null: the one-cell Icon.</summary>
+        public string TextIcon;
         /// <summary>The further cells of the details view.</summary>
         public List<string> Cells = new List<string>();
         /// <summary>Marked for a multiple selection.</summary>
@@ -78,7 +80,26 @@ namespace NjTui {
         DateTime _typedAt;
         DateTime _lastClick;
         int _lastItem = -1;
-        const int IconCell = 12;        // width of an icon cell
+
+        /// <summary>True in the icon view when an item has a text icon: the cells grow to the size of the text icons.</summary>
+        bool BigIcons {
+            get {
+                if (Mode != ListViewMode.Icons) {
+                    return false;
+                }
+                for (int i = 0; i < Items.Count; i++) {
+                    if (Items[i].TextIcon != null && TextIcons.IndexOf(Items[i].TextIcon) >= 0) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Width of an icon cell: 12, or the text icon's width and a gap on each side.</summary>
+        int IconCell {
+            get { return BigIcons ? TextIcons.Width + 2 : 12; }
+        }
 
         /// <summary>List view at a position with a size.</summary>
         public ListView(int x, int y, int w, int h) {
@@ -210,9 +231,9 @@ namespace NjTui {
             return Math.Min(m, Math.Max(4, W - 1));
         }
 
-        /// <summary>Rows of one cell of the icon view: the character and the name below it.</summary>
+        /// <summary>Rows of one cell of the icon view: the icon (one row, or the text icon's height) and the name below it.</summary>
         int CellRows {
-            get { return 2; }
+            get { return BigIcons ? TextIcons.Height + 1 : 2; }
         }
 
         /// <summary>Icons per row.</summary>
@@ -370,20 +391,28 @@ namespace NjTui {
         void DrawIcons(Screen s, Theme t) {
             int per = PerRow;
             int cr = CellRows;
+            int cell = IconCell;
             int rows = Math.Max(1, H / cr);
             for (int k = _top * per; k < _shown.Count; k++) {
                 int row = k / per - _top;
                 if (row >= rows) {
                     break;
                 }
-                int x = Bounds.X + (k % per) * IconCell;
+                int x = Bounds.X + (k % per) * cell;
                 int y = Bounds.Y + row * cr;
                 byte a = ItemAttr(t, k);
-                string name = Cut(_shown[k].Text, IconCell - 2);
+                string name = Cut(_shown[k].Text, cell - 2);
                 int ty = y + cr - 1;
-                s.Put(x + IconCell / 2 - 1, y, _shown[k].Icon, k == Selected ? a : t.List);
-                s.Fill(new Rect(x + 1, ty, IconCell - 2, 1), ' ', a);
-                s.Text(x + 1 + (IconCell - 2 - name.Length) / 2, ty, name, a);
+                int icon = _shown[k].TextIcon != null ? TextIcons.IndexOf(_shown[k].TextIcon) : -1;
+                if (icon >= 0) {
+                    byte back = k == Selected ? a : t.List;
+                    s.Fill(new Rect(x + 1, y, cell - 2, cr - 1), ' ', back);
+                    TextIcons.Draw(s, x + 1, y, icon, back);
+                } else {
+                    s.Put(x + cell / 2 - 1, y + (cr - 2) / 2, _shown[k].Icon, k == Selected ? a : t.List);
+                }
+                s.Fill(new Rect(x + 1, ty, cell - 2, 1), ' ', a);
+                s.Text(x + 1 + (cell - 2 - name.Length) / 2, ty, name, a);
             }
         }
 
