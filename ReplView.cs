@@ -17,6 +17,8 @@ namespace NjTui {
         public Action<string> OnLine;
         /// <summary>the names that start with a prefix (Tab)</summary>
         public Func<string, List<string>> Complete;
+        /// <summary>The language typed here: without Complete, Tab completes with the keywords of its language service (null: none).</summary>
+        public SourceKind Kind;
         /// <summary>Ctrl+C</summary>
         public Action OnInterrupt;
         /// <summary>Most output lines kept; older ones are dropped.</summary>
@@ -124,7 +126,7 @@ namespace NjTui {
                 }
                 return true;
             }
-            if (e.Code == KeyCode.Tab && !e.Shift && Complete != null) {
+            if (e.Code == KeyCode.Tab && !e.Shift && (Complete != null || Kind != null)) {
                 CompleteWord();
                 return true;
             }
@@ -157,7 +159,7 @@ namespace NjTui {
             if (prefix.Length == 0) {
                 return;
             }
-            List<string> m = Complete(prefix);
+            List<string> m = Complete != null ? Complete(prefix) : Keywords(prefix);
             if (m.Count == 0) {
                 return;
             }
@@ -176,6 +178,18 @@ namespace NjTui {
             string insert = m.Count == 1 ? m[0] + " " : common;
             Input.Text = t.Substring(0, start) + insert + t.Substring(pos);
             Input.Pos = start + insert.Length;
+        }
+
+        /// <summary>The keywords of Kind's language service that start with prefix.</summary>
+        List<string> Keywords(string prefix) {
+            List<string> all = LanguageServices.For(Kind).Keywords();
+            List<string> m = new List<string>();
+            for (int i = 0; i < all.Count; i++) {
+                if (all[i].StartsWith(prefix, StringComparison.Ordinal)) {
+                    m.Add(all[i]);
+                }
+            }
+            return m;
         }
 
         /// <summary>The keys of the panel for the status line.</summary>

@@ -625,13 +625,7 @@ namespace NjTui {
             HelpLine hl = new HelpLine();
             Append(hl, " ", t.Tool);
             byte[] attrs = new byte[s.Length + 1];
-            if (lang.Paint != null) {
-                lang.Paint(s, attrs, t, ref state);
-            } else {
-                for (int k = 0; k < s.Length; k++) {
-                    attrs[k] = t.EditText;
-                }
-            }
+            LanguageServices.For(lang).Paint(s, attrs, t, ref state);
             Append(hl, " ", t.EditText);
             for (int k = 0; k < s.Length; k++) {
                 hl.Text.Append(s[k]);

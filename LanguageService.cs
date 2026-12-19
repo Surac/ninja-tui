@@ -1,7 +1,8 @@
 // The language service: what nj-tui knows about a language, behind one object per language module, shaped like the
 // Language Server Protocol but in the process. It answers completion (snippets, keywords from the grammar and the
 // module, symbols and words of the open texts), the symbols of a text, the definitions and the references of a name
-// over the open texts. LanguageServices.For gives the service of a module (made on first use); a program replaces
+// over the open texts, and what the editor windows ask while they work: colours (Paint), comments, typed pairs,
+// snippets and the foldable blocks (BlockEnd). LanguageServices.For gives the service of a module (made on first use); a program replaces
 // it for one language with LanguageServices.Set (its own analysis, or a client of a real language server).
 using System;
 using System.Collections.Generic;
@@ -116,15 +117,15 @@ namespace NjTui {
         public virtual List<CompletionItem> Complete(EditorWindow e, string prefix, int line, int col) {
             List<CompletionItem> items = new List<CompletionItem>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            List<string> snips = Snippets.Prefixes(Kind.Name);
+            List<string> snips = SnippetNames();
             for (int i = 0; i < snips.Count; i++) {
                 if (snips[i].StartsWith(prefix, StringComparison.Ordinal) && seen.Add(snips[i])) {
                     CompletionItem it = new CompletionItem();
                     it.Label = snips[i];
                     it.Kind = CompletionKind.Snippet;
                     it.Detail = "snippet";
-                    it.Snippet = Snippets.Find(Kind.Name, snips[i]);
-                    it.Info = Snippets.About(Kind.Name, snips[i]) ?? FirstLine(it.Snippet);
+                    it.Snippet = Snippet(snips[i]);
+                    it.Info = SnippetAbout(snips[i]) ?? FirstLine(it.Snippet);
                     items.Add(it);
                 }
             }
@@ -190,17 +191,17 @@ namespace NjTui {
                 byte[] attrs = new byte[256];
                 for (int k = 0; k < lines.Count; k++) {
                     string s = lines[k];
-                    if (Kind.Paint != null) {
+                    if (Colors) {
                         if (attrs.Length < s.Length + 1) {
                             attrs = new byte[s.Length * 2 + 1];
                         }
-                        Kind.Paint(s, attrs, th, ref state);
+                        Paint(s, attrs, th, ref state);
                     }
                     int at = s.IndexOf(name, StringComparison.Ordinal);
                     while (at >= 0) {
                         int end = at + name.Length;
                         bool whole = (at == 0 || !EditorWindow.IsWordChar(s[at - 1])) && (end >= s.Length || !EditorWindow.IsWordChar(s[end]));
-                        bool code = Kind.Paint == null || attrs[at] != th.EditComment && attrs[at] != th.EditString;
+                        bool code = !Colors || attrs[at] != th.EditComment && attrs[at] != th.EditString;
                         if (whole && code) {
                             SourceLocation l = new SourceLocation();
                             l.View = texts[t];
@@ -215,6 +216,295 @@ namespace NjTui {
                 }
             }
             return found;
+        }
+
+        /// <summary>True when the module colours its lines (Paint does more than plain text).</summary>
+        public virtual bool Colors {
+            get { return Kind.Paint != null; }
+        }
+
+        /// <summary>A line's colours depend on the lines above: Paint carries a state from line to line.</summary>
+        public virtual bool Stateful {
+            get { return Kind.Stateful; }
+        }
+
+        /// <summary>Colours one line: an attribute per character into attrs; state comes from the line above and goes to the next.</summary>
+        public virtual void Paint(string line, byte[] attrs, Theme t, ref int state) {
+            if (Kind.Paint != null) {
+                Kind.Paint(line, attrs, t, ref state);
+                return;
+            }
+            for (int i = 0; i < line.Length; i++) {
+                attrs[i] = t.EditText;
+            }
+        }
+
+        /// <summary>What starts a comment to the end of the line (null: none).</summary>
+        public virtual string LineComment {
+            get { return Kind.LineComment; }
+        }
+
+        /// <summary>Opening and closing text of a block comment (null: none).</summary>
+        public virtual string[] BlockComment {
+            get { return Kind.BlockComment; }
+        }
+
+        /// <summary>What typing adds: opening and closing characters in turn (null: nothing).</summary>
+        public virtual string Pairs {
+            get { return Kind.Pairs; }
+        }
+
+        /// <summary>True when the module names the things of a text (Symbols gives something).</summary>
+        public virtual bool HasSymbols {
+            get { return Kind.Symbols != null; }
+        }
+
+        /// <summary>The body of the snippet with this prefix (Snippets of the module's name), or null.</summary>
+        public virtual string Snippet(string prefix) {
+            return Snippets.Find(Kind.Name, prefix);
+        }
+
+        /// <summary>The prefixes of the module's snippets, sorted.</summary>
+        public virtual List<string> SnippetNames() {
+            return Snippets.Prefixes(Kind.Name);
+        }
+
+        /// <summary>The description of a snippet, or null.</summary>
+        public virtual string SnippetAbout(string prefix) {
+            return Snippets.About(Kind.Name, prefix);
+        }
+
+        /// <summary>
+        /// The last line of the foldable block that line l of lines opens; -1 when it opens none. The language decides
+        /// (SourceKind): a folding region (#region ... #endregion), a Markdown heading (up to the next heading of the
+        /// same or a higher level), a block comment, a bracket left open at the end of the line (the block ends
+        /// before the line that closes it when that line starts with the closing bracket), else the lines below
+        /// with a deeper indentation.
+        /// </summary>
+        public virtual int BlockEnd(List<string> lines, int l, int tabSize) {
+            if (l < 0 || l >= lines.Count) {
+                return -1;
+            }
+            SourceKind k = Kind;
+            int end = RegionEnd(k, lines, l);
+            if (end < 0 && Array.IndexOf(k.Names, "markdown") >= 0) {
+                end = HeadingEnd(lines, l);
+            }
+            if (end < 0) {
+                end = CommentEnd(k, lines, l);
+            }
+            if (end < 0 && !k.OffSide && !string.IsNullOrEmpty(k.Brackets)) {
+                end = BracketEnd(k, lines, l);
+            }
+            if (end < 0) {
+                end = IndentEnd(lines, l, tabSize);
+            }
+            return end > l ? end : -1;
+        }
+
+        /// <summary>Folding region: the line that closes the region line l opens (nested regions counted); -1 when none.</summary>
+        static int RegionEnd(SourceKind k, List<string> lines, int l) {
+            if (k.FoldStart == null || k.FoldEnd == null || !LineMatches(k.FoldStart, lines[l])) {
+                return -1;
+            }
+            int depth = 0;
+            for (int i = l + 1; i < lines.Count && i < l + 20000; i++) {
+                if (LineMatches(k.FoldStart, lines[i])) {
+                    depth++;
+                } else if (LineMatches(k.FoldEnd, lines[i])) {
+                    if (depth == 0) {
+                        return i;
+                    }
+                    depth--;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Tests a folding pattern of the language; a pattern .NET cannot read never matches.</summary>
+        static bool LineMatches(string pattern, string line) {
+            try {
+                return System.Text.RegularExpressions.Regex.IsMatch(line, pattern, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(20));
+            } catch (Exception) {
+                return false;
+            }
+        }
+
+        /// <summary>Markdown heading level of a line (1-6), 0 when it is no heading.</summary>
+        static int HeadingLevel(string s) {
+            int n = 0;
+            while (n < s.Length && s[n] == '#') {
+                n++;
+            }
+            return n >= 1 && n <= 6 && (n == s.Length || s[n] == ' ') ? n : 0;
+        }
+
+        /// <summary>Markdown: a heading folds to the line before the next heading of the same or a higher level (code fences skipped).</summary>
+        static int HeadingEnd(List<string> lines, int l) {
+            int level = HeadingLevel(lines[l]);
+            if (level == 0) {
+                return -1;
+            }
+            bool fence = false;
+            int last = l;
+            for (int i = l + 1; i < lines.Count; i++) {
+                string s = lines[i];
+                if (s.TrimStart().StartsWith("```")) {
+                    fence = !fence;
+                }
+                if (!fence) {
+                    int h = HeadingLevel(s);
+                    if (h > 0 && h <= level) {
+                        break;
+                    }
+                }
+                if (s.Trim().Length > 0) {
+                    last = i;
+                }
+            }
+            return last;
+        }
+
+        /// <summary>A block comment that starts on line l and ends on a later line: that line; -1 otherwise.</summary>
+        static int CommentEnd(SourceKind k, List<string> lines, int l) {
+            if (k.BlockComment == null) {
+                return -1;
+            }
+            string open = k.BlockComment[0];
+            string close = k.BlockComment[1];
+            string s = lines[l];
+            int at = s.TrimStart().StartsWith(open, StringComparison.Ordinal) ? s.IndexOf(open, StringComparison.Ordinal) : -1;
+            if (at < 0 || s.IndexOf(close, at + open.Length, StringComparison.Ordinal) >= 0) {
+                return -1;
+            }
+            for (int i = l + 1; i < lines.Count && i < l + 20000; i++) {
+                if (lines[i].IndexOf(close, StringComparison.Ordinal) >= 0) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// A bracket of the language that line l leaves open: the block ends at the line that closes it, or the line
+        /// before when that line starts with the closing bracket (so "}" stays visible). Strings and comments are skipped.
+        /// </summary>
+        static int BracketEnd(SourceKind k, List<string> lines, int l) {
+            List<char> stack = new List<char>();
+            BracketScan scan = new BracketScan();
+            Brackets(k, lines[l], scan, stack, -1);
+            if (stack.Count == 0) {
+                return -1;
+            }
+            int want = stack.Count - 1;         // the last bracket left open on line l
+            for (int i = l + 1; i < lines.Count && i < l + 20000; i++) {
+                int closedAt = Brackets(k, lines[i], scan, stack, want);
+                if (closedAt >= 0) {
+                    string t = lines[i];
+                    int first = 0;
+                    while (first < t.Length && (t[first] == ' ' || t[first] == '\t')) {
+                        first++;
+                    }
+                    return first == closedAt ? i - 1 : i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Scanner state that BracketEnd carries from line to line: inside a block comment or a string.</summary>
+        sealed class BracketScan {
+            public bool InComment;
+            public char InString;
+        }
+
+        /// <summary>
+        /// Runs the brackets of one line through a stack; returns the column where the stack falls back to depth
+        /// want (the bracket that opened the block closes), -1 when it does not.
+        /// </summary>
+        static int Brackets(SourceKind k, string s, BracketScan sc, List<char> stack, int want) {
+            string br = k.Brackets;
+            string line = k.LineComment;
+            string bo = k.BlockComment != null ? k.BlockComment[0] : null;
+            string bc = k.BlockComment != null ? k.BlockComment[1] : null;
+            sc.InString = '\0';             // strings do not run over line ends here
+            for (int i = 0; i < s.Length; i++) {
+                char c = s[i];
+                if (sc.InComment) {
+                    if (bc != null && string.CompareOrdinal(s, i, bc, 0, bc.Length) == 0) {
+                        sc.InComment = false;
+                        i += bc.Length - 1;
+                    }
+                    continue;
+                }
+                if (sc.InString != '\0') {
+                    if (c == '\\') {
+                        i++;
+                    } else if (c == sc.InString) {
+                        sc.InString = '\0';
+                    }
+                    continue;
+                }
+                if (line != null && line.Length > 0 && string.CompareOrdinal(s, i, line, 0, line.Length) == 0) {
+                    return -1;
+                }
+                if (bo != null && string.CompareOrdinal(s, i, bo, 0, bo.Length) == 0) {
+                    sc.InComment = true;
+                    i += bo.Length - 1;
+                    continue;
+                }
+                if (c == '"' || c == '`' || (c == '\'' && !(i > 0 && char.IsLetterOrDigit(s[i - 1])))) {
+                    sc.InString = c;
+                    continue;
+                }
+                int p = br.IndexOf(c);
+                if (p < 0) {
+                    continue;
+                }
+                if (p % 2 == 0) {
+                    stack.Add(c);
+                } else if (stack.Count > 0) {
+                    stack.RemoveAt(stack.Count - 1);
+                    if (want >= 0 && stack.Count == want) {
+                        return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The last line of the block below a line (deeper indentation); -1 when the line has none.</summary>
+        static int IndentEnd(List<string> lines, int l, int tabSize) {
+            int ind = IndentOf(lines[l], tabSize);
+            if (ind < 0) {
+                return -1;
+            }
+            int end = -1;
+            for (int i = l + 1; i < lines.Count; i++) {
+                int n = IndentOf(lines[i], tabSize);
+                if (n < 0) {
+                    continue;
+                }
+                if (n <= ind) {
+                    break;
+                }
+                end = i;
+            }
+            return end;
+        }
+
+        /// <summary>The column of the first character of a line (tabs to tabSize stops); -1 for a blank line.</summary>
+        static int IndentOf(string s, int tabSize) {
+            int col = 0;
+            for (int i = 0; i < s.Length; i++) {
+                if (s[i] == ' ') {
+                    col++;
+                } else if (s[i] == '\t') {
+                    col = (col / tabSize + 1) * tabSize;
+                } else {
+                    return col;
+                }
+            }
+            return -1;
         }
 
         /// <summary>e, then the other open editors of this language (each text once, split views share one).</summary>

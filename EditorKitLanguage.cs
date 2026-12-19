@@ -22,7 +22,8 @@ namespace NjTui {
             if (e.ReadOnly) {
                 return;
             }
-            List<string> names = Snippets.Prefixes(e.Kind.Name);
+            LanguageService svc = e.Service;
+            List<string> names = svc.SnippetNames();
             if (names.Count == 0) {
                 App.Message = "No snippets for " + SourceKinds.DisplayName(e.Kind);
                 return;
@@ -31,8 +32,8 @@ namespace NjTui {
             int l = e.CurL;
             int c = e.CurC;
             for (int i = 0; i < names.Count && i < 20; i++) {
-                string body = Snippets.Find(e.Kind.Name, names[i]);
-                string about = Snippets.About(e.Kind.Name, names[i]);
+                string body = svc.Snippet(names[i]);
+                string about = svc.SnippetAbout(names[i]);
                 MenuItem it = new MenuItem(names[i].Replace("~", "~~"), "", null, about ?? "Insert the snippet " + names[i]);
                 it.Run = delegate() {
                     if (e.CurL == l && e.CurC == c && !e.ReadOnly) {
@@ -52,7 +53,7 @@ namespace NjTui {
                 App.Message = "Put the cursor on a name";
                 return;
             }
-            List<SourceLocation> l = LanguageServices.For(e.Kind).Definitions(e, name);
+            List<SourceLocation> l = e.Service.Definitions(e, name);
             if (l.Count == 0) {
                 App.Message = "No definition of " + name + " in the open texts";
                 return;
@@ -71,7 +72,7 @@ namespace NjTui {
                 App.Message = "Put the cursor on a name";
                 return;
             }
-            List<SourceLocation> l = LanguageServices.For(e.Kind).References(e, name);
+            List<SourceLocation> l = e.Service.References(e, name);
             if (l.Count == 0) {
                 App.Message = "No use of " + name + " in the open texts";
                 return;

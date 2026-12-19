@@ -77,7 +77,7 @@ namespace NjTui {
                 }
             }
             if (roots.Count == 0) {
-                roots.Add(new TreeNode(e.Kind.Symbols == null ? "(no outline for " + SourceKinds.DisplayName(e.Kind) + ")" : "(nothing found)"));
+                roots.Add(new TreeNode(!e.Service.HasSymbols ? "(no outline for " + SourceKinds.DisplayName(e.Kind) + ")" : "(nothing found)"));
             }
             return roots;
         }

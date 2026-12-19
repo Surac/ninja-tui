@@ -1548,238 +1548,20 @@ namespace NjTui {
             return n;
         }
 
-        /// <summary>The indentation of a line in columns; -1 for a blank line.</summary>
-        int IndentOf(int l) {
-            string s = Lines[l];
-            int col = 0;
-            for (int i = 0; i < s.Length; i++) {
-                if (s[i] == ' ') {
-                    col++;
-                } else if (s[i] == '\t') {
-                    col = (col / Options.TabSize + 1) * Options.TabSize;
-                } else {
-                    return col;
-                }
-            }
-            return -1;
-        }
-
         /// <summary>
-        /// The last line of the foldable block that line l opens; -1 when it opens none. The language decides
-        /// (SourceKind): a folding region (#region ... #endregion), a Markdown heading (up to the next heading of the
-        /// same or a higher level), a block comment, a bracket left open at the end of the line (the block ends
-        /// before the line that closes it when that line starts with the closing bracket), else the lines below
-        /// with a deeper indentation.
+        /// The last line of the foldable block that line l opens; -1 when it opens none. The language service decides
+        /// (LanguageService.BlockEnd).
         /// </summary>
         public int BlockEnd(int l) {
             if (l < 0 || l >= Lines.Count) {
                 return -1;
             }
-            SourceKind k = Kind ?? SourceKinds.Plain;
-            int end = RegionEnd(k, l);
-            if (end < 0 && Array.IndexOf(k.Names, "markdown") >= 0) {
-                end = HeadingEnd(l);
-            }
-            if (end < 0) {
-                end = CommentEnd(k, l);
-            }
-            if (end < 0 && !k.OffSide && !string.IsNullOrEmpty(k.Brackets)) {
-                end = BracketEnd(k, l);
-            }
-            if (end < 0) {
-                end = IndentEnd(l);
-            }
-            return end > l ? end : -1;
+            return Service.BlockEnd(Lines, l, Options.TabSize);
         }
 
-        /// <summary>Folding region: the line that closes the region line l opens (nested regions counted); -1 when none.</summary>
-        int RegionEnd(SourceKind k, int l) {
-            if (k.FoldStart == null || k.FoldEnd == null || !LineMatches(k.FoldStart, Lines[l])) {
-                return -1;
-            }
-            int depth = 0;
-            for (int i = l + 1; i < Lines.Count && i < l + 20000; i++) {
-                if (LineMatches(k.FoldStart, Lines[i])) {
-                    depth++;
-                } else if (LineMatches(k.FoldEnd, Lines[i])) {
-                    if (depth == 0) {
-                        return i;
-                    }
-                    depth--;
-                }
-            }
-            return -1;
-        }
-
-        /// <summary>Tests a folding pattern of the language; a pattern .NET cannot read never matches.</summary>
-        static bool LineMatches(string pattern, string line) {
-            try {
-                return System.Text.RegularExpressions.Regex.IsMatch(line, pattern, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(20));
-            } catch (Exception) {
-                return false;
-            }
-        }
-
-        /// <summary>Markdown heading level of a line (1-6), 0 when it is no heading.</summary>
-        static int HeadingLevel(string s) {
-            int n = 0;
-            while (n < s.Length && s[n] == '#') {
-                n++;
-            }
-            return n >= 1 && n <= 6 && (n == s.Length || s[n] == ' ') ? n : 0;
-        }
-
-        /// <summary>Markdown: a heading folds to the line before the next heading of the same or a higher level (code fences skipped).</summary>
-        int HeadingEnd(int l) {
-            int level = HeadingLevel(Lines[l]);
-            if (level == 0) {
-                return -1;
-            }
-            bool fence = false;
-            int last = l;
-            for (int i = l + 1; i < Lines.Count; i++) {
-                string s = Lines[i];
-                if (s.TrimStart().StartsWith("```")) {
-                    fence = !fence;
-                }
-                if (!fence) {
-                    int h = HeadingLevel(s);
-                    if (h > 0 && h <= level) {
-                        break;
-                    }
-                }
-                if (s.Trim().Length > 0) {
-                    last = i;
-                }
-            }
-            return last;
-        }
-
-        /// <summary>A block comment that starts on line l and ends on a later line: that line; -1 otherwise.</summary>
-        int CommentEnd(SourceKind k, int l) {
-            if (k.BlockComment == null) {
-                return -1;
-            }
-            string open = k.BlockComment[0];
-            string close = k.BlockComment[1];
-            string s = Lines[l];
-            int at = s.TrimStart().StartsWith(open, StringComparison.Ordinal) ? s.IndexOf(open, StringComparison.Ordinal) : -1;
-            if (at < 0 || s.IndexOf(close, at + open.Length, StringComparison.Ordinal) >= 0) {
-                return -1;
-            }
-            for (int i = l + 1; i < Lines.Count && i < l + 20000; i++) {
-                if (Lines[i].IndexOf(close, StringComparison.Ordinal) >= 0) {
-                    return i;
-                }
-            }
-            return -1;
-        }
-
-        /// <summary>
-        /// A bracket of the language that line l leaves open: the block ends at the line that closes it, or the line
-        /// before when that line starts with the closing bracket (so "}" stays visible). Strings and comments are skipped.
-        /// </summary>
-        int BracketEnd(SourceKind k, int l) {
-            List<char> stack = new List<char>();
-            BracketScan scan = new BracketScan();
-            Brackets(k, Lines[l], scan, stack, -1);
-            if (stack.Count == 0) {
-                return -1;
-            }
-            int want = stack.Count - 1;         // the last bracket left open on line l
-            for (int i = l + 1; i < Lines.Count && i < l + 20000; i++) {
-                int closedAt = Brackets(k, Lines[i], scan, stack, want);
-                if (closedAt >= 0) {
-                    string t = Lines[i];
-                    int first = 0;
-                    while (first < t.Length && (t[first] == ' ' || t[first] == '\t')) {
-                        first++;
-                    }
-                    return first == closedAt ? i - 1 : i;
-                }
-            }
-            return -1;
-        }
-
-        /// <summary>Scanner state that BracketEnd carries from line to line: inside a block comment or a string.</summary>
-        sealed class BracketScan {
-            public bool InComment;
-            public char InString;
-        }
-
-        /// <summary>
-        /// Runs the brackets of one line through a stack; returns the column where the stack falls back to depth
-        /// want (the bracket that opened the block closes), -1 when it does not.
-        /// </summary>
-        static int Brackets(SourceKind k, string s, BracketScan sc, List<char> stack, int want) {
-            string br = k.Brackets;
-            string line = k.LineComment;
-            string bo = k.BlockComment != null ? k.BlockComment[0] : null;
-            string bc = k.BlockComment != null ? k.BlockComment[1] : null;
-            sc.InString = '\0';             // strings do not run over line ends here
-            for (int i = 0; i < s.Length; i++) {
-                char c = s[i];
-                if (sc.InComment) {
-                    if (bc != null && string.CompareOrdinal(s, i, bc, 0, bc.Length) == 0) {
-                        sc.InComment = false;
-                        i += bc.Length - 1;
-                    }
-                    continue;
-                }
-                if (sc.InString != '\0') {
-                    if (c == '\\') {
-                        i++;
-                    } else if (c == sc.InString) {
-                        sc.InString = '\0';
-                    }
-                    continue;
-                }
-                if (line != null && line.Length > 0 && string.CompareOrdinal(s, i, line, 0, line.Length) == 0) {
-                    return -1;
-                }
-                if (bo != null && string.CompareOrdinal(s, i, bo, 0, bo.Length) == 0) {
-                    sc.InComment = true;
-                    i += bo.Length - 1;
-                    continue;
-                }
-                if (c == '"' || c == '`' || (c == '\'' && !(i > 0 && char.IsLetterOrDigit(s[i - 1])))) {
-                    sc.InString = c;
-                    continue;
-                }
-                int p = br.IndexOf(c);
-                if (p < 0) {
-                    continue;
-                }
-                if (p % 2 == 0) {
-                    stack.Add(c);
-                } else if (stack.Count > 0) {
-                    stack.RemoveAt(stack.Count - 1);
-                    if (want >= 0 && stack.Count == want) {
-                        return i;
-                    }
-                }
-            }
-            return -1;
-        }
-
-        /// <summary>The last line of the block below a line (deeper indentation); -1 when the line has none.</summary>
-        int IndentEnd(int l) {
-            int ind = IndentOf(l);
-            if (ind < 0) {
-                return -1;
-            }
-            int end = -1;
-            for (int i = l + 1; i < Lines.Count; i++) {
-                int n = IndentOf(i);
-                if (n < 0) {
-                    continue;
-                }
-                if (n <= ind) {
-                    break;
-                }
-                end = i;
-            }
-            return end;
+        /// <summary>The language service of the text's kind (LanguageServices.For).</summary>
+        public LanguageService Service {
+            get { return LanguageServices.For(Kind ?? SourceKinds.Plain); }
         }
 
         /// <summary>
@@ -2291,7 +2073,7 @@ namespace NjTui {
                 App.Message = "Type the start of a word, then Ctrl+Space lists what completes it";
                 return;
             }
-            List<CompletionItem> items = LanguageServices.For(Kind).Complete(this, prefix, CurL, st);
+            List<CompletionItem> items = Service.Complete(this, prefix, CurL, st);
             if (items.Count == 0) {
                 App.Message = "No completion for " + prefix;
                 return;
@@ -2376,7 +2158,7 @@ namespace NjTui {
             if (prefix.Length < 2 || char.IsDigit(prefix[0])) {
                 return false;
             }
-            List<CompletionItem> items = LanguageServices.For(Kind).Complete(this, prefix, CurL, st);
+            List<CompletionItem> items = Service.Complete(this, prefix, CurL, st);
             if (items.Count == 0) {
                 return false;
             }
@@ -2461,7 +2243,7 @@ namespace NjTui {
         /// <summary>The opening and closing characters of the pairs the language adds, for example "()[]{}" (null: none).</summary>
         string PairChars {
             get {
-                return Options.AutoPairs ? Kind.Pairs : null;
+                return Options.AutoPairs ? Service.Pairs : null;
             }
         }
 
@@ -2671,7 +2453,7 @@ namespace NjTui {
             if (st == CurC || HasSelection) {
                 return false;
             }
-            string body = Snippets.Find(Kind.Name, line.Substring(st, CurC - st));
+            string body = Service.Snippet(line.Substring(st, CurC - st));
             if (body == null) {
                 return false;
             }
@@ -2863,7 +2645,7 @@ namespace NjTui {
         /// <summary>The line comment of the file's language ("" when it has none).</summary>
         public string LineComment() {
             if (Kind != null && Kind != SourceKinds.Plain) {
-                return Kind.LineComment ?? "";
+                return Service.LineComment ?? "";
             }
             switch (Language) {
                 case Lang.Asm: return ";";
@@ -3386,7 +3168,8 @@ namespace NjTui {
             int state = Language == Lang.Asm ? AsmDialects.StateOf(Kind.Arch != null ? Kind.Arch : ArchHint != null ? ArchHint(this) : null) : 0;
             int gw = GutterWidth;
             bool margin = HasBreakMargin;
-            if (Kind.Stateful && Options.Highlight) {
+            LanguageService svc = Service;
+            if (svc.Stateful && Options.Highlight) {
                 // state of the lines above: C block comments, assembler arch lines, open regions of a grammar; the state
                 // after a line is remembered per line text and state before it, so only changed lines are scanned again
                 if (_stateKind != Kind || _stateCache.Count > 8 * Lines.Count + 10000) {
@@ -3407,7 +3190,7 @@ namespace NjTui {
                     if (tmp.Length < ln.Length) {
                         tmp = new byte[ln.Length * 2];
                     }
-                    Kind.Paint(ln, tmp, t, ref state);
+                    svc.Paint(ln, tmp, t, ref state);
                     _stateCache[key] = state;
                 }
             }
@@ -3446,7 +3229,7 @@ namespace NjTui {
                 if (attrs.Length < text.Length + 1) {
                     attrs = new byte[text.Length * 2 + 1];
                 }
-                if (Options.Highlight && Kind.Paint != null) {
+                if (Options.Highlight && svc.Colors) {
                     if (_paintKind != Kind || _paintTheme != t || _paintCache.Count > 4 * r.H + 1000) {
                         _paintCache.Clear();
                         _paintKind = Kind;
@@ -3458,7 +3241,7 @@ namespace NjTui {
                         Array.Copy(done.Attrs, attrs, text.Length);
                         state = done.Out;
                     } else {
-                        Kind.Paint(text, attrs, t, ref state);
+                        svc.Paint(text, attrs, t, ref state);
                         byte[] keep = new byte[text.Length];
                         Array.Copy(attrs, keep, text.Length);
                         _paintCache[pk] = (keep, state);
