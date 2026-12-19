@@ -1778,6 +1778,12 @@ namespace NjTui {
             return end;
         }
 
+        /// <summary>
+        /// Longest time ToggleFold and FoldAll look for blocks: a long text full of brackets that never close would
+        /// make the search take the square of its lines.
+        /// </summary>
+        const int FoldSearchMs = 500;
+
         /// <summary>The fold at the cursor line or the nearest block around it: folds it, or opens it when it is folded.</summary>
         public void ToggleFold() {
             CheckFolds();
@@ -1788,7 +1794,8 @@ namespace NjTui {
                 return;
             }
             int end = BlockEnd(l);
-            while (end < 0 && l > 0) {
+            long stop = Environment.TickCount64 + FoldSearchMs;
+            while (end < 0 && l > 0 && Environment.TickCount64 < stop) {
                 l--;
                 end = BlockEnd(l);
                 if (end < CurL) {
@@ -1810,7 +1817,8 @@ namespace NjTui {
             CheckFolds();
             _folds.Clear();
             int l = 0;
-            while (l < Lines.Count) {
+            long stop = Environment.TickCount64 + FoldSearchMs;
+            while (l < Lines.Count && Environment.TickCount64 < stop) {
                 int end = BlockEnd(l);
                 if (end > l) {
                     _folds[l] = end;

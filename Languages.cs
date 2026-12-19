@@ -147,6 +147,9 @@ namespace NjTui {
                     }
                 }
             }
+            if (best != null && bestLen == 3 && lower.EndsWith(".fs", StringComparison.Ordinal) && LooksLikeForth(lines)) {
+                return Named("forth");      // .fs is F# and Forth alike: the text decides
+            }
             if (best != null) {
                 return best;
             }
@@ -167,6 +170,23 @@ namespace NjTui {
                 }
             }
             return ByContent(first, lines, n);
+        }
+
+        /// <summary>True when more lines look like Forth (": name", "\ comment", "( stack )", "... ;") than like F# (let, open, module, type).</summary>
+        static bool LooksLikeForth(IList<string> lines) {
+            int forth = 0;
+            int fs = 0;
+            int n = lines == null ? 0 : Math.Min(lines.Count, 200);
+            for (int i = 0; i < n; i++) {
+                string s = lines[i].Trim();
+                if (s.StartsWith(": ") || s.StartsWith("\\ ") || s == "\\" || s.StartsWith("( ") || s.EndsWith(" ;") || s == ";") {
+                    forth++;
+                } else if (s.StartsWith("let ") || s.StartsWith("open ") || s.StartsWith("module ") || s.StartsWith("type ")
+                        || s.StartsWith("namespace ") || s.StartsWith("member ") || s.StartsWith("//") || s.StartsWith("|> ")) {
+                    fs++;
+                }
+            }
+            return forth > fs;
         }
 
         /// <summary>The language of a text without a telling name: a few strong signs of the common languages.</summary>

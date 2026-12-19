@@ -20,8 +20,13 @@ namespace NjTui {
         public string WhileSrc;
         public Regex Match;
         public Regex Begin;
+        /// <summary>Match and Begin with \G made to fail: used where the scan is not at the anchor</summary>
+        public Regex MatchNoG;
+        public Regex BeginNoG;
         public bool Compiled;
         public bool ApplyEndLast;
+        /// <summary>the grammar the rule comes from: its "#name" includes look in that repository (null: not known yet)</summary>
+        public TmGrammar Owner;
         public string Include;
         public Dictionary<int, TmCap> Captures = new Dictionary<int, TmCap>();
         public Dictionary<int, TmCap> BeginCaptures = new Dictionary<int, TmCap>();
@@ -45,7 +50,13 @@ namespace NjTui {
         public TmRule Rule;
         /// <summary>the end (or while) pattern with the begin captures filled in</summary>
         public Regex End;
+        /// <summary>End with \G made to fail</summary>
+        public Regex EndNoG;
         public bool IsWhile;
+        /// <summary>the begin match took the whole rest of its line: \G holds at the start of the next line</summary>
+        public bool CapturedEol;
+        /// <summary>the anchor before the region began, back in force when it ends on the same line</summary>
+        public int Anchor;
         /// <summary>colour of the region (-1: inherited)</summary>
         public int NameAttr;
         /// <summary>colour of the text inside</summary>
@@ -703,13 +714,31 @@ namespace NjTui {
             return b.ToString();
         }
 
+        /// <summary>
+        /// Longest time one pattern may take on one line. Some grammars have patterns that backtrack for ever on odd text
+        /// (Oniguruma stops them by a search limit); such a pattern counts as not matching.
+        /// </summary>
+        static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
+
+        /// <summary>Runs a pattern from pos; a pattern that runs out of time gives no match.</summary>
+        static Match Find(Regex rx, string text, int pos) {
+            try {
+                return rx.Match(text, pos);
+            } catch (RegexMatchTimeoutException) {
+                if (Failures.Count < 1000) {
+                    Failures.Add("timeout: " + rx.ToString().Substring(0, Math.Min(rx.ToString().Length, 300)));
+                }
+                return Match.Empty;
+            }
+        }
+
         /// <summary>Compiles a pattern; null when .NET cannot read it.</summary>
         static Regex Compile(string src) {
             if (src == null) {
                 return null;
             }
             try {
-                return new Regex(Convert(src), RegexOptions.CultureInvariant);
+                return new Regex(Convert(src), RegexOptions.CultureInvariant, MatchTime);
             } catch (ArgumentException ex) {
                 Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
                 return null;
@@ -724,6 +753,34 @@ namespace NjTui {
             r.Compiled = true;
             r.Match = Compile(r.MatchSrc);
             r.Begin = Compile(r.BeginSrc);
+            r.MatchNoG = HasG(r.MatchSrc) ? Compile(NoG(r.MatchSrc)) : r.Match;
+            r.BeginNoG = HasG(r.BeginSrc) ? Compile(NoG(r.BeginSrc)) : r.Begin;
+        }
+
+        /// <summary>True when a pattern uses \G (the anchor: where the last begin or while match ended).</summary>
+        static bool HasG(string src) {
+            return src != null && NoG(src) != src;
+        }
+
+        /// <summary>
+        /// The pattern with every \G replaced by a group that never matches. As in vscode-textmate, \G holds only at
+        /// the anchor; .NET would take it as the scan's start position instead.
+        /// </summary>
+        static string NoG(string src) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < src.Length; i++) {
+                if (src[i] == '\\' && i + 1 < src.Length) {
+                    if (src[i + 1] == 'G') {
+                        b.Append("(?!)");
+                    } else {
+                        b.Append(src[i]).Append(src[i + 1]);
+                    }
+                    i++;
+                    continue;
+                }
+                b.Append(src[i]);
+            }
+            return b.ToString();
         }
 
         /// <summary>Resolves a rule's patterns, following includes, into a flat list of match and region rules.</summary>
@@ -733,7 +790,7 @@ namespace NjTui {
             }
             List<TmRule> l = new List<TmRule>();
             r.Flat = l;
-            AddFlat(g, r.Patterns, l, 0);
+            AddFlat(r.Owner ?? g, r.Patterns, l, 0);
             return l;
         }
 
@@ -776,12 +833,18 @@ namespace NjTui {
                     if (target == null) {
                         continue;
                     }
+                    if (target.Owner == null) {
+                        target.Owner = owner;
+                    }
                     if (target.MatchSrc == null && target.BeginSrc == null) {
                         AddFlat(owner, target.Patterns, into, depth + 1);
                     } else {
                         into.Add(target);
                     }
                 } else if (r.MatchSrc != null || r.BeginSrc != null) {
+                    if (r.Owner == null) {
+                        r.Owner = g;
+                    }
                     into.Add(r);
                 } else {
                     AddFlat(g, r.Patterns, into, depth + 1);
@@ -893,26 +956,27 @@ namespace NjTui {
                 st.AddRange(g.Stacks[state]);
             }
             int pos = 0;
-            // begin/while regions that no longer hold end here
+            int anchor = st.Count > 0 && st[st.Count - 1].CapturedEol ? 0 : -1;
+            // begin/while regions that no longer hold end here; each while match moves the position and the anchor on
             for (int i = 0; i < st.Count; i++) {
                 if (st[i].IsWhile) {
-                    Match wm = st[i].End.Match(text, 0);
-                    if (!wm.Success || wm.Index != 0) {
+                    Regex w = anchor == pos ? st[i].End : st[i].EndNoG;
+                    Match wm = w == null ? null : Find(w, text, pos);
+                    if (wm == null || !wm.Success) {
                         st.RemoveRange(i, st.Count - i);
                         break;
                     }
-                    pos = Math.Max(pos, wm.Length);
+                    Paint(attrs, pos, Math.Min(wm.Index + wm.Length, len), st[i].ContentAttr, len);
+                    pos = Math.Max(pos, wm.Index + wm.Length);
+                    anchor = pos;
                 }
             }
-            if (pos > 0) {
-                Paint(attrs, 0, pos, st.Count > 0 ? st[st.Count - 1].ContentAttr : -1, len);
-            }
-            Tokenize(g, text, pos, len, st, attrs, t, 0);
+            Tokenize(g, text, pos, len, st, attrs, t, 0, anchor);
             state = st.Count == 0 ? 0 : StackId(g, st);
         }
 
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
-        static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth) {
+        static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth, int anchor) {
             int guard = 0;
             while (pos <= len && guard++ < 4 * (len + 8)) {
                 TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
@@ -922,8 +986,9 @@ namespace NjTui {
                 Match best = null;
                 TmRule bestRule = null;
                 bool bestIsEnd = false;
-                if (top != null && !top.IsWhile && top.End != null && !top.Rule.ApplyEndLast) {
-                    Match em = top.End.Match(text, pos);
+                Regex end = top == null || top.IsWhile ? null : (anchor == pos ? top.End : top.EndNoG);
+                if (end != null && !top.Rule.ApplyEndLast) {
+                    Match em = Find(end, text, pos);
                     if (em.Success) {
                         best = em;
                         bestIsEnd = true;
@@ -933,19 +998,19 @@ namespace NjTui {
                 for (int i = 0; i < flat.Count; i++) {
                     TmRule r = flat[i];
                     Prepare(r);
-                    Regex rx = r.IsRegion ? r.Begin : r.Match;
+                    Regex rx = r.IsRegion ? (anchor == pos ? r.Begin : r.BeginNoG) : (anchor == pos ? r.Match : r.MatchNoG);
                     if (rx == null) {
                         continue;
                     }
-                    Match m = rx.Match(text, pos);
+                    Match m = Find(rx, text, pos);
                     if (m.Success && (best == null || m.Index < best.Index)) {
                         best = m;
                         bestRule = r;
                         bestIsEnd = false;
                     }
                 }
-                if (top != null && !top.IsWhile && top.End != null && top.Rule.ApplyEndLast) {
-                    Match em = top.End.Match(text, pos);
+                if (end != null && top.Rule.ApplyEndLast) {
+                    Match em = Find(end, text, pos);
                     if (em.Success && (best == null || em.Index < best.Index)) {
                         best = em;
                         bestRule = null;
@@ -962,8 +1027,9 @@ namespace NjTui {
                 Paint(attrs, pos, Math.Min(ms, len), baseAttr, len);
                 if (bestIsEnd) {
                     Paint(attrs, ms, Math.Min(me, len), top.NameAttr >= 0 ? top.NameAttr : baseAttr, len);
-                    PaintCaptures(g, text, attrs, best, top.Rule.EndCaptures, t, len, depth);
+                    PaintCaptures(top.Rule.Owner ?? g, text, attrs, best, top.Rule.EndCaptures, t, len, depth);
                     st.RemoveAt(st.Count - 1);
+                    anchor = top.Anchor;
                 } else if (bestRule.IsRegion) {
                     int parentAttr = baseAttr;
                     TmFrame f = new TmFrame();
@@ -971,15 +1037,16 @@ namespace NjTui {
                     f.NameAttr = AttrOf(bestRule.Name, t);
                     int ca = AttrOf(bestRule.ContentName, t);
                     f.ContentAttr = ca >= 0 ? ca : (f.NameAttr >= 0 ? f.NameAttr : parentAttr);
-                    if (bestRule.WhileSrc != null) {
-                        f.IsWhile = true;
-                        f.End = Compile(FillBackrefs(bestRule.WhileSrc, best));
-                    } else {
-                        f.End = Compile(FillBackrefs(bestRule.EndSrc ?? "$^", best));
-                    }
-                    f.Key = RuleKey(g, bestRule) + "|" + (bestRule.EndSrc ?? bestRule.WhileSrc ?? "") + "|" + FillBackrefs(bestRule.EndSrc ?? bestRule.WhileSrc ?? "", best);
+                    f.IsWhile = bestRule.WhileSrc != null;
+                    string filled = FillBackrefs(bestRule.WhileSrc ?? bestRule.EndSrc ?? "$^", best);
+                    f.End = Compile(filled);
+                    f.EndNoG = HasG(filled) ? Compile(NoG(filled)) : f.End;
+                    f.CapturedEol = me >= text.Length;
+                    f.Anchor = anchor;
+                    anchor = me;
+                    f.Key = RuleKey(g, bestRule) + "|" + (bestRule.EndSrc ?? bestRule.WhileSrc ?? "") + "|" + filled + (f.CapturedEol ? "|eol" : "");
                     Paint(attrs, ms, Math.Min(me, len), f.NameAttr >= 0 ? f.NameAttr : parentAttr, len);
-                    PaintCaptures(g, text, attrs, best, bestRule.BeginCaptures, t, len, depth);
+                    PaintCaptures(bestRule.Owner ?? g, text, attrs, best, bestRule.BeginCaptures, t, len, depth);
                     if (st.Count >= MaxOpenRegions) {
                         st.RemoveAt(0);         // text that never closes its regions: the outermost one is forgotten
                     }
@@ -988,7 +1055,7 @@ namespace NjTui {
                     int a = AttrOf(bestRule.Name, t);
                     Paint(attrs, ms, Math.Min(me, len), a >= 0 ? a : baseAttr, len);
                     NoteSymbol(bestRule.Name, text, ms, Math.Min(me, len));
-                    PaintCaptures(g, text, attrs, best, bestRule.Captures, t, len, depth);
+                    PaintCaptures(bestRule.Owner ?? g, text, attrs, best, bestRule.Captures, t, len, depth);
                 }
                 // an empty match that leaves the stack as it was must move on, or the line would loop for ever
                 if (me > pos || st.Count != depthBefore) {
@@ -1022,12 +1089,15 @@ namespace NjTui {
                 if (cap.Pseudo != null && depth < 4) {
                     List<TmFrame> sub = new List<TmFrame>();
                     TmFrame f = new TmFrame();
+                    if (cap.Pseudo.Owner == null) {
+                        cap.Pseudo.Owner = g;       // g is the grammar of the rule whose captures these are
+                    }
                     f.Rule = cap.Pseudo;
                     f.NameAttr = a;
                     f.ContentAttr = a;
                     sub.Add(f);
                     int limit = gr.Index + gr.Length;
-                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1);
+                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1, -1);
                 }
             }
         }
