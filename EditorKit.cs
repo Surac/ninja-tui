@@ -1,0 +1,602 @@
+// The parts a text editor program needs around EditorWindow, ready to use: commands, keys and menus for folding,
+// bookmarks, the outline, word wrap, guides, line ends, encodings and languages, find and replace, split views; the
+// language picker and the settings dialog; outline and bookmarks as side panels at the right (as tabs or stacked).
+// A program makes one EditorKit, adds its commands and the menus it wants, and keeps its own file handling.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace NjTui {
+
+    /// <summary>
+    /// Editor features for a UiApp: AddCommands registers them, BindKeys the usual keys, EditMenu/SearchMenu/FormatMenu
+    /// and ViewItems give the menus. The commands act on the active editor (UiApp.ActiveEditor).
+    /// </summary>
+    public sealed class EditorKit {
+        /// <summary>The application the kit works in.</summary>
+        public readonly UiApp App;
+        /// <summary>The options shared by the editors (the view switches and the Settings dialog change them).</summary>
+        public readonly EditorOptions Options;
+        /// <summary>The last search (Find, Replace, F3).</summary>
+        public readonly SearchOptions Search = new SearchOptions();
+        /// <summary>Earlier search texts for the find dialog.</summary>
+        public readonly List<string> SearchHistory = new List<string>();
+        /// <summary>The outline pane (made on first use; null before).</summary>
+        public OutlineWindow Outline;
+        /// <summary>The bookmark pane (made on first use; null before).</summary>
+        public BookmarkWindow Marks;
+        /// <summary>Outline and bookmarks one above the other in the right side bar, else tabs of one group.</summary>
+        public bool Stacked;
+        /// <summary>Called when the Settings dialog is left with Save (the program writes its settings file).</summary>
+        public Action SaveSettings;
+        readonly HashSet<EditorWindow> _chosen = new HashSet<EditorWindow>();     // texts whose language the user picked: no more guessing
+        Menu _reopen;                   // the encodings of Format > Reopen with encoding
+
+        /// <summary>A kit for an application and the options its editors share.</summary>
+        public EditorKit(UiApp app, EditorOptions options) {
+            App = app;
+            Options = options;
+        }
+
+        /// <summary>True while an editor is open (menu entries and tool buttons need one).</summary>
+        public bool HasEditor() {
+            return App.ActiveEditor() != null;
+        }
+
+        /// <summary>Runs an action on the active editor, if there is one.</summary>
+        void With(Action<EditorWindow> a) {
+            EditorWindow e = App.ActiveEditor();
+            if (e != null) {
+                a(e);
+            }
+        }
+
+        /// <summary>
+        /// Registers the commands: edit.* (undo, clipboard, fold, indent, comment), search.* (find, replace, go to line,
+        /// bookmarks), view.* (outline, bookmarks, stacked, split, line numbers, wrap, whitespace, ruler, guides),
+        /// format.* (line ends, encodings, language), options.editor and the status line fields edit.lineend,
+        /// edit.encoding, edit.language.
+        /// </summary>
+        public void AddCommands() {
+            App.Command("edit.undo", delegate() { With(delegate(EditorWindow e) { e.Undo(); }); });
+            App.Command("edit.redo", delegate() { With(delegate(EditorWindow e) { e.Redo(); }); });
+            App.Command("edit.cut", delegate() { With(delegate(EditorWindow e) { e.Cut(); }); });
+            App.Command("edit.copy", delegate() { With(delegate(EditorWindow e) { e.Copy(); }); });
+            App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Paste(EditorWindow.ClipboardText()); }); });
+            App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.SelectAll(); }); });
+            App.Command("edit.comment", delegate() { With(delegate(EditorWindow e) { e.ToggleComment(); }); });
+            App.Command("edit.fold", delegate() { With(delegate(EditorWindow e) { e.ToggleFold(); }); });
+            App.Command("edit.foldall", delegate() { With(delegate(EditorWindow e) { e.FoldAll(); }); });
+            App.Command("edit.unfoldall", delegate() { With(delegate(EditorWindow e) { e.UnfoldAll(); }); });
+            App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(1); }); });
+            App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(-1); }); });
+            App.Command("search.find", delegate() { Find(false); });
+            App.Command("search.replace", delegate() { Find(true); });
+            App.Command("search.next", delegate() { FindAgain(false); });
+            App.Command("search.prev", delegate() { FindAgain(true); });
+            App.Command("search.goto", GotoLine);
+            App.Command("search.bookmark", delegate() { With(delegate(EditorWindow e) { e.ToggleBookmark(); }); });
+            App.Command("search.nextmark", delegate() { With(delegate(EditorWindow e) { e.GotoBookmark(1); }); });
+            App.Command("search.prevmark", delegate() { With(delegate(EditorWindow e) { e.GotoBookmark(-1); }); });
+            App.Command("search.clearmarks", delegate() { With(delegate(EditorWindow e) { e.Bookmarks.Clear(); }); });
+            App.Command("view.outline", ToggleOutline);
+            App.Command("view.bookmarks", ToggleBookmarks);
+            App.Command("view.stacked", delegate() {
+                Stacked = !Stacked;
+                App.ArrangeSidePanels(Outline, Marks, Stacked);
+                App.Message = Stacked ? "Side panels: stacked" : "Side panels: tabs";
+            });
+            App.Command("view.splitright", delegate() { Split(false); });
+            App.Command("view.splitdown", delegate() { Split(true); });
+            App.Command("view.lines", delegate() { Options.LineNumbers = !Options.LineNumbers; });
+            App.Command("view.wrap", delegate() { Options.WordWrap = !Options.WordWrap; });
+            App.Command("view.space", delegate() { Options.ShowWhitespace = !Options.ShowWhitespace; });
+            App.Command("view.ruler", delegate() { Options.Ruler = !Options.Ruler; });
+            App.Command("view.indentguides", delegate() { Options.IndentGuides = !Options.IndentGuides; });
+            App.Command("view.guide0", delegate() { Options.WrapGuide = 0; });
+            App.Command("view.guide80", delegate() { Options.WrapGuide = 80; });
+            App.Command("view.guide132", delegate() { Options.WrapGuide = 132; });
+            App.Command("options.editor", Settings);
+            App.Command("format.language", ChooseLanguage);
+            App.Command("format.guess", GuessLanguage);
+            App.Command("edit.language", ChooseLanguage);
+            string[] ends = { "\n", "\r\n", "\r" };
+            for (int i = 0; i < ends.Length; i++) {
+                string end = ends[i];
+                App.Command("format.eol." + i, delegate() {
+                    With(delegate(EditorWindow e) {
+                        if (e.Format.LineEnd != end) {
+                            e.Format.LineEnd = end;
+                            e.Modified = true;
+                        }
+                    });
+                });
+            }
+            _reopen = new Menu("Reopen as");
+            for (int i = 0; i < TextEncoding.Names.Length; i++) {
+                string enc = TextEncoding.Names[i];
+                App.Command("format.enc." + enc, delegate() {
+                    With(delegate(EditorWindow e) {
+                        if (e.Format.Encoding != enc) {
+                            e.Format.Encoding = enc;
+                            e.Modified = true;
+                        }
+                    });
+                });
+                App.Command("format.reopen." + enc, delegate() { Reopen(enc); });
+                _reopen.Add(TextEncoding.DisplayName(enc), "", "format.reopen." + enc, "Read the file again as " + TextEncoding.DisplayName(enc));
+            }
+            App.Command("format.reload", delegate() { App.OpenPopup(_reopen, App.Screen.Width / 2 - 12, App.Screen.Height / 3); });
+            App.Command("edit.lineend", OpenFormatMenu);
+            App.Command("edit.encoding", OpenFormatMenu);
+            Action prev = App.Idle;
+            App.Idle = delegate() {
+                if (prev != null) {
+                    prev();
+                }
+                Idle();
+            };
+        }
+
+        /// <summary>
+        /// Binds the usual keys: Ctrl+Y redo, Ctrl+F find, Ctrl+R replace, F3 / Shift+F3, Ctrl+G, F7 / Shift+F7 /
+        /// Ctrl+F7 folding, F8 outline, Ctrl+F8 bookmarks, Ctrl+F2 / F2 / Shift+F2 bookmarks, Ctrl+\ and Ctrl+] split.
+        /// Programs that use some of these keys otherwise bind their choice with UiApp.Bind instead.
+        /// </summary>
+        public void BindKeys() {
+            App.Bind("Ctrl+Y", "edit.redo");
+            App.Bind("Ctrl+F", "search.find");
+            App.Bind("Ctrl+R", "search.replace");
+            App.Bind("F3", "search.next");
+            App.Bind("Shift+F3", "search.prev");
+            App.Bind("Ctrl+G", "search.goto");
+            App.Bind("F7", "edit.fold");
+            App.Bind("Shift+F7", "edit.foldall");
+            App.Bind("Ctrl+F7", "edit.unfoldall");
+            App.Bind("F8", "view.outline");
+            App.Bind("Ctrl+F8", "view.bookmarks");
+            App.Bind("Ctrl+F2", "search.bookmark");
+            App.Bind("F2", "search.nextmark");
+            App.Bind("Shift+F2", "search.prevmark");
+            App.Bind("Ctrl+\\", "view.splitright");
+            App.Bind("Ctrl+]", "view.splitdown");
+        }
+
+        /// <summary>The Edit menu: undo, redo, clipboard, select all, folding, indent, comment.</summary>
+        public Menu EditMenu() {
+            return new Menu("~E~dit")
+                .Add("~U~ndo", "Ctrl+Z", "edit.undo", "Take back the last change").When(HasEditor, "No file is open")
+                .Add("~R~edo", "Ctrl+Y", "edit.redo", "Do the change again").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("Cu~t~", "Ctrl+X", "edit.cut", "Move the selection to the clipboard").When(HasEditor, "No file is open")
+                .Add("~C~opy", "Ctrl+C", "edit.copy", "Copy the selection to the clipboard").When(HasEditor, "No file is open")
+                .Add("~P~aste", "Ctrl+V", "edit.paste", "Insert the clipboard").When(HasEditor, "No file is open")
+                .Add("Select ~a~ll", "Ctrl+A", "edit.selectall", "Select the whole text").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("~F~old or unfold", "F7", "edit.fold", "Fold the block at the cursor, or open it").When(HasEditor, "No file is open")
+                .Add("Fold a~l~l", "Shift+F7", "edit.foldall", "Fold every outer block").When(HasEditor, "No file is open")
+                .Add("U~n~fold all", "Ctrl+F7", "edit.unfoldall", "Open every fold").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("~I~ndent lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
+                .Add("~O~utdent lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
+                .Add("Toggle co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open");
+        }
+
+        /// <summary>The Search menu: find, find next and previous, replace, go to line, bookmarks.</summary>
+        public Menu SearchMenu() {
+            return new Menu("~S~earch")
+                .Add("~F~ind...", "Ctrl+F", "search.find", "Find a text").When(HasEditor, "No file is open")
+                .Add("Find ~n~ext", "F3", "search.next", "Find the next match").When(HasEditor, "No file is open")
+                .Add("Find ~p~revious", "Shift+F3", "search.prev", "Find the previous match").When(HasEditor, "No file is open")
+                .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("~G~o to line...", "Ctrl+G", "search.goto", "Jump to a line number").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("Toggle ~b~ookmark", "Ctrl+F2", "search.bookmark", "Set or remove a bookmark on the cursor line").When(HasEditor, "No file is open")
+                .Add("Next bookmar~k~", "F2", "search.nextmark", "Go to the next bookmark of the text").When(HasEditor, "No file is open")
+                .Add("Previous bookm~a~rk", "Shift+F2", "search.prevmark", "Go to the previous bookmark of the text").When(HasEditor, "No file is open")
+                .Add("~C~lear bookmarks", "", "search.clearmarks", "Remove all bookmarks of the text").When(HasEditor, "No file is open");
+        }
+
+        /// <summary>Adds the view entries to a menu: outline, bookmarks, stacked, split, the view switches, wrap guides, Settings.</summary>
+        public void ViewItems(Menu m) {
+            m.Add("Outli~n~e", "F8", "view.outline", "The structure of the text as a tree at the right").Check(delegate() { return App.PanelShown(Outline); })
+                .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
+                .Add("Side panels ~s~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
+                .Separator()
+                .Add("Split ~v~ertically", "Ctrl+\\", "view.splitright", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
+                .Add("Split ~h~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("~L~ine numbers", "", "view.lines", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
+                .Add("~W~ord wrap", "", "view.wrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
+                .Add("White~s~pace", "", "view.space", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
+                .Add("R~u~ler", "", "view.ruler", "A column ruler above the text").Check(delegate() { return Options.Ruler; })
+                .Add("Indent ~g~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
+                .Add("Wrap guide ~o~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
+                .Add("Wrap guide at ~8~0", "", "view.guide80", "A line after column 80; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 80; })
+                .Add("Wrap guide at ~1~32", "", "view.guide132", "A line after column 132; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 132; })
+                .Separator()
+                .Add("S~e~ttings...", "", "options.editor", "Tab size, indent size, tabs or spaces, view switches");
+        }
+
+        /// <summary>The Format menu: line ends and encoding (for saving, or to read the file again) and the language.</summary>
+        public Menu FormatMenu() {
+            Menu m = new Menu("F~o~rmat");
+            string[] ends = { "\n", "\r\n", "\r" };
+            string[] endNames = { "LF (Unix)", "CRLF (Windows)", "CR (old Mac)" };
+            for (int i = 0; i < ends.Length; i++) {
+                string end = ends[i];
+                m.Add("Line ends " + endNames[i], "", "format.eol." + i, "Save the text with these line ends")
+                    .When(HasEditor, "No file is open")
+                    .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Format.LineEnd == end; });
+            }
+            m.Separator();
+            for (int i = 0; i < TextEncoding.Names.Length; i++) {
+                string enc = TextEncoding.Names[i];
+                m.Add("Encoding " + TextEncoding.DisplayName(enc), "", "format.enc." + enc, "Save the text in this encoding")
+                    .When(HasEditor, "No file is open")
+                    .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Format.Encoding == enc; });
+            }
+            m.Add("~R~eopen with encoding...", "", "format.reload", "Read the file again from the disk in another encoding")
+                .When(HasFile, "The text has no file on the disk");
+            m.Separator();
+            m.Add("~L~anguage...", "", "format.language", "Color and fold the text as another language").When(HasEditor, "No file is open");
+            m.Add("~G~uess language", "", "format.guess", "Pick the language from the file name and the first lines again").When(HasEditor, "No file is open");
+            return m;
+        }
+
+        /// <summary>The status line's line end and encoding fields: opens the Format menu (when the program has one).</summary>
+        void OpenFormatMenu() {
+            for (int i = 0; i < App.Menus.Count; i++) {
+                if (App.Menus[i].Title == "F~o~rmat") {
+                    App.OpenMenu(i);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>True while the active editor has a file on the disk.</summary>
+        bool HasFile() {
+            EditorWindow e = App.ActiveEditor();
+            return e != null && e.FileName != null && System.IO.File.Exists(e.FileName);
+        }
+
+        /// <summary>Format &gt; Reopen with encoding: reads the bytes on the disk again as the chosen encoding.</summary>
+        void Reopen(string enc) {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null || !HasFile()) {
+                return;
+            }
+            if (e.Modified && App.MessageBox("Unsaved changes", "Reading the file again drops the changes. Go on?", "Reopen", "Cancel") != 0) {
+                return;
+            }
+            e.ReloadAs(enc);
+            App.Message = "Read " + System.IO.Path.GetFileName(e.FileName) + " as " + TextEncoding.DisplayName(enc);
+        }
+
+        /// <summary>Format &gt; Language: the picker; the chosen language stays (no more guessing for that text).</summary>
+        public void ChooseLanguage() {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            SourceKind k = LanguageDialog.Ask(App, e.Kind);
+            if (k != null) {
+                _chosen.Add(e);
+                e.SetLanguage(k);
+                App.Message = "Language: " + SourceKinds.DisplayName(k);
+            }
+        }
+
+        /// <summary>Format &gt; Guess language: picks the language from the file name and the text again.</summary>
+        public void GuessLanguage() {
+            EditorWindow e = App.ActiveEditor();
+            if (e != null) {
+                _chosen.Remove(e);
+                e.SetLanguage(Languages.Guess(e.FileName, e.Lines));
+                App.Message = "Language: " + SourceKinds.DisplayName(e.Kind);
+            }
+        }
+
+        /// <summary>After a text got a (new) file name: guesses its language again unless the user picked one.</summary>
+        public void Renamed(EditorWindow e) {
+            if (e != null && !_chosen.Contains(e)) {
+                e.SetLanguage(Languages.Guess(e.FileName, e.Lines));
+            }
+        }
+
+        /// <summary>View &gt; Settings: the settings dialog for Options; Save also calls SaveSettings.</summary>
+        public void Settings() {
+            int r = EditorSettingsDialog.Ask(App, Options);
+            if (r == 2 && SaveSettings != null) {
+                SaveSettings();
+            }
+        }
+
+        /// <summary>The settings of the kit as key=value lines: the options (EditorOptions.ToSettings) and side_panels_stacked.</summary>
+        public void ToSettings(List<string> into) {
+            Options.ToSettings(into);
+            into.Add("side_panels_stacked=" + (Stacked ? "true" : "false"));
+        }
+
+        /// <summary>Takes one key=value setting (see ToSettings); false for a key the kit does not know.</summary>
+        public bool SetSetting(string key, string value) {
+            if (key == "side_panels_stacked") {
+                Stacked = value == "true";
+                return true;
+            }
+            return Options.SetSetting(key, value);
+        }
+
+        /// <summary>View &gt; Outline: shows the outline at the right (made on first use), brings its tab to the front, or closes it.</summary>
+        public void ToggleOutline() {
+            if (Outline == null) {
+                Outline = new OutlineWindow(App);
+            }
+            if (App.ToggleSidePanel(Outline, Marks, Stacked)) {
+                Outline.Follow(true);
+            }
+        }
+
+        /// <summary>View &gt; Bookmarks: shows the bookmark list at the right (made on first use), brings its tab to the front, or closes it.</summary>
+        public void ToggleBookmarks() {
+            if (Marks == null) {
+                Marks = new BookmarkWindow(App);
+            }
+            if (App.ToggleSidePanel(Marks, Outline, Stacked)) {
+                Marks.Follow();
+            }
+        }
+
+        /// <summary>Idle time: guesses the language of a new text while it has none, keeps outline and bookmark list current.</summary>
+        void Idle() {
+            EditorWindow e = App.ActiveEditor();
+            if (e != null && e.FileName == null && e.Kind == SourceKinds.Plain && !_chosen.Contains(e)) {
+                SourceKind k = Languages.Guess(null, e.Lines);
+                if (k != SourceKinds.Plain) {
+                    e.SetLanguage(k);
+                }
+            }
+            if (App.PanelShown(Outline)) {
+                Outline.Follow(false);
+            }
+            if (App.PanelShown(Marks)) {
+                Marks.Follow();
+            }
+        }
+
+        /// <summary>View &gt; Split: a second view of the active text (own cursor, same lines and undo) in a new group right of it or below it.</summary>
+        public void Split(bool below) {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            int g = App.EditorGroupOf(e);
+            int target = below ? App.InsertGroupBelow(g) : (App.EditorGroups < App.MaxEditorGroups ? App.EditorGroups : -1);
+            if (target < 0) {
+                App.Message = "At most " + App.MaxEditorGroups + " editor groups";
+                return;
+            }
+            EditorWindow view = new EditorWindow(App, e.Options);
+            view.BarsAlways = e.BarsAlways;
+            e.ShareWith(view);
+            view.MoveTo(e.CurL, e.CurC, false);
+            App.AddWindow(view);
+            App.DockWindow(view, DockSite.Editor, target);
+        }
+
+        /// <summary>Search &gt; Find or Replace: the dialog, then the first match (Replace: replaces as the options say).</summary>
+        public void Find(bool replace) {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            string word = e.HasSelection && e.SelectedText().IndexOf('\n') < 0 ? e.SelectedText() : e.WordAtCursor();
+            int r = FindDialog.Ask(App, Search, replace, word, SearchHistory, true, null);
+            if (r == 0) {
+                return;
+            }
+            if (!replace) {
+                if (!e.Find(Search, !Search.FromCursor)) {
+                    App.Message = "\"" + Search.Find + "\" not found";
+                }
+                return;
+            }
+            Replace(e, r == 2);
+        }
+
+        /// <summary>Replaces matches: all of them, or one after the other with a question when PromptOnReplace is set.</summary>
+        void Replace(EditorWindow e, bool all) {
+            int count = 0;
+            bool fromStart = !Search.FromCursor;
+            while (e.Find(Search, fromStart)) {
+                fromStart = false;
+                if (!all && Search.PromptOnReplace) {
+                    int a = App.MessageBox("Replace", "Replace this match?", "~Y~es", "~N~o", "~A~ll", "Cancel");
+                    if (a == 3 || a < 0) {
+                        break;
+                    }
+                    if (a == 1) {
+                        continue;
+                    }
+                    if (a == 2) {
+                        all = true;
+                    }
+                }
+                e.ReplaceSelection(Search);
+                count++;
+                if (!all && !Search.PromptOnReplace) {
+                    break;
+                }
+                if (count > 1000000) {
+                    break;
+                }
+            }
+            App.Message = count + " replaced";
+        }
+
+        /// <summary>Search &gt; Find next or previous with the last search.</summary>
+        public void FindAgain(bool backward) {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            if (Search.Find.Length == 0) {
+                Find(false);
+                return;
+            }
+            bool old = Search.Backward;
+            Search.Backward = backward;
+            if (!e.Find(Search, false)) {
+                App.Message = "\"" + Search.Find + "\" not found";
+            }
+            Search.Backward = old;
+        }
+
+        /// <summary>Search &gt; Go to line: asks for a line number.</summary>
+        public void GotoLine() {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            string s = App.InputBox("Go to Line", "~L~ine (1-" + e.Lines.Count + ")", (e.CurL + 1).ToString(CultureInfo.InvariantCulture));
+            int n;
+            if (s == null || !int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) {
+                return;
+            }
+            n = Math.Max(1, Math.Min(n, e.Lines.Count));
+            e.GotoLine(n - 1, 0);
+        }
+    }
+
+    /// <summary>The language picker: a filter line and the list of all languages (plain text first).</summary>
+    public static class LanguageDialog {
+
+        /// <summary>Asks for a language; current is selected first. Null when cancelled.</summary>
+        public static SourceKind Ask(UiApp app, SourceKind current) {
+            List<SourceKind> kinds = new List<SourceKind>();
+            kinds.Add(SourceKinds.Plain);
+            List<SourceKind> all = SourceKinds.All;
+            for (int i = 0; i < all.Count; i++) {
+                // one entry per title: the later registration of a name wins, as in the guess
+                bool dup = false;
+                for (int k = i + 1; k < all.Count; k++) {
+                    if (SourceKinds.DisplayName(all[k]) == SourceKinds.DisplayName(all[i])) {
+                        dup = true;
+                    }
+                }
+                if (!dup && all[i] != SourceKinds.Plain) {
+                    kinds.Add(all[i]);
+                }
+            }
+            kinds.Sort(delegate(SourceKind a, SourceKind b) {
+                if (a == SourceKinds.Plain || b == SourceKinds.Plain) {
+                    return a == b ? 0 : a == SourceKinds.Plain ? -1 : 1;
+                }
+                return string.Compare(SourceKinds.DisplayName(a), SourceKinds.DisplayName(b), StringComparison.OrdinalIgnoreCase);
+            });
+            Dialog d = new Dialog("Language", 0, 0);
+            int h = Math.Min(22, Math.Max(12, app.Screen.Height - 4));
+            d.Center(46, h, app);
+            InputLine filter = new InputLine(3, 3, 38, "");
+            d.Add(new Label(2, 2, "~F~ilter", filter));
+            d.Add(filter);
+            ListBox list = new ListBox(3, 5, 38, h - 10);
+            List<SourceKind> shown = new List<SourceKind>();
+            Action fill = delegate() {
+                string f = filter.Text.Trim();
+                list.Items.Clear();
+                shown.Clear();
+                int sel = 0;
+                for (int i = 0; i < kinds.Count; i++) {
+                    string n = SourceKinds.DisplayName(kinds[i]);
+                    if (f.Length == 0 || n.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || kinds[i].Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) {
+                        if (kinds[i] == current) {
+                            sel = shown.Count;
+                        }
+                        shown.Add(kinds[i]);
+                        list.Items.Add(n);
+                    }
+                }
+                list.Selected = shown.Count > 0 ? sel : -1;
+            };
+            fill();
+            filter.Changed = fill;
+            filter.Steers = list;
+            list.Activate = delegate(int i) { d.Close(1); };
+            d.Add(list);
+            Button ok = new Button(10, h - 3, "OK", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(24, h - 3, "Cancel", 0));
+            d.FocusOn(filter);
+            app.Exec(d);
+            if (d.Result == 1 && list.Selected >= 0 && list.Selected < shown.Count) {
+                return shown[list.Selected];
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The editor settings dialog: tab size, indent size, tabs or spaces, wrap guide and the view switches.</summary>
+    public static class EditorSettingsDialog {
+
+        /// <summary>Shows the dialog for o; OK (1) and Save (2) apply the values, Cancel (0) leaves o as it was.</summary>
+        public static int Ask(UiApp app, EditorOptions o) {
+            Dialog d = new Dialog("Settings", 0, 0);
+            int h = 19;
+            d.Center(60, h, app);
+            InputLine tab = new InputLine(18, 2, 6, o.TabSize.ToString(CultureInfo.InvariantCulture));
+            d.Add(new Label(2, 2, "~T~ab size", tab));
+            d.Add(tab);
+            InputLine ind = new InputLine(18, 4, 6, o.IndentSize.ToString(CultureInfo.InvariantCulture));
+            d.Add(new Label(2, 4, "~I~ndent size", ind));
+            d.Add(ind);
+            CheckGroup with = new CheckGroup(3, 7, 22, new string[] { "~S~paces", "Ta~b~s" }, true);
+            with.Value = o.UseTabs ? 1 : 0;
+            d.Add(new GroupBox("Indent with", with));
+            d.Add(with);
+            CheckGroup guide = new CheckGroup(3, 12, 22, new string[] { "~O~ff", "At ~8~0", "At ~1~32" }, true);
+            guide.Value = o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
+            d.Add(new GroupBox("Wrap guide", guide));
+            d.Add(guide);
+            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine numbers", "~W~ord wrap", "W~h~itespace", "~R~uler", "Indent ~g~uides", "~A~uto indent", "Auto ~p~airs" }, false);
+            view.Checked[0] = o.LineNumbers;
+            view.Checked[1] = o.WordWrap;
+            view.Checked[2] = o.ShowWhitespace;
+            view.Checked[3] = o.Ruler;
+            view.Checked[4] = o.IndentGuides;
+            view.Checked[5] = o.AutoIndent;
+            view.Checked[6] = o.AutoPairs;
+            d.Add(new GroupBox("View", view));
+            d.Add(view);
+            Button ok = new Button(10, h - 3, "OK", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(22, h - 3, "Sa~v~e", 2));
+            d.Add(new Button(36, h - 3, "Cancel", 0));
+            d.FocusOn(tab);
+            app.Exec(d);
+            if (d.Result < 1) {
+                return 0;
+            }
+            int n;
+            if (int.TryParse(tab.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) {
+                o.TabSize = Math.Max(1, Math.Min(16, n));
+            }
+            if (int.TryParse(ind.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) {
+                o.IndentSize = Math.Max(1, Math.Min(16, n));
+            }
+            o.UseTabs = with.Value == 1;
+            o.WrapGuide = guide.Value == 2 ? 132 : guide.Value == 1 ? 80 : 0;
+            o.LineNumbers = view.Checked[0];
+            o.WordWrap = view.Checked[1];
+            o.ShowWhitespace = view.Checked[2];
+            o.Ruler = view.Checked[3];
+            o.IndentGuides = view.Checked[4];
+            o.AutoIndent = view.Checked[5];
+            o.AutoPairs = view.Checked[6];
+            return d.Result;
+        }
+    }
+}

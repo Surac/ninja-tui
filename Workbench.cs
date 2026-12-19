@@ -1367,6 +1367,86 @@ namespace NjTui {
             CompactGroups();
         }
 
+        /// <summary>The editor of the active window, else the editor in front (the last one activated), or null.</summary>
+        public EditorWindow ActiveEditor() {
+            EditorWindow e = ActiveWindow as EditorWindow;
+            if (e != null) {
+                return e;
+            }
+            for (int i = Windows.Count - 1; i >= 0; i--) {
+                e = Windows[i] as EditorWindow;
+                if (e != null) {
+                    return e;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>True when a window is open and its side bar or panel is not hidden.</summary>
+        public bool PanelShown(Window w) {
+            if (w == null || !Windows.Contains(w)) {
+                return false;
+            }
+            return !(w.Dock == DockSite.Right && RightHidden) && !(w.Dock == DockSite.Left && LeftHidden) && !(w.Dock == DockSite.Bottom && BottomHidden);
+        }
+
+        /// <summary>
+        /// Shows a side panel at the right, next to beside (when that is open there) as a tab of its group, or below
+        /// it when stacked; a panel already in front closes, one behind another tab comes to the front, one the user
+        /// docked elsewhere shows there. True when it shows now.
+        /// </summary>
+        public bool ToggleSidePanel(Window w, Window beside, bool stacked) {
+            if (PanelShown(w)) {
+                if (FrontOf(w.Dock, GroupOf(w)) == w) {
+                    CloseWindow(w);
+                    return false;
+                }
+                Activate(w);
+                return true;
+            }
+            if (Windows.Contains(w)) {
+                if (w.Dock == DockSite.Right) {
+                    RightHidden = false;
+                } else if (w.Dock == DockSite.Left) {
+                    LeftHidden = false;
+                } else if (w.Dock == DockSite.Bottom) {
+                    BottomHidden = false;
+                }
+                Activate(w);
+                return true;
+            }
+            AddWindow(w);
+            RightHidden = false;
+            if (beside != null && Windows.Contains(beside) && beside.Dock == DockSite.Right) {
+                if (stacked) {
+                    DockBelow(w, DockSite.Right, GroupOf(beside));
+                } else {
+                    DockWindow(w, DockSite.Right, GroupOf(beside));
+                }
+            } else {
+                DockWindow(w, DockSite.Right, 0);
+            }
+            return true;
+        }
+
+        /// <summary>Puts two open side panels at the right one above the other (stacked) or as tabs of one group; the focus stays.</summary>
+        public void ArrangeSidePanels(Window a, Window b, bool stacked) {
+            if (a == null || b == null || !Windows.Contains(a) || !Windows.Contains(b)) {
+                return;
+            }
+            Window front = ActiveWindow;
+            RightHidden = false;
+            DockWindow(a, DockSite.Right, 0);
+            DockWindow(b, DockSite.Right, 0);
+            CompactGroups();
+            if (stacked) {
+                DockBelow(b, DockSite.Right, 0);
+            }
+            if (front != null && Windows.Contains(front)) {
+                Activate(front);
+            }
+        }
+
         /// <summary>A floating window reports its title drag; on release it docks when dropped on a tab row or an edge.</summary>
         public void FloatDragged(Window w, int x, int y, bool released) {
             _floatDrag = released ? null : w;

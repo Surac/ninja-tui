@@ -2,6 +2,7 @@
 // the Turbo Pascal IDE, syntax colors and line markers (breakpoints, execution point, errors).
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -82,6 +83,45 @@ namespace NjTui {
         public int WrapGuide = 0;
         /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
         public bool WrapAtGuide = true;
+
+        /// <summary>
+        /// The options a user sets, as key=value lines for a settings file: tab_size, indent_size, use_tabs, wrap_guide,
+        /// line_numbers, word_wrap, whitespace, ruler, indent_guides, auto_indent, auto_pairs.
+        /// </summary>
+        public void ToSettings(List<string> into) {
+            into.Add("tab_size=" + TabSize.ToString(CultureInfo.InvariantCulture));
+            into.Add("indent_size=" + IndentSize.ToString(CultureInfo.InvariantCulture));
+            into.Add("use_tabs=" + (UseTabs ? "true" : "false"));
+            into.Add("wrap_guide=" + WrapGuide.ToString(CultureInfo.InvariantCulture));
+            into.Add("line_numbers=" + (LineNumbers ? "true" : "false"));
+            into.Add("word_wrap=" + (WordWrap ? "true" : "false"));
+            into.Add("whitespace=" + (ShowWhitespace ? "true" : "false"));
+            into.Add("ruler=" + (Ruler ? "true" : "false"));
+            into.Add("indent_guides=" + (IndentGuides ? "true" : "false"));
+            into.Add("auto_indent=" + (AutoIndent ? "true" : "false"));
+            into.Add("auto_pairs=" + (AutoPairs ? "true" : "false"));
+        }
+
+        /// <summary>Takes one setting written by ToSettings; false for an unknown key (a bad number is skipped).</summary>
+        public bool SetSetting(string key, string value) {
+            int n;
+            bool num = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out n);
+            bool on = value == "true";
+            switch (key) {
+                case "tab_size": if (num) { TabSize = Math.Max(1, Math.Min(16, n)); } return true;
+                case "indent_size": if (num) { IndentSize = Math.Max(1, Math.Min(16, n)); } return true;
+                case "use_tabs": UseTabs = on; return true;
+                case "wrap_guide": if (num) { WrapGuide = Math.Max(0, n); } return true;
+                case "line_numbers": LineNumbers = on; return true;
+                case "word_wrap": WordWrap = on; return true;
+                case "whitespace": ShowWhitespace = on; return true;
+                case "ruler": Ruler = on; return true;
+                case "indent_guides": IndentGuides = on; return true;
+                case "auto_indent": AutoIndent = on; return true;
+                case "auto_pairs": AutoPairs = on; return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>Search settings (shared by Find, Replace and Search again).</summary>
@@ -240,6 +280,32 @@ namespace NjTui {
         public bool Modified {
             get { return _modified[0]; }
             set { _modified[0] = value; }
+        }
+
+        /// <summary>The open views of this text (this one and its split views, in window order).</summary>
+        public List<EditorWindow> Views() {
+            List<EditorWindow> l = new List<EditorWindow>();
+            if (App != null) {
+                for (int i = 0; i < App.Windows.Count; i++) {
+                    EditorWindow v = App.Windows[i] as EditorWindow;
+                    if (v != null && v.Lines == Lines) {
+                        l.Add(v);
+                    }
+                }
+            }
+            if (!l.Contains(this)) {
+                l.Add(this);
+            }
+            return l;
+        }
+
+        /// <summary>Colors and folds the text (in all its views) as another language; the folds of the old one open.</summary>
+        public void SetLanguage(SourceKind k) {
+            List<EditorWindow> views = Views();
+            for (int i = 0; i < views.Count; i++) {
+                views[i].Kind = k;
+                views[i].UnfoldAll();
+            }
         }
 
         /// <summary>
@@ -3037,7 +3103,7 @@ namespace NjTui {
             StatusSegment enc = new StatusSegment(EncodingLabel(Format.Encoding), t.TabActive);
             enc.Command = "edit.encoding";
             into.Add(enc);
-            StatusSegment lang = new StatusSegment(Kind == SourceKinds.Plain ? "Plain text" : Kind.Title ?? LanguageLabel(Kind.Name), t.TabActive);
+            StatusSegment lang = new StatusSegment(SourceKinds.DisplayName(Kind), t.TabActive);
             lang.Command = "edit.language";
             lang.Optional = true;
             into.Add(lang);
@@ -3060,14 +3126,6 @@ namespace NjTui {
                 case "latin1": return "Latin-1";
             }
             return enc.ToUpperInvariant();
-        }
-
-        /// <summary>The status bar name of a language module (its short name with a capital letter).</summary>
-        static string LanguageLabel(string name) {
-            if (string.IsNullOrEmpty(name)) {
-                return "Plain text";
-            }
-            return char.ToUpperInvariant(name[0]) + name.Substring(1);
         }
 
         /// <summary>The ruler row above the text.</summary>

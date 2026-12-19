@@ -120,6 +120,17 @@ namespace NjTui {
             get { return _all; }
         }
 
+        /// <summary>The name of a module for menus and the status line: its Title, else its name with a capital ("Plain text" for Plain).</summary>
+        public static string DisplayName(SourceKind k) {
+            if (k == null || k == Plain || string.IsNullOrEmpty(k.Name)) {
+                return "Plain text";
+            }
+            if (k.Title != null) {
+                return k.Title;
+            }
+            return char.ToUpperInvariant(k.Name[0]) + k.Name.Substring(1);
+        }
+
         /// <summary>The module of a file (Plain when none takes its extension).</summary>
         public static SourceKind Of(string file) {
             if (file == null) {

@@ -13,6 +13,18 @@ namespace NjTui {
         /// <summary>Names of the file encodings the editor can read and write.</summary>
         public static readonly string[] Names = { "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "latin1" };
 
+        /// <summary>The name of an encoding for menus ("UTF-8 with BOM", "Latin-1 (ISO 8859-1)").</summary>
+        public static string DisplayName(string enc) {
+            switch (enc) {
+                case "utf-8": return "UTF-8";
+                case "utf-8-bom": return "UTF-8 with BOM";
+                case "utf-16le": return "UTF-16 LE";
+                case "utf-16be": return "UTF-16 BE";
+                case "latin1": return "Latin-1 (ISO 8859-1)";
+            }
+            return enc;
+        }
+
         /// <summary>
         /// Decodes file bytes: a byte order mark decides, else valid UTF-8 is UTF-8, else the bytes are Latin-1. name is the
         /// encoding's name from Names.
