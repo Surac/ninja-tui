@@ -9,6 +9,7 @@ namespace NjTui {
 
     /// <summary>The drop-down control.</summary>
     public sealed class ComboBox : Control {
+        /// <summary>The choices of the drop-down list.</summary>
         public List<string> Items = new List<string>();
         /// <summary>the choice changed (the item's index)</summary>
         public Action<int> Changed;

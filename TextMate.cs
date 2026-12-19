@@ -55,8 +55,11 @@ namespace NjTui {
 
     /// <summary>A loaded grammar: scope name, file types and the rules.</summary>
     public sealed class TmGrammar {
+        /// <summary>The grammar's name.</summary>
         public string Name;
+        /// <summary>The grammar's root scope ("source.c").</summary>
         public string ScopeName;
+        /// <summary>File extensions the grammar is for.</summary>
         public string[] FileTypes = new string[0];
         /// <summary>non-standard key "ninjaPairs": characters typing closes, opening and closing in turn</summary>
         public string Pairs;

@@ -10,6 +10,7 @@ namespace NjTui {
 
     /// <summary>A row of tool buttons.</summary>
     public sealed class ToolBar : Control {
+        /// <summary>The buttons, left to right.</summary>
         public List<ToolButton> Buttons = new List<ToolButton>();
         /// <summary>the buttons stand at the right end of the row (the menu bar)</summary>
         public bool AlignRight;
@@ -135,7 +136,9 @@ namespace NjTui {
 
     /// <summary>A segment at the right end of a status bar.</summary>
     public sealed class StatusSegment {
+        /// <summary>The text of the segment.</summary>
         public string Text;
+        /// <summary>The colors of the segment.</summary>
         public byte Attr;
         /// <summary>a click runs it (null: none)</summary>
         public string Command;
@@ -156,6 +159,7 @@ namespace NjTui {
 
     /// <summary>A status row: key items, or a text in their place, and segments at the right end.</summary>
     public sealed class StatusBar : Control {
+        /// <summary>The key items ("~F1~ Help").</summary>
         public List<StatusItem> Items = new List<StatusItem>();
         /// <summary>from the right edge leftwards</summary>
         public List<StatusSegment> Segments = new List<StatusSegment>();

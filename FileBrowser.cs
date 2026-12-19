@@ -28,6 +28,7 @@ namespace NjTui {
         public string Dir;
         /// <summary>file masks such as "*.asm" (empty: every file)</summary>
         public string[] Masks;
+        /// <summary>The folders shown above the files.</summary>
         public readonly List<FolderLine> Folders = new List<FolderLine>();
         /// <summary>names in Dir</summary>
         public readonly List<string> Files = new List<string>();

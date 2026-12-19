@@ -7,8 +7,11 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>A read-eval-print panel: output lines above, an input line with history and Tab completion below.</summary>
     public sealed class ReplView : TextView {
+        /// <summary>The input line at the bottom.</summary>
         public InputLine Input;
+        /// <summary>Shown before the input line.</summary>
         public string Prompt = "> ";
         /// <summary>a line was entered</summary>
         public Action<string> OnLine;
@@ -16,6 +19,7 @@ namespace NjTui {
         public Func<string, List<string>> Complete;
         /// <summary>Ctrl+C</summary>
         public Action OnInterrupt;
+        /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         readonly List<string> _out = new List<string>();
         readonly List<string> _history = new List<string>();

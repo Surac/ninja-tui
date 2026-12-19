@@ -10,13 +10,23 @@ namespace NjTui {
 
     /// <summary>The side a drawer folds to.</summary>
     public enum DrawerSide {
-        Left, Right, Top, Bottom
+        /// <summary>Folds to the left edge.</summary>
+        Left,
+        /// <summary>Folds to the right edge.</summary>
+        Right,
+        /// <summary>Folds to the top edge.</summary>
+        Top,
+        /// <summary>Folds to the bottom edge.</summary>
+        Bottom
     }
 
     /// <summary>A folding container for one control (or a drawing callback).</summary>
     public sealed class Drawer : Control {
+        /// <summary>The title on the folded strip and the frame.</summary>
         public string Title;
+        /// <summary>The side the drawer folds to.</summary>
         public DrawerSide Side;
+        /// <summary>The drawer is open (else only its strip shows).</summary>
         public bool Open = true;
         /// <summary>the content's columns (left, right) or rows (top, bottom) when open</summary>
         public int Size = 10;
@@ -26,6 +36,7 @@ namespace NjTui {
         public Action<Screen, Rect> DrawContent;
         /// <summary>after it opened (true) or folded</summary>
         public Action<bool> Toggled;
+        /// <summary>Width (or height) of the folded strip.</summary>
         public const int StripWidth = 3;
 
         /// <summary>Drawer with a title on a side.</summary>

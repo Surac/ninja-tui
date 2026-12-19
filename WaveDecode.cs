@@ -8,6 +8,7 @@ using System.Globalization;
 
 namespace NjTui {
 
+    /// <summary>Protocol decoders (UART, SPI, I2C): they add a channel of decoded bytes to a WaveData.</summary>
     public static class WaveDecode {
 
         /// <summary>

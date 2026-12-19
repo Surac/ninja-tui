@@ -17,6 +17,7 @@ namespace NjTui {
         public Action Interrupt;
         /// <summary>the program runs: keys go to it</summary>
         public bool Running;
+        /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         readonly List<string> _lines = new List<string>();
         readonly StringBuilder _cur = new StringBuilder();

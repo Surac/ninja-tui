@@ -5,8 +5,11 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>The logic analyser as a dialog control: a time ruler and one trace row per channel, with a cursor.</summary>
     public sealed class WaveBox : Control {
+        /// <summary>Draws the traces.</summary>
         public WaveRender Render;
+        /// <summary>Cursor time, in time units.</summary>
         public long Cursor;
         /// <summary>told the cursor time and the values under it</summary>
         public Action<string> Info;

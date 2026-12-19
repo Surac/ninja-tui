@@ -7,8 +7,11 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>A tab control: a frame whose top line holds the tab titles; each tab is a page of controls of the dialog.</summary>
     public sealed class TabControl : Control {
+        /// <summary>The tab titles ("~" marks the hot letter).</summary>
         public List<string> Titles = new List<string>();
+        /// <summary>The controls of each page.</summary>
         public List<List<Control>> Pages = new List<List<Control>>();
         /// <summary>the front tab changed (its index)</summary>
         public Action<int> Changed;

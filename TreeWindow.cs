@@ -10,6 +10,7 @@ namespace NjTui {
 
     /// <summary>A DockingPane with one tree view that fills it (the IDE's Solution Explorer).</summary>
     public class TreeWindow : DockingPane {
+        /// <summary>The tree view that fills the pane.</summary>
         public readonly TreeView Tree = new TreeView(1, 1, 1, 1);
         /// <summary>the root nodes, built again by Refresh</summary>
         public Func<List<TreeNode>> Build;

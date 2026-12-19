@@ -9,6 +9,7 @@ namespace NjTui {
     public sealed class GroupBox : Control {
         /// <summary>in the top frame line; a hot letter focuses the first member</summary>
         public string Title;
+        /// <summary>The controls inside the frame.</summary>
         public List<Control> Members = new List<Control>();
 
         /// <summary>A group box around controls: the frame lies one column left and right of them and one row above and below.</summary>
@@ -102,6 +103,7 @@ namespace NjTui {
 
     /// <summary>A horizontal line across a dialog (a separator), with an optional text in it.</summary>
     public sealed class Rule : Control {
+        /// <summary>The text in the line (null or "": a plain line).</summary>
         public string Text;
 
         /// <summary>A line at a row from a column over a width.</summary>

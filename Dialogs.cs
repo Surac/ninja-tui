@@ -11,20 +11,31 @@ namespace NjTui {
     /// </summary>
     [Flags]
     public enum Anchor {
+        /// <summary>Not anchored: keeps its place.</summary>
         None = 0,
+        /// <summary>Keeps its distance to the left edge.</summary>
         Left = 1,
+        /// <summary>Keeps its distance to the top edge.</summary>
         Top = 2,
+        /// <summary>Keeps its distance to the right edge.</summary>
         Right = 4,
+        /// <summary>Keeps its distance to the bottom edge.</summary>
         Bottom = 8,
+        /// <summary>Anchored on all four sides: grows with the dialog.</summary>
         All = 15
     }
 
     /// <summary>A control inside a dialog; positions are relative to the dialog's top-left corner.</summary>
     public class Control : View {
+        /// <summary>Column relative to the dialog's top-left corner.</summary>
         public int RX;
+        /// <summary>Row relative to the dialog's top-left corner.</summary>
         public int RY;
+        /// <summary>Width in columns.</summary>
         public int W = 1;
+        /// <summary>Height in rows.</summary>
         public int H = 1;
+        /// <summary>The control can take the keyboard focus.</summary>
         public bool Focusable = true;
         /// <summary>the dialog or pane that holds the control</summary>
         public ControlSurface Owner;
@@ -43,6 +54,7 @@ namespace NjTui {
 
         /// <summary>the row and height the program gave, before texts were wrapped (Flow)</summary>
         public int BaseRY = -1;
+        /// <summary>The height the program gave, before texts were wrapped (Flow).</summary>
         public int BaseH;
         /// <summary>the row and height Flow set last (a different value: the program moved it)</summary>
         public int FlowRY = -1, FlowH = -1;
@@ -76,7 +88,9 @@ namespace NjTui {
     /// docked pane share.
     /// </summary>
     public abstract class ControlSurface : Window {
+        /// <summary>The controls of the surface, in Tab order.</summary>
         public List<Control> Controls = new List<Control>();
+        /// <summary>The control with the keyboard focus.</summary>
         public Control Focus;
         /// <summary>sees every key before the controls</summary>
         public Func<KeyEvent, bool> KeyHook;
@@ -238,7 +252,9 @@ namespace NjTui {
 
     /// <summary>A modal dialog with controls.</summary>
     public class Dialog : ControlSurface {
+        /// <summary>Set when the dialog ends; the modal loop returns then.</summary>
         public bool Done;
+        /// <summary>The result of the dialog (the Result of the button that closed it; -1: none yet).</summary>
         public int Result = -1;
         /// <summary>on a tall terminal the biggest list grows by the spare rows (the controls below move down)</summary>
         public bool GrowTall = true;
@@ -491,6 +507,7 @@ namespace NjTui {
             _flowH = Bounds.H;
         }
 
+        /// <inheritdoc/>
         public override void Draw(Screen s) {
             Flow();
             byte fa = FrameAttr;
@@ -652,7 +669,9 @@ namespace NjTui {
 
     /// <summary>Static text; with a link it moves the focus to that control by its hot letter.</summary>
     public sealed class Label : Control {
+        /// <summary>The text ("~" marks the hot letter).</summary>
         public string Text;
+        /// <summary>The control that gets the focus when the hot letter is pressed (null: none).</summary>
         public Control Link;
 
         /// <summary>Label at a position.</summary>
@@ -710,10 +729,13 @@ namespace NjTui {
 
     /// <summary>One line of editable text.</summary>
     public sealed class InputLine : Control {
+        /// <summary>The text in the field.</summary>
         public string Text;
+        /// <summary>Cursor position in the text.</summary>
         public int Pos;
         int _scroll;
         bool _selectAll = true;
+        /// <summary>Earlier entries, shown with Up and Down (null: no history).</summary>
         public List<string> History;
         /// <summary>called after the text changed</summary>
         public Action Changed;
@@ -960,8 +982,11 @@ namespace NjTui {
     /// A text field of several rows: Enter starts a new row, Tab leaves the field.
     /// </summary>
     public sealed class Memo : Control {
+        /// <summary>The text lines.</summary>
         public List<string> Lines = new List<string>();
+        /// <summary>Cursor line.</summary>
         public int Row;
+        /// <summary>Cursor column.</summary>
         public int Col;
         int _top;
         int _left;
@@ -1136,10 +1161,15 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A push button that looks like [ OK ]: it ends the dialog with its Result or runs its Action.</summary>
     public sealed class Button : Control {
+        /// <summary>The caption ("~" marks the hot letter).</summary>
         public string Text;
+        /// <summary>The dialog result the button sets when pressed.</summary>
         public int Result;
+        /// <summary>The default button: Enter presses it.</summary>
         public bool Default;
+        /// <summary>Runs instead of ending the dialog (null: the button ends the dialog with Result).</summary>
         public Action Action;
         /// <summary>ArrangeButtons put it into the column at the right edge (it stays there)</summary>
         public bool RightColumn;
@@ -1199,8 +1229,11 @@ namespace NjTui {
 
     /// <summary>A group of check boxes or radio buttons (one per line).</summary>
     public sealed class CheckGroup : Control {
+        /// <summary>The item texts, one per line.</summary>
         public string[] Items;
+        /// <summary>Radio buttons (one choice) instead of check boxes.</summary>
         public bool Radio;
+        /// <summary>The state of each item.</summary>
         public bool[] Checked;
         /// <summary>check boxes cycle [ ] -&gt; [X] -&gt; [-]</summary>
         public bool ThreeState;
@@ -1371,6 +1404,7 @@ namespace NjTui {
 
     /// <summary>A scrolling list; Enter or a double click runs Activate.</summary>
     public sealed class ListBox : Control {
+        /// <summary>The item texts.</summary>
         public List<string> Items = new List<string>();
         /// <summary>the program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();

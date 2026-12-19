@@ -5,12 +5,19 @@ namespace NjTui {
 
     /// <summary>What the text UI needs from a terminal.</summary>
     public interface ITerminal {
-        int Width { get; }              // columns
-        int Height { get; }             // rows
-        bool Mouse { get; set; }        // report mouse events (set before Enter)
-        bool HasKeyRecords { get; }     // Windows key records instead of bytes (no terminal queries possible)
-        bool KeyRecords { get; set; }   // ask for Windows key records (presses and releases; set before Enter)
-        int MouseX { get; }             // with key records: the cell of the last mouse press (vk -1), 1-based
+        /// <summary>Columns.</summary>
+        int Width { get; }
+        /// <summary>Rows.</summary>
+        int Height { get; }
+        /// <summary>Report mouse events (set before Enter).</summary>
+        bool Mouse { get; set; }
+        /// <summary>Windows key records instead of bytes (no terminal queries possible).</summary>
+        bool HasKeyRecords { get; }
+        /// <summary>Ask for Windows key records (presses and releases; set before Enter).</summary>
+        bool KeyRecords { get; set; }
+        /// <summary>With key records: the column of the last mouse press (vk -1), 1-based.</summary>
+        int MouseX { get; }
+        /// <summary>With key records: the row of the last mouse press (vk -1), 1-based.</summary>
         int MouseY { get; }
 
         /// <summary>With key records: the next key press or release within ms milliseconds (false: none); see Terminal.</summary>

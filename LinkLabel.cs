@@ -7,10 +7,13 @@ namespace NjTui {
 
     /// <summary>A clickable text in a dialog.</summary>
     public sealed class LinkLabel : Control {
+        /// <summary>The text shown as a link.</summary>
         public string Text;
         /// <summary>runs when chosen and there is no Action</summary>
         public string Command;
+        /// <summary>Runs when the link is chosen.</summary>
         public Action Action;
+        /// <summary>Shown in the status line while the link has the focus.</summary>
         public string Hint = "";
 
         /// <summary>Link at a position with its text ("~O~pen the manual") and command.</summary>

@@ -8,19 +8,29 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>How a ListView shows its items.</summary>
     public enum ListViewMode {
-        Icons, List, Details
+        /// <summary>Icons with their text below, in rows.</summary>
+        Icons,
+        /// <summary>Icon and text, in columns.</summary>
+        List,
+        /// <summary>One row per item with the cells in columns under heads.</summary>
+        Details
     }
 
     /// <summary>One item: its text (first column), icon and further cells (details columns).</summary>
     public sealed class ListViewItem {
+        /// <summary>The item's text (the first column).</summary>
         public string Text;
         /// <summary>a smiley stands for every icon until the icon set is made anew (user 18.12.)</summary>
         public char Icon = '☺';
+        /// <summary>The further cells of the details view.</summary>
         public List<string> Cells = new List<string>();
+        /// <summary>Marked for a multiple selection.</summary>
         public bool Marked;
         /// <summary>drawn with "•" and bold text (a value that changed, e.g. a watch)</summary>
         public bool Changed;
+        /// <summary>The program's own data.</summary>
         public object Tag;
 
         /// <summary>Item with a text and further cells.</summary>
@@ -38,18 +48,25 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A list of items with icons: icon, list or details view with sortable columns, single or multiple selection.</summary>
     public sealed class ListView : Control {
+        /// <summary>The items.</summary>
         public List<ListViewItem> Items = new List<ListViewItem>();
         /// <summary>heads of the details view (the first is the text)</summary>
         public List<string> Columns = new List<string>();
         /// <summary>their widths (missing: 12)</summary>
         public List<int> Widths = new List<int>();
+        /// <summary>How the items are shown.</summary>
         public ListViewMode Mode = ListViewMode.Details;
+        /// <summary>Several items can be marked.</summary>
         public bool Multi;
+        /// <summary>Enter or a double click on an item.</summary>
         public Action<ListViewItem> Activate;
+        /// <summary>The selected item changed.</summary>
         public Action<ListViewItem> SelectionChanged;
         /// <summary>-1: in the order of Items</summary>
         public int SortColumn = -1;
+        /// <summary>Sort descending.</summary>
         public bool SortDown;
         /// <summary>index in the shown order</summary>
         public int Selected;

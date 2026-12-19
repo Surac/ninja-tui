@@ -36,6 +36,7 @@ namespace NjTui {
         public string[] Mnemonics;
         /// <summary>style p2: the condition prefixes (if_z, _ret_ ...)</summary>
         public string[] Conditions;
+        /// <summary>The source file kinds of the language.</summary>
         public AsmSource[] Sources;
     }
 

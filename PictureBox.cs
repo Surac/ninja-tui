@@ -12,17 +12,27 @@ namespace NjTui {
 
     /// <summary>How a picture box draws.</summary>
     public enum PictureMode {
-        Auto, Blocks, Sixel
+        /// <summary>Sixel graphics where the terminal has them, else block characters.</summary>
+        Auto,
+        /// <summary>Block characters with colors.</summary>
+        Blocks,
+        /// <summary>Sixel graphics.</summary>
+        Sixel
     }
 
     /// <summary>The characters of block mode.</summary>
     public enum PictureCells {
-        Half, Quadrant
+        /// <summary>Half blocks: two pixels per cell, one above the other.</summary>
+        Half,
+        /// <summary>Quadrant blocks: four pixels per cell.</summary>
+        Quadrant
     }
 
     /// <summary>A control that shows a picture.</summary>
     public sealed class PictureBox : Control {
+        /// <summary>How the picture is drawn.</summary>
         public PictureMode Mode = PictureMode.Auto;
+        /// <summary>The block characters in block mode.</summary>
         public PictureCells Cells = PictureCells.Half;
         /// <summary>fill the control, aspect ignored</summary>
         public bool Stretch;

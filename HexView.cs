@@ -13,15 +13,21 @@ namespace NjTui {
     public struct HexEdit {
         /// <summary>0 set, 1 insert, 2 delete</summary>
         public int Kind;
+        /// <summary>Byte offset of the edit.</summary>
         public int Pos;
+        /// <summary>The byte before the edit.</summary>
         public byte Old;
+        /// <summary>The byte after the edit.</summary>
         public byte New;
     }
 
     /// <summary>The hex editor window.</summary>
     public sealed class HexView : Window {
+        /// <summary>The bytes shown and edited.</summary>
         public List<byte> Data = new List<byte>();
+        /// <summary>The file the bytes came from (null: none).</summary>
         public string FileName;
+        /// <summary>The bytes changed since loading or saving.</summary>
         public bool Modified;
         /// <summary>the edit window this view stands for (its text as UTF-8), or null</summary>
         public EditorWindow Source;
@@ -37,6 +43,7 @@ namespace NjTui {
         public int Anchor = -1;
         /// <summary>the unit new hex windows start with</summary>
         public static int DefaultUnit = 1;
+        /// <summary>New hex windows show values big-endian (most significant byte first).</summary>
         public static bool DefaultBig;
         /// <summary>bytes shown as one value: 1, 2, 4 or 8 (8, 16, 32, 64 bit)</summary>
         public int Unit = DefaultUnit;

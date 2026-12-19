@@ -12,7 +12,9 @@ namespace NjTui {
     public sealed class HelpTopic {
         /// <summary>"dbg.md#5a-c-variables-and-types", "keys", "menu:Open"</summary>
         public string Id;
+        /// <summary>The topic's title (its heading).</summary>
         public string Title;
+        /// <summary>The Markdown lines of the topic.</summary>
         public List<string> Source = new List<string>();
         /// <summary>manual file name, or null for generated topics</summary>
         public string File;
@@ -47,14 +49,19 @@ namespace NjTui {
 
     /// <summary>One index entry.</summary>
     public sealed class HelpIndexEntry {
+        /// <summary>The index word.</summary>
         public string Key;
+        /// <summary>The id of the topic it leads to.</summary>
         public string Topic;
     }
 
     /// <summary>All topics and the index.</summary>
     public sealed class HelpSystem {
+        /// <summary>All topics by id.</summary>
         public Dictionary<string, HelpTopic> Topics = new Dictionary<string, HelpTopic>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The topics in reading order.</summary>
         public List<HelpTopic> Order = new List<HelpTopic>();
+        /// <summary>The index entries.</summary>
         public List<HelpIndexEntry> Index = new List<HelpIndexEntry>();
         /// <summary>topic ids of the manuals' first headings</summary>
         public List<string> Manuals = new List<string>();

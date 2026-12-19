@@ -5,13 +5,13 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>
-    /// Colors of the UI parts: attributes in the 16 color slots plus the RGB value of every slot
-    /// (sent as the nearest of 256 colors when the terminal supports them); the default is the blue Turbo Pascal scheme.
     /// A surface color: cells whose background is a palette slot get another RGB background in one part of the
     /// screen (side bars, panel, tab rows), so the parts stand apart like in Visual Studio Code.
     /// </summary>
     public sealed class Surface {
+        /// <summary>The palette slot whose background is replaced.</summary>
         public int Slot;
+        /// <summary>The RGB background used instead (0xRRGGBB).</summary>
         public int Rgb;
 
         /// <summary>Surface that replaces the background slot by an RGB color.</summary>
@@ -21,64 +21,120 @@ namespace NjTui {
         }
     }
 
+    /// <summary>
+    /// Colors of the UI parts: attributes in the 16 color slots plus the RGB value of every slot
+    /// (sent as the nearest of 256 colors when the terminal supports them); the default is the blue Turbo Pascal scheme.
+    /// </summary>
     public sealed class Theme {
+        /// <summary>The theme's name (Theme.ByName).</summary>
         public string Name = "classic";
         /// <summary>RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette</summary>
         public int[] Rgb = {
             0x000000, 0x0000AF, 0x005F00, 0x00875F, 0x870000, 0xAF00AF, 0xAF5F00, 0xAFAFAF,
             0x585858, 0x5F5FFF, 0x5FFF5F, 0x5FFFFF, 0xFF5F5F, 0xFF5FFF, 0xFFFF5F, 0xFFFFFF
         };
+        /// <summary>Desktop background behind the windows.</summary>
         public byte Desktop = Color.Attr(Color.Blue, Color.LightGray);
+        /// <summary>Character that fills the desktop.</summary>
         public char DesktopChar = '░';
+        /// <summary>Menu bar and pull-down menus.</summary>
         public byte Menu = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Hot letter in a menu.</summary>
         public byte MenuHot = Color.Attr(Color.Red, Color.LightGray);
+        /// <summary>Selected menu entry.</summary>
         public byte MenuSel = Color.Attr(Color.White, Color.Green);
+        /// <summary>Hot letter of the selected menu entry.</summary>
         public byte MenuSelHot = Color.Attr(Color.Yellow, Color.Green);
+        /// <summary>Grayed menu entry.</summary>
         public byte MenuDisabled = Color.Attr(Color.DarkGray, Color.LightGray);
+        /// <summary>Editor text.</summary>
         public byte EditText = Color.Attr(Color.Yellow, Color.Blue);
+        /// <summary>Frame of the active editor window.</summary>
         public byte EditFrame = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Frame of an inactive editor window.</summary>
         public byte EditFrameIdle = Color.Attr(Color.LightGray, Color.Blue);
+        /// <summary>Selected text in the editor.</summary>
         public byte EditSel = Color.Attr(Color.Blue, Color.LightGray);
+        /// <summary>Comments in the editor.</summary>
         public byte EditComment = Color.Attr(Color.LightGray, Color.Blue);
+        /// <summary>Keywords in the editor.</summary>
         public byte EditKeyword = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Numbers in the editor.</summary>
         public byte EditNumber = Color.Attr(Color.LightCyan, Color.Blue);
+        /// <summary>Strings in the editor.</summary>
         public byte EditString = Color.Attr(Color.LightGreen, Color.Blue);
+        /// <summary>Directives in the editor.</summary>
         public byte EditDirective = Color.Attr(Color.LightMagenta, Color.Blue);
+        /// <summary>Registers in the editor.</summary>
         public byte EditRegister = Color.Attr(Color.LightCyan, Color.Blue);
+        /// <summary>Line with a breakpoint.</summary>
         public byte EditBreak = Color.Attr(Color.White, Color.Red);
+        /// <summary>Line where execution stands.</summary>
         public byte EditExec = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Line with an error.</summary>
         public byte EditError = Color.Attr(Color.White, Color.Red);
+        /// <summary>Dialog body and text.</summary>
         public byte Dialog = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Dialog frame.</summary>
         public byte DialogFrame = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Hot letter in a dialog.</summary>
         public byte DialogHot = Color.Attr(Color.Red, Color.LightGray);
+        /// <summary>Input line.</summary>
         public byte Input = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Selected text in an input line.</summary>
         public byte InputSel = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Button.</summary>
         public byte Button = Color.Attr(Color.White, Color.Green);
+        /// <summary>Button with the focus.</summary>
         public byte ButtonFocus = Color.Attr(Color.LightCyan, Color.Green);
+        /// <summary>Hot letter of a button.</summary>
         public byte ButtonHot = Color.Attr(Color.Yellow, Color.Green);
+        /// <summary>List body.</summary>
         public byte List = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Selected list row.</summary>
         public byte ListSel = Color.Attr(Color.White, Color.Green);
+        /// <summary>Selected list row while the list has the focus.</summary>
         public byte ListFocusSel = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Tool window body.</summary>
         public byte Tool = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Tool window frame.</summary>
         public byte ToolFrame = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Selected row in a tool window.</summary>
         public byte ToolSel = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Hot letter in a tool window.</summary>
         public byte ToolHot = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Link in the help.</summary>
         public byte HelpLink = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Selected link in the help.</summary>
         public byte HelpLinkSel = Color.Attr(Color.Yellow, Color.Blue);
+        /// <summary>Heading in the help.</summary>
         public byte HelpHeading = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Code in the help.</summary>
         public byte HelpCode = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Emphasized text in the help.</summary>
         public byte HelpEmph = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Quote in the help.</summary>
         public byte HelpQuote = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Bar left of a quote in the help.</summary>
         public byte HelpQuoteBar = Color.Attr(Color.Blue, Color.Blue);
+        /// <summary>Note box in the help.</summary>
         public byte HelpNote = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Tip box in the help.</summary>
         public byte HelpTip = Color.Attr(Color.White, Color.Green);
+        /// <summary>Warning box in the help.</summary>
         public byte HelpWarning = Color.Attr(Color.White, Color.Red);
+        /// <summary>Status line.</summary>
         public byte Status = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Key text in the status line.</summary>
         public byte StatusHot = Color.Attr(Color.Red, Color.LightGray);
+        /// <summary>Error message.</summary>
         public byte Error = Color.Attr(Color.White, Color.Red);
         // workbench (docked layout)
+        /// <summary>Activity bar of the workbench.</summary>
         public byte Activity = Color.Attr(Color.White, Color.DarkGray);
+        /// <summary>Selected button of the activity bar.</summary>
         public byte ActivitySel = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Tab row of a dock area.</summary>
         public byte TabRow = Color.Attr(Color.White, Color.DarkGray);
         /// <summary>the block of buttons at the end of a tab row</summary>
         public byte RowButtons = Color.Attr(Color.Black, Color.LightGray);
@@ -86,41 +142,62 @@ namespace NjTui {
         public byte TabRowFocus = Color.Attr(Color.Yellow, Color.DarkGray);
         /// <summary>a button or tab under the pointer</summary>
         public byte Hover = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Tab of a docked window.</summary>
         public byte Tab = Color.Attr(Color.White, Color.DarkGray);
+        /// <summary>Tab of the active window.</summary>
         public byte TabActive = Color.Attr(Color.White, Color.Black);
+        /// <summary>Front tab of an area.</summary>
         public byte TabFront = Color.Attr(Color.Yellow, Color.Black);
         /// <summary>thin frame of an area without the focus</summary>
         public byte Frame = Color.Attr(Color.LightGray, Color.Black);
         /// <summary>inside an area's frame</summary>
         public byte AreaBody = Color.Attr(Color.LightGray, Color.Black);
+        /// <summary>Splitters between the areas.</summary>
         public byte Splitter = Color.Attr(Color.LightGray, Color.Black);
+        /// <summary>Status bar of the workbench.</summary>
         public byte StatusBar = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Key text in the status bar of the workbench.</summary>
         public byte StatusBarHot = Color.Attr(Color.Yellow, Color.Blue);
+        /// <summary>Empty area (no window docked).</summary>
         public byte Empty = Color.Attr(Color.LightGray, Color.Black);
         // smaller parts
+        /// <summary>Label whose linked control has the focus.</summary>
         public byte LabelFocus = Color.Attr(Color.Blue, Color.LightGray);
+        /// <summary>Check box or radio button with the focus.</summary>
         public byte ClusterFocus = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Hot letter of a check box or radio button.</summary>
         public byte ClusterHot = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Scroll bar of a list.</summary>
         public byte ListScroll = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Marked list row that is not selected.</summary>
         public byte ListIdleSel = Color.Attr(Color.Black, Color.LightGray);
+        /// <summary>Scroll bar of an editor window.</summary>
         public byte EditScroll = Color.Attr(Color.LightGray, Color.Blue);
+        /// <summary>Text of the About box.</summary>
         public byte AboutText = Color.Attr(Color.White, Color.Black);
+        /// <summary>Title of the About box.</summary>
         public byte AboutTitle = Color.Attr(Color.Yellow, Color.Black);
         // window elements of the workbench
         /// <summary>top bar of the active docked window</summary>
         public byte WinBar = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Top bar of an inactive docked window.</summary>
         public byte WinBarIdle = Color.Attr(Color.Black, Color.LightGray);
         /// <summary>a switch that is on (bars, tab rows, frames)</summary>
         public byte BarButtonOn = Color.Attr(Color.White, Color.Black);
         /// <summary>the foreground counts; the window's background shows</summary>
         public byte ScrollTrack = Color.Attr(Color.Cyan, Color.Blue);
+        /// <summary>Scroll bar thumb.</summary>
         public byte ScrollThumb = Color.Attr(Color.White, Color.Blue);
         /// <summary>where a dragged window will dock</summary>
         public byte DropGuide = Color.Attr(Color.Yellow, Color.Black);
         // surfaces (256-color terminals only; null: the palette color stays)
+        /// <summary>Surface of the side bars.</summary>
         public Surface SideSurface;
+        /// <summary>Surface of the bottom panel.</summary>
         public Surface PanelSurface;
+        /// <summary>Surface of the activity bar and the page around the editor area.</summary>
         public Surface ActivitySurface;
+        /// <summary>Surface of the tab rows.</summary>
         public Surface TabsSurface;
         /// <summary>the editor area (the page around it is ActivitySurface)</summary>
         public Surface EditorSurface;
@@ -459,8 +536,11 @@ namespace NjTui {
 
     /// <summary>Base of everything on the screen.</summary>
     public class View {
+        /// <summary>The view's place on the screen.</summary>
         public Rect Bounds;
+        /// <summary>The UI the view belongs to.</summary>
         public UiApp App;
+        /// <summary>Help topic F1 opens for the view ("": the default).</summary>
         public string HelpContext = "";
 
         /// <summary>Draws the view.</summary>
@@ -480,11 +560,13 @@ namespace NjTui {
 
     /// <summary>A small button in a title bar or tab row: an icon that runs an action; On shows it highlighted (a switch).</summary>
     public sealed class TitleButton {
+        /// <summary>The icon character.</summary>
         public char Icon;
         /// <summary>icon for terminals without Unicode</summary>
         public char Ascii;
         /// <summary>shown in the status bar when the pointer is on it and when clicked</summary>
         public string Hint;
+        /// <summary>Runs on a click.</summary>
         public Action Click;
         /// <summary>null: a plain button</summary>
         public Func<bool> On;
@@ -506,16 +588,27 @@ namespace NjTui {
 
     /// <summary>A framed window with a title and a number, which can be moved, resized, zoomed and closed.</summary>
     public class Window : View {
+        /// <summary>The title in the top frame line.</summary>
         public string Title = "";
+        /// <summary>Window number shown in the top frame line (1 to 9; 0: none).</summary>
         public int Number;
+        /// <summary>The window is zoomed to the full desktop.</summary>
         public bool Zoomed;
+        /// <summary>Place before zooming.</summary>
         public Rect Normal;
+        /// <summary>The window has a close button.</summary>
         public bool Closable = true;
+        /// <summary>The window can be resized.</summary>
         public bool Resizable = true;
+        /// <summary>Smallest width.</summary>
         public int MinW = 16;
+        /// <summary>Smallest height.</summary>
         public int MinH = 4;
+        /// <summary>Frame color while the window is active.</summary>
         public byte FrameAttr;
+        /// <summary>Frame color while the window is inactive.</summary>
         public byte FrameIdleAttr;
+        /// <summary>Body color.</summary>
         public byte BodyAttr;
         /// <summary>edit, tool or dialog: which theme colors the frame and body use</summary>
         public string ColorRole = "";
@@ -536,11 +629,13 @@ namespace NjTui {
                 BodyAttr = t.Dialog;
             }
         }
+        /// <summary>Where the window lives in the workbench.</summary>
         public DockSite Dock = DockSite.Float;
         /// <summary>false: always floats (boxes like About)</summary>
         public bool Dockable = true;
         /// <summary>last docked place (a floating window can go back there)</summary>
         public DockSite HomeDock = DockSite.Float;
+        /// <summary>Last docked group (with HomeDock).</summary>
         public int HomeGroup;
         readonly List<TitleButton> _frameButtons = new List<TitleButton>();
         int _frameButtonsX;             // screen column of the first frame button
@@ -582,7 +677,8 @@ namespace NjTui {
 
         // ---- scroll bars: always shown in windows that scroll (inside the frame, so also when docked) ----
 
-        public bool VBar;               // a vertical scroll bar right of the content
+        /// <summary>A vertical scroll bar right of the content.</summary>
+        public bool VBar;
         /// <summary>a horizontal scroll bar below the content</summary>
         public bool HBar;
         int _barDrag;                   // 1 vertical, 2 horizontal thumb dragged
@@ -1023,10 +1119,15 @@ namespace NjTui {
 
     /// <summary>One entry of a pull-down menu ("-" = separator, "~" marks the hot letter).</summary>
     public sealed class MenuItem {
+        /// <summary>The entry text ("-": separator, "~" marks the hot letter).</summary>
         public string Text;
+        /// <summary>The key shown at the right ("F2").</summary>
         public string KeyText;
+        /// <summary>The command the entry runs.</summary>
         public string Command;
+        /// <summary>Shown in the status line while the entry is selected.</summary>
         public string Hint;
+        /// <summary>Tells whether the entry is available (null: always).</summary>
         public Func<bool> Enabled;
         /// <summary>a switch: shows a check mark when on</summary>
         public Func<bool> Checked;
@@ -1052,11 +1153,17 @@ namespace NjTui {
 
     /// <summary>A button of the tool bar in the menu bar: a short glyph text that runs a command; Group starts a new group.</summary>
     public sealed class ToolButton {
+        /// <summary>The glyph text of the button.</summary>
         public string Text;
+        /// <summary>The command the button runs.</summary>
         public string Command;
+        /// <summary>Shown in the status line while the pointer is on the button.</summary>
         public string Hint;
+        /// <summary>The key of the command, added to the hint ("F9").</summary>
         public string Key;
+        /// <summary>The button starts a new group.</summary>
         public bool Group;
+        /// <summary>Tells whether the button is available (null: always).</summary>
         public Func<bool> Enabled;
         /// <summary>runs instead of the command (a tool bar in a dialog or window)</summary>
         public Action Action;
@@ -1064,6 +1171,7 @@ namespace NjTui {
         public Func<bool> Checked;
         /// <summary>where it was drawn last (-1: not shown)</summary>
         public int X = -1;
+        /// <summary>Width as drawn last.</summary>
         public int W;
 
         /// <summary>Button with its text, command, status line hint and shortcut text.</summary>
@@ -1078,7 +1186,9 @@ namespace NjTui {
 
     /// <summary>A pull-down menu of the menu bar.</summary>
     public sealed class Menu {
+        /// <summary>The title on the menu bar ("~" marks the hot letter).</summary>
         public string Title;
+        /// <summary>The visible entries.</summary>
         public List<MenuItem> Items = new List<MenuItem>();
         /// <summary>every entry, also the hidden ones</summary>
         public List<MenuItem> All = new List<MenuItem>();
@@ -1086,6 +1196,7 @@ namespace NjTui {
         public Func<bool> Visible;
         /// <summary>the tool module of the whole menu ("": the editor itself; see MenuModules)</summary>
         public string Module = "";
+        /// <summary>Column of the title on the menu bar.</summary>
         public int X;
         /// <summary>width of the title on the menu bar (with its spaces)</summary>
         public int W;
@@ -1248,6 +1359,7 @@ namespace NjTui {
     public sealed class StatusItem {
         /// <summary>"~F1~ Help"</summary>
         public string Text;
+        /// <summary>The command the item runs on a click.</summary>
         public string Command;
         /// <summary>column as last drawn on a StatusBar</summary>
         public int X0 = -1;

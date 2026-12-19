@@ -6,7 +6,16 @@ namespace NjTui {
 
     /// <summary>Source languages the editor colors.</summary>
     public enum Lang {
-        Plain, Asm, Forth, C, Markdown
+        /// <summary>Plain text, no colors.</summary>
+        Plain,
+        /// <summary>Assembler (registers by dialect).</summary>
+        Asm,
+        /// <summary>Forth.</summary>
+        Forth,
+        /// <summary>C.</summary>
+        C,
+        /// <summary>Markdown.</summary>
+        Markdown
     }
 
     /// <summary>Colors one line at a time; State carries open block comments from line to line (C).</summary>

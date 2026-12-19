@@ -6,6 +6,7 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>The Find and Replace dialogs; the window that searches does the search itself with the SearchOptions they fill.</summary>
     public static class FindDialog {
 
         /// <summary>

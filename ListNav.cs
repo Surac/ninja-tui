@@ -190,6 +190,7 @@ namespace NjTui {
     /// line, on the track one page towards the click, the thumb is dragged.
     /// </summary>
     public static class ScrollLane {
+        /// <summary>Hit test result: not on the lane.</summary>
         public const int HitNone = 0;
         /// <summary>the top (left) arrow</summary>
         public const int HitUp = 1;

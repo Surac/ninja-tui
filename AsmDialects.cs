@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 
 namespace NjTui {
+    /// <summary>Tells whether a word is a register (or another special word) of an assembler dialect.</summary>
     public delegate bool WordTest(string word);
 
     /// <summary>One processor family's registers for the assembler painter.</summary>

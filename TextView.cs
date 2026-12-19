@@ -10,7 +10,9 @@ namespace NjTui {
 
     /// <summary>A window that shows text lines produced by a function (registers, CPU, call stack, locals, watches, console).</summary>
     public class TextView : Window {
+        /// <summary>Gives the lines; called by Refresh (null: Lines are set directly).</summary>
         public Func<List<string>> Source;
+        /// <summary>The lines shown.</summary>
         public List<string> Lines = new List<string>();
         /// <summary>the program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();

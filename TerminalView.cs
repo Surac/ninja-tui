@@ -20,7 +20,9 @@ namespace NjTui {
     public sealed class TerminalView : TextView {
         /// <summary>fuzzing: no programs are started</summary>
         public static bool NoProcesses;
+        /// <summary>The command line at the bottom.</summary>
         public InputLine Cmd;
+        /// <summary>The working folder of the commands.</summary>
         public string Folder;
         /// <summary>lines the terminal keeps (setting terminallines)</summary>
         public static int MaxLines = 5000;

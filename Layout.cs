@@ -13,7 +13,15 @@ namespace NjTui {
         public int Grow;
         /// <summary>fills the parent's cross axis (else keeps its preferred size)</summary>
         public bool FillCross;
-        public int MinW, MinH, PrefW, PrefH;
+        /// <summary>Smallest width, set by Measure.</summary>
+        public int MinW;
+        /// <summary>Smallest height, set by Measure.</summary>
+        public int MinH;
+        /// <summary>Preferred width, set by Measure.</summary>
+        public int PrefW;
+        /// <summary>Preferred height, set by Measure.</summary>
+        public int PrefH;
+        /// <summary>The node takes part in the layout (false: hidden, takes no room).</summary>
         public bool Visible = true;
 
         /// <summary>Decides what is visible for this much room (responsive nodes), before measuring.</summary>
@@ -32,6 +40,7 @@ namespace NjTui {
 
     /// <summary>A node that holds one control.</summary>
     public sealed class LLeaf : LNode {
+        /// <summary>The control the node places.</summary>
         public Control C;
         /// <summary>the control takes all the width it is given</summary>
         public bool FillW;
@@ -115,8 +124,12 @@ namespace NjTui {
 
     /// <summary>Shows its content only when the room is at least minW x minH (a second column, a live preview).</summary>
     public sealed class LResponsive : LNode {
+        /// <summary>The node shown when there is room.</summary>
         public LNode Inner;
-        public int NeedW, NeedH;
+        /// <summary>Width the room needs for the node to show.</summary>
+        public int NeedW;
+        /// <summary>Height the room needs for the node to show.</summary>
+        public int NeedH;
         /// <summary>shown when the room is SMALLER than needed (the narrow variant of a wide one)</summary>
         public bool Below;
 
@@ -168,8 +181,11 @@ namespace NjTui {
 
     /// <summary>Children one after another (vertical or horizontal) with a gap; extra room goes to the children with a weight.</summary>
     public sealed class LStack : LNode {
+        /// <summary>The children in order.</summary>
         public readonly List<LNode> Items = new List<LNode>();
+        /// <summary>Stack top to bottom (else left to right).</summary>
         public bool Vertical;
+        /// <summary>Cells between two children.</summary>
         public int Gap;
         /// <summary>the gap may shrink down to this when the room is short (-1: it never shrinks)</summary>
         public int GapMin = -1;
@@ -323,7 +339,9 @@ namespace NjTui {
 
     /// <summary>A frame around a node (a group box): one cell of room on every side, the frame follows its members when drawn.</summary>
     public sealed class LFrame : LNode {
+        /// <summary>The node inside the frame.</summary>
         public LNode Inner;
+        /// <summary>The group box drawn as the frame.</summary>
         public GroupBox Box;
 
         /// <summary>Frame node for a group box around the inner node.</summary>
@@ -400,7 +418,9 @@ namespace NjTui {
         readonly List<int> _rowGrow = new List<int>();
         readonly int[] _colFixed;           // fixed width, or -1
         readonly int[] _colStar;            // star weight, or 0
+        /// <summary>Columns between two grid columns.</summary>
         public int HGap = 2;
+        /// <summary>Rows between two grid rows.</summary>
         public int VGap = 0;
         int[] _colPref, _colMin, _rowPref, _rowMin;
 

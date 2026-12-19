@@ -31,7 +31,9 @@ namespace NjTui {
 
     /// <summary>An ASCII art picture: characters plus two color layers (-1 = page color).</summary>
     public sealed class AsciiArt {
+        /// <summary>Width of the picture in cells.</summary>
         public int W;
+        /// <summary>Height of the picture in rows.</summary>
         public int H;
         char[] _ch = new char[0];
         sbyte[] _fg = new sbyte[0];
@@ -40,6 +42,7 @@ namespace NjTui {
         /// <summary>vector objects over the cells</summary>
         public List<ArtShape> Shapes = new List<ArtShape>();
 
+        /// <summary>Characters that stand for the colors 0 to 15 in the text form of a picture.</summary>
         public const string CodeChars = "0123456789abcdef";
 
         /// <summary>Empty picture of a size (spaces, page colors).</summary>

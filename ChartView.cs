@@ -9,13 +9,25 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>The kind of chart a ChartView draws.</summary>
     public enum ChartKind {
-        Column, Line, Area, Scatter, Pie
+        /// <summary>Vertical bars per category.</summary>
+        Column,
+        /// <summary>A line per series.</summary>
+        Line,
+        /// <summary>A filled area under each series.</summary>
+        Area,
+        /// <summary>Points without lines.</summary>
+        Scatter,
+        /// <summary>Shares of the first series as a pie.</summary>
+        Pie
     }
 
     /// <summary>One series: a name and one value per category.</summary>
     public sealed class ChartSeries {
+        /// <summary>Name of the series (shown in the legend).</summary>
         public string Name;
+        /// <summary>One value per category, in the order of ChartData.Categories.</summary>
         public readonly List<double> Values = new List<double>();
 
         /// <summary>A series with its values.</summary>
@@ -27,8 +39,11 @@ namespace NjTui {
 
     /// <summary>Categories (x axis) and series.</summary>
     public sealed class ChartData {
+        /// <summary>Title above the chart ("": none).</summary>
         public string Title = "";
+        /// <summary>Category names along the x axis.</summary>
         public readonly List<string> Categories = new List<string>();
+        /// <summary>The series of values.</summary>
         public readonly List<ChartSeries> Series = new List<ChartSeries>();
 
         /// <summary>The largest and smallest value over all series (min is at most 0: columns start at zero).</summary>
@@ -47,11 +62,15 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A chart control: column, line, area, scatter or pie chart of a ChartData, with a marker over the categories.</summary>
     public sealed class ChartView : Control {
+        /// <summary>The data the chart shows.</summary>
         public ChartData Data;
+        /// <summary>The kind of chart.</summary>
         public ChartKind Kind = ChartKind.Column;
         /// <summary>the category under the marker</summary>
         public int Marker;
+        /// <summary>Show the legend with the series names.</summary>
         public bool Legend = true;
         /// <summary>told the values under the marker</summary>
         public Action<string> Info;

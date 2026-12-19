@@ -8,7 +8,9 @@ namespace NjTui {
 
     /// <summary>Shared encodings of the text UI.</summary>
     public static class TextEncoding {
+        /// <summary>UTF-8 without a byte order mark; invalid bytes become U+FFFD.</summary>
         public static readonly Encoding Utf8 = new UTF8Encoding(false, false);
+        /// <summary>Names of the file encodings the editor can read and write.</summary>
         public static readonly string[] Names = { "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "latin1" };
 
         /// <summary>

@@ -10,8 +10,11 @@ namespace NjTui {
     public sealed class ColorGrid : Control {
         /// <summary>RGB of each cell</summary>
         public List<int> Colors = new List<int>();
+        /// <summary>Cells per row.</summary>
         public int Cols = 8;
+        /// <summary>Width of one cell in columns.</summary>
         public int CellW = 3;
+        /// <summary>Index of the chosen cell (-1: none).</summary>
         public int Selected = -1;
         /// <summary>a cell was chosen (its index)</summary>
         public Action<int> Changed;
@@ -134,6 +137,7 @@ namespace NjTui {
 
     /// <summary>A field that shows one colour.</summary>
     public sealed class ColorSwatch : Control {
+        /// <summary>The RGB color shown (0xRRGGBB).</summary>
         public int Rgb;
 
         /// <summary>Swatch at a position with a size.</summary>
@@ -156,6 +160,7 @@ namespace NjTui {
         }
     }
 
+    /// <summary>The colour dialog: basic colours, the 256-colour palette and an RGB field with a preview.</summary>
     public static class ColorDialog {
 
         /// <summary>The 16 basic colours (the VGA palette).</summary>

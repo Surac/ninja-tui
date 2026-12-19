@@ -8,8 +8,11 @@ namespace NjTui {
 
     /// <summary>One button of the activity bar.</summary>
     public sealed class ActivityItem {
+        /// <summary>The icon character.</summary>
         public char Icon;
+        /// <summary>Shown in the status line while the pointer is on the button.</summary>
         public string Hint;
+        /// <summary>The command the button runs.</summary>
         public string Command;
         /// <summary>highlighted when true</summary>
         public Func<bool> IsCurrent;
@@ -25,7 +28,9 @@ namespace NjTui {
 
     /// <summary>A rectangle of the workbench that shows the windows of one dock site as tabs.</summary>
     public struct DockArea {
+        /// <summary>The dock site.</summary>
         public DockSite Site;
+        /// <summary>The group within the site.</summary>
         public int Group;
         /// <summary>the whole area</summary>
         public Rect All;
@@ -39,11 +44,15 @@ namespace NjTui {
     public struct DropPlace {
         /// <summary>false: the window floats</summary>
         public bool Dock;
+        /// <summary>The dock site.</summary>
         public DockSite Site;
+        /// <summary>The group within the site.</summary>
         public int Group;
         /// <summary>a new group below Group</summary>
         public bool Below;
+        /// <summary>The rectangle shown while dragging.</summary>
         public Rect Preview;
+        /// <summary>Name of the place ("floating", "new group below").</summary>
         public string Name;
     }
 
@@ -59,11 +68,17 @@ namespace NjTui {
     public partial class UiApp {
         /// <summary>docked layout instead of overlapping windows</summary>
         public bool Workbench;
+        /// <summary>Width of the left side bar.</summary>
         public int LeftWidth = 34;
+        /// <summary>Width of the right side bar.</summary>
         public int RightWidth = 38;
+        /// <summary>Height of the bottom panel.</summary>
         public int BottomHeight = 10;
+        /// <summary>The left side bar is hidden.</summary>
         public bool LeftHidden;
+        /// <summary>The right side bar is hidden.</summary>
         public bool RightHidden;
+        /// <summary>The bottom panel is hidden.</summary>
         public bool BottomHidden;
         /// <summary>editors only (F5)</summary>
         public bool Maximized;
@@ -71,11 +86,15 @@ namespace NjTui {
         public bool PanelMaximized;
         /// <summary>collapsed areas keep a narrow strip with their titles</summary>
         public bool LeftCollapsed;
+        /// <summary>The right side bar is collapsed to a strip.</summary>
         public bool RightCollapsed;
+        /// <summary>The bottom panel is collapsed to a strip.</summary>
         public bool BottomCollapsed;
         /// <summary>not pinned: collapses whenever a window outside the area becomes active</summary>
         public bool LeftAutoHide;
+        /// <summary>The right side bar is not pinned.</summary>
         public bool RightAutoHide;
+        /// <summary>The bottom panel is not pinned.</summary>
         public bool BottomAutoHide;
         const int CollapsedWidth = 3;   // a title letter with a blank on both sides
         /// <summary>columns per title or layout button: the icon and a gap, both clickable</summary>
@@ -86,7 +105,9 @@ namespace NjTui {
         public Func<Window, List<TitleButton>> WindowButtons;
         /// <summary>layout buttons of an area's tab row</summary>
         public Func<DockArea, Window, List<TitleButton>> AreaButtons;
+        /// <summary>Editor groups side by side.</summary>
         public int EditorGroups = 1;
+        /// <summary>The buttons of the activity bar.</summary>
         public List<ActivityItem> Activities = new List<ActivityItem>();
         /// <summary>background jobs and other facts at the right of the status bar</summary>
         public string StatusRight = "";
@@ -103,9 +124,11 @@ namespace NjTui {
         readonly List<int> _groupW = new List<int>();   // dragged widths of editor columns (all but the last); empty: even
         readonly List<int> _groupCol = new List<int>(); // column of each editor group; groups of one column are stacked
         readonly List<int> _groupH = new List<int>();   // dragged heights of editor groups; empty or -1: even
+        /// <summary>Most editor groups.</summary>
         public int MaxEditorGroups = 4;
         /// <summary>groups stacked in the side bars</summary>
         public int LeftGroups = 1;
+        /// <summary>Groups stacked in the right side bar.</summary>
         public int RightGroups = 1;
         readonly List<int> _leftH = new List<int>();    // dragged heights of the groups of the side bars
         readonly List<int> _rightH = new List<int>();

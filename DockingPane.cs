@@ -12,6 +12,7 @@ namespace NjTui {
         public DockSite Site = DockSite.Right;
         /// <summary>what Refresh does: fetch the data again (called before each paint when AutoRefresh is set)</summary>
         public Action Refreshing;
+        /// <summary>Calls Refreshing before each paint.</summary>
         public bool AutoRefresh;
         /// <summary>Tab on the last control wraps to the first; false: the key goes on to the next window</summary>
         public bool TabCycles = true;
@@ -96,6 +97,7 @@ namespace NjTui {
             visible = Math.Max(1, Inner.H);
         }
 
+        /// <inheritdoc/>
         public override void SetVTop(int top) {
             ScrollY = Math.Max(0, Math.Min(top, Math.Max(0, ContentRows() - Inner.H)));
         }

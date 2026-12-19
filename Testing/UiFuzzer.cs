@@ -23,7 +23,9 @@ namespace NjTui.Testing {
     public sealed class FuzzEvent {
         /// <summary>null for a resize</summary>
         public byte[] Bytes;
+        /// <summary>New width (resize).</summary>
         public int Width;
+        /// <summary>New height (resize).</summary>
         public int Height;
 
         /// <summary>Bytes to send.</summary>
@@ -40,6 +42,7 @@ namespace NjTui.Testing {
 
     /// <summary>Settings of a fuzz run.</summary>
     public sealed class FuzzOptions {
+        /// <summary>Seed of the random events (the same seed gives the same run).</summary>
         public int Seed = 1;
         /// <summary>how long the run lasts</summary>
         public double Seconds = 60;
@@ -51,13 +54,17 @@ namespace NjTui.Testing {
         public int StartTimeoutMs = 30000;
         /// <summary>managed heap limit</summary>
         public long MaxMemory = 2000L << 20;
+        /// <summary>Folder for the findings (traces and reports).</summary>
         public string OutDir = "fuzz-findings";
         /// <summary>a trace file to replay instead of random events</summary>
         public string Replay;
         /// <summary>per session one of them is passed to the program (none: no argument)</summary>
         public string[] Args = new string[0];
+        /// <summary>Terminal width in columns.</summary>
         public int Width = 100;
+        /// <summary>Terminal height in rows.</summary>
         public int Height = 30;
+        /// <summary>Where progress and findings are written.</summary>
         public TextWriter Log = Console.Out;
         /// <summary>print the screen after a replay (and before a stop)</summary>
         public bool DumpScreen;
@@ -69,9 +76,13 @@ namespace NjTui.Testing {
 
     /// <summary>Counts of a fuzz run.</summary>
     public sealed class FuzzResult {
+        /// <summary>Input events sent.</summary>
         public int Events;
+        /// <summary>Program sessions started.</summary>
         public int Sessions;
+        /// <summary>Sessions the program ended itself.</summary>
         public int Quits;
+        /// <summary>Findings written.</summary>
         public int Findings;
         /// <summary>the run stopped at a hang (the program's thread is still stuck)</summary>
         public bool Hang;

@@ -10,6 +10,7 @@ namespace NjTui {
 
     /// <summary>Draws channels as text: a window of time (T0, UnitsPerCell) into cells.</summary>
     public sealed class WaveRender {
+        /// <summary>The channels and the time base.</summary>
         public WaveData Data;
         /// <summary>the channels shown, top to bottom</summary>
         public readonly List<WaveChannel> Order = new List<WaveChannel>();
@@ -243,6 +244,7 @@ namespace NjTui {
 
     /// <summary>The logic analyser window: a name column (name and value at the cursor), a time ruler and the traces.</summary>
     public sealed class WaveView : Window {
+        /// <summary>Draws the traces.</summary>
         public WaveRender Render;
         /// <summary>the selected channel (row)</summary>
         public int Selected;
@@ -252,6 +254,7 @@ namespace NjTui {
         public long Cursor;
         /// <summary>measuring cursors, -1: not set</summary>
         public long MarkA = -1;
+        /// <summary>Second measuring cursor (-1: not set).</summary>
         public long MarkB = -1;
         bool _fitted;
 

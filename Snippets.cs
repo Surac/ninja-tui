@@ -12,8 +12,11 @@ namespace NjTui {
     public sealed class SnipStop {
         /// <summary>1.., 0 = the end</summary>
         public int Index;
+        /// <summary>Line of the place.</summary>
         public int Line;
+        /// <summary>Column of the place.</summary>
         public int Col;
+        /// <summary>Length of the place's text.</summary>
         public int Len;
         /// <summary>a repeated place: it shows the text of the first place with the same number</summary>
         public bool Mirror;

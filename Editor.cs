@@ -52,13 +52,19 @@ namespace NjTui {
             return (EditorOptions)MemberwiseClone();
         }
 
+        /// <summary>Columns between tab stops.</summary>
         public int TabSize = 8;
         /// <summary>Tab inserts spaces up to the next tab stop</summary>
         public bool UseTabs = false;
+        /// <summary>Columns of one indent level.</summary>
         public int IndentSize = 4;
+        /// <summary>Enter indents the new line like the line above.</summary>
         public bool AutoIndent = true;
+        /// <summary>Syntax colors on.</summary>
         public bool Highlight = true;
+        /// <summary>Undo takes back a run of edits of the same kind in one step.</summary>
         public bool GroupUndo = true;
+        /// <summary>The selection stays when the cursor moves (Borland persistent blocks).</summary>
         public bool PersistentBlocks = false;
         /// <summary>a gutter with line numbers left of the text</summary>
         public bool LineNumbers = true;
@@ -78,20 +84,31 @@ namespace NjTui {
 
     /// <summary>Search settings (shared by Find, Replace and Search again).</summary>
     public sealed class SearchOptions {
+        /// <summary>The text to find.</summary>
         public string Find = "";
+        /// <summary>The new text (Replace).</summary>
         public string Replace = "";
+        /// <summary>Upper and lower case must match.</summary>
         public bool CaseSensitive;
+        /// <summary>Only whole words match.</summary>
         public bool WholeWords;
+        /// <summary>Find is a regular expression.</summary>
         public bool Regex;
+        /// <summary>Search towards the start.</summary>
         public bool Backward;
+        /// <summary>Start at the cursor (else at the start or end of the text).</summary>
         public bool FromCursor = true;
+        /// <summary>The search is a replace.</summary>
         public bool IsReplace;
+        /// <summary>Ask before each replacement.</summary>
         public bool PromptOnReplace = true;
+        /// <summary>Replace every match, not only the next one.</summary>
         public bool ReplaceAll;
     }
 
     /// <summary>The editor window.</summary>
     public class EditorWindow : Window {
+        /// <summary>The text lines (shared by all views of the text).</summary>
         public List<string> Lines = new List<string>();
         /// <summary>null: unnamed</summary>
         public string FileName;
@@ -99,6 +116,7 @@ namespace NjTui {
         /// <summary>shared by all views of the text</summary>
         public FileFormat Format = new FileFormat();
         List<EditorWindow> _views;      // the views of this text (split editor); null: only this one
+        /// <summary>The text cannot be changed.</summary>
         public bool ReadOnly;
         /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
         public static string[] EmptyHint;
@@ -112,16 +130,23 @@ namespace NjTui {
             get { return Kind.Lang; }
             set { Kind = SourceKinds.ForLang(value); }
         }
+        /// <summary>Cursor line (0-based).</summary>
         public int CurL;
+        /// <summary>Cursor column (0-based, in characters).</summary>
         public int CurC;
+        /// <summary>First visible line.</summary>
         public int TopL;
         /// <summary>with word wrap: first visible row of line TopL</summary>
         public int TopSub;
+        /// <summary>First visible column (horizontal scroll).</summary>
         public int LeftCol;
         /// <summary>selection anchor (-1: no selection)</summary>
         public int AnchorL = -1;
+        /// <summary>Selection anchor column.</summary>
         public int AnchorC;
+        /// <summary>Overwrite mode instead of insert mode.</summary>
         public bool Overwrite;
+        /// <summary>The editor settings (shared by all editor windows of the program).</summary>
         public EditorOptions Options;
         /// <summary>line (0-based) has a breakpoint</summary>
         public Func<int, bool> IsBreakLine;
@@ -147,6 +172,7 @@ namespace NjTui {
         int _wantCol = -1;              // column kept by up/down moves
         bool _mouseSel;
         DateTime _lastClick;
+        /// <summary>The editor's own clipboard, shared by all editor windows.</summary>
         public static string Clipboard = "";
         /// <summary>copies to the terminal clipboard (OSC 52)</summary>
         public static Action<string> ClipboardOut;
@@ -1147,7 +1173,8 @@ namespace NjTui {
         // ---- column selection (Alt+Shift+arrows): a rectangle of screen columns over several lines; typing, Backspace and Delete
         // work on every line of it, a rectangle of width 0 is a cursor on each line ----
 
-        public bool ColSel;                 // a column selection is active
+        /// <summary>A column selection is active.</summary>
+        public bool ColSel;
         int _colAnchorL;                    // its corner opposite the cursor: line and screen column
         int _colAnchorCol;
         int _colCur;                        // the cursor's screen column (may lie beyond a short line's end)

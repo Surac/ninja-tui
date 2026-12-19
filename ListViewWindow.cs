@@ -9,7 +9,9 @@ namespace NjTui {
 
     /// <summary>A DockingPane with one list view that fills it, whose items come from a function.</summary>
     public class ListViewWindow : DockingPane {
+        /// <summary>The list view that fills the pane.</summary>
         public readonly ListView List = new ListView(1, 1, 1, 1);
+        /// <summary>Gives the items; called by Refresh.</summary>
         public Func<List<ListViewItem>> Source;
         /// <summary>Del on an item</summary>
         public Action<ListViewItem> DeleteItem;

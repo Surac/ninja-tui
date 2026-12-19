@@ -7,11 +7,17 @@ namespace NjTui {
 
     /// <summary>A key that runs a command.</summary>
     public sealed class KeyBinding {
+        /// <summary>The key (KeyCode.Char: see Ch).</summary>
         public KeyCode Code;
+        /// <summary>The character of a Char key.</summary>
         public char Ch;
+        /// <summary>Ctrl must be held.</summary>
         public bool Ctrl;
+        /// <summary>Alt must be held.</summary>
         public bool Alt;
+        /// <summary>Shift must be held.</summary>
         public bool Shift;
+        /// <summary>The command the key runs.</summary>
         public string Command;
         /// <summary>the key as written ("Ctrl+F9")</summary>
         public string Text;
@@ -27,20 +33,31 @@ namespace NjTui {
 
     /// <summary>The running UI.</summary>
     public partial class UiApp {
+        /// <summary>The terminal the UI runs on.</summary>
         public ITerminal Term;
+        /// <summary>Turns the terminal's input into key events.</summary>
         public InputDecoder Input;
         /// <summary>told about every error the main loop catches (tests, fuzzing)</summary>
         public Action<Exception> ErrorSink;
+        /// <summary>The screen buffer.</summary>
         public Screen Screen;
         /// <summary>check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
         public HashSet<string> Overflows;
+        /// <summary>The colors.</summary>
         public Theme Theme = new Theme();
+        /// <summary>The pull-down menus of the menu bar.</summary>
         public List<Menu> Menus = new List<Menu>();
+        /// <summary>The key items of the status line.</summary>
         public List<StatusItem> Status = new List<StatusItem>();
+        /// <summary>The windows, back to front.</summary>
         public List<Window> Windows = new List<Window>();
+        /// <summary>The modal views (dialogs, open menus), the last one on top.</summary>
         public List<View> Modal = new List<View>();
+        /// <summary>The view that gets all mouse events while a button is held (null: none).</summary>
         public View Capture;
+        /// <summary>Set to end the main loop.</summary>
         public bool Quit;
+        /// <summary>Shown in the status line in place of the key items, such as a pending key prefix ("^K").</summary>
         public string Hint = "";
         /// <summary>one-line message in the status line until the next key or MessageMs</summary>
         public string Message = "";
@@ -61,15 +78,18 @@ namespace NjTui {
         public string AppName = "";
         /// <summary>a field at the right of the menu bar (workbench), MenuRightCommand runs on a click</summary>
         public string MenuRight = "";
+        /// <summary>The command MenuRight runs on a click.</summary>
         public string MenuRightCommand = "";
         bool _menuRightShown;           // MenuRight was drawn (it gives way to the tool bar on a narrow screen)
         /// <summary>buttons in the menu bar after the titles (workbench)</summary>
         public List<ToolButton> ToolBar = new List<ToolButton>();
         /// <summary>where the pointer is (moves without a button)</summary>
         public int PointerX = -1;
+        /// <summary>Row of the pointer (-1: unknown).</summary>
         public int PointerY = -1;
         /// <summary>where the pointer was last pressed</summary>
         public int MouseX;
+        /// <summary>Row where the pointer was last pressed.</summary>
         public int MouseY;
         /// <summary>F1 inside modal views asks for help here (topic name)</summary>
         public Func<string> HelpHook;
@@ -230,6 +250,7 @@ namespace NjTui {
 
         /// <summary>pixels of one character cell (Sixel pictures are made for this size)</summary>
         public int CellPixelW = 10;
+        /// <summary>Pixel height of one character cell.</summary>
         public int CellPixelH = 20;
         int _sixel = -1;                // the terminal has Sixel: -1 not asked yet
 

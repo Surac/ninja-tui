@@ -36,16 +36,20 @@ namespace NjTui {
             _newHeight = _height;
         }
 
+        /// <summary>Columns.</summary>
         public int Width {
             get { return _width; }
         }
 
+        /// <summary>Rows.</summary>
         public int Height {
             get { return _height; }
         }
 
+        /// <summary>Report mouse events.</summary>
         public bool Mouse { get; set; } = true;
 
+        /// <summary>Always false: the virtual terminal sends bytes.</summary>
         public bool HasKeyRecords {
             get { return false; }
         }
@@ -53,10 +57,12 @@ namespace NjTui {
         /// <summary>asked for, never in effect: the input stays bytes</summary>
         public bool KeyRecords { get; set; }
 
+        /// <summary>Always 0 (no key records).</summary>
         public int MouseX {
             get { return 0; }
         }
 
+        /// <summary>Always 0 (no key records).</summary>
         public int MouseY {
             get { return 0; }
         }
@@ -85,6 +91,7 @@ namespace NjTui {
             _raw = on;
         }
 
+        /// <summary>Raised by a Ctrl+C while raw input is off, as a console would.</summary>
         public event Action Interrupt;
 
         /// <summary>Takes over a size set by Resize; true when it changed.</summary>

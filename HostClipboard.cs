@@ -10,6 +10,7 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>The clipboard of the host system (Win32, pbcopy/pbpaste, wl-copy/wl-paste or xclip); Get returns null without one.</summary>
     public static class HostClipboard {
         const uint CfUnicodeText = 13;
         const uint GmemMoveable = 0x0002;

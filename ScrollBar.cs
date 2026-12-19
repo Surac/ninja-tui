@@ -6,9 +6,13 @@ using System;
 
 namespace NjTui {
 
+    /// <summary>A scroll bar as a control of its own: a value between Min and Max with arrows, a track and a thumb.</summary>
     public sealed class ScrollBar : Control {
+        /// <summary>Vertical (else horizontal).</summary>
         public bool Vertical;
+        /// <summary>Smallest value.</summary>
         public int Min;
+        /// <summary>Largest value.</summary>
         public int Max = 100;
         /// <summary>the visible part: thumb length and the step of PgUp/PgDn and track clicks</summary>
         public int Page = 10;

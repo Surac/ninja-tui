@@ -17,7 +17,9 @@ namespace NjTui {
         bool _raw;
         /// <summary>report mouse events (SGR 1006)</summary>
         public bool Mouse = true;
+        /// <summary>Columns.</summary>
         public int Width = 80;
+        /// <summary>Rows.</summary>
         public int Height = 25;
         readonly byte[] _buf = new byte[4096];
         int _bufLen;
@@ -74,6 +76,7 @@ namespace NjTui {
 
         /// <summary>Windows with KeyRecords and Mouse: the last mouse press read by ReadKeyRecord (vk -1): 1-based cell.</summary>
         public int MouseX { get; set; }
+        /// <summary>Windows with KeyRecords and Mouse: the row of the last mouse press, 1-based.</summary>
         public int MouseY { get; set; }
 
         /// <summary>

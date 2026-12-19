@@ -10,13 +10,17 @@ namespace NjTui {
 
     /// <summary>One node of a tree.</summary>
     public sealed class TreeNode {
+        /// <summary>The text of the node.</summary>
         public string Text;
         /// <summary>a character before the text ('\0': none)</summary>
         public char Icon;
+        /// <summary>The child nodes.</summary>
         public List<TreeNode> Children = new List<TreeNode>();
+        /// <summary>The node is expanded.</summary>
         public bool Open;
         /// <summary>shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
         public bool HasLazyChildren;
+        /// <summary>The parent node (null: a root).</summary>
         public TreeNode Parent;
         /// <summary>the program's own data</summary>
         public object Tag;
@@ -55,11 +59,15 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A tree of nodes that open and close, with keyboard and mouse navigation.</summary>
     public sealed class TreeView : Control {
+        /// <summary>The top-level nodes.</summary>
         public List<TreeNode> Roots = new List<TreeNode>();
+        /// <summary>Selection and scrolling of the visible rows.</summary>
         public readonly ListNav Nav = new ListNav();
         /// <summary>Enter or a double click on a node without children (or any node with ActivateBranches)</summary>
         public Action<TreeNode> Activate;
+        /// <summary>The selected node changed.</summary>
         public Action<TreeNode> SelectionChanged;
         /// <summary>a node opens: a chance to fill its children</summary>
         public Action<TreeNode> Expanding;

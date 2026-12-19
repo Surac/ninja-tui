@@ -10,19 +10,29 @@ namespace NjTui {
 
     /// <summary>The state of a value besides its number: known, unknown (x) or not driven (z).</summary>
     public enum WaveState : byte {
-        Known, Unknown, HighZ
+        /// <summary>The value is known.</summary>
+        Known,
+        /// <summary>Unknown (x).</summary>
+        Unknown,
+        /// <summary>Not driven (z).</summary>
+        HighZ
     }
 
     /// <summary>One channel: a name, a bit width and its value changes in time order.</summary>
     public sealed class WaveChannel {
+        /// <summary>The channel's name.</summary>
         public string Name;
+        /// <summary>Bit width of the values.</summary>
         public int Bits = 1;
         /// <summary>the scope the channel came from ("top.cpu"), "" for none</summary>
         public string Group = "";
         /// <summary>a decoder's channel: its kind (uart, spi, i2c), "" for a signal</summary>
         public string Decoder = "";
+        /// <summary>The times of the value changes, in time units.</summary>
         public readonly List<long> Times = new List<long>();
+        /// <summary>The value from each change on.</summary>
         public readonly List<ulong> Values = new List<ulong>();
+        /// <summary>The state from each change on.</summary>
         public readonly List<WaveState> States = new List<WaveState>();
 
         /// <summary>A channel with a name and a width.</summary>
@@ -106,6 +116,7 @@ namespace NjTui {
 
     /// <summary>A set of channels and the time base.</summary>
     public sealed class WaveData {
+        /// <summary>The channels.</summary>
         public readonly List<WaveChannel> Channels = new List<WaveChannel>();
         /// <summary>femtoseconds per time unit (VCD $timescale; default 1 ns)</summary>
         public long TimescaleFs = 1000000;

@@ -26,6 +26,7 @@ namespace NjTui {
 
         /// <summary>The instruction names and the conditions (if_z, _ret_ ...), from the assembler's language list (AsmLanguages).</summary>
         public static readonly HashSet<string> Mnemonics = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The condition prefixes (if_z, _ret_ ...).</summary>
         public static readonly HashSet<string> Conditions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Comment ', labels, conditions (if_z, _ret_), instructions, directives, registers, numbers.</summary>

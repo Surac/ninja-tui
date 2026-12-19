@@ -8,8 +8,38 @@ namespace NjTui {
 
     /// <summary>Colors in CGA order (as in Turbo Vision).</summary>
     public static class Color {
-        public const int Black = 0, Blue = 1, Green = 2, Cyan = 3, Red = 4, Magenta = 5, Brown = 6, LightGray = 7;
-        public const int DarkGray = 8, LightBlue = 9, LightGreen = 10, LightCyan = 11, LightRed = 12, LightMagenta = 13, Yellow = 14, White = 15;
+        /// <summary>Color slot 0.</summary>
+        public const int Black = 0;
+        /// <summary>Color slot 1.</summary>
+        public const int Blue = 1;
+        /// <summary>Color slot 2.</summary>
+        public const int Green = 2;
+        /// <summary>Color slot 3.</summary>
+        public const int Cyan = 3;
+        /// <summary>Color slot 4.</summary>
+        public const int Red = 4;
+        /// <summary>Color slot 5.</summary>
+        public const int Magenta = 5;
+        /// <summary>Color slot 6.</summary>
+        public const int Brown = 6;
+        /// <summary>Color slot 7.</summary>
+        public const int LightGray = 7;
+        /// <summary>Color slot 8.</summary>
+        public const int DarkGray = 8;
+        /// <summary>Color slot 9.</summary>
+        public const int LightBlue = 9;
+        /// <summary>Color slot 10.</summary>
+        public const int LightGreen = 10;
+        /// <summary>Color slot 11.</summary>
+        public const int LightCyan = 11;
+        /// <summary>Color slot 12.</summary>
+        public const int LightRed = 12;
+        /// <summary>Color slot 13.</summary>
+        public const int LightMagenta = 13;
+        /// <summary>Color slot 14.</summary>
+        public const int Yellow = 14;
+        /// <summary>Color slot 15.</summary>
+        public const int White = 15;
 
         /// <summary>Attribute from foreground and background.</summary>
         public static byte Attr(int fg, int bg) {
@@ -19,9 +49,13 @@ namespace NjTui {
 
     /// <summary>A rectangle on the screen.</summary>
     public struct Rect {
+        /// <summary>Left column.</summary>
         public int X;
+        /// <summary>Top row.</summary>
         public int Y;
+        /// <summary>Width in columns.</summary>
         public int W;
+        /// <summary>Height in rows.</summary>
         public int H;
 
         /// <summary>Rectangle from position and size.</summary>
@@ -40,7 +74,9 @@ namespace NjTui {
 
     /// <summary>Character cells, a clip rectangle and the cursor.</summary>
     public sealed class Screen {
+        /// <summary>Columns.</summary>
         public int Width;
+        /// <summary>Rows.</summary>
         public int Height;
         char[] _ch;
         byte[] _at;
@@ -53,6 +89,7 @@ namespace NjTui {
         int[] _oldRgb;
         int[] _oldRgbB;
         bool _full = true;
+        /// <summary>Drawing outside this rectangle is dropped.</summary>
         public Rect Clip;
         /// <summary>pictures may use the graphics layer (no menu or dialog lies over the screen)</summary>
         public bool GraphicsAllowed = true;
@@ -66,6 +103,7 @@ namespace NjTui {
         public bool RowsScroll;
         /// <summary>-1: hidden</summary>
         public int CursorX = -1;
+        /// <summary>Cursor row.</summary>
         public int CursorY;
         /// <summary>overwrite mode: block cursor</summary>
         public bool CursorBlock;
@@ -76,9 +114,13 @@ namespace NjTui {
         public bool Color256;
         /// <summary>RGB of the 16 color slots (the theme's palette)</summary>
         public int[] Rgb;
+        /// <summary>Style bit: bold.</summary>
         public const int StyleBold = 1;
+        /// <summary>Style bit: italic.</summary>
         public const int StyleItalic = 2;
+        /// <summary>Style bit: underline.</summary>
         public const int StyleUnderline = 4;
+        /// <summary>Style bit: strike-through.</summary>
         public const int StyleStrike = 8;
 
         /// <summary>Buffer of this size.</summary>

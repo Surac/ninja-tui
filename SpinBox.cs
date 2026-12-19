@@ -8,10 +8,15 @@ namespace NjTui {
 
     /// <summary>A number field with up and down arrows.</summary>
     public sealed class SpinBox : Control {
+        /// <summary>Smallest value.</summary>
         public int Min;
+        /// <summary>Largest value.</summary>
         public int Max = 100;
+        /// <summary>Change of an arrow key.</summary>
         public int Step = 1;
+        /// <summary>Change of PgUp/PgDn.</summary>
         public int Page = 10;
+        /// <summary>Called with the new value.</summary>
         public Action<int> Changed;
         int _value;
         string _typed;                  // digits being typed (null: none)

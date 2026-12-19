@@ -53,8 +53,11 @@ namespace NjTui {
 
     /// <summary>A named thing in a source text: where it is, its name and what it is.</summary>
     public sealed class SourceSymbol {
+        /// <summary>Line (0-based).</summary>
         public int Line;
+        /// <summary>Column (0-based).</summary>
         public int Col;
+        /// <summary>The symbol's name.</summary>
         public string Name;
         /// <summary>for example "function", "class"</summary>
         public string Kind;
@@ -63,6 +66,7 @@ namespace NjTui {
     /// <summary>The registry of language modules.</summary>
     public static class SourceKinds {
         static readonly List<SourceKind> _all = new List<SourceKind>();
+        /// <summary>Plain text: no colors, no symbols.</summary>
         public static readonly SourceKind Plain = new SourceKind("text", Lang.Plain, "", null, false, null);
 
         /// <summary>The first module of a kind of text (Plain for Lang.Plain).</summary>

@@ -7,24 +7,103 @@ namespace NjTui {
 
     /// <summary>Key and event kinds.</summary>
     public enum KeyCode {
-        None, Char, Enter, Esc, Tab, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Ins, Del,
-        F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, Mouse, Paste, Resize, Timeout, Closed
+        /// <summary>An input sequence the decoder does not know.</summary>
+        None,
+        /// <summary>A character key: see KeyEvent.Ch.</summary>
+        Char,
+        /// <summary>Enter.</summary>
+        Enter,
+        /// <summary>Escape.</summary>
+        Esc,
+        /// <summary>Tab (Shift+Tab: with Shift set).</summary>
+        Tab,
+        /// <summary>Backspace.</summary>
+        Backspace,
+        /// <summary>Arrow up.</summary>
+        Up,
+        /// <summary>Arrow down.</summary>
+        Down,
+        /// <summary>Arrow left.</summary>
+        Left,
+        /// <summary>Arrow right.</summary>
+        Right,
+        /// <summary>Home.</summary>
+        Home,
+        /// <summary>End.</summary>
+        End,
+        /// <summary>Page up.</summary>
+        PgUp,
+        /// <summary>Page down.</summary>
+        PgDn,
+        /// <summary>Insert.</summary>
+        Ins,
+        /// <summary>Delete.</summary>
+        Del,
+        /// <summary>Function key F1.</summary>
+        F1,
+        /// <summary>Function key F2.</summary>
+        F2,
+        /// <summary>Function key F3.</summary>
+        F3,
+        /// <summary>Function key F4.</summary>
+        F4,
+        /// <summary>Function key F5.</summary>
+        F5,
+        /// <summary>Function key F6.</summary>
+        F6,
+        /// <summary>Function key F7.</summary>
+        F7,
+        /// <summary>Function key F8.</summary>
+        F8,
+        /// <summary>Function key F9.</summary>
+        F9,
+        /// <summary>Function key F10.</summary>
+        F10,
+        /// <summary>Function key F11.</summary>
+        F11,
+        /// <summary>Function key F12.</summary>
+        F12,
+        /// <summary>A mouse event: see KeyEvent.Mouse, Button, X and Y.</summary>
+        Mouse,
+        /// <summary>Pasted text (bracketed paste): see KeyEvent.Text.</summary>
+        Paste,
+        /// <summary>A terminal size change (the decoder does not send it today; the main loop checks the size itself).</summary>
+        Resize,
+        /// <summary>Nothing arrived within the wait time of Read.</summary>
+        Timeout,
+        /// <summary>The input ended (the terminal is gone).</summary>
+        Closed
     }
 
     /// <summary>Mouse actions.</summary>
     public enum MouseKind {
-        Press, Release, Drag, WheelUp, WheelDown, /// <summary>Move: the pointer moved with no button down</summary>
-Move
+        /// <summary>A button went down.</summary>
+        Press,
+        /// <summary>A button went up.</summary>
+        Release,
+        /// <summary>The pointer moved with a button down.</summary>
+        Drag,
+        /// <summary>The wheel turned up.</summary>
+        WheelUp,
+        /// <summary>The wheel turned down.</summary>
+        WheelDown,
+        /// <summary>The pointer moved with no button down.</summary>
+        Move
     }
 
     /// <summary>One input event.</summary>
     public sealed class KeyEvent {
+        /// <summary>The kind of key or event.</summary>
         public KeyCode Code;
         /// <summary>Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)</summary>
         public char Ch;
+        /// <summary>Ctrl was held.</summary>
         public bool Ctrl;
+        /// <summary>Alt was held (or ESC came before the key).</summary>
         public bool Alt;
+        /// <summary>Shift was held.</summary>
         public bool Shift;
+        /// <summary>The mouse action (Code Mouse).</summary>
         public MouseKind Mouse;
         /// <summary>0 left, 1 middle, 2 right</summary>
         public int Button;

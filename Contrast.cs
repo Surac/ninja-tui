@@ -10,7 +10,9 @@ namespace NjTui {
 
     /// <summary>One color pair of a theme and the ratio it needs.</summary>
     public struct ContrastItem {
+        /// <summary>Name of the theme field.</summary>
         public string Name;
+        /// <summary>The color attribute (foreground and background).</summary>
         public byte Attr;
         /// <summary>4.5 text, 3.0 non-text parts, 0 exempt</summary>
         public double Need;
@@ -18,7 +20,9 @@ namespace NjTui {
 
     /// <summary>Computes and checks the contrast ratios of all color pairs of a theme.</summary>
     public static class Contrast {
+        /// <summary>Minimum contrast ratio for text (WCAG 2 AA).</summary>
         public const double Text = 4.5;
+        /// <summary>Minimum contrast ratio for non-text parts such as frames and bars (WCAG 2.1 AA).</summary>
         public const double Graphics = 3.0;
 
         /// <summary>Relative luminance of an sRGB color (WCAG 2 definition).</summary>

@@ -3,9 +3,13 @@ namespace NjTui {
 
     /// <summary>A job's progress as the text UI shows it.</summary>
     public interface IJobProgress {
-        string Phase { get; }           // what the job does now
-        long Done { get; }              // units done in the current phase
-        long Total { get; }             // units of the current phase (0: unknown)
-        bool CancelRequested { get; }   // the user asked the job to stop
+        /// <summary>What the job does now.</summary>
+        string Phase { get; }
+        /// <summary>Units done in the current phase.</summary>
+        long Done { get; }
+        /// <summary>Units of the current phase (0: unknown).</summary>
+        long Total { get; }
+        /// <summary>The user asked the job to stop.</summary>
+        bool CancelRequested { get; }
     }
 }

@@ -23,10 +23,15 @@ namespace NjTui {
 
     /// <summary>What a shape is.</summary>
     public enum ShapeKind {
+        /// <summary>A rectangle with a frame and an optional label.</summary>
         Box,
+        /// <summary>A connector line between two ends (free or attached to a box).</summary>
         Line,
+        /// <summary>Free text without a frame.</summary>
         Text,
+        /// <summary>A box divided into rows and columns.</summary>
         Table,
+        /// <summary>A picture inside a box.</summary>
         Image
     }
 
@@ -40,6 +45,7 @@ namespace NjTui {
         public int Offset;
         /// <summary>position of a free end</summary>
         public int X;
+        /// <summary>Row of a free end.</summary>
         public int Y;
 
         /// <summary>Copy of the end.</summary>
@@ -56,18 +62,23 @@ namespace NjTui {
 
     /// <summary>A box, line or text of a picture.</summary>
     public sealed class ArtShape {
+        /// <summary>Number that identifies the shape in its picture (line ends refer to boxes by it).</summary>
         public int Id;
+        /// <summary>What the shape is.</summary>
         public ShapeKind Kind;
         /// <summary>box and text: top left cell</summary>
         public int X;
+        /// <summary>Top row of a box or text.</summary>
         public int Y;
         /// <summary>box: size including the frame</summary>
         public int W = 1;
+        /// <summary>Box height including the frame.</summary>
         public int H = 1;
         /// <summary>index into ArtShapes.StyleNames</summary>
         public int Style;
         /// <summary>colors (-1: page color); a box with Bg &gt;= 0 is filled</summary>
         public int Fg = -1;
+        /// <summary>Background color (-1: page color); a box with Bg &gt;= 0 is filled.</summary>
         public int Bg = -1;
         /// <summary>box label (centered) or the text of a text shape; '\n' separates rows</summary>
         public string Text = "";
@@ -81,10 +92,13 @@ namespace NjTui {
         public int Font;
         /// <summary>box: text at the top, middle or bottom (VAlignNames); -1: top when left, else middle</summary>
         public int VAlign = -1;
+        /// <summary>Start of a line.</summary>
         public ArtEnd From = new ArtEnd();
+        /// <summary>End of a line.</summary>
         public ArtEnd To = new ArtEnd();
         /// <summary>index into ArtShapes.HeadNames</summary>
         public int StartHead;
+        /// <summary>Arrow head at the end of a line: index into ArtShapes.HeadNames.</summary>
         public int EndHead;
         /// <summary>index into ArtShapes.RouteNames</summary>
         public int Route;
@@ -125,9 +139,13 @@ namespace NjTui {
 
     /// <summary>Geometry, drawing and text form of shapes.</summary>
     public static class ArtShapes {
+        /// <summary>Names of the frame and line styles, in the order of ArtShape.Style.</summary>
         public static readonly string[] StyleNames = { "single", "double", "round", "heavy", "dashed", "ascii", "none" };
+        /// <summary>Names of the line heads, in the order of ArtShape.StartHead and EndHead.</summary>
         public static readonly string[] HeadNames = { "none", "arrow", "open", "dot", "diamond" };
+        /// <summary>Names of the line routes, in the order of ArtShape.Route.</summary>
         public static readonly string[] RouteNames = { "auto", "hv", "vh", "zh", "zv", "direct" };
+        /// <summary>Letters of the box sides (top, right, bottom, left) in the text form of a line end.</summary>
         public const string SideNames = "trbl";
         /// <summary>box drawing characters by direction bits (1 up, 2 right, 4 down, 8 left), one row per style</summary>
         static readonly string[] Sets = {
@@ -140,8 +158,11 @@ namespace NjTui {
             "                "
         };
         const int AsciiStyle = 5;
+        /// <summary>The style without a frame ("none").</summary>
         public const int NoFrame = 6;
+        /// <summary>Names of the horizontal text alignments, in the order of ArtShape.Align.</summary>
         public static readonly string[] AlignNames = { "left", "center", "right" };
+        /// <summary>Names of the vertical text alignments, in the order of ArtShape.VAlign.</summary>
         public static readonly string[] VAlignNames = { "top", "middle", "bottom" };
         /// <summary>bit 0, 1, 2, 3 of ArtShape.Font</summary>
         public static readonly string[] FontNames = { "bold", "italic", "underline", "strike" };

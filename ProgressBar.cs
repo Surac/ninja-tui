@@ -5,6 +5,7 @@ namespace NjTui {
 
     /// <summary>Phase text on the first row, the bar and the percentage on the second.</summary>
     public sealed class ProgressBar : Control {
+        /// <summary>The job whose progress is shown.</summary>
         public IJobProgress Job;
         int _tick;                      // frame counter for the moving block
 
