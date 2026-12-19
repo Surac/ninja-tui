@@ -1,6 +1,6 @@
 // The built-in languages: TextMate grammars and language settings (comments, brackets, folding markers, file names,
-// first lines) taken from VS Code's language extensions (see THIRD-PARTY-NOTICES.md and
-// tools/import-vscode-grammars.cs), embedded in nj-tui.dll. RegisterBuiltIn makes each one a SourceKind; a grammar
+// first lines) taken from VS Code's language extensions and the tm-grammars collection (see THIRD-PARTY-NOTICES.md,
+// tools/import-vscode-grammars.cs and tools/import-shiki-grammars.cs), embedded in nj-tui.dll. RegisterBuiltIn makes each one a SourceKind; a grammar
 // is read the first time a text of its language is coloured. Guess picks the language of a file from its name and
 // its first lines.
 using System;

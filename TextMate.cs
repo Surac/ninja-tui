@@ -493,21 +493,32 @@ namespace NjTui {
                                 name = name.Substring(1);
                             }
                             string rep;
-                            switch (name) {
-                                case "Alphabetic": case "Alpha": case "Letter": rep = "L"; break;
-                                case "Cntrl": case "Control": rep = "Cc"; break;
-                                case "Surrogate": rep = "Cs"; break;
-                                case "Number": rep = "N"; break;
-                                case "Upper": case "Uppercase": rep = "Lu"; break;
-                                case "Lower": case "Lowercase": rep = "Ll"; break;
-                                case "Punct": case "Punctuation": rep = "P"; break;
-                                case "Digit": rep = "Nd"; break;
-                                case "Space": case "White_Space": rep = "Zs"; break;
-                                case "Print": case "Graph": rep = "C"; neg = !neg; break;
-                                case "Word": case "Alnum": rep = "L"; break;
+                            // Oniguruma ignores case, blanks, "_" and "-" in property names
+                            switch (name.ToLowerInvariant().Replace("_", "").Replace("-", "").Replace(" ", "")) {
+                                case "alphabetic": case "alpha": case "letter": rep = "L"; break;
+                                case "cntrl": case "control": rep = "Cc"; break;
+                                case "surrogate": rep = "Cs"; break;
+                                case "number": rep = "N"; break;
+                                case "upper": case "uppercase": rep = "Lu"; break;
+                                case "lower": case "lowercase": rep = "Ll"; break;
+                                case "punct": case "punctuation": rep = "P"; break;
+                                case "digit": rep = "Nd"; break;
+                                case "space": case "whitespace": rep = "Zs"; break;
+                                case "print": case "graph": rep = "C"; neg = !neg; break;
+                                case "word": rep = null; b.Append(neg ? "\\W" : "\\w"); break;
+                                case "alnum":
+                                    rep = null;
+                                    if (cls > 0) {
+                                        b.Append(neg ? "\\P{L}" : "\\p{L}\\p{N}");   // inside a class a negated union cannot be written
+                                    } else {
+                                        b.Append(neg ? "[^\\p{L}\\p{N}]" : "[\\p{L}\\p{N}]");
+                                    }
+                                    break;
                                 default: rep = name; break;
                             }
-                            b.Append(neg ? "\\P{" : "\\p{").Append(rep).Append('}');
+                            if (rep != null) {
+                                b.Append(neg ? "\\P{" : "\\p{").Append(rep).Append('}');
+                            }
                             i = end;
                             continue;
                         }

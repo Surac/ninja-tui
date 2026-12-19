@@ -17,7 +17,7 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <ItemGroup>
-    <!-- the built-in languages (Languages.cs): TextMate grammars and languages.json from tools/import-vscode-grammars.cs -->
+    <!-- the built-in languages (Languages.cs): TextMate grammars and languages.json from tools/import-vscode-grammars.cs and tools/import-shiki-grammars.cs -->
     <EmbeddedResource Include="Languages/**/*.json" LogicalName="nj-tui/lang/%(Filename)%(Extension)" />
     <!-- the text icons (TextIcons.cs) from tools/import-text-icons.cs -->
     <EmbeddedResource Include="Icons/*" LogicalName="nj-tui/icons/%(Filename)%(Extension)" />
