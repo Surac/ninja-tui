@@ -1,0 +1,51 @@
+// A picture box in a window (pane): the IDE's Screen pane shows the picture of a machine that runs in the debugger.
+// The picture fills the window's inner area with its aspect; a right click offers the modes (Auto, block graphics,
+// Sixel) and the block kinds (half blocks, quadrants).
+using System;
+
+namespace NjTui {
+
+    // A DockingPane with one picture box that fills it.
+    public class PictureWindow : DockingPane {
+        public readonly PictureBox Picture = new PictureBox(1, 1, 1, 1);
+        public string EmptyText = "";                   // shown while there is no picture
+
+        // Pane with a title.
+        public PictureWindow(UiApp app, string title) : base(app, title, 1, 1) {
+            Picture.Anchors = Anchor.All;
+            Add(Picture);
+        }
+
+        // Draws the picture, or the empty text while there is none.
+        public override void DrawContent(Screen s) {
+            base.DrawContent(s);
+            if (!Picture.HasPicture && EmptyText.Length > 0) {
+                Rect r = Inner;
+                string t = EmptyText.Length > r.W - 2 ? Hot.Shorten(EmptyText, Math.Max(0, r.W - 2)) : EmptyText;
+                s.Text(r.X + 1, r.Y + Math.Max(0, r.H / 2 - 1), t, App.Theme.List);
+            }
+        }
+
+        // Right click: the picture's modes.
+        public override Menu ContextMenu(int x, int y) {
+            if (!Inner.Contains(x, y)) {
+                return null;
+            }
+            Menu m = new Menu("Picture");
+            Entry(m, "~A~uto (Sixel where the terminal has it)", delegate() { Picture.Mode = PictureMode.Auto; }, delegate() { return Picture.Mode == PictureMode.Auto; });
+            Entry(m, "~B~lock graphics", delegate() { Picture.Mode = PictureMode.Blocks; }, delegate() { return Picture.Mode == PictureMode.Blocks; });
+            Entry(m, "~S~ixel", delegate() { Picture.Mode = PictureMode.Sixel; }, delegate() { return Picture.Mode == PictureMode.Sixel; });
+            Entry(m, "~H~alf blocks", delegate() { Picture.Cells = PictureCells.Half; }, delegate() { return Picture.Cells == PictureCells.Half; });
+            Entry(m, "~Q~uadrants", delegate() { Picture.Cells = PictureCells.Quadrant; }, delegate() { return Picture.Cells == PictureCells.Quadrant; });
+            return m;
+        }
+
+        // Adds a switch to the window's menu: its text, what it does, when it is on.
+        static void Entry(Menu m, string text, Action run, Func<bool> on) {
+            m.Add(text, "", null, "");
+            MenuItem it = m.All[m.All.Count - 1];
+            it.Run = run;
+            it.Checked = on;
+        }
+    }
+}

@@ -1,0 +1,1325 @@
+// Application frame of the text UI: event loop, desktop with windows, menu bar, status line, modal dialogs,
+// commands and key bindings.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    // A key that runs a command.
+    public sealed class KeyBinding {
+        public KeyCode Code;
+        public char Ch;
+        public bool Ctrl;
+        public bool Alt;
+        public bool Shift;
+        public string Command;
+        public string Text;             // the key as written ("Ctrl+F9")
+
+        // True when the event is this key.
+        public bool Matches(KeyEvent e) {
+            if (e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
+                return false;
+            }
+            return Code != KeyCode.Char || char.ToUpperInvariant(e.Ch) == char.ToUpperInvariant(Ch);
+        }
+    }
+
+    // The running UI.
+    public partial class UiApp {
+        public ITerminal Term;
+        public InputDecoder Input;
+        public Action<Exception> ErrorSink;    // told about every error the main loop catches (tests, fuzzing)
+        public Screen Screen;
+        public HashSet<string> Overflows;       // check mode (UI fuzzer): dialog parts whose text was cut at the frame
+        public Theme Theme = new Theme();
+        public List<Menu> Menus = new List<Menu>();
+        public List<StatusItem> Status = new List<StatusItem>();
+        public List<Window> Windows = new List<Window>();
+        public List<View> Modal = new List<View>();
+        public View Capture;
+        public bool Quit;
+        public string Hint = "";
+        public string Message = "";     // one-line message in the status line until the next key or MessageMs
+        public int MessageMs = 4000;    // milliseconds a message stays (0: until the next key)
+        string _shownMessage = "";
+        long _messageSince;
+        readonly Dictionary<string, Action> _commands = new Dictionary<string, Action>(StringComparer.Ordinal);
+        readonly List<KeyBinding> _keys = new List<KeyBinding>();
+        int _menu = -1;                 // selected menu of the bar (-1: bar not active)
+        int _item = -1;                 // selected entry of the open drop-down (-1: drop-down closed)
+        Menu _popup;                    // a menu opened at the pointer (_menu == Menus.Count while it is open)
+        int _popupX;
+        int _popupY;
+        public string Hover = "";       // what the thing under the pointer does (status line)
+        public string AppName = "";     // shown as an accent block at the left of the menu bar (workbench)
+        public string MenuRight = "";   // a field at the right of the menu bar (workbench), MenuRightCommand runs on a click
+        public string MenuRightCommand = "";
+        bool _menuRightShown;           // MenuRight was drawn (it gives way to the tool bar on a narrow screen)
+        public List<ToolButton> ToolBar = new List<ToolButton>();   // buttons in the menu bar after the titles (workbench)
+        public int PointerX = -1;       // where the pointer is (moves without a button)
+        public int PointerY = -1;
+        public int MouseX;              // where the pointer was last pressed
+        public int MouseY;
+        public Func<string> HelpHook;   // F1 inside modal views asks for help here (topic name)
+        public Action<string> ShowHelp; // opens the help on a topic
+        readonly string _keyLog = Environment.GetEnvironmentVariable("NINJA_KEYLOG");
+        public Action Idle;             // called when no input arrives for a while
+        public Func<Window, DockSite> DefaultDock;  // workbench: where a newly added window goes
+        public Func<KeyEvent, bool> PreviewKey; // sees every key first (recorder, macros)
+
+        // The window that gets the keys (topmost on the desktop).
+        public Window ActiveWindow {
+            get { return Windows.Count > 0 ? Windows[Windows.Count - 1] : null; }
+        }
+
+        // The area between menu bar and status line.
+        public Rect DesktopArea {
+            get { return new Rect(0, 1, Screen.Width, Screen.Height - 2); }
+        }
+
+        // Registers a command.
+        public void Command(string name, Action a) {
+            _commands[name] = a;
+        }
+
+        // True when a command exists.
+        public bool HasCommand(string name) {
+            return _commands.ContainsKey(name);
+        }
+
+        // Runs a command by name (through CommandHook when the program has one).
+        public void Execute(string name) {
+            if (name != null && CommandHook != null && _commands.ContainsKey(name) && CommandHook(name)) {
+                return;
+            }
+            RunBuiltin(name);
+        }
+
+        // Runs a command's own action, past CommandHook.
+        public void RunBuiltin(string name) {
+            Action a;
+            if (name != null && _commands.TryGetValue(name, out a)) {
+                a();
+            }
+        }
+
+        // The names of all commands.
+        public List<string> CommandNames() {
+            return new List<string>(_commands.Keys);
+        }
+
+        // Sees every command before it runs; true when it ran the command itself (a script language, macros).
+        public Func<string, bool> CommandHook;
+
+        // Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command.
+        public void Bind(string key, string command) {
+            KeyBinding b = new KeyBinding();
+            b.Command = command;
+            b.Text = key;
+            string[] parts = key.Split('+');
+            for (int i = 0; i < parts.Length - 1; i++) {
+                if (parts[i] == "Ctrl") {
+                    b.Ctrl = true;
+                } else if (parts[i] == "Alt") {
+                    b.Alt = true;
+                } else if (parts[i] == "Shift") {
+                    b.Shift = true;
+                }
+            }
+            string k = parts[parts.Length - 1];
+            if (k.Length == 1) {
+                b.Code = KeyCode.Char;
+                b.Ch = k[0];
+            } else if (k == "Space") {
+                b.Code = KeyCode.Char;
+                b.Ch = ' ';
+            } else {
+                b.Code = (KeyCode)Enum.Parse(typeof(KeyCode), k);
+            }
+            _keys.Add(b);
+        }
+
+        // Switches the color scheme and recolors the open windows.
+        public void SetTheme(Theme t) {
+            Theme = t;
+            for (int i = 0; i < Windows.Count; i++) {
+                Windows[i].UseTheme(t);
+            }
+            if (Screen != null) {
+                Screen.Invalidate();
+            }
+        }
+
+        public string ColorMode = "auto";       // auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)
+        int _detected = -1;
+
+        // True when colors go out as indexes of the 256-color palette (the theme's RGB mapped to the nearest entry);
+        // NINJA_COLORS=256|16 overrides the setting.
+        public bool Use256Colors() {
+            string mode = Environment.GetEnvironmentVariable("NINJA_COLORS");
+            if (string.IsNullOrEmpty(mode)) {
+                mode = ColorMode;
+            }
+            if (mode == "256" || mode == "truecolor" || mode == "24bit") {
+                return true;
+            }
+            if (mode == "16") {
+                return false;
+            }
+            if (_detected < 0) {
+                _detected = Detect256Colors() ? 1 : 0;
+            }
+            return _detected == 1;
+        }
+
+        // Guesses 256-color support: COLORTERM set, Windows Terminal, the Windows console (VT mode, Windows 10 and
+        // later), known terminal programs and TERM names with 256color, direct or truecolor.
+        public static bool Detect256Colors() {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("COLORTERM"))) {
+                return true;
+            }
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WT_SESSION")) || OperatingSystem.IsWindows()) {
+                return true;
+            }
+            string tp = Environment.GetEnvironmentVariable("TERM_PROGRAM");
+            if (tp == "iTerm.app" || tp == "vscode" || tp == "WezTerm" || tp == "ghostty" || tp == "Apple_Terminal") {
+                return true;
+            }
+            string term = Environment.GetEnvironmentVariable("TERM");
+            return term != null && (term.Contains("256color") || term.EndsWith("-direct", StringComparison.Ordinal) || term.Contains("truecolor"));
+        }
+
+        // Starts the UI on the console.
+        public void Open() {
+            Open(null);
+        }
+
+        // Starts the UI on a terminal (null: the console).
+        public void Open(ITerminal term) {
+            Term = term ?? new Terminal();
+            Input = new InputDecoder(Term);
+            Term.Enter();
+            Screen = new Screen(Term.Width, Term.Height);
+        }
+
+        // Leaves the UI and restores the terminal.
+        public void Close() {
+            Term.Leave();
+        }
+
+        public int CellPixelW = 10;     // pixels of one character cell (Sixel pictures are made for this size)
+        public int CellPixelH = 20;
+        int _sixel = -1;                // the terminal has Sixel: -1 not asked yet
+
+        // True when the terminal shows Sixel graphics (asked once).
+        public bool HasSixel {
+            get {
+                if (_sixel < 0) {
+                    bool yes = false;
+                    try {
+                        yes = Term != null && Term.HasSixel();
+                    } catch (Exception) {
+                    }
+                    _sixel = yes ? 1 : 0;
+                }
+                return _sixel == 1;
+            }
+            set { _sixel = value ? 1 : 0; }
+        }
+
+        // One step of the main loop (draw, wait for one event, dispatch it): for a host that waits on other work.
+        public void RunStep() {
+            Guarded(null);
+        }
+
+        // The menu bar's tool button at a column, or null.
+        public ToolButton ToolBarButtonAt(int x) {
+            return ToolButtonAt(x);
+        }
+
+        // Main loop until Quit.
+        public void Run() {
+            while (!Quit) {
+                Guarded(null);
+            }
+        }
+
+        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-crash.log");   // where errors of the program are written
+
+        // One step; an error of the program does not end it: the message says what happened, the log has the details.
+        void Guarded(Dialog modal) {
+            try {
+                Step(modal);
+            } catch (Exception ex) {
+                ReportError(ex);
+            }
+        }
+
+        string _lastError = "";
+        long _lastErrorAt;
+
+        // An error of the program: into the crash log (the same error again within a second only once, a failing
+        // redraw would fill the disk otherwise), to the ErrorSink and into the status line.
+        public void ReportError(Exception ex) {
+            string text = ex.ToString();
+            long now = Environment.TickCount64;
+            if (text != _lastError || now - _lastErrorAt > 1000) {
+                try {
+                    System.IO.File.AppendAllText(CrashLog, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + text + "\n\n");
+                } catch (Exception) {
+                }
+            }
+            _lastError = text;
+            _lastErrorAt = now;
+            Capture = null;
+            if (ErrorSink != null) {
+                ErrorSink(ex);
+            }
+            Message = "Internal error: " + ex.GetType().Name + ": " + ex.Message + " (details: " + CrashLog + ")";
+        }
+
+        // Runs a modal view until its Done flag is set. A dialog can be run again (callers loop on invalid input);
+        // when the program quits meanwhile, the dialog ends as cancelled (Result 0).
+        public void Exec(Dialog d) {
+            d.Done = false;
+            Modal.Add(d);
+            d.App = this;
+            while (!d.Done && !Quit) {
+                Guarded(d);
+            }
+            Modal.Remove(d);
+            if (!d.Done) {
+                d.Result = 0;
+            }
+        }
+
+        DateTime _settle = DateTime.MinValue;
+
+        // Follows a new terminal size. Terminals reflow their buffer while the window is dragged (Windows Terminal),
+        // so for a short time afterwards the size is read on every tick and the screen is painted again in full.
+        protected void CheckResize() {
+            if (!Term.UpdateSize()) {
+                return;
+            }
+            Screen.Resize(Term.Width, Term.Height);
+            for (int i = 0; i < Windows.Count; i++) {
+                if (Workbench && Windows[i].Dock != DockSite.Float) {
+                    continue;
+                }
+                if (Windows[i].Zoomed) {
+                    Windows[i].Bounds = DesktopArea;
+                }
+                Windows[i].Place(Windows[i].Bounds);
+            }
+            bool running = _settle > DateTime.UtcNow;
+            _settle = DateTime.UtcNow.AddMilliseconds(600);
+            if (!running) {
+                Animate(delegate() {
+                    CheckResize();
+                    if (DateTime.UtcNow < _settle) {
+                        return true;
+                    }
+                    Screen.Invalidate();
+                    return false;
+                });
+            }
+        }
+
+        // Draws, waits for one event and dispatches it.
+        void Step(Dialog modal) {
+            try {
+                // a timer or drawing that fails must not stop the input: the user can still close or resize
+                bool changed = RunTimers();
+                ExpireMessage();
+                if (!_quietMove || changed) {
+                    Redraw();
+                }
+            } catch (Exception ex) {
+                ReportError(ex);
+            }
+            _quietMove = false;
+            KeyEvent e = Input.Read(InputTimeout);
+            if (_keyLog != null && e.Code != KeyCode.Timeout) {
+                System.IO.File.AppendAllText(_keyLog, e.Code + " ch=" + (int)e.Ch + " c=" + e.Ctrl + " a=" + e.Alt + " s=" + e.Shift + "\n");
+            }
+            CheckResize();
+            if (e.Code == KeyCode.Timeout) {
+                if (Idle != null) {
+                    Idle();
+                }
+                return;
+            }
+            if (e.Code == KeyCode.Closed) {
+                Quit = true;
+                return;
+            }
+            if (e.Code == KeyCode.Mouse && e.Mouse == MouseKind.Move) {
+                string before = Hover;
+                Dispatch(e);
+                _quietMove = Hover == before;   // moving the pointer over nothing new needs no repaint
+                return;
+            }
+            Dispatch(e);
+        }
+
+        bool _quietMove;
+
+        // Clears the status message once it was shown for MessageMs.
+        void ExpireMessage() {
+            if (Message != _shownMessage) {
+                _shownMessage = Message;
+                _messageSince = Environment.TickCount64;
+                return;
+            }
+            if (Message.Length > 0 && MessageMs > 0 && Environment.TickCount64 - _messageSince >= MessageMs) {
+                Message = "";
+                _shownMessage = "";
+            }
+        }
+
+        // Repaints everything and sends the changes to the terminal.
+        public void Redraw() {
+            if (Term != null) {
+                CheckResize();
+            }
+            Screen s = Screen;
+            if (_menu < 0) {
+                SyncMenus();
+            }
+            s.Clip = new Rect(0, 0, s.Width, s.Height);
+            s.CursorX = -1;
+            bool tc = Use256Colors();
+            if (s.Color256 != tc) {
+                s.Color256 = tc;
+                s.Invalidate();
+            }
+            if (s.Rgb != Theme.Rgb) {
+                s.Rgb = Theme.Rgb;
+                s.Invalidate();
+            }
+            s.GraphicsAllowed = Modal.Count == 0 && _menu < 0;
+            if (Workbench) {
+                DrawWorkbench(s);
+            } else {
+                s.Fill(DesktopArea, Theme.DesktopChar, Theme.Desktop);
+            }
+            for (int i = 0; i < Windows.Count; i++) {
+                if (Workbench && Windows[i].Dock != DockSite.Float) {
+                    continue;
+                }
+                s.Clip = new Rect(0, 0, s.Width, s.Height);
+                Windows[i].Draw(s);
+            }
+            s.Clip = new Rect(0, 0, s.Width, s.Height);
+            if (Workbench) {
+                DrawDropGuide(s);
+            }
+            for (int i = 0; i < Modal.Count; i++) {
+                s.CursorX = -1;
+                s.GraphicsAllowed = i == Modal.Count - 1 && _menu < 0;
+                Modal[i].Draw(s);
+                s.Clip = new Rect(0, 0, s.Width, s.Height);
+            }
+            DrawMenuBar(s);
+            if (_menu >= 0 && _item >= 0) {
+                s.CursorX = -1;
+                DrawDropDown(s);
+            }
+            if (Workbench) {
+                DrawWorkbenchStatus(s);
+            } else {
+                DrawStatus(s);
+            }
+            DrawTooltip(s);
+            string d = s.Diff();
+            if (d.Length > 0) {
+                Term.Write(d);
+            }
+        }
+
+        // Sends an event to the menu, the modal view, the key bindings or the active window.
+        public void Dispatch(KeyEvent e) {
+            if (PreviewKey != null && PreviewKey(e)) {
+                return;
+            }
+            if (e.Code != KeyCode.Mouse) {
+                Message = "";
+                Hover = "";
+                TooltipHide();
+            } else if (e.Mouse == MouseKind.Press) {
+                Message = "";
+            }
+            if (e.Code == KeyCode.Mouse) {
+                DispatchMouse(e);
+                return;
+            }
+            if (_menu >= 0) {
+                MenuKey(e);
+                return;
+            }
+            View top = Modal.Count > 0 ? Modal[Modal.Count - 1] : null;
+            if (top != null) {
+                if (top.OnKey(e)) {
+                    return;
+                }
+                if (e.Is(KeyCode.F1, false, false, false) && ShowHelp != null) {
+                    ShowHelp(top.HelpContext);
+                }
+                return;
+            }
+            if (e.Is(KeyCode.F10, false, false, false)) {
+                _menu = 0;
+                _item = -1;
+                return;
+            }
+            for (int i = 0; i < _keys.Count; i++) {
+                if (_keys[i].Matches(e)) {
+                    Execute(_keys[i].Command);
+                    return;
+                }
+            }
+            if (e.Code == KeyCode.Char && e.Alt && !e.Ctrl) {
+                char c = char.ToUpperInvariant(e.Ch);
+                for (int i = 0; i < Menus.Count; i++) {
+                    if (Hot.Letter(Menus[i].Title) == c) {
+                        _menu = i;
+                        _item = FirstItem(i);
+                        return;
+                    }
+                }
+                if (c >= '1' && c <= '9') {
+                    for (int i = 0; i < Windows.Count; i++) {
+                        if (Windows[i].Number == c - '0') {
+                            Activate(Windows[i]);
+                            return;
+                        }
+                    }
+                }
+            }
+            Window w = ActiveWindow;
+            if (w != null && w.OnKey(e)) {
+                return;
+            }
+            if (e.Is(KeyCode.F1, false, false, false) && ShowHelp != null) {
+                ShowHelp(w != null ? w.HelpContext : "");
+            }
+        }
+
+        // Mouse: captured view, menus, modal view, status line, windows.
+        void DispatchMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Move) {
+                Hover = _menu >= 0 || Modal.Count > 0 ? "" : HoverAt(e.X, e.Y);
+                PointerX = e.X;
+                PointerY = e.Y;
+                TooltipMoved();
+                return;
+            }
+            if (e.Mouse == MouseKind.Press) {
+                MouseX = e.X;
+                MouseY = e.Y;
+                Hover = "";
+                TooltipHide();
+            }
+            if (Capture != null) {
+                Window cw = Capture as Window;
+                if (cw != null) {
+                    cw.DispatchMouse(e);
+                } else {
+                    Capture.OnMouse(e);
+                }
+                return;
+            }
+            if (_menu >= 0 && _item >= 0 && e.Mouse == MouseKind.Press) {
+                Rect r = DropDownRect();
+                if (r.Contains(e.X, e.Y)) {
+                    int idx = e.Y - r.Y - 1;
+                    Menu m = CurrentMenu();
+                    if (idx >= 0 && idx < m.Items.Count && m.Items[idx].Text != "-") {
+                        _item = idx;
+                        Choose();
+                    }
+                    return;
+                }
+            }
+            if (e.Y == 0 && e.Mouse == MouseKind.Press && e.Button == 0 && Modal.Count == 0 && _menuRightShown && e.X >= Screen.Width - MenuRight.Length - 1 && MenuRightCommand.Length > 0) {
+                _menu = -1;
+                Execute(MenuRightCommand);
+                return;
+            }
+            if (e.Y == 0 && e.Mouse == MouseKind.Press && e.Button == 0 && Modal.Count == 0 && ToolButtonAt(e.X) != null) {     // only the left button runs commands
+                ToolButton b = ToolButtonAt(e.X);
+                _menu = -1;
+                if (b.Enabled == null || b.Enabled()) {
+                    Execute(b.Command);
+                }
+                return;
+            }
+            if (e.Y == 0 && e.Mouse == MouseKind.Press && Modal.Count == 0) {
+                for (int i = 0; i < Menus.Count; i++) {
+                    if (e.X >= Menus[i].X && e.X < Menus[i].X + Menus[i].W) {
+                        _menu = i;
+                        _item = FirstItem(i);
+                        return;
+                    }
+                }
+                _menu = -1;
+                return;
+            }
+            if (_menu >= 0) {
+                if (e.Mouse == MouseKind.Press) {
+                    _menu = -1;
+                    _item = -1;
+                }
+                return;
+            }
+            if (e.Y == Screen.Height - 1 && e.Mouse == MouseKind.Press && (Modal.Count == 0 || Modal[Modal.Count - 1] is Dialog)) {
+                StatusBar bar = Footer(Screen);
+                StatusSegment g = bar.SegmentAt(e.X);
+                if (g != null) {
+                    if (g.Command != null && Modal.Count == 0 && e.Button == 0) {       // a dialog is modal: nothing behind it may open; the right button runs nothing
+                        Execute(g.Command);
+                    }
+                    return;
+                }
+                StatusItem it = bar.ItemAt(e.X);
+                if (it != null && e.Button == 0) {
+                    if (it.Command.StartsWith("key:")) {
+                        Dispatch(FooterKey(it.Command.Substring(4)));
+                    } else if (Modal.Count == 0 && e.Button == 0) {
+                        Execute(it.Command);
+                    }
+                }
+                return;
+            }
+            if (Modal.Count > 0) {
+                Modal[Modal.Count - 1].OnMouse(e);
+                return;
+            }
+            if (Workbench) {
+                WorkbenchMouse(e);
+                return;
+            }
+            for (int i = Windows.Count - 1; i >= 0; i--) {
+                Window w = Windows[i];
+                if (w.Bounds.Contains(e.X, e.Y)) {
+                    if (w != ActiveWindow && e.Mouse == MouseKind.Press) {
+                        Activate(w);
+                    }
+                    if (TryContextMenu(w, e)) {
+                        return;
+                    }
+                    w.DispatchMouse(e);
+                    return;
+                }
+            }
+        }
+
+        public Action<Window> Activated;       // after a window came to the front (the IDE shows its file in the trees)
+
+        // Brings a window to the front.
+        public void Activate(Window w) {
+            Windows.Remove(w);
+            Windows.Add(w);
+            if (!_tabOrder.Contains(w)) {
+                _tabOrder.Add(w);
+            }
+            if (w.Dock == DockSite.Left) {
+                LeftHidden = false;
+                LeftCollapsed = false;
+            } else if (w.Dock == DockSite.Right) {
+                RightHidden = false;
+                RightCollapsed = false;
+            } else if (w.Dock == DockSite.Bottom) {
+                BottomHidden = false;
+                BottomCollapsed = false;
+            }
+            if (w.Dock != DockSite.Editor && w.Dock != DockSite.Float) {
+                Maximized = false;
+            }
+            AutoHide(w);
+            if (Activated != null) {
+                Activated(w);
+            }
+        }
+
+        // Adds a window on top; gives it the lowest free number 1-9.
+        public void AddWindow(Window w) {
+            w.App = this;
+            if (w.Number == 0) {
+                for (int n = 1; n < 10; n++) {
+                    bool used = false;
+                    for (int i = 0; i < Windows.Count; i++) {
+                        if (Windows[i].Number == n) {
+                            used = true;
+                        }
+                    }
+                    if (!used) {
+                        w.Number = n;
+                        break;
+                    }
+                }
+            }
+            if (Workbench && w.Dock == DockSite.Float && DefaultDock != null) {
+                w.Dock = DefaultDock(w);
+                if (w.Dock == DockSite.Editor) {
+                    Window cur = ActiveWindow;
+                    w.Group = cur != null && cur.Dock == DockSite.Editor ? cur.Group : 0;
+                }
+            }
+            Windows.Add(w);
+            _tabOrder.Add(w);
+            if (w.Dock == DockSite.Float) {
+                w.Place(w.Bounds);
+            } else {
+                Activate(w);
+            }
+        }
+
+        // Closes a window when it agrees.
+        public bool CloseWindow(Window w) {
+            if (!w.CanClose()) {
+                return false;
+            }
+            Windows.Remove(w);
+            _tabOrder.Remove(w);
+            if (Workbench) {
+                CompactGroups();
+            }
+            return true;
+        }
+
+        List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
+
+        // Shows the menus and entries that apply right now (Visible conditions); runs while no menu is open.
+        public void SyncMenus() {
+            if (_menuMaster == null) {
+                _menuMaster = new List<Menu>(Menus);
+            }
+            for (int i = 0; i < Menus.Count; i++) {
+                if (_menuMaster.IndexOf(Menus[i]) < 0) {
+                    _menuMaster.Add(Menus[i]);      // added after the first sync
+                }
+            }
+            List<Menu> list = new List<Menu>();
+            for (int i = 0; i < _menuMaster.Count; i++) {
+                Menu m = _menuMaster[i];
+                if ((m.Visible != null && !m.Visible()) || !MenuModules.Has(m.Module)) {
+                    continue;
+                }
+                m.Refresh();
+                list.Add(m);
+            }
+            bool same = list.Count == Menus.Count;
+            for (int i = 0; same && i < list.Count; i++) {
+                same = list[i] == Menus[i];
+            }
+            if (!same) {
+                Menus.Clear();
+                Menus.AddRange(list);
+            }
+        }
+
+        // Index of the first selectable entry of a menu.
+        int FirstItem(int menu) {
+            Menu m;
+            if (menu == Menus.Count && _popup != null) {
+                m = _popup;
+            } else if (menu >= 0 && menu < Menus.Count) {
+                m = Menus[menu];
+            } else {
+                return -1;
+            }
+            List<MenuItem> items = m.Items;
+            for (int i = 0; i < items.Count; i++) {
+                if (items[i].Text != "-") {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        // Opens a menu of the bar by index (for tests and Alt keys).
+        public void OpenMenu(int index) {
+            _menu = index;
+            _item = FirstItem(index);
+        }
+
+        // Opens a menu below a point of the screen (a window's menu button); it closes like a drop-down.
+        public Func<Window, int, int, Menu> ContextMenuFor;     // right click menus the application gives windows
+
+        // A right click on a window opens its context menu (its own, else the application's); true when one opened.
+        public bool TryContextMenu(Window w, KeyEvent e) {
+            if (e.Mouse != MouseKind.Press || e.Button != 2 || Modal.Count > 0) {
+                return false;
+            }
+            if (w.OwnsRightClick(e.X, e.Y)) {
+                return false;
+            }
+            Menu m = w.ContextMenu(e.X, e.Y);
+            if (m == null && ContextMenuFor != null) {
+                m = ContextMenuFor(w, e.X, e.Y);
+            }
+            if (m == null || m.Items.Count == 0) {
+                return false;
+            }
+            OpenPopup(m, e.X, e.Y, true);         // a right click: the menu opens to the right of the pointer, like everywhere else
+            return true;
+        }
+
+        // One command language: an item without a key shows the key bound to its command; an item of a context menu
+        // shows the hint of the same command in the menu bar when it gives none; hints start with a capital letter.
+        public void Normalize(Menu m) {
+            UniqueHotLetters(m);
+            for (int i = 0; i < m.Items.Count; i++) {
+                MenuItem it = m.Items[i];
+                if (it.Command != null && it.Command.Length > 0 && (it.KeyText == null || it.KeyText.Length == 0)) {
+                    it.KeyText = KeyOf(it.Command);
+                }
+                if (it.Command != null && it.Command.Length > 0 && Menus.IndexOf(m) < 0) {
+                    MenuItem main = MainItem(it.Command);
+                    if (main != null) {
+                        if (it.KeyText == null || it.KeyText.Length == 0) {
+                            it.KeyText = main.KeyText ?? "";
+                        }
+                        if (it.Hint == null || it.Hint.Length == 0) {
+                            it.Hint = main.Hint;
+                        }
+                    }
+                }
+                if (it.Hint != null && it.Hint.Length > 0 && char.IsLower(it.Hint[0])) {
+                    it.Hint = char.ToUpperInvariant(it.Hint[0]) + it.Hint.Substring(1);
+                }
+            }
+        }
+
+        // Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes the first free
+        // letter of its text.
+        static void UniqueHotLetters(Menu m) {
+            HashSet<char> used = new HashSet<char>();
+            for (int i = 0; i < m.Items.Count; i++) {
+                string t = m.Items[i].Text;
+                int k = t.IndexOf('~');
+                if (k < 0 || k + 2 >= t.Length || t[k + 2] != '~') {
+                    continue;
+                }
+                char c = char.ToUpperInvariant(t[k + 1]);
+                if (used.Add(c)) {
+                    continue;
+                }
+                string plain = t.Substring(0, k) + t[k + 1] + t.Substring(k + 3);
+                for (int j = 0; j < plain.Length; j++) {
+                    char d = char.ToUpperInvariant(plain[j]);
+                    if (char.IsLetterOrDigit(d) && !used.Contains(d)) {
+                        used.Add(d);
+                        m.Items[i].Text = plain.Substring(0, j) + "~" + plain[j] + "~" + plain.Substring(j + 1);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // The first key bound to a command ("" when none).
+        public string KeyOf(string command) {
+            for (int i = 0; i < _keys.Count; i++) {
+                if (_keys[i].Command == command && _keys[i].Text != null) {
+                    return _keys[i].Text.Replace("Backspace", "BkSp");     // the short key names of the menus
+                }
+            }
+            return "";
+        }
+
+        // The menu bar's item of a command (null when the menu bar has none).
+        public MenuItem MainItem(string command) {
+            for (int i = 0; i < Menus.Count; i++) {
+                for (int k = 0; k < Menus[i].All.Count; k++) {
+                    if (Menus[i].All[k].Command == command) {
+                        return Menus[i].All[k];
+                    }
+                }
+            }
+            return null;
+        }
+
+        bool _popupRight;               // the popup opens to the right of its point (a right click), else to its left (a menu button)
+
+        // Opens a menu at a screen cell (context menus, the "…" menu of a tab row).
+        public void OpenPopup(Menu m, int x, int y) {
+            OpenPopup(m, x, y, false);
+        }
+
+        // Opens a menu at a screen cell; right: it opens to the right of the cell (a right click, a completion list).
+        public void OpenPopup(Menu m, int x, int y, bool right) {
+            m.Refresh();
+            if (m.Items.Count == 0) {
+                return;
+            }
+            Normalize(m);
+            _popup = m;
+            _popupX = x;
+            _popupY = y;
+            _popupRight = right;
+            _menu = Menus.Count;
+            _item = 0;
+            while (_item < m.Items.Count && m.Items[_item].Text == "-") {
+                _item++;
+            }
+        }
+
+        // The open drop-down: a menu of the bar or the popup.
+        Menu CurrentMenu() {
+            return _menu == Menus.Count && _popup != null ? _popup : Menus[_menu];
+        }
+
+        // What the thing under the pointer does, for the status line ("" for nothing); the workbench knows its
+        // buttons, tabs and activity bar.
+        string HoverAt(int x, int y) {
+            if (y == 0) {
+                ToolButton b = ToolButtonAt(x);
+                return b != null ? b.Hint + (b.Key.Length > 0 ? " (" + b.Key + ")" : "") : "";
+            }
+            if (Workbench) {
+                return WorkbenchHover(x, y);
+            }
+            return "";
+        }
+
+        // True when the menu bar has the keyboard.
+        public bool MenuActive {
+            get { return _menu >= 0; }
+        }
+
+        // Keys while the menu bar or a drop-down is active.
+        void MenuKey(KeyEvent e) {
+            Menu m = CurrentMenu();
+            if (_menu == Menus.Count && (e.Code == KeyCode.Left || e.Code == KeyCode.Right)) {
+                _menu = -1;
+                _item = -1;
+                return;
+            }
+            if (e.Code == KeyCode.Esc || e.Is(KeyCode.F10, false, false, false)) {
+                if (_item >= 0 && e.Code == KeyCode.Esc && _menu < Menus.Count) {
+                    _item = -1;             // a drop-down of the bar closes, the bar stays active (a popup closes all of it)
+                } else {
+                    _menu = -1;
+                    _item = -1;
+                }
+                return;
+            }
+            if (e.Code == KeyCode.Left || e.Code == KeyCode.Right) {
+                bool open = _item >= 0;
+                _menu = (_menu + (e.Code == KeyCode.Left ? Menus.Count - 1 : 1)) % Menus.Count;
+                _item = open ? FirstItem(_menu) : -1;
+                return;
+            }
+            if (e.Code == KeyCode.Down || e.Code == KeyCode.Up) {
+                if (_item < 0) {
+                    _item = FirstItem(_menu);
+                    return;
+                }
+                int n = m.Items.Count;
+                int i = _item;
+                do {
+                    i = (i + (e.Code == KeyCode.Down ? 1 : n - 1)) % n;
+                } while (m.Items[i].Text == "-");
+                _item = i;
+                return;
+            }
+            if (e.Code == KeyCode.Home && _item >= 0) {
+                _item = FirstItem(_menu);
+                return;
+            }
+            if (e.Code == KeyCode.Enter) {
+                if (_item < 0) {
+                    _item = FirstItem(_menu);
+                    return;
+                }
+                Choose();
+                return;
+            }
+            if (e.Is(KeyCode.F1, false, false, false) && ShowHelp != null) {
+                string topic = _item >= 0 ? "menu:" + Hot.Plain(m.Items[_item].Text).Replace("...", "").Trim() : "menubar:" + Hot.Plain(m.Title);
+                _menu = -1;
+                _item = -1;
+                ShowHelp(topic);
+                return;
+            }
+            if (e.Code == KeyCode.Char) {
+                char c = char.ToUpperInvariant(e.Ch);
+                if (e.Alt || _item < 0) {
+                    for (int i = 0; i < Menus.Count; i++) {
+                        if (Hot.Letter(Menus[i].Title) == c) {
+                            _menu = i;
+                            _item = FirstItem(i);
+                            return;
+                        }
+                    }
+                    return;
+                }
+                for (int i = 0; i < m.Items.Count; i++) {
+                    if (m.Items[i].Text != "-" && Hot.Letter(m.Items[i].Text) == c) {
+                        _item = i;
+                        Choose();
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Runs the selected menu entry.
+        void Choose() {
+            MenuItem it = CurrentMenu().Items[_item];
+            _menu = -1;
+            _item = -1;
+            if (it.Enabled != null && !it.Enabled()) {
+                return;
+            }
+            if (it.Run != null) {
+                it.Run();
+                return;
+            }
+            Execute(it.Command);
+        }
+
+        // Draws the menu bar.
+        void DrawMenuBar(Screen s) {
+            s.Fill(new Rect(0, 0, s.Width, 1), ' ', Theme.Menu);
+            // the titles get a space on both sides; on a narrow screen only before them, then the name block goes
+            int titles = 0;
+            for (int i = 0; i < Menus.Count; i++) {
+                titles += Hot.Length(Menus[i].Title) + 1;
+            }
+            bool logo = Workbench && AppName.Length > 0;
+            int pad = 2;
+            // the tool bar needs room: with less than that, the titles move closer together first
+            if (ToolBarWidth() > 0 && 1 + (logo ? AppName.Length + 2 : 0) + titles + Menus.Count + 2 + ToolBarWidth() > s.Width) {
+                pad = 1;
+            }
+            if (1 + (logo ? AppName.Length + 2 : 0) + titles + Menus.Count > s.Width) {
+                pad = 1;
+                if (1 + (logo ? AppName.Length + 2 : 0) + titles > s.Width) {
+                    logo = false;
+                }
+            }
+            int x = 1;
+            if (logo) {
+                // modern look: the program's name as an accent block, a search field at the right
+                s.Text(0, 0, " " + AppName + " ", Theme.TabActive);
+                x = AppName.Length + 3;
+            }
+            int right = s.Width;
+            _menuRightShown = false;
+            int used = x + titles + (pad - 1) * Menus.Count + 1;
+            bool tools = ToolBarWidth() > 0 && used + 2 + ToolBarWidth() <= s.Width;
+            if (Workbench && MenuRight.Length > 0 && s.Width > x + titles + (pad - 1) * Menus.Count + MenuRight.Length + 2
+                && (!tools || used + 2 + ToolBarWidth() + MenuRight.Length + 2 <= s.Width)) {
+                bool hover = PointerY == 0 && PointerX >= s.Width - MenuRight.Length - 1;
+                s.Text(s.Width - MenuRight.Length - 1, 0, MenuRight, hover ? Theme.Hover : Theme.Menu);
+                right = s.Width - MenuRight.Length - 2;
+                _menuRightShown = true;
+            }
+            DrawToolBar(s, used, right);
+            for (int i = 0; i < Menus.Count; i++) {
+                Menu m = Menus[i];
+                m.X = x;
+                m.W = Hot.Length(m.Title) + pad;
+                bool sel = i == _menu;
+                byte a = sel ? Theme.MenuSel : Theme.Menu;
+                s.Put(x, 0, ' ', a);
+                x = s.HotText(x + 1, 0, m.Title, a, sel ? Theme.MenuSelHot : Theme.MenuHot);
+                if (pad == 2) {
+                    s.Put(x, 0, ' ', a);
+                    x++;
+                }
+            }
+        }
+
+        NjTui.ToolBar _toolBar;     // the control that draws ToolBar in the menu bar
+
+        // The menu bar's tool bar control (its buttons are the list ToolBar).
+        NjTui.ToolBar MenuToolBar {
+            get {
+                if (_toolBar == null) {
+                    _toolBar = new NjTui.ToolBar(0, 0, 1);
+                    _toolBar.App = this;
+                    _toolBar.AlignRight = true;
+                    _toolBar.Gap = 2;
+                }
+                _toolBar.Buttons = ToolBar;
+                return _toolBar;
+            }
+        }
+
+        // Draws the tool bar buttons from x on, as many as fit before right; groups are parted by a thin line.
+        void DrawToolBar(Screen s, int x, int right) {
+            NjTui.ToolBar tb = MenuToolBar;
+            if (!Workbench || ToolBar.Count == 0) {
+                for (int i = 0; i < ToolBar.Count; i++) {
+                    ToolBar[i].X = -1;
+                }
+                return;
+            }
+            tb.W = Math.Max(0, right - x);
+            tb.Bounds = new Rect(x, 0, tb.W, 1);
+            tb.Draw(s);
+        }
+
+        // Columns the tool bar needs in the menu bar (0 without buttons).
+        int ToolBarWidth() {
+            if (!Workbench || ToolBar.Count == 0) {
+                return 0;
+            }
+            return MenuToolBar.Needed();
+        }
+
+        // The tool bar button at column x of the menu bar, or null.
+        ToolButton ToolButtonAt(int x) {
+            return MenuToolBar.At(x);
+        }
+
+        // Rectangle of the open drop-down.
+        Rect DropDownRect() {
+            Menu m = CurrentMenu();
+            int w = 0;
+            for (int i = 0; i < m.Items.Count; i++) {
+                int len = Hot.Length(m.Items[i].Text) + (m.Items[i].KeyText.Length > 0 ? m.Items[i].KeyText.Length + 3 : 0);
+                if (len > w) {
+                    w = len;
+                }
+            }
+            w += 4;
+            int x = m.X - 1;
+            int y = 1;
+            if (m == _popup && _menu == Menus.Count) {
+                x = _popupRight ? _popupX : _popupX - w + 2;
+                y = _popupY + 1;
+                if (y + m.Items.Count + 2 > Screen.Height - 1) {
+                    y = Math.Max(1, Screen.Height - 1 - m.Items.Count - 2);
+                }
+            }
+            if (x + w > Screen.Width) {
+                x = Screen.Width - w;
+            }
+            if (x < 0) {
+                x = 0;
+            }
+            return new Rect(x, y, w, m.Items.Count + 2);
+        }
+
+        // Draws the open drop-down with its shadow.
+        void DrawDropDown(Screen s) {
+            Menu m = CurrentMenu();
+            Normalize(m);
+            Rect r = DropDownRect();
+            s.Fill(r, ' ', Theme.Menu);
+            if (Workbench) {
+                s.RoundFrame(r, Theme.Menu);
+            } else {
+                s.Frame(r, Theme.Menu, false);
+            }
+            for (int i = 0; i < m.Items.Count; i++) {
+                MenuItem it = m.Items[i];
+                int y = r.Y + 1 + i;
+                if (it.Text == "-") {
+                    for (int x = r.X + 1; x < r.X + r.W - 1; x++) {
+                        s.Put(x, y, s.Ascii ? '-' : '─', Theme.Menu);
+                    }
+                    s.Put(r.X, y, s.Ascii ? '+' : '├', Theme.Menu);
+                    s.Put(r.X + r.W - 1, y, s.Ascii ? '+' : '┤', Theme.Menu);
+                    continue;
+                }
+                bool sel = i == _item;
+                bool en = it.Enabled == null || it.Enabled();
+                byte a = !en ? (sel ? Theme.MenuSel : Theme.MenuDisabled) : sel ? Theme.MenuSel : Theme.Menu;
+                byte h = !en ? a : sel ? Theme.MenuSelHot : Theme.MenuHot;
+                s.Fill(new Rect(r.X + 1, y, r.W - 2, 1), ' ', a);
+                s.HotText(r.X + 2, y, it.Text, a, h);
+                if (it.Checked != null && it.Checked()) {
+                    s.Put(r.X + 1, y, s.Ascii ? '*' : '✓', a);
+                }
+                if (it.KeyText.Length > 0) {
+                    s.Text(r.X + r.W - 2 - it.KeyText.Length, y, it.KeyText, a);
+                }
+                if (!en && Theme.DisabledRgb >= 0) {
+                    for (int x = r.X + 1; x < r.X + r.W - 1; x++) {
+                        s.SetFgRgb(x, y, Theme.DisabledRgb);        // disabled: gray, also under the selection
+                    }
+                }
+            }
+        }
+
+        StatusBar _footer;              // the control that draws the status line
+
+        // The status line control, placed on the last row of the screen.
+        StatusBar Footer(Screen s) {
+            if (_footer == null) {
+                _footer = new StatusBar(0, 0, 1);
+                _footer.App = this;
+            }
+            _footer.W = s.Width;
+            _footer.Bounds = new Rect(0, s.Height - 1, s.Width, 1);
+            return _footer;
+        }
+
+        // Draws the status line: messages, the hint of the selected menu entry or the key list.
+        void DrawStatus(Screen s) {
+            StatusBar bar = Footer(s);
+            bar.Blocks = false;
+            bar.Padded = false;
+            bar.Items = FooterKeys();
+            bar.Segments.Clear();
+            bar.Text = "";
+            bar.TextAttr = 0;
+            if (Message.Length > 0) {
+                bar.Text = Message;
+            } else if (_menu >= 0 && _item >= 0) {
+                bar.Text = MenuStatusText(s);
+                bar.TextAttr = Theme.Status;
+            } else if (Hover.Length > 0 && !Tooltips) {
+                bar.Text = Hover;
+            } else {
+                bar.Segments.Add(new StatusSegment(Hint, Theme.Status));
+            }
+            bar.Draw(s);
+        }
+
+        // The status line text for the selected menu entry: its hint, for a grayed entry first why it is not available;
+        // cut with "…" to the screen width.
+        string MenuStatusText(Screen s) {
+            MenuItem mi = CurrentMenu().Items[_item];
+            string h = mi.Hint;
+            if (mi.Enabled != null && !mi.Enabled()) {
+                h = "Not available now" + (mi.WhyNot.Length > 0 ? ": " + mi.WhyNot : "") + " │ " + h;
+            }
+            h = "F1 Help │ " + h;
+            if (h.Length > s.Width - 2) {
+                h = h.Substring(0, Math.Max(0, s.Width - 3)) + (s.Ascii ? "~" : "…");
+            }
+            return h;
+        }
+
+        // Shows a message box; returns the index of the chosen button (or -1 for Esc).
+        public int MessageBox(string title, string text, params string[] buttons) {
+            Dialog d = new Dialog(title, 0, 0);
+            string[] lines = text.Split('\n');
+            int w = 30;
+            for (int i = 0; i < lines.Length; i++) {
+                if (lines[i].Length + 6 > w) {
+                    w = lines[i].Length + 6;
+                }
+            }
+            int bw = 0;
+            for (int i = 0; i < buttons.Length; i++) {
+                bw += Hot.Length(buttons[i]) + 6;
+            }
+            if (bw + 4 > w) {
+                w = bw + 4;
+            }
+            if (w > Screen.Width - 4) {
+                w = Screen.Width - 4;
+            }
+            // the buttons go into as many rows as the dialog's width needs
+            List<int> rowOf = new List<int>();
+            List<int> rowWidth = new List<int>();
+            int row = 0;
+            int used = 0;
+            for (int i = 0; i < buttons.Length; i++) {
+                int bwi = Hot.Length(buttons[i]) + 6;
+                if (used > 0 && used + bwi > w - 2) {
+                    rowWidth.Add(used);
+                    row++;
+                    used = 0;
+                }
+                rowOf.Add(row);
+                used += bwi;
+            }
+            rowWidth.Add(used);
+            int h = lines.Length + 5 + rowWidth.Count;
+            d.Center(w, h, this);
+            for (int i = 0; i < lines.Length; i++) {
+                d.Add(new Label(2, 2 + i, lines[i], null));
+            }
+            int bx = 0;
+            int lastRow = -1;
+            for (int i = 0; i < buttons.Length; i++) {
+                if (rowOf[i] != lastRow) {
+                    lastRow = rowOf[i];
+                    bx = Math.Max(1, (w - rowWidth[lastRow]) / 2);
+                }
+                Button b = new Button(bx, h - 2 - rowWidth.Count + rowOf[i], buttons[i], i);
+                b.Default = i == 0;
+                d.Add(b);
+                bx += Hot.Length(buttons[i]) + 6;
+            }
+            Exec(d);
+            return d.Result;
+        }
+
+        // Asks for one line of text; null when cancelled.
+        public string InputBox(string title, string label, string value) {
+            Dialog d = new Dialog(title, 0, 0);
+            d.HelpContext = "dialog:" + title;
+            int w = Math.Min(Math.Max(50, label.Length + 8), Screen.Width - 4);
+            d.Center(w, 8, this);
+            InputLine il = new InputLine(3, 3, w - 6, value);
+            d.Add(new Label(2, 2, label, il));
+            d.Add(il);
+            Button ok = new Button(w / 2 - 12, 5, "O~K~", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(w / 2 + 2, 5, "Cancel", 0));
+            d.FocusOn(il);
+            Exec(d);
+            return d.Result == 1 ? il.Text : null;
+        }
+
+        // Columns one status item takes, the gap after it included.
+        int StatusStep(StatusItem it) {
+            return Hot.Length(it.Text) + (Workbench ? 3 : 2);
+        }
+
+        // Footer keys while a dialog is open; a click on one acts like the key ("key:" commands).
+        List<StatusItem> DialogKeys(Dialog d) {
+            List<StatusItem> k = new List<StatusItem>();
+            if (d.HelpContext.Length > 0 && ShowHelp != null) {
+                k.Add(new StatusItem("~F1~ Help", "key:F1"));
+            }
+            k.Add(new StatusItem("~Tab~ Next field", "key:Tab"));
+            CheckGroup g = d.Focus as CheckGroup;
+            if (g != null) {
+                k.Add(new StatusItem(g.Radio ? "~Space~ Choose" : "~Space~ Toggle", "key:Space"));  // only where Space does something
+            } else if (d.Focus is ListBox || (d.Focus is InputLine && ((InputLine)d.Focus).Steers != null)) {
+                k.Add(new StatusItem("~Up/Down~ Choose", "key:Down"));
+            }
+            k.Add(new StatusItem("~Enter~ OK", "key:Enter"));
+            k.Add(new StatusItem("~Esc~ Cancel", "key:Esc"));
+            return k;
+        }
+
+        // The key event a "key:" footer command stands for.
+        static KeyEvent FooterKey(string name) {
+            KeyEvent e = new KeyEvent();
+            if (name == "Space") {
+                e.Code = KeyCode.Char;
+                e.Ch = ' ';
+            } else {
+                e.Code = (KeyCode)Enum.Parse(typeof(KeyCode), name);
+            }
+            return e;
+        }
+
+        public Func<List<StatusItem>> FooterFor;    // keys of the moment (a debug session), else null
+
+        // The keys the footer shows now: those of the application's moment, else of the active window, else the
+        // standard ones.
+        public List<StatusItem> FooterKeys() {
+            if (Modal.Count > 0 && Modal[Modal.Count - 1] is Dialog) {
+                return DialogKeys((Dialog)Modal[Modal.Count - 1]);
+            }
+            List<StatusItem> k = FooterFor != null ? FooterFor() : null;
+            if (k == null && ActiveWindow != null) {
+                k = ActiveWindow.FooterKeys();
+            }
+            return k ?? Status;
+        }
+    }
+}

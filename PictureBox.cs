@@ -1,0 +1,342 @@
+// A picture box: a picture of RGB pixels (a simulator's screen, an image) drawn into the control's cells.
+// Modes: Blocks (half-block or quadrant characters with a colour per cell: every terminal, also under menus),
+// Sixel (the screen's graphics layer: real pixels where the terminal has Sixel; while a menu or dialog lies over
+// the screen it falls back to blocks), Auto (Sixel when UiApp.Sixel says the terminal has it). The picture keeps
+// its aspect (PixelAspect = width / height of one pixel; a cell is taken as 1:2) unless Stretch is set; it is
+// centred in the control. SetPicture may be called from any thread; PixelAt maps a cell to a picture pixel.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace NjTui {
+
+    // How a picture box draws.
+    public enum PictureMode {
+        Auto, Blocks, Sixel
+    }
+
+    // The characters of block mode.
+    public enum PictureCells {
+        Half, Quadrant
+    }
+
+    // A control that shows a picture.
+    public sealed class PictureBox : Control {
+        public PictureMode Mode = PictureMode.Auto;
+        public PictureCells Cells = PictureCells.Half;
+        public bool Stretch;                // fill the control, aspect ignored
+        public int Background = 0x000000;   // the colour around the picture
+        public Action<int, int, KeyEvent> PictureMouse;     // a mouse event on the picture: its pixel
+
+        // True once a picture was set.
+        public bool HasPicture {
+            get { return _px.Length > 0; }
+        }
+        int[] _px = new int[0];
+        int _w, _h;
+        double _aspect = 1.0;
+        long _version;
+        readonly object _lock = new object();
+        Rect _drawn;                        // the cells the picture took when last drawn
+        int _sixelKey = -1;
+        string _sixel;
+        long _sixelVersion = -1;
+
+        // Picture box at a position with a size in cells.
+        public PictureBox(int x, int y, int w, int h) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            Focusable = false;
+        }
+
+        // Sets the picture (any thread): w x h pixels 0xRRGGBB, row by row; aspect = width / height of one pixel.
+        public void SetPicture(int[] px, int w, int h, double aspect) {
+            lock (_lock) {
+                _px = px ?? new int[0];
+                _w = Math.Max(0, w);
+                _h = Math.Max(0, h);
+                _aspect = aspect > 0 ? aspect : 1.0;
+                _version++;
+            }
+        }
+
+        // The mode in effect: Auto becomes Sixel where the terminal has it.
+        public bool UsesSixel(Screen s) {
+            bool sixel = Mode == PictureMode.Sixel || (Mode == PictureMode.Auto && App != null && App.HasSixel);
+            return sixel && s.GraphicsAllowed;
+        }
+
+        // The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).
+        Rect Fit(int w, int h, double aspect) {
+            Rect b = Bounds;
+            if (w <= 0 || h <= 0 || b.W <= 0 || b.H <= 0) {
+                return new Rect(b.X, b.Y, 0, 0);
+            }
+            if (Stretch) {
+                return b;
+            }
+            double picW = w * aspect;           // in square pixel units
+            double picH = h;
+            double cellsW = b.W;                // a cell is 1 wide and 2 high
+            double cellsH = b.H * 2.0;
+            double f = Math.Min(cellsW / picW, cellsH / picH);
+            int cw = Math.Max(1, Math.Min(b.W, (int)Math.Round(picW * f)));
+            int ch = Math.Max(1, Math.Min(b.H, (int)Math.Round(picH * f / 2.0)));
+            return new Rect(b.X + (b.W - cw) / 2, b.Y + (b.H - ch) / 2, cw, ch);
+        }
+
+        // Draws the picture.
+        public override void Draw(Screen s) {
+            int[] px;
+            int w, h;
+            double aspect;
+            long version;
+            lock (_lock) {
+                px = _px;
+                w = _w;
+                h = _h;
+                aspect = _aspect;
+                version = _version;
+            }
+            Rect b = Bounds;
+            for (int y = 0; y < b.H; y++) {
+                for (int x = 0; x < b.W; x++) {
+                    s.Put(b.X + x, b.Y + y, ' ', App.Theme.Dialog);
+                    s.SetBgRgb(b.X + x, b.Y + y, Background);
+                }
+            }
+            Rect r = Fit(w, h, aspect);
+            _drawn = r;
+            if (r.W <= 0 || r.H <= 0 || px.Length < w * h) {
+                return;
+            }
+            if (UsesSixel(s)) {
+                DrawSixel(s, r, px, w, h, version);
+            } else if (Cells == PictureCells.Quadrant) {
+                DrawQuadrants(s, r, px, w, h);
+            } else {
+                DrawHalves(s, r, px, w, h);
+            }
+        }
+
+        // The pixel at a position of a cols x rows grid laid over the picture (nearest pixel).
+        static int Sample(int[] px, int w, int h, int gx, int gy, int cols, int rows) {
+            int sx = (int)((long)gx * w / cols);
+            int sy = (int)((long)gy * h / rows);
+            return px[Math.Min(h - 1, sy) * w + Math.Min(w - 1, sx)];
+        }
+
+        // Half blocks: ▀ with the upper pixel as foreground and the lower as background.
+        void DrawHalves(Screen s, Rect r, int[] px, int w, int h) {
+            for (int y = 0; y < r.H; y++) {
+                for (int x = 0; x < r.W; x++) {
+                    int top = Sample(px, w, h, x, 2 * y, r.W, 2 * r.H);
+                    int bottom = Sample(px, w, h, x, 2 * y + 1, r.W, 2 * r.H);
+                    s.Put(r.X + x, r.Y + y, s.Ascii ? ' ' : '▀', App.Theme.Dialog);
+                    s.SetFgRgb(r.X + x, r.Y + y, top);
+                    s.SetBgRgb(r.X + x, r.Y + y, s.Ascii ? top : bottom);
+                }
+            }
+        }
+
+        static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
+
+        // Quadrants: 2 x 2 pixels per cell, split into two colours (the two farthest apart, each pixel to the nearer).
+        void DrawQuadrants(Screen s, Rect r, int[] px, int w, int h) {
+            int[] q = new int[4];
+            for (int y = 0; y < r.H; y++) {
+                for (int x = 0; x < r.W; x++) {
+                    for (int k = 0; k < 4; k++) {
+                        q[k] = Sample(px, w, h, 2 * x + (k & 1), 2 * y + (k >> 1), 2 * r.W, 2 * r.H);
+                    }
+                    int a = q[0], b = q[0], best = -1;
+                    for (int i = 0; i < 4; i++) {
+                        for (int j = i + 1; j < 4; j++) {
+                            int d = Distance(q[i], q[j]);
+                            if (d > best) {
+                                best = d;
+                                a = q[i];
+                                b = q[j];
+                            }
+                        }
+                    }
+                    int bits = 0;
+                    for (int k = 0; k < 4; k++) {
+                        if (Distance(q[k], a) <= Distance(q[k], b)) {
+                            bits |= 1 << k;
+                        }
+                    }
+                    if (s.Ascii) {
+                        bits = 0;
+                        b = a;
+                    }
+                    s.Put(r.X + x, r.Y + y, QuadChars[bits], App.Theme.Dialog);
+                    s.SetFgRgb(r.X + x, r.Y + y, a);
+                    s.SetBgRgb(r.X + x, r.Y + y, b);
+                }
+            }
+        }
+
+        // Squared distance of two colours.
+        static int Distance(int a, int b) {
+            int dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+            int dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+            int db = (a & 255) - (b & 255);
+            return dr * dr + dg * dg + db * db;
+        }
+
+        // Sixel: the picture scaled to the cells' pixels (CellPixelW x CellPixelH each) in the graphics layer.
+        void DrawSixel(Screen s, Rect r, int[] px, int w, int h, long version) {
+            int pw = r.W * App.CellPixelW;
+            int ph = r.H * App.CellPixelH;
+            int key = (int)(version * 31 + r.W * 7919 + r.H);
+            if (_sixel == null || _sixelVersion != version || _sixelKey != key) {
+                int[] q = new int[pw * ph];
+                for (int y = 0; y < ph; y++) {
+                    for (int x = 0; x < pw; x++) {
+                        q[y * pw + x] = Sample(px, w, h, x, y, pw, ph);
+                    }
+                }
+                _sixel = SixelCodec.Encode(q, pw, ph);
+                _sixelVersion = version;
+                _sixelKey = key;
+            }
+            s.AddGraphic(r.X, r.Y, r.W, r.H, _sixel, ((long)key << 20) ^ version);
+        }
+
+        // The picture pixel under a cell; false outside the picture.
+        public bool PixelAt(int col, int row, out int x, out int y) {
+            x = -1;
+            y = -1;
+            Rect r = _drawn;
+            if (r.W <= 0 || r.H <= 0 || col < r.X || row < r.Y || col >= r.X + r.W || row >= r.Y + r.H) {
+                return false;
+            }
+            lock (_lock) {
+                x = (int)((long)(col - r.X) * _w / r.W + _w / Math.Max(1, 2 * r.W));
+                y = (int)((long)(row - r.Y) * _h / r.H + _h / Math.Max(1, 2 * r.H));
+                x = Math.Min(_w - 1, x);
+                y = Math.Min(_h - 1, y);
+            }
+            return true;
+        }
+
+        // Mouse events on the picture go to PictureMouse with the pixel.
+        public override bool OnMouse(KeyEvent e) {
+            int x, y;
+            if (PictureMouse != null && PixelAt(e.X, e.Y, out x, out y)) {
+                PictureMouse(x, y, e);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // Sixel graphics: a picture as a DCS q sequence (palette of up to 256 colours; more are reduced to a 6x7x6 cube).
+    public static class SixelCodec {
+
+        // The Sixel sequence of w x h pixels (0xRRGGBB, row by row) at the cursor.
+        public static string Encode(int[] px, int w, int h) {
+            HashSet<int> seen = new HashSet<int>();
+            for (int i = 0; i < px.Length && seen.Count <= 256; i++) {
+                seen.Add(px[i]);
+            }
+            if (seen.Count > 256) {
+                int[] q = new int[px.Length];
+                for (int i = 0; i < px.Length; i++) {
+                    int r = ((((px[i] >> 16) & 0xFF) * 5 + 127) / 255) * 255 / 5;
+                    int g = ((((px[i] >> 8) & 0xFF) * 6 + 127) / 255) * 255 / 6;
+                    int b = (((px[i] & 0xFF) * 5 + 127) / 255) * 255 / 5;
+                    q[i] = (r << 16) | (g << 8) | b;
+                }
+                px = q;
+            }
+            List<int> pal = new List<int>();
+            Dictionary<int, int> index = new Dictionary<int, int>();
+            for (int i = 0; i < px.Length; i++) {
+                if (!index.ContainsKey(px[i]) && pal.Count < 256) {
+                    index[px[i]] = pal.Count;
+                    pal.Add(px[i]);
+                }
+            }
+            StringBuilder s = new StringBuilder("\u001bPq");
+            s.Append("\"1;1;").Append(w).Append(';').Append(h);
+            for (int i = 0; i < pal.Count; i++) {
+                int c = pal[i];
+                s.Append('#').Append(i).Append(";2;").Append(((c >> 16) & 0xFF) * 100 / 255).Append(';')
+                 .Append(((c >> 8) & 0xFF) * 100 / 255).Append(';').Append((c & 0xFF) * 100 / 255);
+            }
+            int[] cell = new int[w * 6];
+            bool[] used = new bool[pal.Count];
+            for (int band = 0; band < h; band += 6) {
+                Array.Clear(used, 0, used.Length);
+                for (int k = 0; k < 6; k++) {
+                    for (int x = 0; x < w; x++) {
+                        int ci = -1;
+                        if (band + k < h) {
+                            index.TryGetValue(px[(band + k) * w + x], out ci);
+                            used[ci] = true;
+                        }
+                        cell[k * w + x] = ci;
+                    }
+                }
+                for (int ci = 0; ci < pal.Count; ci++) {
+                    if (!used[ci]) {
+                        continue;
+                    }
+                    s.Append('#').Append(ci);
+                    int run = 0;
+                    int last = -1;
+                    int blank = 0;
+                    for (int x = 0; x < w; x++) {
+                        int bits = 0;
+                        for (int k = 0; k < 6; k++) {
+                            if (cell[k * w + x] == ci) {
+                                bits |= 1 << k;
+                            }
+                        }
+                        if (bits == last) {
+                            run++;
+                            continue;
+                        }
+                        Run(s, last, run, ref blank);
+                        last = bits;
+                        run = 1;
+                    }
+                    Run(s, last, run, ref blank);
+                    s.Append('$');
+                }
+                s.Append('-');
+            }
+            s.Append("\u001b\\");
+            return s.ToString();
+        }
+
+        // Writes run columns of sixel value bits (0 = empty); empty columns wait until something follows them.
+        static void Run(StringBuilder s, int bits, int run, ref int blank) {
+            if (run <= 0 || bits < 0) {
+                return;
+            }
+            if (bits == 0) {
+                blank += run;
+                return;
+            }
+            if (blank > 0) {
+                Repeat(s, '?', blank);
+                blank = 0;
+            }
+            Repeat(s, (char)(63 + bits), run);
+        }
+
+        // One sixel character count times (!count from 4 on).
+        static void Repeat(StringBuilder s, char c, int count) {
+            if (count >= 4) {
+                s.Append('!').Append(count).Append(c);
+            } else {
+                s.Append(c, count);
+            }
+        }
+    }
+}

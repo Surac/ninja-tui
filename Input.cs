@@ -1,0 +1,317 @@
+// Decodes terminal input bytes into keys, mouse events and pasted text (UTF-8, CSI/SS3, xterm modifiers,
+// ESC as Alt prefix, SGR mouse 1006, bracketed paste).
+using System;
+using System.Text;
+
+namespace NjTui {
+
+    // Key and event kinds.
+    public enum KeyCode {
+        None, Char, Enter, Esc, Tab, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Ins, Del,
+        F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, Mouse, Paste, Resize, Timeout, Closed
+    }
+
+    // Mouse actions.
+    public enum MouseKind {
+        Press, Release, Drag, WheelUp, WheelDown, Move   // Move: the pointer moved with no button down
+    }
+
+    // One input event.
+    public sealed class KeyEvent {
+        public KeyCode Code;
+        public char Ch;                 // Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)
+        public bool Ctrl;
+        public bool Alt;
+        public bool Shift;
+        public MouseKind Mouse;
+        public int Button;              // 0 left, 1 middle, 2 right
+        public int X;                   // mouse column, 0-based
+        public int Y;                   // mouse row, 0-based
+        public string Text;             // Paste: the pasted text
+
+        // Short readable name such as "Ctrl+F9" or "Alt+X" (for tests and the status line).
+        public override string ToString() {
+            string m = (Ctrl ? "Ctrl+" : "") + (Alt ? "Alt+" : "") + (Shift ? "Shift+" : "");
+            if (Code == KeyCode.Char) {
+                return m + Ch;
+            }
+            return m + Code;
+        }
+
+        // True for this character with exactly these modifiers (letters compare case-insensitively).
+        public bool Is(char c, bool ctrl, bool alt) {
+            return Code == KeyCode.Char && char.ToUpperInvariant(Ch) == char.ToUpperInvariant(c) && Ctrl == ctrl && Alt == alt;
+        }
+
+        // True for this key with exactly these modifiers.
+        public bool Is(KeyCode k, bool ctrl, bool alt, bool shift) {
+            return Code == k && Ctrl == ctrl && Alt == alt && Shift == shift;
+        }
+    }
+
+    // Reads events from a terminal.
+    public sealed class InputDecoder {
+        readonly ITerminal _t;
+        public int EscapeMs = 60;       // how long a lone ESC waits for the rest of a sequence
+        public int MaxPaste = 32 << 20; // longest bracketed paste in bytes
+
+        // Decoder for this terminal.
+        public InputDecoder(ITerminal t) {
+            _t = t;
+        }
+
+        // Next event, or a Timeout event when nothing arrives within ms milliseconds (negative: wait forever).
+        public KeyEvent Read(int ms) {
+            _t.EventStart();
+            int b = _t.ReadByte(ms);
+            KeyEvent e = new KeyEvent();
+            if (b == -1) {
+                e.Code = KeyCode.Timeout;
+                return e;
+            }
+            if (b == -2) {
+                e.Code = KeyCode.Closed;
+                return e;
+            }
+            if (b == 27) {
+                int c = _t.ReadByte(EscapeMs);
+                if (c < 0) {
+                    e.Code = KeyCode.Esc;
+                    return e;
+                }
+                if (c == '[') {
+                    return Csi(e);
+                }
+                if (c == 'O') {
+                    int d = _t.ReadByte(EscapeMs);
+                    return Ss3(e, d, 1);
+                }
+                if (c == 27) {
+                    e.Code = KeyCode.Esc;
+                    e.Alt = true;
+                    return e;
+                }
+                // Alt+key: ESC prefix
+                KeyEvent k = Plain(c);
+                k.Alt = true;
+                return k;
+            }
+            return Plain(b);
+        }
+
+        // A key from a single byte (or a UTF-8 sequence that starts with it).
+        KeyEvent Plain(int b) {
+            KeyEvent e = new KeyEvent();
+            if (b == 13 || b == 10) {
+                e.Code = KeyCode.Enter;
+            } else if (b == 9) {
+                e.Code = KeyCode.Tab;
+            } else if (b == 127 || b == 8) {
+                e.Code = KeyCode.Backspace;
+            } else if (b == 0) {
+                e.Code = KeyCode.Char;
+                e.Ch = ' ';
+                e.Ctrl = true;
+            } else if (b < 32) {
+                e.Code = KeyCode.Char;
+                e.Ch = (char)('A' + b - 1);
+                e.Ctrl = true;
+                if (b == 28 || b == 29 || b == 30 || b == 31) {
+                    e.Ch = (char)('\\' + b - 28);
+                }
+            } else if (b < 0x80) {
+                e.Code = KeyCode.Char;
+                e.Ch = (char)b;
+            } else {
+                int need = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : 1;
+                byte[] u = new byte[need + 1];
+                u[0] = (byte)b;
+                for (int i = 1; i <= need; i++) {
+                    int c = _t.ReadByte(EscapeMs);
+                    u[i] = (byte)(c < 0 ? '?' : c);
+                }
+                string s = Encoding.UTF8.GetString(u);
+                if (s.Length >= 2 && char.IsSurrogatePair(s[0], s[1])) {
+                    // a character outside the Basic Multilingual Plane (emoji) needs two chars: inserted like a paste
+                    e.Code = KeyCode.Paste;
+                    e.Text = s.Substring(0, 2);
+                    return e;
+                }
+                e.Code = KeyCode.Char;
+                e.Ch = s.Length > 0 ? s[0] : '?';
+            }
+            return e;
+        }
+
+        // Applies an xterm modifier parameter (1 + bit0 Shift, bit1 Alt, bit2 Ctrl).
+        static void Modifiers(KeyEvent e, int m) {
+            if (m < 2) {
+                return;
+            }
+            m--;
+            e.Shift = (m & 1) != 0;
+            e.Alt = (m & 2) != 0;
+            e.Ctrl = (m & 4) != 0;
+        }
+
+        // ESC O x: cursor and F1-F4 keys (SS3).
+        KeyEvent Ss3(KeyEvent e, int d, int mod) {
+            Modifiers(e, mod);
+            switch (d) {
+                case 'A': e.Code = KeyCode.Up; break;
+                case 'B': e.Code = KeyCode.Down; break;
+                case 'C': e.Code = KeyCode.Right; break;
+                case 'D': e.Code = KeyCode.Left; break;
+                case 'H': e.Code = KeyCode.Home; break;
+                case 'F': e.Code = KeyCode.End; break;
+                case 'P': e.Code = KeyCode.F1; break;
+                case 'Q': e.Code = KeyCode.F2; break;
+                case 'R': e.Code = KeyCode.F3; break;
+                case 'S': e.Code = KeyCode.F4; break;
+                case 'M': e.Code = KeyCode.Enter; break;
+                default:
+                    e.Code = KeyCode.Esc;
+                    break;
+            }
+            return e;
+        }
+
+        // ESC [ ...: CSI sequences (keys, modifiers, mouse, paste).
+        KeyEvent Csi(KeyEvent e) {
+            StringBuilder p = new StringBuilder();
+            int f;
+            for (;;) {
+                f = _t.ReadByte(EscapeMs * 4);
+                if (f < 0) {
+                    e.Code = KeyCode.Esc;
+                    return e;
+                }
+                if (f >= 0x40 && f <= 0x7E && !(p.Length == 0 && f == '[')) {
+                    break;
+                }
+                p.Append((char)f);
+                if (p.Length > 64) {
+                    e.Code = KeyCode.Esc;
+                    return e;
+                }
+            }
+            string ps = p.ToString();
+            if (ps.StartsWith("<", StringComparison.Ordinal) && (f == 'M' || f == 'm')) {
+                return MouseSgr(e, ps.Substring(1), f == 'm');
+            }
+            if (ps == "[") {
+                // Linux console: ESC [ [ A..E = F1..F5
+                e.Code = (KeyCode)((int)KeyCode.F1 + (f - 'A'));
+                return e;
+            }
+            string[] parts = ps.Split(';');
+            int a0 = Num(parts, 0, 1);
+            int mod = Num(parts, 1, 1);
+            if (f == '~') {
+                if (a0 == 200) {
+                    return Paste(e);
+                }
+                Modifiers(e, mod);
+                switch (a0) {
+                    case 1: case 7: e.Code = KeyCode.Home; break;
+                    case 2: e.Code = KeyCode.Ins; break;
+                    case 3: e.Code = KeyCode.Del; break;
+                    case 4: case 8: e.Code = KeyCode.End; break;
+                    case 5: e.Code = KeyCode.PgUp; break;
+                    case 6: e.Code = KeyCode.PgDn; break;
+                    case 11: e.Code = KeyCode.F1; break;
+                    case 12: e.Code = KeyCode.F2; break;
+                    case 13: e.Code = KeyCode.F3; break;
+                    case 14: e.Code = KeyCode.F4; break;
+                    case 15: e.Code = KeyCode.F5; break;
+                    case 17: e.Code = KeyCode.F6; break;
+                    case 18: e.Code = KeyCode.F7; break;
+                    case 19: e.Code = KeyCode.F8; break;
+                    case 20: e.Code = KeyCode.F9; break;
+                    case 21: e.Code = KeyCode.F10; break;
+                    case 23: e.Code = KeyCode.F11; break;
+                    case 24: e.Code = KeyCode.F12; break;
+                    // rxvt shifted F-keys
+                    case 25: e.Code = KeyCode.F3; e.Shift = true; break;
+                    case 26: e.Code = KeyCode.F4; e.Shift = true; break;
+                    case 28: e.Code = KeyCode.F5; e.Shift = true; break;
+                    case 29: e.Code = KeyCode.F6; e.Shift = true; break;
+                    case 31: e.Code = KeyCode.F7; e.Shift = true; break;
+                    case 32: e.Code = KeyCode.F8; e.Shift = true; break;
+                    case 33: e.Code = KeyCode.F9; e.Shift = true; break;
+                    case 34: e.Code = KeyCode.F10; e.Shift = true; break;
+                    default: e.Code = KeyCode.None; break;
+                }
+                return e;
+            }
+            if (f == 'Z') {
+                e.Code = KeyCode.Tab;
+                e.Shift = true;
+                return e;
+            }
+            return Ss3(e, f, parts.Length > 1 ? mod : 1);
+        }
+
+        // Integer parameter i of a CSI sequence, or def.
+        static int Num(string[] parts, int i, int def) {
+            int v;
+            if (i < parts.Length && int.TryParse(parts[i], out v)) {
+                return v;
+            }
+            return def;
+        }
+
+        // SGR mouse report: button;x;y with M (press/drag) or m (release).
+        KeyEvent MouseSgr(KeyEvent e, string ps, bool release) {
+            string[] parts = ps.Split(';');
+            int b = Num(parts, 0, 0);
+            e.Code = KeyCode.Mouse;
+            e.X = Num(parts, 1, 1) - 1;
+            e.Y = Num(parts, 2, 1) - 1;
+            e.Shift = (b & 4) != 0;
+            e.Alt = (b & 8) != 0;
+            e.Ctrl = (b & 16) != 0;
+            if ((b & 64) != 0) {
+                e.Mouse = (b & 1) != 0 ? MouseKind.WheelDown : MouseKind.WheelUp;
+                return e;
+            }
+            e.Button = b & 3;
+            e.Mouse = release ? MouseKind.Release : (b & 32) != 0 ? ((b & 3) == 3 ? MouseKind.Move : MouseKind.Drag) : MouseKind.Press;
+            return e;
+        }
+
+        // Bracketed paste: the text up to ESC [ 201 ~.
+        KeyEvent Paste(KeyEvent e) {
+            StringBuilder sb = new StringBuilder();
+            byte[] tail = { 27, (byte)'[', (byte)'2', (byte)'0', (byte)'1', (byte)'~' };
+            System.Collections.Generic.List<byte> bytes = new System.Collections.Generic.List<byte>();
+            for (;;) {
+                int c = _t.ReadByte(2000);
+                if (c < 0) {
+                    break;
+                }
+                bytes.Add((byte)c);
+                int n = bytes.Count;
+                if (n >= MaxPaste) {
+                    break;      // a paste without its end sequence must not swallow input forever
+                }
+                if (n >= tail.Length) {
+                    bool end = true;
+                    for (int i = 0; i < tail.Length; i++) {
+                        if (bytes[n - tail.Length + i] != tail[i]) {
+                            end = false;
+                            break;
+                        }
+                    }
+                    if (end) {
+                        bytes.RemoveRange(n - tail.Length, tail.Length);
+                        break;
+                    }
+                }
+            }
+            e.Code = KeyCode.Paste;
+            e.Text = Encoding.UTF8.GetString(bytes.ToArray()).Replace("\r\n", "\n").Replace('\r', '\n');
+            return e;
+        }
+    }
+}

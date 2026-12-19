@@ -1,0 +1,219 @@
+// A read-eval-print panel: output lines above, an input line with history and Tab completion at the bottom. The
+// program decides what a line does (OnLine) and writes its answers with Write; NjTui knows nothing of the language.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace NjTui {
+
+    public sealed class ReplView : TextView {
+        public InputLine Input;
+        public string Prompt = "> ";
+        public Action<string> OnLine;                   // a line was entered
+        public Func<string, List<string>> Complete;     // the names that start with a prefix (Tab)
+        public Action OnInterrupt;                      // Ctrl+C
+        public static int MaxLines = 5000;
+        readonly List<string> _out = new List<string>();
+        readonly List<string> _history = new List<string>();
+        readonly StringBuilder _partial = new StringBuilder();
+
+        // An empty panel with a title, docked at the bottom.
+        public ReplView(UiApp app, string title) : base(app, title, null) {
+            Pick = false;
+            Source = Snapshot;
+            Follow = true;
+            AutoRefresh = true;
+            Site = DockSite.Bottom;
+            Input = new InputLine(0, 0, 10, "");
+            Input.App = app;
+            Input.History = _history;
+        }
+
+        // A copy of the output lines, the unfinished one last.
+        List<string> Snapshot() {
+            lock (_out) {
+                List<string> l = new List<string>(_out);
+                if (_partial.Length > 0) {
+                    l.Add(_partial.ToString());
+                }
+                return l;
+            }
+        }
+
+        // Appends text; "\n" ends a line.
+        public void Write(string text) {
+            lock (_out) {
+                for (int i = 0; i < text.Length; i++) {
+                    char c = text[i];
+                    if (c == '\n') {
+                        _out.Add(_partial.ToString());
+                        _partial.Clear();
+                    } else if (c != '\r') {
+                        _partial.Append(c);
+                    }
+                }
+                while (_out.Count > Math.Max(100, MaxLines)) {
+                    _out.RemoveAt(0);
+                }
+            }
+        }
+
+        // A TextWriter that writes into the panel (for programs that print with a writer).
+        public TextWriter Writer() {
+            return new PanelWriter(this);
+        }
+
+        // Removes all output.
+        public void Clear() {
+            lock (_out) {
+                _out.Clear();
+                _partial.Clear();
+            }
+            Top = 0;
+        }
+
+        // Rows for the output: all but the input row.
+        protected override int TextRows {
+            get { return Math.Max(1, Inner.H - 1); }
+        }
+
+        // The output and the input line with its prompt.
+        public override void DrawContent(Screen s) {
+            base.DrawContent(s);
+            Rect r = Inner;
+            int y = r.Y + r.H - 1;
+            s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
+            s.Text(r.X + 1, y, Prompt, App.Theme.HelpHeading);
+            int cx = r.X + 1 + Prompt.Length;
+            Input.W = Math.Max(4, r.X + r.W - cx - 1);
+            Input.Bounds = new Rect(cx, y, Input.W, 1);
+            Dialog fake = new Dialog("", 0, 0);
+            fake.Focus = Active && App.Modal.Count == 0 && !App.MenuActive ? Input : null;
+            Input.Owner = fake;
+            Input.Draw(s);
+        }
+
+        // Enter runs the line, Tab completes the word before the cursor, Ctrl+C interrupts, Ctrl+L clears.
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Enter) {
+                string line = Input.Text;
+                Input.Text = "";
+                Input.Pos = 0;
+                if (line.Trim().Length > 0) {
+                    _history.Remove(line);
+                    _history.Add(line);
+                }
+                Follow = true;
+                lock (_out) {
+                    if (_partial.Length > 0) {
+                        _out.Add(_partial.ToString());
+                        _partial.Clear();
+                    }
+                    _out.Add(Prompt + line);
+                }
+                if (OnLine != null) {
+                    OnLine(line);
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Tab && !e.Shift && Complete != null) {
+                CompleteWord();
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && (e.Ch == 'C' || e.Ch == 'c')) {
+                if (OnInterrupt != null) {
+                    OnInterrupt();
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && (e.Ch == 'L' || e.Ch == 'l')) {
+                Clear();
+                return true;
+            }
+            if (e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) {
+                Follow = false;
+                return base.OnKey(e);
+            }
+            return Input.OnKey(e);
+        }
+
+        // Completes the word before the cursor: one match is inserted, several are listed.
+        void CompleteWord() {
+            string t = Input.Text;
+            int pos = Math.Min(Input.Pos, t.Length);
+            int start = pos;
+            while (start > 0 && t[start - 1] != ' ') {
+                start--;
+            }
+            string prefix = t.Substring(start, pos - start);
+            if (prefix.Length == 0) {
+                return;
+            }
+            List<string> m = Complete(prefix);
+            if (m.Count == 0) {
+                return;
+            }
+            string common = m[0];
+            for (int i = 1; i < m.Count; i++) {
+                int k = 0;
+                while (k < common.Length && k < m[i].Length && char.ToUpperInvariant(common[k]) == char.ToUpperInvariant(m[i][k])) {
+                    k++;
+                }
+                common = common.Substring(0, k);
+            }
+            if (m.Count > 1 && common.Length <= prefix.Length) {
+                Write(string.Join(" ", m) + "\n");
+                return;
+            }
+            string insert = m.Count == 1 ? m[0] + " " : common;
+            Input.Text = t.Substring(0, start) + insert + t.Substring(pos);
+            Input.Pos = start + insert.Length;
+        }
+
+        // The keys of the panel for the status line.
+        public override List<StatusItem> FooterKeys() {
+            List<StatusItem> k = new List<StatusItem>();
+            k.Add(new StatusItem("~Enter~ Run", "key:Enter"));
+            k.Add(new StatusItem("~Tab~ Complete", "key:Tab"));
+            k.Add(new StatusItem("~↑↓~ History", "key:Up"));
+            k.Add(new StatusItem("~Ctrl+C~ Stop", "key:Ctrl+C"));
+            k.Add(new StatusItem("~Ctrl+L~ Clear", "key:Ctrl+L"));
+            return k;
+        }
+
+        // Writes into a panel.
+        sealed class PanelWriter : TextWriter {
+            readonly ReplView _view;
+
+            // A writer for a panel.
+            public PanelWriter(ReplView view) {
+                _view = view;
+            }
+
+            public override Encoding Encoding { get { return Encoding.UTF8; } }
+
+            // One character.
+            public override void Write(char value) {
+                _view.Write(value.ToString());
+            }
+
+            // A string.
+            public override void Write(string value) {
+                if (value != null) {
+                    _view.Write(value);
+                }
+            }
+
+            // A string and a line break.
+            public override void WriteLine(string value) {
+                _view.Write((value ?? "") + "\n");
+            }
+
+            // A line break.
+            public override void WriteLine() {
+                _view.Write("\n");
+            }
+        }
+    }
+}

@@ -1,0 +1,1901 @@
+// Dialogs and their controls: labels, input lines, buttons, check boxes, radio buttons and list boxes.
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace NjTui {
+
+    // The window edges a control follows when its pane is resized: only Left and Top = fixed place; Left and Right = stretches
+    // with the width; Right alone = moves with the right edge; the same for Top and Bottom.
+    [Flags]
+    public enum Anchor {
+        None = 0,
+        Left = 1,
+        Top = 2,
+        Right = 4,
+        Bottom = 8,
+        All = 15
+    }
+
+    // A control inside a dialog; positions are relative to the dialog's top-left corner.
+    public class Control : View {
+        public int RX;
+        public int RY;
+        public int W = 1;
+        public int H = 1;
+        public bool Focusable = true;
+        public ControlSurface Owner;   // the dialog or pane that holds the control
+        public Window Host;             // a window that shows this control alone (no dialog): focused while the window is active
+
+        // True when this control has the focus.
+        public bool Focused {
+            get { return Owner != null ? Owner.Focus == this && Owner.FocusShown : Host != null && Host.Active; }
+        }
+
+        public Anchor Anchors = Anchor.Left | Anchor.Top;   // which window edges the control keeps its distance to when a DockingPane is resized
+        public int DesignRX, DesignRY, DesignW, DesignH;    // the place the program gave before Add (a DockingPane resizes from it)
+
+        public int BaseRY = -1;         // the row and height the program gave, before texts were wrapped (Flow)
+        public int BaseH;
+        public int FlowRY = -1, FlowH = -1;     // the row and height Flow set last (a different value: the program moved it)
+        public int BaseRX = -1, BaseW;          // the column and width the program gave, for the dialog's full width
+        public int FlowRX = -1, FlowW = -1;     // the column and width Flow set last (Fit, a narrower screen)
+
+        // The rows the control needs when it may be width columns wide (wrapping controls grow; others keep H).
+        public virtual int Measure(int width) {
+            return H;
+        }
+
+        // Screen position from the owner's position.
+        public void Layout() {
+            Bounds = new Rect(Owner.Bounds.X + RX, Owner.Bounds.Y + RY - Owner.ScrollY, W, H);
+        }
+
+        // Hot letter that moves the focus here (or presses the control).
+        public virtual char HotKey {
+            get { return '\0'; }
+        }
+
+        // The hot letter was pressed (Alt+letter or the letter on a non-text control).
+        public virtual void Press() {
+        }
+    }
+
+    // A window that holds controls: the focus, Tab order, hot keys, mouse routing and scrolling that a modal Dialog and a
+    // docked pane share.
+    public abstract class ControlSurface : Window {
+        public List<Control> Controls = new List<Control>();
+        public Control Focus;
+        public Func<KeyEvent, bool> KeyHook;    // sees every key before the controls
+        public int ScrollY;             // rows the content is scrolled up (content taller than the window)
+        readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane of tall content
+        Control _shownFocus;            // the focus the scrolling followed last (the wheel may move away from it)
+
+        // Adds a control; the first focusable one gets the focus.
+        public virtual Control Add(Control c) {
+            c.Owner = this;
+            c.App = App;
+            Controls.Add(c);
+            if (Focus == null && c.Focusable) {
+                Focus = c;
+            }
+            return c;
+        }
+
+        // Moves the focus to a control.
+        public void FocusOn(Control c) {
+            Focus = c;
+        }
+
+        // True when the focused control shows its focus (a dialog always does; a docked pane only while it is the active window).
+        public virtual bool FocusShown {
+            get { return true; }
+        }
+
+        // A control asks the window to end (a button with a result); a dialog closes, a pane ignores it.
+        public virtual void Finish(int result) {
+        }
+
+        // Escape reached no control: true when the window handled it (a dialog closes).
+        protected virtual bool OnEscape() {
+            return false;
+        }
+
+        // Enter reached no control: true when the window handled it (a dialog presses its default button).
+        protected virtual bool OnEnter() {
+            return false;
+        }
+
+        // The rows of the content below the frame line, down to the lowest control's bottom row.
+        protected int ContentRows() {
+            int bottom = 1;
+            for (int i = 0; i < Controls.Count; i++) {
+                bottom = Math.Max(bottom, Controls[i].RY + Controls[i].H);
+            }
+            return bottom - 1;              // rows below the title row (RY 1 is the first content row)
+        }
+
+        // Scrolls content taller than the frame so that a newly focused control is in sight, and keeps the scroll
+        // position inside the content.
+        protected void ScrollToFocus() {
+            int inner = Bounds.H - 2;
+            int max = Math.Max(0, ContentRows() - inner);
+            if (Focus != null && Focus != _shownFocus) {
+                _shownFocus = Focus;
+                if (Focus.RY - 1 < ScrollY) {
+                    ScrollY = Focus.RY - 1;
+                } else if (Focus.RY + Math.Min(Focus.H, inner) - 1 > ScrollY + inner) {
+                    ScrollY = Focus.RY + Math.Min(Focus.H, inner) - 1 - inner;
+                }
+            }
+            ScrollY = Math.Max(0, Math.Min(ScrollY, max));
+        }
+
+        // Moves the focus to the next (dir 1) or previous (-1) focusable control.
+        public void MoveFocus(int dir) {
+            if (Controls.Count == 0) {
+                return;
+            }
+            int i = Controls.IndexOf(Focus);
+            for (int n = 0; n < Controls.Count; n++) {
+                i = (i + dir + Controls.Count) % Controls.Count;
+                if (Controls[i].Focusable) {
+                    Focus = Controls[i];
+                    return;
+                }
+            }
+        }
+
+        // Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.
+        public override bool OnKey(KeyEvent e) {
+            if (KeyHook != null && KeyHook(e)) {
+                return true;
+            }
+            if (Focus != null && Focus.OnKey(e)) {
+                return true;
+            }
+            if (e.Code == KeyCode.Tab) {
+                MoveFocus(e.Shift ? -1 : 1);
+                return true;
+            }
+            if (e.Code == KeyCode.Esc) {
+                return OnEscape();
+            }
+            if (e.Code == KeyCode.Enter) {
+                return OnEnter();
+            }
+            if (e.Code == KeyCode.Char && !e.Ctrl) {
+                bool textFocus = Focus is InputLine;
+                if (e.Alt || !textFocus) {
+                    char c = char.ToUpperInvariant(e.Ch);
+                    for (int i = 0; i < Controls.Count; i++) {
+                        if (Controls[i].HotKey == c) {
+                            Controls[i].Press();
+                            return true;
+                        }
+                    }
+                    for (int i = 0; i < Controls.Count; i++) {   // a check box or radio item of its own letter
+                        CheckGroup g = Controls[i] as CheckGroup;
+                        if (g != null && g.PressLetter(c)) {
+                            Focus = g;
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Mouse inside the frame: the wheel and scroll lane of tall content, then the control under the pointer.
+        protected bool RouteMouse(KeyEvent e) {
+            bool inside = e.Y > Bounds.Y && e.Y < Bounds.Y + Bounds.H - 1;
+            if (ContentRows() > Bounds.H - 2 && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && inside) {
+                bool handled = false;
+                for (int i = 0; i < Controls.Count && !handled; i++) {   // a list under the pointer scrolls itself
+                    if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].H > 1 && Controls[i].Focusable) {
+                        handled = Controls[i].OnMouse(e);
+                    }
+                }
+                if (!handled) {
+                    ScrollY += e.Mouse == MouseKind.WheelDown ? 3 : -3;
+                    ScrollY = Math.Max(0, Math.Min(ScrollY, ContentRows() - (Bounds.H - 2)));
+                }
+                return true;
+            }
+            int sy = ScrollY;
+            if (_lane.Mouse(e, this, ContentRows() > Bounds.H - 2 && e.X == Bounds.X + Bounds.W - 1 && inside, e.Y - Bounds.Y - 1, Bounds.H - 2, ContentRows(), Bounds.H - 2, ref sy)) {
+                ScrollY = sy;
+                return true;
+            }
+            for (int i = Controls.Count - 1; i >= 0; i--) {     // the last drawn first: a frame (tabs, group box) lies under its members
+                Control c = Controls[i];
+                if ((c.Bounds.Contains(e.X, e.Y) && inside) || (App.Capture == c)) {
+                    if (c.Focusable && e.Mouse == MouseKind.Press) {
+                        Focus = c;
+                    }
+                    return c.OnMouse(e);
+                }
+            }
+            return false;
+        }
+    }
+
+    // A modal dialog with controls.
+    public class Dialog : ControlSurface {
+        public bool Done;
+        public int Result = -1;
+        public bool GrowTall = true;        // on a tall terminal the biggest list grows by the spare rows (the controls below move down)
+        public bool GrowWide = true;        // on a wide terminal the dialog grows (to 1.5 times) and its wide controls with it
+        public Action<Dialog> Relayout;     // set by DialogBuilder: sizes and arranges the dialog again for the terminal
+
+        // Dialog with a title and size (use Center to place it).
+        public Dialog(string title, int w, int h) {
+            Title = title;
+            Bounds = new Rect(0, 0, w, h);
+            Resizable = false;
+            Closable = true;
+        }
+
+        // The largest dialog on a screen: 75 % of its width and 85 % of its height (user rule 2026-12-18). A small
+        // terminal (below 100 columns or 30 rows, the 80x24 minimum) lets a dialog use the whole room instead, so that
+        // it stays usable there.
+        public static int MaxWidth(Screen s) {
+            return s.Width < 100 ? s.Width : s.Width * 3 / 4;
+        }
+
+        // The tallest dialog on a screen (see MaxWidth); always between the menu bar and the footer line.
+        public static int MaxHeight(Screen s) {
+            int room = Math.Max(3, s.Height - 2);
+            return s.Height < 30 ? room : Math.Min(room, s.Height * 85 / 100);
+        }
+
+        // Puts the dialog in the middle of the screen.
+        public void Center(int w, int h, UiApp app) {
+            App = app;
+            Theme t = app.Theme;
+            ColorRole = "dialog";
+            UseTheme(t);
+            Bounds = new Rect(Math.Max(0, (app.Screen.Width - w) / 2), Math.Max(1, (app.Screen.Height - h) / 2), w, h);   // too wide: the left part stays visible
+        }
+
+        // Ends the dialog with a result.
+        public void Close(int result) {
+            Result = result;
+            Done = true;
+        }
+
+        // A button with a result ends the dialog.
+        public override void Finish(int result) {
+            Close(result);
+        }
+
+        // Escape closes the dialog without a result.
+        protected override bool OnEscape() {
+            Close(-1);
+            return true;
+        }
+
+        // Enter presses the default button (and is used up even without one).
+        protected override bool OnEnter() {
+            for (int i = 0; i < Controls.Count; i++) {
+                Button b = Controls[i] as Button;
+                if (b != null && b.Default) {
+                    b.Press();
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        // The dialog is active while it is shown.
+        int _baseH = -1;                // the height the program gave the dialog (Flow)
+        int _flowH = -1;                // the height Flow set last
+        int _baseW = -1;                // the width the program gave the dialog (Fit)
+        int _flowW = -1;                // the width Fit set last
+
+        // Fits the dialog's width to the screen: narrower than the program made it when the screen is narrower (back
+        // to that width when it is wide again). Columns and the widths of wide controls (lists, input lines, longer
+        // texts) scale with it, so a list cuts its lines with "…" instead of running out of the frame; buttons follow
+        // the frame (ArrangeButtons).
+        void Fit() {
+            if (_baseW < 0 || Bounds.W != _flowW) {
+                _baseW = Bounds.W;
+            }
+            for (int i = 0; i < Controls.Count; i++) {
+                Control c = Controls[i];
+                if (c.BaseRX < 0 || c.RX != c.FlowRX) {
+                    c.BaseRX = c.RX;
+                }
+                if (c.FlowW < 0 || c.W != c.FlowW) {
+                    c.BaseW = c.W;
+                }
+            }
+            int least = 20;                                     // never narrower than its widest row of buttons
+            for (int i = 0; i < Controls.Count; i++) {
+                if (!(Controls[i] is Button)) {
+                    continue;
+                }
+                int rowW = 3;                                   // the row ends one column before the frame and starts two after it
+                for (int k = 0; k < Controls.Count; k++) {
+                    if (Controls[k] is Button && Controls[k].RY == Controls[i].RY) {
+                        rowW += Controls[k].W + 2;
+                    }
+                }
+                least = Math.Max(least, rowW);
+            }
+            int w = _baseW;
+            if (App != null && App.Screen != null) {
+                w = Math.Max(Math.Min(least, App.Screen.Width), Math.Min(_baseW, App.Screen.Width));     // the buttons always fit
+                if (GrowWide && App.Screen.Width >= _baseW + 40) {
+                    w = Math.Min(App.Screen.Width - 4, _baseW * 3 / 2);     // a wide terminal: wide controls (lists, input lines) take the room
+                }
+                w = Math.Min(w, Math.Max(least, MaxWidth(App.Screen)));     // at most 75 % of the screen
+            }
+            for (int i = 0; i < Controls.Count; i++) {
+                Control c = Controls[i];
+                if (c is Button || (c is GroupBox && ((GroupBox)c).Follows)) {
+                    c.FlowRX = c.RX;
+                    c.FlowW = c.W;
+                    continue;
+                }
+                if (w == _baseW) {
+                    c.RX = c.BaseRX;
+                    c.W = c.BaseW;
+                } else {
+                    int inner = Math.Max(1, _baseW - 2);                // the columns inside the frame, scaled
+                    int nInner = Math.Max(1, w - 2);
+                    c.RX = Math.Max(1, 1 + (c.BaseRX - 1) * nInner / inner);
+                    int nw = c.BaseW >= 8 ? c.BaseW * nInner / inner : c.BaseW;     // short controls keep their width
+                    c.W = Math.Max(1, Math.Min(nw, w - 1 - c.RX));
+                }
+                c.FlowRX = c.RX;
+                c.FlowW = c.W;
+            }
+            for (int i = 0; i < Controls.Count; i++) {            // a frame around members follows them
+                GroupBox g = Controls[i] as GroupBox;
+                if (g != null && g.Follows) {
+                    g.Fit();
+                    g.FlowRX = g.RX;
+                    g.FlowW = g.W;
+                }
+            }
+            if (w != Bounds.W) {
+                int x = App != null && App.Screen != null ? Math.Max(0, (App.Screen.Width - w) / 2) : Bounds.X;
+                Bounds = new Rect(x, Bounds.Y, w, Bounds.H);
+            }
+            _flowW = Bounds.W;
+        }
+
+        // Wraps the texts of the controls to the room they have (up to the next control on their rows, else the
+        // frame) and moves what lies below a grown control down; the dialog grows with them, within the screen.
+        public void Flow() {
+            if (Relayout != null) {             // a dialog built by the layouter arranges itself
+                Relayout(this);
+                return;
+            }
+            Fit();
+            if (_baseH < 0 || Bounds.H != _flowH) {
+                _baseH = Bounds.H;
+            }
+            for (int i = 0; i < Controls.Count; i++) {
+                Control c = Controls[i];
+                if (c.BaseRY < 0 || c.RY != c.FlowRY) {
+                    c.BaseRY = c.RY;
+                }
+                if (c.FlowH < 0 || c.H != c.FlowH) {
+                    c.BaseH = c.H;
+                }
+            }
+            int extraRows = 0;                                  // a tall terminal: the biggest list takes the spare rows (at least 10, at most its own height)
+            Control tall = null;
+            if (GrowTall && App != null && App.Screen != null) {
+                for (int i = 0; i < Controls.Count; i++) {
+                    Control c = Controls[i];
+                    if ((c is ListBox || c is ListView || c is TreeView) && c.BaseH >= 5 && (tall == null || c.BaseH > tall.BaseH)) {
+                        tall = c;
+                    }
+                }
+                int spare = MaxHeight(App.Screen) - 1 - _baseH;
+                if (tall != null && spare >= 10 && App.Screen.Height >= 36) {
+                    extraRows = Math.Min(spare, tall.BaseH);
+                } else {
+                    tall = null;
+                }
+            }
+            int[] grow = new int[Controls.Count];
+            int[] last = new int[Controls.Count];               // the last column each control covers
+            for (int i = 0; i < Controls.Count; i++) {
+                Control c = Controls[i];
+                int right = Bounds.W - 2;                       // the last column inside the frame
+                for (int k = 0; k < Controls.Count; k++) {
+                    Control o = Controls[k];
+                    if (o != c && o.RX > c.RX && o.BaseRY < c.BaseRY + c.BaseH && o.BaseRY + o.BaseH > c.BaseRY) {
+                        right = Math.Min(right, o.RX - 2);
+                    }
+                }
+                int need = c.Measure(Math.Max(1, right - c.RX + 1));
+                if (c == tall) {
+                    need = Math.Max(need, c.BaseH + extraRows);
+                }
+                grow[i] = Math.Max(0, need - c.BaseH);
+                c.H = Math.Max(c.BaseH, need);
+                last[i] = grow[i] > 0 ? right : c.RX + Math.Max(1, c.W) - 1;
+            }
+            bool[] done = new bool[Controls.Count];
+            int oldBottom = 0, newBottom = 0;
+            for (int n = 0; n < Controls.Count; n++) {          // top to bottom: a control moves by the most that any control above it pushes
+                int best = -1;
+                for (int k = 0; k < Controls.Count; k++) {
+                    if (!done[k] && (best < 0 || Controls[k].BaseRY < Controls[best].BaseRY)) {
+                        best = k;
+                    }
+                }
+                done[best] = true;
+                Control c = Controls[best];
+                int d = 0;
+                for (int k = 0; k < Controls.Count; k++) {      // only a control above in the same columns pushes, and only as far as it reaches
+                    Control o = Controls[k];
+                    if (k != best && done[k] && o.BaseRY + o.BaseH <= c.BaseRY && o.RX <= last[best] && last[k] >= c.RX) {
+                        int gap = Math.Min(1, c.BaseRY - (o.BaseRY + o.BaseH));
+                        d = Math.Max(d, o.RY + o.H + gap - c.BaseRY);
+                    }
+                }
+                c.RY = c.BaseRY + d;
+                oldBottom = Math.Max(oldBottom, c.BaseRY + c.BaseH);
+                newBottom = Math.Max(newBottom, c.RY + c.H);
+                c.FlowRY = c.RY;
+                c.FlowH = c.H;
+            }
+            int h = _baseH + Math.Max(0, newBottom - oldBottom);
+            if (App != null && App.Screen != null) {
+                h = Math.Min(h, MaxHeight(App.Screen));          // at most 85 % of the screen, between the menu bar and the footer line; more content scrolls
+            }
+            if (h != Bounds.H) {
+                int y = Bounds.Y - (h - Bounds.H) / 2;
+                Bounds = new Rect(Bounds.X, Math.Max(App != null && App.Screen != null && App.Screen.Height > h ? 1 : 0, y), Bounds.W, h);
+            }
+            if (App != null && App.Screen != null) {          // a smaller screen (resize) moves the dialog back onto it
+                Screen sc = App.Screen;
+                int nx = Bounds.X + Bounds.W > sc.Width && Bounds.W <= sc.Width ? sc.Width - Bounds.W : Bounds.X;
+                int ny = Bounds.Y + Bounds.H > sc.Height - 1 && Bounds.H <= sc.Height - 2 ? sc.Height - 1 - Bounds.H : Bounds.Y;
+                if (nx != Bounds.X || ny != Bounds.Y) {
+                    Bounds = new Rect(nx, ny, Bounds.W, Bounds.H);
+                }
+            }
+            _flowH = Bounds.H;
+        }
+
+        public override void Draw(Screen s) {
+            Flow();
+            byte fa = FrameAttr;
+            s.Fill(Bounds, ' ', BodyAttr);
+            if (App.Workbench) {
+                // modern look: a thin round frame, the title as a colored bar with × at the right
+                byte bar = App.Theme.WinBar;
+                s.RoundFrame(Bounds, fa);
+                s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
+                s.Text(Bounds.X + 2, Bounds.Y, Hot.Shorten(Title, Math.Max(0, Bounds.W - 6)), bar);
+                s.Put(Bounds.X + Bounds.W - 3, Bounds.Y, s.Ascii ? 'x' : '×', bar);
+            } else {
+                s.Frame(Bounds, fa, true);
+                if (Title.Length > 0) {
+                    s.Text(Bounds.X + (Bounds.W - Title.Length - 2) / 2, Bounds.Y, " " + Title + " ", fa);
+                }
+                s.Text(Bounds.X + 2, Bounds.Y, s.Ascii ? "[x]" : "[■]", fa);
+            }
+            ArrangeButtons();
+            ScrollToFocus();
+            // controls draw inside the frame only: a text longer than its room is cut at the border
+            Rect clip = s.Clip;
+            int cx = Math.Max(clip.X, Bounds.X + 1), cy = Math.Max(clip.Y, Bounds.Y + 1);
+            int cr = Math.Min(clip.X + clip.W, Bounds.X + Bounds.W - 1), cb = Math.Min(clip.Y + clip.H, Bounds.Y + Bounds.H - 1);
+            s.Clip = new Rect(cx, cy, Math.Max(0, cr - cx), Math.Max(0, cb - cy));
+            s.Overflows = s.Width >= 80 && s.Height >= 24 ? App.Overflows : null;     // smaller screens cannot hold every dialog
+            s.RowsScroll = ContentRows() > Bounds.H - 2;                                // a taller dialog scrolls its rows
+            for (int i = 0; i < Controls.Count; i++) {
+                Controls[i].Layout();
+                if (Controls[i] != Focus) {
+                    s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Controls[i].GetType().Name + " " + Controls[i].RX + "," + Controls[i].RY : null;
+                    Controls[i].Draw(s);
+                }
+            }
+            if (Focus != null) {
+                s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Focus.GetType().Name + " " + Focus.RX + "," + Focus.RY : null;
+                Focus.Draw(s);
+            }
+            s.Context = null;
+            s.RowsScroll = false;
+            s.Clip = clip;
+            int total = ContentRows();
+            if (total > Bounds.H - 2) {
+                ScrollLane.DrawV(s, App.Theme, App.Workbench, Bounds.X + Bounds.W - 1, Bounds.Y + 1, Bounds.H - 2, BodyAttr >> 4, total, ScrollY, Bounds.H - 2);
+            }
+        }
+
+        // The one button layout of every dialog. A row of buttons (no other control on it) sits at the right edge, two
+        // columns apart, in the order they were added with Cancel last. Buttons alone on their rows form a column at the
+        // right edge with their left edges in line (a button alone on its row in the right half). Other rows with
+        // buttons keep their places.
+        void ArrangeButtons() {
+            int loneW = 0;
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < Controls.Count; i++) {
+                    Button b = Controls[i] as Button;
+                    if (b == null) {
+                        continue;
+                    }
+                    List<Button> row = new List<Button>();
+                    bool alone = true;
+                    bool first = true;
+                    for (int j = 0; j < Controls.Count; j++) {
+                        if (Controls[j].RY != b.RY) {
+                            continue;
+                        }
+                        Button o = Controls[j] as Button;
+                        if (o == null) {
+                            alone = false;
+                            continue;
+                        }
+                        if (j < i) {
+                            first = false;
+                        }
+                        row.Add(o);
+                    }
+                    if (!first) {
+                        continue;
+                    }
+                    if (row.Count == 1 && (b.RightColumn || b.RX >= Bounds.W / 2)) {
+                        b.RightColumn = true;
+                        if (pass == 0) {
+                            loneW = Math.Max(loneW, b.W);
+                        } else {
+                            b.RX = Bounds.W - loneW - 3;
+                        }
+                        continue;
+                    }
+                    if (pass == 0 || !alone || row.Count == 1) {
+                        continue;
+                    }
+                    // Cancel goes last
+                    for (int k = 0; k < row.Count - 1; k++) {
+                        if (Hot.Plain(row[k].Text) == "Cancel") {
+                            Button c = row[k];
+                            row.RemoveAt(k);
+                            row.Add(c);
+                            // Tab follows the row too
+                            Controls.Remove(c);
+                            Controls.Insert(Controls.IndexOf(row[row.Count - 2]) + 1, c);
+                            break;
+                        }
+                    }
+                    int gap = 2;
+                    int width = 0;
+                    for (int k = 0; k < row.Count; k++) {
+                        width += row[k].W + gap;
+                    }
+                    if (Bounds.W - width - 1 < 2) {             // a narrow screen: the buttons move closer together
+                        gap = 1;
+                        width -= row.Count;
+                    }
+                    int x = Math.Max(1, Bounds.W - width - 1);
+                    for (int k = 0; k < row.Count; k++) {
+                        row[k].RX = x;
+                        x += row[k].W + gap;
+                    }
+                }
+            }
+            // buttons that share a row with other controls keep their places, unless the dialog became too narrow for
+            // them (a smaller terminal): then they move left together until the last one ends before the frame
+            for (int i = 0; i < Controls.Count; i++) {
+                Button b = Controls[i] as Button;
+                if (b == null) {
+                    continue;
+                }
+                int right = 0;
+                for (int j = 0; j < Controls.Count; j++) {
+                    if (Controls[j] is Button && Controls[j].RY == b.RY) {
+                        right = Math.Max(right, Controls[j].RX + Controls[j].W);
+                    }
+                }
+                int over = right - (Bounds.W - 2);
+                if (over > 0) {
+                    for (int j = 0; j < Controls.Count; j++) {
+                        if (Controls[j] is Button && Controls[j].RY == b.RY) {
+                            Controls[j].RX = Math.Max(1, Controls[j].RX - over);
+                        }
+                    }
+                }
+                if (b.RX < 1) {                                 // made for a tiny screen: never left of the frame
+                    b.RX = 1;
+                }
+            }
+        }
+
+        // Mouse: close box, then the control under the pointer.
+        public override bool OnMouse(KeyEvent e) {
+            int cx = App.Workbench ? Bounds.X + Bounds.W - 3 : Bounds.X + 2;
+            if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + (App.Workbench ? 1 : 2)) {
+                Close(-1);
+                return true;
+            }
+            return RouteMouse(e);
+        }
+    }
+
+    // Static text; with a link it moves the focus to that control by its hot letter.
+    public sealed class Label : Control {
+        public string Text;
+        public Control Link;
+
+        // Label at a position.
+        public Label(int x, int y, string text, Control link) {
+            RX = x;
+            RY = y;
+            Text = text;
+            Link = link;
+            W = Hot.Length(text);
+            Focusable = false;
+        }
+
+        List<string> _rows;             // the text wrapped to the label's room (Measure)
+
+        public int MaxRows = 3;         // a longer text ends its last row with "…" (1: a heading that never wraps)
+
+        // Rows of the text wrapped to width columns, at most MaxRows.
+        public override int Measure(int width) {
+            _rows = Hot.Wrap(Text, width);
+            if (_rows.Count > MaxRows) {
+                string last = _rows[MaxRows - 1] + " " + _rows[MaxRows];
+                _rows.RemoveRange(MaxRows - 1, _rows.Count - MaxRows + 1);
+                _rows.Add(Hot.Length(last) >= width ? last.Substring(0, Math.Max(0, Math.Min(last.Length, width - 1))) + "…" : last + "…");
+            }
+            W = Math.Min(Hot.Length(Text), width);
+            return _rows.Count;
+        }
+
+        // Draws the text with its hot letter, wrapped at blanks to the room the dialog gives it.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            bool f = Link != null && Link.Focused;
+            if (_rows == null) {
+                s.HotText(Bounds.X, Bounds.Y, Text, f ? t.LabelFocus : t.Dialog, t.DialogHot);
+                return;
+            }
+            for (int i = 0; i < _rows.Count; i++) {
+                s.HotText(Bounds.X, Bounds.Y + i, _rows[i], f ? t.LabelFocus : t.Dialog, t.DialogHot);
+            }
+        }
+
+        // The hot letter of the label.
+        public override char HotKey {
+            get { return Link != null ? Hot.Letter(Text) : '\0'; }
+        }
+
+        // Focuses the linked control.
+        public override void Press() {
+            if (Link != null) {
+                Owner.FocusOn(Link);
+            }
+        }
+    }
+
+    // One line of editable text.
+    public sealed class InputLine : Control {
+        public string Text;
+        public int Pos;
+        int _scroll;
+        bool _selectAll = true;
+        public List<string> History;
+        public Action Changed;          // called after the text changed
+        public Control Steers;          // a filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused
+        public string Placeholder = ""; // dim text in the empty line: what to type there
+        public List<string> Choices;    // a drop-down with edit: values offered by the ▾ list (Alt+Down, F4, a click on ▾)
+        public List<string> ChoiceTexts;    // what the list shows for each choice (null: the choices themselves)
+        public bool Password;           // shows • for each character; the text cannot be copied
+        public bool ReadOnly;           // the text can be read, scrolled and copied, not changed
+
+        // Input line with a width and initial text.
+        public InputLine(int x, int y, int w, string text) {
+            RX = x;
+            RY = y;
+            W = w;
+            Text = text ?? "";
+            Pos = Text.Length;
+        }
+
+        // Draws the visible part of the text and the cursor.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            int vw = Math.Max(0, W - (Choices != null ? 4 : 2));    // visible text columns (a dialog squeezed by a tiny screen: none)
+            Pos = Math.Max(0, Math.Min(Pos, Text.Length));
+            if (Pos < _scroll) {
+                _scroll = Pos;
+            }
+            if (Pos - _scroll > vw) {
+                _scroll = Pos - vw;
+            }
+            byte field = ReadOnly ? t.List : t.Input;
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), 1), ' ', field);
+            string vis = _scroll < Text.Length ? Text.Substring(_scroll, Math.Min(vw, Text.Length - _scroll)) : "";
+            if (Password) {
+                vis = new string(s.Ascii ? '*' : '•', vis.Length);
+            }
+            s.Text(Bounds.X + 1, Bounds.Y, vis, Focused && _selectAll && Text.Length > 0 ? t.InputSel : field);
+            if (Text.Length == 0 && Placeholder.Length > 0) {
+                string ph = Placeholder.Length > W - 2 ? Placeholder.Substring(0, Math.Max(0, W - 3)) + (W > 2 ? "…" : "") : Placeholder;
+                s.Text(Bounds.X + 1, Bounds.Y, ph, Color.Attr(Color.DarkGray, (t.Input >> 4) & 15));
+                for (int i = 0; i < ph.Length; i++) {
+                    s.SetFgRgb(Bounds.X + 1 + i, Bounds.Y, t.DisabledRgb >= 0 ? t.DisabledRgb : 0x808080);   // dim: a hint, not text
+                }
+            }
+            if (_scroll > 0) {
+                s.Put(Bounds.X, Bounds.Y, '<', t.Input);
+            }
+            if (Text.Length - _scroll > vw) {
+                s.Put(Bounds.X + vw + 1, Bounds.Y, '>', t.Input);
+            }
+            if (Choices != null && W >= 4) {
+                s.Put(Bounds.X + W - 2, Bounds.Y, s.Ascii ? 'v' : '▾', t.Input);
+            }
+            if (Focused) {
+                s.CursorX = Bounds.X + 1 + Pos - _scroll;
+                s.CursorY = Bounds.Y;
+                s.CursorBlock = false;
+            }
+        }
+
+        // Editing keys; Changed runs when the text changed; a filter line gives the list keys to its list.
+        public override bool OnKey(KeyEvent e) {
+            if (Choices != null && ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4)) {
+                OpenChoices();
+                return true;
+            }
+            if (Steers != null && (e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn)) {
+                return Steers.OnKey(e);
+            }
+            ListBox steersList = Steers as ListBox;
+            bool folds = Steers is TreeView || (steersList != null && steersList.Fold != null);
+            if (Steers != null && Text.Length == 0 && folds && (e.Code == KeyCode.Left || e.Code == KeyCode.Right || e.Code == KeyCode.Home || e.Code == KeyCode.End) && !e.Ctrl && !e.Shift) {
+                return Steers.OnKey(e);         // an empty filter: Left and Right fold and unfold the tree below
+            }
+            string before = Text;
+            bool r = EditKey(e);
+            if (Text != before && Changed != null) {
+                Changed();
+            }
+            return r;
+        }
+
+        // The editing keys proper.
+        bool EditKey(KeyEvent e) {
+            bool sel = _selectAll;
+            _selectAll = false;
+            if (ReadOnly && ChangesText(e)) {
+                _selectAll = sel;
+                return e.Code == KeyCode.Char && !e.Ctrl && !e.Alt;     // typed letters are eaten, not passed on
+            }
+            if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) {
+                if (e.Ch < ' ' || e.Ch == '\x7f') {
+                    return true;                                    // a control character is no text
+                }
+                if (sel) {
+                    Text = "";
+                    Pos = 0;
+                }
+                Text = Text.Insert(Pos, e.Ch.ToString());
+                Pos++;
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c' || e.Ch == 'X' || e.Ch == 'x')) {
+                if (Text.Length > 0 && !Password) {
+                    EditorWindow.SetClipboard(Text);        // the line has no partial selection: all of it
+                }
+                if (e.Ch == 'X' || e.Ch == 'x') {
+                    Text = "";
+                    Pos = 0;
+                } else {
+                    _selectAll = sel;
+                }
+                return true;
+            }
+            bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'V' || e.Ch == 'v');
+            if (e.Code == KeyCode.Paste || ctrlV) {
+                string raw = (ctrlV ? EditorWindow.ClipboardText() : e.Text).Replace("\r", "").Replace("\n", " ").Replace("\t", " ");
+                System.Text.StringBuilder pb = new System.Text.StringBuilder();
+                for (int i = 0; i < raw.Length; i++) {              // other control characters (NUL, ESC ...) never enter a line
+                    if (raw[i] >= ' ' && raw[i] != '\x7f') {
+                        pb.Append(raw[i]);
+                    }
+                }
+                string p = pb.ToString();
+                if (sel) {
+                    Text = "";
+                    Pos = 0;
+                }
+                Text = Text.Insert(Pos, p);
+                Pos += p.Length;
+                return true;
+            }
+            if (e.Code == KeyCode.Backspace) {
+                if (sel) {
+                    Text = "";
+                    Pos = 0;
+                } else if (Pos > 0) {
+                    Text = Text.Remove(Pos - 1, 1);
+                    Pos--;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Del || e.Is('G', true, false)) {
+                if (sel) {
+                    Text = "";
+                    Pos = 0;
+                } else if (Pos < Text.Length) {
+                    Text = Text.Remove(Pos, 1);
+                }
+                return true;
+            }
+            if (e.Is('Y', true, false)) {
+                Text = "";
+                Pos = 0;
+                return true;
+            }
+            if (e.Code == KeyCode.Left || e.Is('S', true, false)) {
+                if (Pos > 0) {
+                    Pos--;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Right || e.Is('D', true, false)) {
+                if (Pos < Text.Length) {
+                    Pos++;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Home) {
+                Pos = 0;
+                return true;
+            }
+            if (e.Code == KeyCode.End) {
+                Pos = Text.Length;
+                return true;
+            }
+            if ((e.Code == KeyCode.Down || e.Code == KeyCode.Up) && History != null && History.Count > 0) {
+                int i = History.IndexOf(Text);
+                i = e.Code == KeyCode.Up ? (i <= 0 ? History.Count - 1 : i - 1) : (i < 0 || i >= History.Count - 1 ? 0 : i + 1);
+                Text = History[i];
+                Pos = Text.Length;
+                return true;
+            }
+            _selectAll = sel;
+            return false;
+        }
+
+        // A key that would change the text (read-only lines refuse it).
+        bool ChangesText(KeyEvent e) {
+            if (e.Code == KeyCode.Char) {
+                if (!e.Ctrl && !e.Alt) {
+                    return true;
+                }
+                char c = char.ToUpperInvariant(e.Ch);
+                return e.Ctrl && !e.Alt && (c == 'X' || c == 'V' || c == 'G' || c == 'Y');
+            }
+            if (e.Code == KeyCode.Paste || e.Code == KeyCode.Backspace || e.Code == KeyCode.Del) {
+                return true;
+            }
+            return (e.Code == KeyCode.Up || e.Code == KeyCode.Down) && History != null;
+        }
+
+        // Click sets the cursor.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press && Choices != null && !ReadOnly && e.X >= Bounds.X + W - 3) {
+                OpenChoices();                  // the ▾ at the right end
+                return true;
+            }
+            if (e.Mouse == MouseKind.Press) {
+                _selectAll = false;
+                Pos = Math.Max(0, Math.Min(Text.Length, e.X - Bounds.X - 1 + _scroll));
+            }
+            return true;
+        }
+
+        // Opens the list of Choices below the line; the chosen value replaces the text.
+        public void OpenChoices() {
+            if (App == null || Choices == null || Choices.Count == 0 || ReadOnly) {
+                return;
+            }
+            List<string> shown = ChoiceTexts != null && ChoiceTexts.Count == Choices.Count ? ChoiceTexts : Choices;
+            DropList d = new DropList(App, Bounds, shown, Choices.IndexOf(Text), 12);
+            App.Exec(d);
+            if (d.Result >= 0 && d.Result < Choices.Count) {
+                string before = Text;
+                Text = Choices[d.Result];
+                Pos = Text.Length;
+                _selectAll = true;
+                if (Text != before && Changed != null) {
+                    Changed();
+                }
+            }
+        }
+    }
+
+    // A push button that ends the dialog with its result (or runs an action).
+    // A text field of several rows: Enter starts a new row, Tab leaves the field.
+    public sealed class Memo : Control {
+        public List<string> Lines = new List<string>();
+        public int Row;
+        public int Col;
+        int _top;
+        int _left;
+        public bool ReadOnly;           // the rows can be read, scrolled and copied (Ctrl+C: all), not changed
+
+        // Field at a position with a size and an initial text ('\n' separates the rows).
+        public Memo(int x, int y, int w, int h, string text) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            Text = text;
+        }
+
+        // The whole text, rows joined by '\n'.
+        public string Text {
+            get { return string.Join("\n", Lines); }
+            set {
+                Lines = new List<string>((value ?? "").Replace("\r", "").Split('\n'));
+                Row = Lines.Count - 1;
+                Col = Lines[Row].Length;
+            }
+        }
+
+        // Draws the visible rows and the cursor.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            if (Row < _top) {
+                _top = Row;
+            }
+            if (Row >= _top + H) {
+                _top = Row - H + 1;
+            }
+            if (Col < _left) {
+                _left = Col;
+            }
+            int vw = Math.Max(0, W - 2);        // visible text columns
+            if (Col - _left > vw) {
+                _left = Col - vw;
+            }
+            byte field = ReadOnly ? t.List : t.Input;
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), Math.Max(0, H)), ' ', field);
+            for (int i = 0; i < H; i++) {
+                int k = _top + i;
+                if (k >= Lines.Count) {
+                    break;
+                }
+                string l = Lines[k];
+                string vis = _left < l.Length ? l.Substring(_left, Math.Min(vw, l.Length - _left)) : "";
+                s.Text(Bounds.X + 1, Bounds.Y + i, vis, field);
+            }
+            if (Focused) {
+                s.CursorX = Bounds.X + 1 + Col - _left;
+                s.CursorY = Bounds.Y + Row - _top;
+                s.CursorBlock = false;
+            }
+        }
+
+        // Inserts text at the cursor ('\n' starts a new row).
+        void Insert(string text) {
+            string[] parts = text.Replace("\r", "").Split('\n');
+            string rest = Lines[Row].Substring(Col);
+            Lines[Row] = Lines[Row].Substring(0, Col) + parts[0];
+            for (int i = 1; i < parts.Length; i++) {
+                Row++;
+                Lines.Insert(Row, parts[i]);
+            }
+            Col = Lines[Row].Length;
+            Lines[Row] += rest;
+        }
+
+        // Editing and cursor keys; Tab and Esc go to the dialog.
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c')) {
+                EditorWindow.SetClipboard(Text);        // the field has no partial selection: all of it
+                return true;
+            }
+            if (ReadOnly && (e.Code == KeyCode.Char || e.Code == KeyCode.Paste || e.Code == KeyCode.Enter || e.Code == KeyCode.Backspace || e.Code == KeyCode.Del)) {
+                return e.Code == KeyCode.Char && !e.Ctrl && !e.Alt;     // typed letters are eaten; Enter goes to the dialog
+            }
+            switch (e.Code) {
+                case KeyCode.Char:
+                    if (e.Ctrl && !e.Alt && (e.Ch == 'V' || e.Ch == 'v')) {
+                        Insert(EditorWindow.ClipboardText().Replace("\r", ""));
+                        return true;
+                    }
+                    if (e.Ctrl || e.Alt) {
+                        return false;
+                    }
+                    Insert(e.Ch.ToString());
+                    return true;
+                case KeyCode.Paste:
+                    Insert(e.Text);
+                    return true;
+                case KeyCode.Enter:
+                    Insert("\n");
+                    return true;
+                case KeyCode.Backspace:
+                    if (Col > 0) {
+                        Lines[Row] = Lines[Row].Remove(Col - 1, 1);
+                        Col--;
+                    } else if (Row > 0) {
+                        Col = Lines[Row - 1].Length;
+                        Lines[Row - 1] += Lines[Row];
+                        Lines.RemoveAt(Row);
+                        Row--;
+                    }
+                    return true;
+                case KeyCode.Del:
+                    if (Col < Lines[Row].Length) {
+                        Lines[Row] = Lines[Row].Remove(Col, 1);
+                    } else if (Row + 1 < Lines.Count) {
+                        Lines[Row] += Lines[Row + 1];
+                        Lines.RemoveAt(Row + 1);
+                    }
+                    return true;
+                case KeyCode.Left:
+                    if (Col > 0) {
+                        Col--;
+                    } else if (Row > 0) {
+                        Row--;
+                        Col = Lines[Row].Length;
+                    }
+                    return true;
+                case KeyCode.Right:
+                    if (Col < Lines[Row].Length) {
+                        Col++;
+                    } else if (Row + 1 < Lines.Count) {
+                        Row++;
+                        Col = 0;
+                    }
+                    return true;
+                case KeyCode.Up:
+                    if (Row > 0) {
+                        Row--;
+                        Col = Math.Min(Col, Lines[Row].Length);
+                    }
+                    return true;
+                case KeyCode.Down:
+                    if (Row + 1 < Lines.Count) {
+                        Row++;
+                        Col = Math.Min(Col, Lines[Row].Length);
+                    }
+                    return true;
+                case KeyCode.Home:
+                    Col = 0;
+                    return true;
+                case KeyCode.End:
+                    Col = Lines[Row].Length;
+                    return true;
+                case KeyCode.PgUp:
+                    Row = Math.Max(0, Row - H);
+                    Col = Math.Min(Col, Lines[Row].Length);
+                    return true;
+                case KeyCode.PgDn:
+                    Row = Math.Min(Lines.Count - 1, Row + H);
+                    Col = Math.Min(Col, Lines[Row].Length);
+                    return true;
+            }
+            return false;
+        }
+
+        // A click puts the cursor on the cell.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press && Bounds.Contains(e.X, e.Y)) {
+                Row = Math.Min(Lines.Count - 1, _top + e.Y - Bounds.Y);
+                Col = Math.Min(Lines[Row].Length, Math.Max(0, _left + e.X - Bounds.X - 1));
+                return true;
+            }
+            return false;
+        }
+    }
+
+    public sealed class Button : Control {
+        public string Text;
+        public int Result;
+        public bool Default;
+        public Action Action;
+        public bool RightColumn;        // ArrangeButtons put it into the column at the right edge (it stays there)
+
+        // Button at a position.
+        public Button(int x, int y, string text, int result) {
+            RX = x;
+            RY = y;
+            Text = text;
+            Result = result;
+            W = Hot.Length(text) + 4;
+        }
+
+        // Draws the button as "[ Text ]" without a shadow; the focused button has its own color.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            byte a = Focused ? t.ButtonFocus : t.Button;
+            s.Fill(new Rect(Bounds.X, Bounds.Y, W, 1), ' ', a);
+            s.Put(Bounds.X, Bounds.Y, '[', a);
+            s.HotText(Bounds.X + 2, Bounds.Y, Text, a, t.ButtonHot);
+            s.Put(Bounds.X + W - 1, Bounds.Y, ']', a);
+        }
+
+        // Space or Enter presses the focused button.
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt)) {
+                Press();
+                return true;
+            }
+            return false;
+        }
+
+        // Hot letter of the button.
+        public override char HotKey {
+            get { return Hot.Letter(Text); }
+        }
+
+        // Runs the action or closes the dialog.
+        public override void Press() {
+            if (Action != null) {
+                Action();
+                return;
+            }
+            Owner.Finish(Result);
+        }
+
+        // Click presses the button.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Release || e.Mouse == MouseKind.Press) {
+                if (e.Mouse == MouseKind.Press) {
+                    Press();
+                }
+            }
+            return true;
+        }
+    }
+
+    // A group of check boxes or radio buttons (one per line).
+    public sealed class CheckGroup : Control {
+        public string[] Items;
+        public bool Radio;
+        public bool[] Checked;
+        public bool ThreeState;         // check boxes cycle [ ] -> [X] -> [-]
+        public bool[] Mixed;            // three-state: the box shows [-] (neither on nor off)
+        public int Value;               // radio: the chosen index
+        public Action<int> Changed;     // called with the item after a toggle or choice
+        int _cur;
+
+        // Group at a position.
+        public CheckGroup(int x, int y, int w, string[] items, bool radio) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = items.Length;
+            Items = items;
+            Radio = radio;
+            Checked = new bool[items.Length];
+            Mixed = new bool[items.Length];
+        }
+
+        List<string>[] _rows;           // each item wrapped to the group's width (Measure)
+        int[] _top;                     // the first row of each item
+
+        // Rows of all items when each wraps to the group's own width (the text starts in column 5).
+        public override int Measure(int width) {
+            int room = Math.Max(1, Math.Min(W, width) - 5);
+            _rows = new List<string>[Items.Length];
+            _top = new int[Items.Length];
+            int n = 0;
+            for (int i = 0; i < Items.Length; i++) {
+                _rows[i] = Hot.Wrap(Items[i], room);
+                _top[i] = n;
+                n += _rows[i].Count;
+            }
+            if (width < W) {
+                W = Math.Max(6, width);
+            }
+            return n;
+        }
+
+        // Draws the boxes; an item too long for the group continues on the rows below its box.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            if (_rows == null || _rows.Length != Items.Length) {
+                Measure(W);
+            }
+            for (int i = 0; i < Items.Length; i++) {
+                bool on = Radio ? Value == i : Checked[i];
+                string box = Radio ? (on ? "(•)" : "( )") : (on ? "[X]" : "[ ]");
+                if (!Radio && Mixed != null && i < Mixed.Length && Mixed[i]) {
+                    box = "[-]";
+                }
+                if (s.Ascii && Radio) {
+                    box = on ? "(*)" : "( )";
+                }
+                byte a = Focused && i == _cur ? t.ClusterFocus : t.List;
+                int y = Bounds.Y + _top[i];
+                s.Fill(new Rect(Bounds.X, y, W, _rows[i].Count), ' ', t.List);
+                s.Text(Bounds.X + 1, y, box, a);
+                for (int r = 0; r < _rows[i].Count; r++) {
+                    s.HotText(Bounds.X + 5, y + r, _rows[i][r], t.List, t.ClusterHot);
+                }
+                if (Focused && i == _cur) {
+                    s.CursorX = Bounds.X + 2;
+                    s.CursorY = y;
+                }
+            }
+        }
+
+        // The item shown on a row of the group, or -1.
+        int ItemAt(int row) {
+            if (_top == null) {
+                return row < Items.Length ? row : -1;
+            }
+            for (int i = Items.Length - 1; i >= 0; i--) {
+                if (row >= _top[i]) {
+                    return row < _top[i] + _rows[i].Count ? i : -1;
+                }
+            }
+            return -1;
+        }
+
+        // Up/Down move, Space toggles or chooses.
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Up) {
+                _cur = (_cur + Items.Length - 1) % Items.Length;
+                if (Radio) {
+                    Value = _cur;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Down) {
+                _cur = (_cur + 1) % Items.Length;
+                if (Radio) {
+                    Value = _cur;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt) {
+                Toggle(_cur);
+                return true;
+            }
+            if (e.Code == KeyCode.Char && !e.Ctrl) {
+                char c = char.ToUpperInvariant(e.Ch);
+                for (int i = 0; i < Items.Length; i++) {
+                    if (Hot.Letter(Items[i]) == c) {
+                        _cur = i;
+                        Toggle(i);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Toggles or chooses the item with this hot letter; false when no item has it.
+        public bool PressLetter(char c) {
+            for (int i = 0; i < Items.Length; i++) {
+                if (Hot.Letter(Items[i]) == c) {
+                    _cur = i;
+                    Toggle(i);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Toggles a check box or chooses a radio button.
+        void Toggle(int i) {
+            if (Radio) {
+                Value = i;
+            } else if (ThreeState) {
+                if (Mixed.Length != Items.Length) {
+                    Array.Resize(ref Mixed, Items.Length);
+                }
+                if (Mixed[i]) {
+                    Mixed[i] = false;
+                    Checked[i] = false;
+                } else if (Checked[i]) {
+                    Checked[i] = false;
+                    Mixed[i] = true;
+                } else {
+                    Checked[i] = true;
+                }
+            } else {
+                Checked[i] = !Checked[i];
+            }
+            if (Changed != null) {
+                Changed(i);
+            }
+        }
+
+        // Click toggles the item under the pointer.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press) {
+                int i = ItemAt(e.Y - Bounds.Y);
+                if (i >= 0 && i < Items.Length) {
+                    _cur = i;
+                    Toggle(i);
+                }
+            }
+            return true;
+        }
+    }
+
+    // A scrolling list; Enter or a double click runs Activate.
+    public sealed class ListBox : Control {
+        public List<string> Items = new List<string>();
+        public readonly ListNav Nav = new ListNav();     // the program's one list behaviour
+        public bool Multi;              // several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click
+        public List<bool> Checked = new List<bool>();   // Multi: the marked items (kept as long as Items)
+        public Func<int, bool> IsHeading;   // Multi: true for a row that only heads a group (no check box, cannot be marked)
+        int _anchor = -1;               // Multi: where a Shift range starts
+        bool _show;                     // the selection was set from outside: bring it into view at the next paint
+        readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
+
+        // The selected item.
+        public int Selected {
+            get { return Nav.Selected; }
+            set { Nav.Selected = value; _show = true; }
+        }
+
+        // The first visible item.
+        public int Top {
+            get { return Nav.Top; }
+            set { Nav.Top = value; }
+        }
+
+        // Enter or double click on an item.
+        public Action<int> Activate {
+            get { return Nav.Activate; }
+            set { Nav.Activate = value; }
+        }
+
+        // One click opens an item (else a double click).
+        public bool ClickActivates {
+            get { return Nav.ClickActivates; }
+            set { Nav.ClickActivates = value; }
+        }
+
+        // The selection moved.
+        public Action<int> Changed {
+            get { return Nav.Changed; }
+            set { Nav.Changed = value; }
+        }
+
+        // A tree: Right (true) opens, Left (false) closes the item's branch.
+        public Action<int, bool> Fold {
+            get { return Nav.Fold; }
+            set { Nav.Fold = value; }
+        }
+
+        // List at a position.
+        public ListBox(int x, int y, int w, int h) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            Nav.Selected = 0;
+            Nav.Label = delegate(int k) { return k < Items.Count ? Items[k] : null; };
+        }
+
+        // Brings the list's numbers up to date.
+        void Sync() {
+            Nav.Count = Items.Count;
+            Nav.Rows = H;
+            while (Checked.Count < Items.Count) {
+                Checked.Add(false);
+            }
+            if (Checked.Count > Items.Count) {
+                Checked.RemoveRange(Items.Count, Checked.Count - Items.Count);
+            }
+            if (Nav.Selected < 0 && Items.Count > 0) {
+                Nav.Selected = 0;
+            }
+        }
+
+        int[] _cols;                    // widths of the columns of items with tabs (null: no columns)
+
+        // Column widths for items with tab-separated cells: each column as wide as nine in ten of its cells (a few long
+        // ones are cut), then the widest column shrinks (to at least 6) until the row fits; the last one gets the rest.
+        void Columns(int width) {
+            _cols = null;
+            int n = 0;
+            for (int i = 0; i < Items.Count; i++) {
+                n = Math.Max(n, Items[i].Split('\t').Length);
+            }
+            if (n < 2) {
+                return;
+            }
+            int[] c = new int[n];
+            for (int j = 0; j < n; j++) {
+                List<int> lens = new List<int>();
+                for (int i = 0; i < Items.Count; i++) {
+                    string[] p = Items[i].Split('\t');
+                    if (p.Length > 1 && j < p.Length) {
+                        lens.Add(p[j].Length);
+                    }
+                }
+                lens.Sort();
+                c[j] = lens.Count == 0 ? 1 : Math.Max(1, lens[Math.Min(lens.Count - 1, lens.Count * 9 / 10)]);
+            }
+            int used = 0;
+            for (int j = 0; j < n; j++) {
+                used += c[j] + (j < n - 1 ? 2 : 0);
+            }
+            while (used > width) {
+                int wide = -1;
+                for (int j = 0; j < n; j++) {
+                    if (c[j] > 6 && (wide < 0 || c[j] > c[wide])) {
+                        wide = j;
+                    }
+                }
+                if (wide < 0) {
+                    break;
+                }
+                c[wide]--;
+                used--;
+            }
+            c[n - 1] = Math.Max(1, c[n - 1] + width - used);
+            _cols = c;
+        }
+
+        // The text of an item in a width: its cells in the columns, cut with "…".
+        string Row(string item, int width) {
+            string[] p = item.Split('\t');
+            if (_cols == null || p.Length == 1) {
+                return Fit(item, width);
+            }
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int j = 0; j < p.Length && j < _cols.Length; j++) {
+                bool last = j == _cols.Length - 1 || j == p.Length - 1;
+                string cell = Fit(p[j], _cols[j]);
+                sb.Append(last ? cell : cell.PadRight(_cols[j] + 2));
+            }
+            return Fit(sb.ToString(), width);
+        }
+
+        // A text cut to a width with "…".
+        static string Fit(string s, int width) {
+            if (width <= 0) {
+                return "";
+            }
+            return s.Length > width ? s.Substring(0, width - 1) + "…" : s;
+        }
+
+        // True while the filter line that steers this list has the focus.
+        bool SteeredFocus {
+            get {
+                if (Owner == null || Owner.Focus == null) {
+                    return false;
+                }
+                InputLine f = Owner.Focus as InputLine;
+                return f != null && f.Steers == this;
+            }
+        }
+
+        // Columns of the check column of a Multi list ("[X] ").
+        const int BoxCols = 4;
+
+        // True when the items need the scroll lane.
+        bool HasLane {
+            get { return Items.Count > H; }
+        }
+
+        // Draws the visible items and the scroll lane.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            Sync();
+            Nav.Fit(_show);
+            _show = false;
+            int tw = HasLane ? W - 1 : W;
+            int box = Multi ? BoxCols : 0;      // a Multi list has a fixed check column: "[X] " or "[ ] " before every item
+            Columns(tw - 2 - box);
+            for (int i = 0; i < H; i++) {
+                int k = Top + i;
+                bool marked = Multi && k < Checked.Count && Checked[k];
+                byte a = ListNav.RowAttr(t, k == Selected && k < Items.Count, (Focused || SteeredFocus) && k == Selected, t.List);
+                s.Fill(new Rect(Bounds.X, Bounds.Y + i, tw, 1), ' ', a);
+                if (k < Items.Count) {
+                    bool heading = Multi && IsHeading != null && IsHeading(k);
+                    if (Multi && !heading) {
+                        byte ba = k == Selected ? a : (marked ? t.ListIdleSel : a);
+                        s.Text(Bounds.X + 1, Bounds.Y + i, marked ? "[X]" : "[ ]", ba);
+                    }
+                    s.Text(Bounds.X + 1 + (heading ? 0 : box), Bounds.Y + i, Row(Items[k], tw - 2 - (heading ? 0 : box)), a);
+                    if (marked) {
+                        for (int j = 1 + box; j < tw - 1; j++) {
+                            s.SetStyle(Bounds.X + j, Bounds.Y + i, Screen.StyleBold);
+                        }
+                    }
+                }
+            }
+            if (HasLane) {
+                ScrollLane.DrawV(s, t, App.Workbench, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, Items.Count, Top, H);
+            }
+            if (Focused) {
+                s.CursorX = -1;
+            }
+        }
+
+        // The list keys (see ListNav); a Multi list also marks items.
+        public override bool OnKey(KeyEvent e) {
+            Sync();
+            if (Multi && MultiKey(e)) {
+                return true;
+            }
+            return Nav.Key(e);
+        }
+
+        // Marking keys of a Multi list: Space toggles, Shift+Up/Down/PgUp/PgDn/Home/End mark a range, Ctrl+A all.
+        bool MultiKey(KeyEvent e) {
+            if (Items.Count == 0) {
+                return false;
+            }
+            if (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt && Selected >= 0) {
+                if (IsHeading != null && IsHeading(Selected)) {
+                    return true;
+                }
+                Checked[Selected] = !Checked[Selected];
+                _anchor = Selected;
+                MarksChanged();
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'A' || e.Ch == 'a')) {
+                bool all = MarkedCount() == Items.Count;
+                for (int i = 0; i < Checked.Count; i++) {
+                    Checked[i] = !all;
+                }
+                MarksChanged();
+                return true;
+            }
+            bool move = e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn || e.Code == KeyCode.Home || e.Code == KeyCode.End;
+            if (move && e.Shift) {
+                if (_anchor < 0) {
+                    _anchor = Math.Max(0, Selected);
+                }
+                KeyEvent plain = new KeyEvent();
+                plain.Code = e.Code;
+                Nav.Key(plain);
+                MarkRange(_anchor, Selected);
+                return true;
+            }
+            if (move) {
+                _anchor = -1;
+            }
+            return false;
+        }
+
+        // Marks exactly the items from a to b (either order).
+        void MarkRange(int a, int b) {
+            int lo = Math.Min(a, b);
+            int hi = Math.Max(a, b);
+            for (int i = 0; i < Checked.Count; i++) {
+                Checked[i] = i >= lo && i <= hi;
+            }
+            MarksChanged();
+        }
+
+        // Number of marked items.
+        public int MarkedCount() {
+            int n = 0;
+            for (int i = 0; i < Checked.Count; i++) {
+                if (Checked[i]) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        // The marked items, or the selected one when none is marked.
+        public List<int> MarkedOrSelected() {
+            Sync();
+            List<int> r = new List<int>();
+            for (int i = 0; i < Checked.Count; i++) {
+                if (Checked[i]) {
+                    r.Add(i);
+                }
+            }
+            if (r.Count == 0 && Selected >= 0 && Selected < Items.Count) {
+                r.Add(Selected);
+            }
+            return r;
+        }
+
+        public Action MarksChangedAction;   // Multi: called after the marks changed
+
+        // Tells the owner that the marks changed.
+        void MarksChanged() {
+            if (MarksChangedAction != null) {
+                MarksChangedAction();
+            }
+        }
+
+        // The list mouse (see ListNav); a click on the scroll lane moves the view.
+        public override bool OnMouse(KeyEvent e) {
+            Sync();
+            int top = Top;
+            if (_lane.Mouse(e, this, HasLane && e.X == Bounds.X + W - 1, e.Y - Bounds.Y, H, Items.Count, H, ref top)) {
+                Top = top;
+                Nav.Fit(false);
+                return true;
+            }
+            int row = e.Y - Bounds.Y;
+            bool onBox = Multi && e.X >= Bounds.X && e.X <= Bounds.X + BoxCols - 1;     // a click on "[ ]" toggles that item
+            if (Multi && e.Mouse == MouseKind.Press && (e.Ctrl || e.Shift || onBox) && row >= 0 && row < H && Top + row < Items.Count) {
+                int k = Top + row;
+                if (e.Shift) {
+                    MarkRange(_anchor < 0 ? Math.Max(0, Selected) : _anchor, k);
+                    if (_anchor < 0) {
+                        _anchor = Math.Max(0, Selected);
+                    }
+                } else if (IsHeading == null || !IsHeading(k)) {
+                    Checked[k] = !Checked[k];
+                    _anchor = k;
+                    MarksChanged();
+                }
+                Nav.Selected = k;
+                return true;
+            }
+            Nav.Mouse(e, row);
+            return true;
+        }
+    }
+
+    // File open/save dialog, the same in the whole IDE: name line, folder tree on the left (the path from the drive down
+    // to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
+    public static class FileDialog {
+
+        // Asks for a file name; mask such as "*.asm;*.fs"; null when cancelled.
+        public static string Ask(UiApp app, string title, string mask, bool save) {
+            return Ask(app, title, mask, save, null);
+        }
+
+        // Asks for a file name, starting in the folder start (the current folder when null or missing).
+        public static string Ask(UiApp app, string title, string mask, bool save, string start) {
+            return Ask(app, title, mask, save, start, null, false);
+        }
+
+        // Asks for a folder: the dialog's current folder when Select is pressed; null when cancelled.
+        public static string AskFolder(UiApp app, string title, string start) {
+            return Ask(app, title, "*", false, start, null, true);
+        }
+
+        // The dialog: name preset in the name line (else empty, the mask filters the list), folder = choose a folder.
+        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder) {
+            return Ask(app, title, mask, save, start, preset, folder, null);
+        }
+
+        // The dialog with its own text for the main button (such as "~C~reate"; null: Open, Save or Select).
+        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText) {
+            return Ask(app, title, mask, save, start, preset, folder, okText, false);
+        }
+
+        // The dialog; create: opening a name that does not exist offers to create the file (the editor's Open), else
+        // the dialog says that it does not exist and stays open (a file to read, such as a dump or a ROM).
+        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create) {
+            if (preset != null && start == null) {
+                string pd = Path.GetDirectoryName(Path.GetFullPath(preset));
+                if (pd != null && Directory.Exists(pd)) {
+                    start = pd;
+                }
+                preset = Path.GetFileName(preset);
+            }
+            Dialog d = new Dialog(title, 0, 0);
+            int w = Math.Min(90, Math.Max(76, app.Screen.Width - 4));     // planned for at least 80x24: on a smaller terminal the
+            int h = Math.Min(24, Math.Max(22, app.Screen.Height - 2));    // dialog shrinks with it and grows back later
+            d.Center(w, h, app);
+            d.HelpContext = "dialog:" + title;
+            int listW = w - 18;
+            int treeW = Math.Max(16, listW * 9 / 20);
+            int filesW = listW - treeW - 1;
+            InputLine name = new InputLine(3, 3, listW, preset ?? "");
+            name.Pos = name.Text.Length;
+            name.Placeholder = folder ? "a folder name, or choose one below" : "a file name; a mask such as *.asm shows only those files";
+            d.Add(new Label(2, 2, "~N~ame", name));
+            d.Add(name);
+            // the file list comes first in the Tab order (Name, Files, Folders), the folder tree stands left of it
+            ListBox tree = new ListBox(3, 6, treeW, h - 9);
+            ListBox list = new ListBox(3 + treeW + 1, 6, filesW, h - 9);
+            tree.ClickActivates = true;
+            string shown = mask == "*" || mask == "*.*" ? "" : " (" + mask.Replace(";", " ") + ")";
+            if (shown.Length > filesW - 6) {
+                shown = shown.Substring(0, Math.Max(0, filesW - 7)) + "…)";
+            }
+            Label filesLabel = new Label(2 + treeW + 1, 5, "~F~iles" + shown, list);
+            d.Add(filesLabel);
+            d.Add(list);
+            d.Add(new Label(2, 5, "Fol~d~ers", tree));
+            d.Add(tree);
+            Label dirLabel = new Label(2, h - 2, "", null);
+            d.Add(dirLabel);
+            Button ok = new Button(w - 14, 3, okText ?? (folder ? "~S~elect" : save ? "~S~ave" : "~O~pen"), 1);
+            ok.Default = true;
+            d.Add(ok);
+            Button up = new Button(w - 14, 6, "~U~p", 2);
+            d.Add(up);
+            d.Add(new Button(w - 14, 9, "Cancel", 0));
+            FileBrowser fb = new FileBrowser(start != null && Directory.Exists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
+            string result = null;
+            Action fill = delegate() {
+                if (name.Text.IndexOfAny(new char[] { '*', '?' }) >= 0) {
+                    fb.Masks = FileBrowser.SplitMasks(name.Text);
+                    fb.Load(fb.Dir);
+                    filesLabel.Text = "~F~iles (" + name.Text.Replace(";", " ") + ")";
+                    filesLabel.W = Hot.Length(filesLabel.Text);
+                }
+                tree.Items.Clear();
+                for (int i = 0; i < fb.Folders.Count; i++) {
+                    tree.Items.Add(fb.FolderText(i));
+                }
+                tree.Selected = fb.CurrentIndex;
+                tree.Top = Math.Max(0, tree.Selected - (h - 9) / 2);
+                list.Items.Clear();
+                list.Items.AddRange(fb.Files);
+                list.Selected = 0;
+                list.Top = 0;
+                string dir = fb.Dir + (fb.Error != null ? "  (" + fb.Error + ")" : "");
+                dirLabel.Text = dir.Length > w - 4 ? "…" + dir.Substring(dir.Length - Math.Max(0, Math.Min(dir.Length, w - 5))) : dir;
+                dirLabel.W = dirLabel.Text.Length;
+            };
+            Action goUp = delegate() {
+                if (fb.Up()) {
+                    fill();
+                }
+            };
+            Func<string, bool> accept = delegate(string entry) {
+                if (entry == ".." || entry == "../" || entry == "..\\") {
+                    goUp();
+                    return false;
+                }
+                if (!folder && entry.Length == 0) {
+                    return false;               // nothing typed or chosen yet
+                }
+                if (entry.IndexOfAny(Path.GetInvalidPathChars()) >= 0) {
+                    app.MessageBox(title, "A file name cannot hold control characters such as NUL.", "O~K~");
+                    return false;
+                }
+                if (folder && (entry.Length == 0 || entry == mask)) {
+                    result = fb.Dir;
+                    return true;
+                }
+                if (entry.IndexOfAny(new char[] { '*', '?' }) >= 0) {
+                    fill();
+                    return false;
+                }
+                string full = Path.IsPathRooted(entry) ? entry : Path.Combine(fb.Dir, entry);
+                if (Directory.Exists(full)) {
+                    if (folder && d.Focus != list) {
+                        result = Path.GetFullPath(full);
+                        return true;
+                    }
+                    fb.Load(Path.GetFullPath(full));
+                    name.Text = "";
+                    name.Pos = 0;
+                    fill();
+                    return false;
+                }
+                if (!save && !folder && !File.Exists(full)) {
+                    // a name without its extension: the file the masks give it (bad → bad.asm)
+                    for (int k = 0; k < fb.Masks.Length; k++) {
+                        string m = fb.Masks[k];
+                        if (m.StartsWith("*.", StringComparison.Ordinal) && m.IndexOfAny(new char[] { '*', '?' }, 1) < 0 && File.Exists(full + m.Substring(1))) {
+                            result = full + m.Substring(1);
+                            return true;
+                        }
+                    }
+                    // the one file of the list whose name starts with the text
+                    string only = null;
+                    int count = 0;
+                    for (int k = 0; k < list.Items.Count; k++) {
+                        if (list.Items[k].StartsWith(entry, StringComparison.OrdinalIgnoreCase)) {
+                            only = list.Items[k];
+                            count++;
+                        }
+                    }
+                    if (count == 1) {
+                        result = Path.Combine(fb.Dir, only);
+                        return true;
+                    }
+                    if (!create) {
+                        app.MessageBox("Open", Path.GetFileName(full) + " does not exist.", "OK");
+                        return false;
+                    }
+                    if (app.MessageBox("Open", Path.GetFileName(full) + " does not exist. Create a new file with this name?", "~C~reate", "Cancel") != 0) {
+                        return false;
+                    }
+                }
+                result = folder ? fb.Dir : full;
+                return true;
+            };
+            tree.Activate = delegate(int i) {
+                if (i >= 0 && i < fb.Folders.Count) {
+                    fb.Load(fb.Folders[i].Path);
+                    fill();
+                }
+            };
+            tree.Nav.Fold = delegate(int i, bool open) {
+                if (open) {
+                    tree.Activate(i);           // Right: into the selected folder, Left: up (as the emulator's picker)
+                } else {
+                    goUp();
+                }
+            };
+            list.Changed = delegate(int i) {
+                if (i >= 0 && i < list.Items.Count) {
+                    name.Text = list.Items[i];
+                    name.Pos = name.Text.Length;
+                }
+            };
+            list.Activate = delegate(int i) {
+                if (i >= 0 && i < list.Items.Count && accept(list.Items[i])) {
+                    d.Close(1);
+                }
+            };
+            up.Action = goUp;
+            name.Changed = delegate() {
+                string t = name.Text;
+                if (t.Length == 0 || t.IndexOfAny(new char[] { '*', '?', '/', '\\' }) >= 0) {
+                    return;
+                }
+                for (int k = 0; k < list.Items.Count; k++) {
+                    if (list.Items[k].StartsWith(t, StringComparison.OrdinalIgnoreCase)) {
+                        list.Selected = k;
+                        list.Top = Math.Max(0, Math.Min(list.Top, k));
+                        if (k >= list.Top + list.H) {
+                            list.Top = k - list.H + 1;
+                        }
+                        break;
+                    }
+                }
+            };
+            d.KeyHook = delegate(KeyEvent e) {
+                // Backspace in the folder tree or the file list goes up one folder
+                if (e.Code == KeyCode.Backspace && (d.Focus == tree || d.Focus == list)) {
+                    goUp();
+                    return true;
+                }
+                // Ctrl+R reads the folder again (as the Files tree and the emulator's picker)
+                if (e.Code == KeyCode.Char && e.Ctrl && char.ToUpperInvariant(e.Ch) == 'R') {
+                    fb.Load(fb.Dir);
+                    fill();
+                    return true;
+                }
+                // Left in the file list goes to the folder tree (as the emulator's picker)
+                if (e.Code == KeyCode.Left && d.Focus == list) {
+                    d.Focus = tree;
+                    return true;
+                }
+                return false;
+            };
+            ok.Action = delegate() {
+                if (folder && d.Focus != tree && d.Focus != list) {
+                    if (accept(name.Text.Trim())) {
+                        d.Close(1);
+                    }
+                    return;
+                }
+                if (d.Focus == tree && tree.Items.Count > 0) {
+                    tree.Activate(tree.Selected);
+                    return;
+                }
+                if (d.Focus == list && list.Items.Count > 0) {
+                    if (accept(list.Items[list.Selected])) {
+                        d.Close(1);
+                    }
+                    return;
+                }
+                if (accept(name.Text.Trim())) {
+                    d.Close(1);
+                }
+            };
+            fill();
+            d.FocusOn(name);
+            app.Exec(d);
+            return d.Result == 1 ? result : null;
+        }
+    }
+}

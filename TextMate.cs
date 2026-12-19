@@ -1,0 +1,800 @@
+// TextMate grammars (JSON) as data-driven syntax colouring: a grammar file is a language, no C# painter needed.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace NjTui {
+
+    // One rule of a grammar: a match, a begin/end (or begin/while) region, or a list of patterns.
+    sealed class TmRule {
+        public string Name;                 // scope of the whole match or region
+        public string ContentName;          // scope of the text between begin and end
+        public string MatchSrc;
+        public string BeginSrc;
+        public string EndSrc;
+        public string WhileSrc;
+        public Regex Match;
+        public Regex Begin;
+        public bool Compiled;
+        public bool ApplyEndLast;
+        public string Include;
+        public Dictionary<int, TmCap> Captures = new Dictionary<int, TmCap>();
+        public Dictionary<int, TmCap> BeginCaptures = new Dictionary<int, TmCap>();
+        public Dictionary<int, TmCap> EndCaptures = new Dictionary<int, TmCap>();
+        public List<TmRule> Patterns = new List<TmRule>();
+        public List<TmRule> Flat;           // Patterns with every include resolved
+        public bool IsRegion { get { return BeginSrc != null; } }
+    }
+
+    // A capture group of a rule: its scope and, optionally, patterns that colour the captured text.
+    sealed class TmCap {
+        public string Name;
+        public List<TmRule> Patterns = new List<TmRule>();
+        public TmRule Pseudo;               // a rule that holds Patterns, to scan the captured text with
+    }
+
+    // An open begin/end region on the stack of a line.
+    sealed class TmFrame {
+        public TmRule Rule;
+        public Regex End;                   // the end (or while) pattern with the begin captures filled in
+        public bool IsWhile;
+        public int NameAttr;                // colour of the region (-1: inherited)
+        public int ContentAttr;             // colour of the text inside
+        public string Key;
+    }
+
+    // A loaded grammar: scope name, file types and the rules.
+    public sealed class TmGrammar {
+        public string Name;
+        public string ScopeName;
+        public string[] FileTypes = new string[0];
+        public string Pairs;                // non-standard key "ninjaPairs": characters typing closes, opening and closing in turn
+        public string LineComment;          // non-standard key "lineComment": what Ctrl+/ inserts
+        internal TmRule Root = new TmRule();
+        internal Dictionary<string, TmRule> Repository = new Dictionary<string, TmRule>(StringComparer.Ordinal);
+        internal List<List<TmFrame>> Stacks = new List<List<TmFrame>>();
+        internal Dictionary<string, int> StackIds = new Dictionary<string, int>(StringComparer.Ordinal);
+    }
+
+    // Loads grammars and colours lines with them.
+    public static class TextMate {
+        static readonly Dictionary<string, TmGrammar> ByScope = new Dictionary<string, TmGrammar>(StringComparer.Ordinal);
+        static readonly object Lock = new object();
+        [ThreadStatic] static List<SourceSymbol> _symbols;      // set while Symbols scans: the entity.name tokens go here
+        [ThreadStatic] static int _symbolLine;
+        public static readonly List<string> Failures = new List<string>();     // patterns .NET could not compile (for tests and diagnostics)
+
+        // Loads a grammar from JSON text; throws on malformed JSON.
+        public static TmGrammar Parse(string json) {
+            TmGrammar g = new TmGrammar();
+            JsonDocumentOptions o = new JsonDocumentOptions();
+            o.CommentHandling = JsonCommentHandling.Skip;
+            o.AllowTrailingCommas = true;
+            using (JsonDocument d = JsonDocument.Parse(json, o)) {
+                JsonElement r = d.RootElement;
+                g.Name = Str(r, "name");
+                g.ScopeName = Str(r, "scopeName");
+                g.LineComment = Str(r, "lineComment");
+                g.Pairs = Str(r, "ninjaPairs");
+                JsonElement ft;
+                if (r.TryGetProperty("fileTypes", out ft) && ft.ValueKind == JsonValueKind.Array) {
+                    List<string> l = new List<string>();
+                    foreach (JsonElement e in ft.EnumerateArray()) {
+                        l.Add(e.GetString());
+                    }
+                    g.FileTypes = l.ToArray();
+                }
+                JsonElement repo;
+                if (r.TryGetProperty("repository", out repo) && repo.ValueKind == JsonValueKind.Object) {
+                    foreach (JsonProperty p in repo.EnumerateObject()) {
+                        g.Repository[p.Name] = Rule(p.Value);
+                    }
+                }
+                g.Root = Rule(r);
+            }
+            g.Stacks.Add(new List<TmFrame>());
+            g.StackIds[""] = 0;
+            return g;
+        }
+
+        // Registers a grammar so that "include": "source.x" and file types find it.
+        public static void Register(TmGrammar g) {
+            lock (Lock) {
+                if (g.ScopeName != null) {
+                    ByScope[g.ScopeName] = g;
+                }
+            }
+        }
+
+        // Loads every *.tmLanguage.json of a folder and registers each as a source kind; returns how many were loaded.
+        public static int LoadFolder(string dir) {
+            int n = 0;
+            if (!Directory.Exists(dir)) {
+                return 0;
+            }
+            string[] files = Directory.GetFiles(dir, "*.tmLanguage.json");
+            Array.Sort(files, StringComparer.Ordinal);
+            for (int i = 0; i < files.Length; i++) {
+                try {
+                    TmGrammar g = Parse(File.ReadAllText(files[i]));
+                    Register(g);
+                    string stem = Path.GetFileName(files[i]);
+                    stem = stem.Substring(0, stem.Length - ".tmLanguage.json".Length);
+                    StringBuilder ext = new StringBuilder();
+                    for (int k = 0; k < g.FileTypes.Length; k++) {
+                        ext.Append(g.FileTypes[k].StartsWith(".") ? "" : ".").Append(g.FileTypes[k].ToLowerInvariant()).Append(' ');
+                    }
+                    TmGrammar gram = g;
+                    SourceKind kind = new SourceKind(stem + " " + (g.Name ?? "").ToLowerInvariant(), Lang.Plain, ext.ToString().Trim(),
+                        delegate(string s, byte[] a, Theme t, ref int st) { Line(gram, s, a, t, ref st); }, true, null);
+                    kind.Stateful = true;
+                    kind.LineComment = g.LineComment;
+                    kind.Symbols = delegate(List<string> lines) { return Symbols(gram, lines); };
+                    kind.Pairs = g.Pairs ?? "()[]{}\"\"''";
+                    SourceKinds.Register(kind);
+                    n++;
+                } catch (Exception) {
+                    // a broken grammar file is skipped; the editor falls back to plain text
+                }
+            }
+            return n;
+        }
+
+        // The named things (scopes entity.name.*) of a text, in text order.
+        public static List<SourceSymbol> Symbols(TmGrammar g, List<string> lines) {
+            List<SourceSymbol> found = new List<SourceSymbol>();
+            Theme t = new Theme();
+            lock (Lock) {
+                _symbols = found;
+                try {
+                    int state = 0;
+                    byte[] attrs = new byte[256];
+                    for (int i = 0; i < lines.Count; i++) {
+                        if (attrs.Length < lines[i].Length + 1) {
+                            attrs = new byte[lines[i].Length * 2 + 1];
+                        }
+                        _symbolLine = i;
+                        LineLocked(g, lines[i], attrs, t, ref state);
+                    }
+                } finally {
+                    _symbols = null;
+                }
+            }
+            return found;
+        }
+
+        // Records a token of a scope entity.name.* while Symbols scans.
+        static void NoteSymbol(string scope, string text, int from, int to) {
+            if (_symbols == null || scope == null || to <= from || to > text.Length) {
+                return;
+            }
+            string[] parts = scope.Split(' ');
+            for (int i = 0; i < parts.Length; i++) {
+                if (parts[i].StartsWith("entity.name.")) {
+                    string[] seg = parts[i].Split('.');
+                    SourceSymbol s = new SourceSymbol();
+                    s.Line = _symbolLine;
+                    s.Col = from;
+                    s.Name = text.Substring(from, to - from).Trim();
+                    s.Kind = seg.Length > 2 ? seg[2] : "";
+                    if (s.Name.Length > 0 && !_symbols.Exists(delegate(SourceSymbol o) { return o.Line == s.Line && o.Col == s.Col; })) {
+                        _symbols.Add(s);
+                    }
+                    return;
+                }
+            }
+        }
+
+        // Compiles every match and begin pattern of a grammar; the patterns .NET cannot read are listed in Failures.
+        public static int CheckAll(TmGrammar g) {
+            int before = Failures.Count;
+            List<TmRule> todo = new List<TmRule>(g.Repository.Values);
+            todo.Add(g.Root);
+            HashSet<TmRule> seen = new HashSet<TmRule>();
+            while (todo.Count > 0) {
+                TmRule r = todo[todo.Count - 1];
+                todo.RemoveAt(todo.Count - 1);
+                if (!seen.Add(r)) {
+                    continue;
+                }
+                Prepare(r);
+                todo.AddRange(r.Patterns);
+            }
+            return Failures.Count - before;
+        }
+
+        // Reads a string property or null.
+        static string Str(JsonElement e, string key) {
+            JsonElement v;
+            if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out v) && v.ValueKind == JsonValueKind.String) {
+                return v.GetString();
+            }
+            return null;
+        }
+
+        // Reads a captures object: group number to scope name and patterns.
+        static void ReadCaptures(JsonElement e, string key, Dictionary<int, TmCap> into) {
+            JsonElement c;
+            if (!e.TryGetProperty(key, out c) || c.ValueKind != JsonValueKind.Object) {
+                return;
+            }
+            foreach (JsonProperty p in c.EnumerateObject()) {
+                int idx;
+                if (int.TryParse(p.Name, out idx)) {
+                    TmCap cap = new TmCap();
+                    cap.Name = Str(p.Value, "name");
+                    JsonElement pats;
+                    if (p.Value.TryGetProperty("patterns", out pats) && pats.ValueKind == JsonValueKind.Array) {
+                        foreach (JsonElement pe in pats.EnumerateArray()) {
+                            cap.Patterns.Add(Rule(pe));
+                        }
+                        cap.Pseudo = new TmRule();
+                        cap.Pseudo.Patterns = cap.Patterns;
+                    }
+                    if (cap.Name != null || cap.Patterns.Count > 0) {
+                        into[idx] = cap;
+                    }
+                }
+            }
+        }
+
+        // Builds a rule from its JSON object.
+        static TmRule Rule(JsonElement e) {
+            TmRule r = new TmRule();
+            r.Name = Str(e, "name");
+            r.ContentName = Str(e, "contentName");
+            r.MatchSrc = Str(e, "match");
+            r.BeginSrc = Str(e, "begin");
+            r.EndSrc = Str(e, "end");
+            r.WhileSrc = Str(e, "while");
+            r.Include = Str(e, "include");
+            JsonElement v;
+            if (e.TryGetProperty("applyEndPatternLast", out v) && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.Number && v.GetInt32() == 1))) {
+                r.ApplyEndLast = true;
+            }
+            ReadCaptures(e, "captures", r.Captures);
+            ReadCaptures(e, "beginCaptures", r.BeginCaptures);
+            ReadCaptures(e, "endCaptures", r.EndCaptures);
+            if (r.BeginSrc != null) {
+                if (r.BeginCaptures.Count == 0) {
+                    r.BeginCaptures = r.Captures;
+                }
+                if (r.EndCaptures.Count == 0) {
+                    r.EndCaptures = r.Captures;
+                }
+            }
+            if (e.TryGetProperty("patterns", out v) && v.ValueKind == JsonValueKind.Array) {
+                foreach (JsonElement p in v.EnumerateArray()) {
+                    r.Patterns.Add(Rule(p));
+                }
+            }
+            return r;
+        }
+
+        // Index of the parenthesis that closes the one at open; -1 when there is none.
+        static int FindClose(string p, int open) {
+            int depth = 0;
+            bool cls = false;
+            for (int i = open; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\') {
+                    i++;
+                } else if (cls) {
+                    if (c == ']') {
+                        cls = false;
+                    }
+                } else if (c == '[') {
+                    cls = true;
+                    if (i + 1 < p.Length && p[i + 1] == '^') {
+                        i++;
+                    }
+                    if (i + 1 < p.Length && p[i + 1] == ']') {
+                        i++;
+                    }
+                } else if (c == '(') {
+                    depth++;
+                } else if (c == ')') {
+                    depth--;
+                    if (depth == 0) {
+                        return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        // The pattern text with every capturing group made non-capturing.
+        static string NoCapture(string p) {
+            StringBuilder b = new StringBuilder();
+            bool cls = false;
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    b.Append(c).Append(p[i + 1]);
+                    i++;
+                    continue;
+                }
+                if (cls) {
+                    if (c == ']') {
+                        cls = false;
+                    }
+                } else if (c == '[') {
+                    cls = true;
+                } else if (c == '(') {
+                    if (i + 1 < p.Length && p[i + 1] != '?') {
+                        b.Append("(?:");
+                        continue;
+                    }
+                    if (i + 2 < p.Length && p[i + 1] == '?' && p[i + 2] == '<' && i + 3 < p.Length && p[i + 3] != '=' && p[i + 3] != '!') {
+                        int gt = p.IndexOf('>', i);
+                        if (gt > 0) {
+                            b.Append("(?:");
+                            i = gt;
+                            continue;
+                        }
+                    }
+                }
+                b.Append(c);
+            }
+            return b.ToString();
+        }
+
+        // Replaces \g<name> (a call of a named group, recursive in Oniguruma) by the group's text, to a depth of 3.
+        static string InlineCalls(string p) {
+            for (int round = 0; round < 4 && p.IndexOf("\\g<", StringComparison.Ordinal) >= 0; round++) {
+                StringBuilder b = new StringBuilder();
+                int i = 0;
+                while (i < p.Length) {
+                    if (p[i] == '\\' && i + 2 < p.Length && p[i + 1] == 'g' && p[i + 2] == '<') {
+                        int gt = p.IndexOf('>', i);
+                        string name = gt > 0 ? p.Substring(i + 3, gt - i - 3) : "";
+                        int def = p.IndexOf("(?<" + name + ">", StringComparison.Ordinal);
+                        int close = def >= 0 ? FindClose(p, def) : -1;
+                        if (round == 3 || close < 0) {
+                            b.Append("(?!)");
+                        } else {
+                            b.Append("(?:").Append(NoCapture(p.Substring(def, close - def + 1))).Append(')');
+                        }
+                        i = gt > 0 ? gt + 1 : i + 3;
+                        continue;
+                    }
+                    if (p[i] == '\\' && i + 1 < p.Length) {
+                        b.Append(p[i]).Append(p[i + 1]);
+                        i += 2;
+                        continue;
+                    }
+                    b.Append(p[i]);
+                    i++;
+                }
+                p = b.ToString();
+            }
+            return p;
+        }
+
+        // Replaces the absence operator (?~X) by (?:(?!X).)*.
+        static string AbsenceOps(string p) {
+            int k;
+            while ((k = p.IndexOf("(?~", StringComparison.Ordinal)) >= 0) {
+                int close = FindClose(p, k);
+                if (close < 0) {
+                    break;
+                }
+                p = p.Substring(0, k) + "(?:(?!" + p.Substring(k + 3, close - k - 3) + ").)*" + p.Substring(close + 1);
+            }
+            return p;
+        }
+
+        // Turns named groups into numbered ones (Oniguruma numbers all groups from left to right, .NET numbers the named last).
+        static string Unname(string p) {
+            if (p.IndexOf("\\k<", StringComparison.Ordinal) >= 0) {
+                return p;
+            }
+            StringBuilder b = new StringBuilder();
+            bool cls = false;
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    b.Append(c).Append(p[i + 1]);
+                    i++;
+                    continue;
+                }
+                if (cls) {
+                    if (c == ']') {
+                        cls = false;
+                    }
+                } else if (c == '[') {
+                    cls = true;
+                } else if (c == '(' && i + 3 < p.Length && p[i + 1] == '?' && p[i + 2] == '<' && p[i + 3] != '=' && p[i + 3] != '!') {
+                    int gt = p.IndexOf('>', i);
+                    if (gt > 0) {
+                        b.Append('(');
+                        i = gt;
+                        continue;
+                    }
+                }
+                b.Append(c);
+            }
+            return b.ToString();
+        }
+
+        // Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).
+        static string Convert(string p) {
+            p = Unname(AbsenceOps(InlineCalls(p)));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    char n = p[i + 1];
+                    if (n == 'h') {
+                        b.Append("[0-9a-fA-F]");
+                    } else if (n == 'H') {
+                        b.Append("[^0-9a-fA-F]");
+                    } else if (n == '_') {
+                        b.Append('_');
+                    } else if (n == 'z') {
+                        b.Append("\\z");
+                    } else if (n == 'Z') {
+                        b.Append("(?=\\n?\\z)");
+                    } else {
+                        b.Append(c).Append(n);
+                    }
+                    i++;
+                    continue;
+                }
+                if (c == '[' && i + 1 < p.Length && p[i + 1] == ':') {
+                    int end = p.IndexOf(":]", i + 2, StringComparison.Ordinal);
+                    if (end > 0) {
+                        string name = p.Substring(i + 2, end - i - 2);
+                        string rep = null;
+                        switch (name) {
+                            case "alpha": rep = "a-zA-Z"; break;
+                            case "digit": rep = "0-9"; break;
+                            case "alnum": rep = "a-zA-Z0-9"; break;
+                            case "upper": rep = "A-Z"; break;
+                            case "lower": rep = "a-z"; break;
+                            case "space": rep = "\\s"; break;
+                            case "xdigit": rep = "0-9a-fA-F"; break;
+                            case "word": rep = "\\w"; break;
+                            case "punct": rep = "!-/:-@\\[-`{-~"; break;
+                        }
+                        if (rep != null) {
+                            b.Append(rep);
+                            i = end + 1;
+                            continue;
+                        }
+                    }
+                }
+                if (c == '+' && i > 0 && (p[i - 1] == '+' || p[i - 1] == '*' || p[i - 1] == '?' || p[i - 1] == '}') && !(i > 1 && p[i - 2] == '\\')) {
+                    continue;       // a possessive quantifier becomes a greedy one
+                }
+                b.Append(c);
+            }
+            return b.ToString();
+        }
+
+        // Compiles a pattern; null when .NET cannot read it.
+        static Regex Compile(string src) {
+            if (src == null) {
+                return null;
+            }
+            try {
+                return new Regex(Convert(src), RegexOptions.CultureInvariant);
+            } catch (ArgumentException ex) {
+                Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
+                return null;
+            }
+        }
+
+        // Compiles the patterns of a rule once.
+        static void Prepare(TmRule r) {
+            if (r.Compiled) {
+                return;
+            }
+            r.Compiled = true;
+            r.Match = Compile(r.MatchSrc);
+            r.Begin = Compile(r.BeginSrc);
+        }
+
+        // Resolves a rule's patterns, following includes, into a flat list of match and region rules.
+        static List<TmRule> Flat(TmGrammar g, TmRule r) {
+            if (r.Flat != null) {
+                return r.Flat;
+            }
+            List<TmRule> l = new List<TmRule>();
+            r.Flat = l;
+            AddFlat(g, r.Patterns, l, 0);
+            return l;
+        }
+
+        // Adds rules to a list, replacing include rules by what they name.
+        static void AddFlat(TmGrammar g, List<TmRule> src, List<TmRule> into, int depth) {
+            if (depth > 16) {
+                return;
+            }
+            for (int i = 0; i < src.Count; i++) {
+                TmRule r = src[i];
+                if (r.Include != null) {
+                    string inc = r.Include;
+                    TmGrammar owner = g;
+                    TmRule target = null;
+                    if (inc == "$self" || inc == "$base") {
+                        AddFlat(g, g.Root.Patterns, into, depth + 1);
+                        continue;
+                    }
+                    if (inc.StartsWith("#")) {
+                        g.Repository.TryGetValue(inc.Substring(1), out target);
+                    } else {
+                        int hash = inc.IndexOf('#');
+                        string scope = hash >= 0 ? inc.Substring(0, hash) : inc;
+                        lock (Lock) {
+                            ByScope.TryGetValue(scope, out owner);
+                        }
+                        if (owner == null) {
+                            continue;
+                        }
+                        if (hash >= 0) {
+                            owner.Repository.TryGetValue(inc.Substring(hash + 1), out target);
+                        } else {
+                            AddFlat(owner, owner.Root.Patterns, into, depth + 1);
+                            continue;
+                        }
+                    }
+                    if (target == null) {
+                        continue;
+                    }
+                    if (target.MatchSrc == null && target.BeginSrc == null) {
+                        AddFlat(owner, target.Patterns, into, depth + 1);
+                    } else {
+                        into.Add(target);
+                    }
+                } else if (r.MatchSrc != null || r.BeginSrc != null) {
+                    into.Add(r);
+                } else {
+                    AddFlat(g, r.Patterns, into, depth + 1);
+                }
+            }
+        }
+
+        // The editor colour for a scope name, -1 when the scope has none.
+        static int AttrOf(string scope, Theme t) {
+            if (scope == null) {
+                return -1;
+            }
+            string[] parts = scope.Split(' ');
+            int res = -1;
+            for (int i = 0; i < parts.Length; i++) {
+                string s = parts[i];
+                if (s.StartsWith("comment")) {
+                    res = t.EditComment;
+                } else if (s.StartsWith("string") || s.StartsWith("constant.character")) {
+                    res = t.EditString;
+                } else if (s.StartsWith("constant.numeric")) {
+                    res = t.EditNumber;
+                } else if (s.StartsWith("constant.language") || s.StartsWith("keyword.other.unit")) {
+                    res = t.EditNumber;
+                } else if (s.StartsWith("keyword") || s.StartsWith("storage")) {
+                    res = t.EditKeyword;
+                } else if (s.StartsWith("entity.name") || s.StartsWith("support") || s.StartsWith("meta.preprocessor") || s.StartsWith("punctuation.definition.directive")) {
+                    res = t.EditDirective;
+                } else if (s.StartsWith("variable.language") || s.StartsWith("variable.parameter")) {
+                    res = t.EditRegister;
+                } else if (s.StartsWith("invalid")) {
+                    res = t.EditError;
+                } else if (s.StartsWith("constant")) {
+                    res = t.EditNumber;
+                }
+            }
+            return res;
+        }
+
+        // Fills a range of attrs with a colour when it has one.
+        static void Paint(byte[] a, int from, int to, int attr, int len) {
+            if (attr < 0) {
+                return;
+            }
+            for (int i = from; i < to && i < len; i++) {
+                a[i] = (byte)attr;
+            }
+        }
+
+        // Interns the stack of open regions as a number for the line state.
+        static int StackId(TmGrammar g, List<TmFrame> st) {
+            StringBuilder k = new StringBuilder();
+            for (int i = 0; i < st.Count; i++) {
+                k.Append(st[i].Key).Append('\u0001');
+            }
+            string key = k.ToString();
+            int id;
+            if (!g.StackIds.TryGetValue(key, out id)) {
+                id = g.Stacks.Count;
+                g.Stacks.Add(new List<TmFrame>(st));
+                g.StackIds[key] = id;
+            }
+            return id;
+        }
+
+        // Replaces \1..\9 in an end pattern by the escaped text of the begin match's groups.
+        static string FillBackrefs(string end, Match m) {
+            if (end.IndexOf('\\') < 0) {
+                return end;
+            }
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < end.Length; i++) {
+                if (end[i] == '\\' && i + 1 < end.Length && char.IsDigit(end[i + 1])) {
+                    int gi = end[i + 1] - '0';
+                    b.Append(gi < m.Groups.Count ? Regex.Escape(m.Groups[gi].Value) : "");
+                    i++;
+                } else if (end[i] == '\\' && i + 1 < end.Length) {
+                    b.Append(end[i]).Append(end[i + 1]);
+                    i++;
+                } else {
+                    b.Append(end[i]);
+                }
+            }
+            return b.ToString();
+        }
+
+        // Colours one line; state is the interned stack of open regions from the lines above (0: none).
+        public static void Line(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
+            lock (Lock) {
+                LineLocked(g, s, attrs, t, ref state);
+            }
+        }
+
+        // The work of Line.
+        static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
+            int len = s.Length;
+            string text = s + "\n";
+            for (int i = 0; i < len && i < attrs.Length; i++) {
+                attrs[i] = t.EditText;          // text no rule matches keeps the editor's text colour
+            }
+            List<TmFrame> st = new List<TmFrame>();
+            if (state > 0 && state < g.Stacks.Count) {
+                st.AddRange(g.Stacks[state]);
+            }
+            int pos = 0;
+            // begin/while regions that no longer hold end here
+            for (int i = 0; i < st.Count; i++) {
+                if (st[i].IsWhile) {
+                    Match wm = st[i].End.Match(text, 0);
+                    if (!wm.Success || wm.Index != 0) {
+                        st.RemoveRange(i, st.Count - i);
+                        break;
+                    }
+                    pos = Math.Max(pos, wm.Length);
+                }
+            }
+            if (pos > 0) {
+                Paint(attrs, 0, pos, st.Count > 0 ? st[st.Count - 1].ContentAttr : -1, len);
+            }
+            Tokenize(g, text, pos, len, st, attrs, t, 0);
+            state = st.Count == 0 ? 0 : StackId(g, st);
+        }
+
+        // Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.
+        static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth) {
+            int guard = 0;
+            while (pos <= len && guard++ < 4 * (len + 8)) {
+                TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
+                TmRule scopeRule = top != null ? top.Rule : g.Root;
+                int baseAttr = top != null ? top.ContentAttr : -1;
+                // the earliest match among the end pattern and the rules of the region
+                Match best = null;
+                TmRule bestRule = null;
+                bool bestIsEnd = false;
+                if (top != null && !top.IsWhile && top.End != null && !top.Rule.ApplyEndLast) {
+                    Match em = top.End.Match(text, pos);
+                    if (em.Success) {
+                        best = em;
+                        bestIsEnd = true;
+                    }
+                }
+                List<TmRule> flat = Flat(g, scopeRule);
+                for (int i = 0; i < flat.Count; i++) {
+                    TmRule r = flat[i];
+                    Prepare(r);
+                    Regex rx = r.IsRegion ? r.Begin : r.Match;
+                    if (rx == null) {
+                        continue;
+                    }
+                    Match m = rx.Match(text, pos);
+                    if (m.Success && (best == null || m.Index < best.Index)) {
+                        best = m;
+                        bestRule = r;
+                        bestIsEnd = false;
+                    }
+                }
+                if (top != null && !top.IsWhile && top.End != null && top.Rule.ApplyEndLast) {
+                    Match em = top.End.Match(text, pos);
+                    if (em.Success && (best == null || em.Index < best.Index)) {
+                        best = em;
+                        bestRule = null;
+                        bestIsEnd = true;
+                    }
+                }
+                if (best == null) {
+                    Paint(attrs, pos, len, baseAttr, len);
+                    break;
+                }
+                int depthBefore = st.Count;
+                int ms = best.Index;
+                int me = best.Index + best.Length;
+                Paint(attrs, pos, Math.Min(ms, len), baseAttr, len);
+                if (bestIsEnd) {
+                    Paint(attrs, ms, Math.Min(me, len), top.NameAttr >= 0 ? top.NameAttr : baseAttr, len);
+                    PaintCaptures(g, text, attrs, best, top.Rule.EndCaptures, t, len, depth);
+                    st.RemoveAt(st.Count - 1);
+                } else if (bestRule.IsRegion) {
+                    int parentAttr = baseAttr;
+                    TmFrame f = new TmFrame();
+                    f.Rule = bestRule;
+                    f.NameAttr = AttrOf(bestRule.Name, t);
+                    int ca = AttrOf(bestRule.ContentName, t);
+                    f.ContentAttr = ca >= 0 ? ca : (f.NameAttr >= 0 ? f.NameAttr : parentAttr);
+                    if (bestRule.WhileSrc != null) {
+                        f.IsWhile = true;
+                        f.End = Compile(FillBackrefs(bestRule.WhileSrc, best));
+                    } else {
+                        f.End = Compile(FillBackrefs(bestRule.EndSrc ?? "$^", best));
+                    }
+                    f.Key = RuleKey(g, bestRule) + "|" + (bestRule.EndSrc ?? bestRule.WhileSrc ?? "") + "|" + FillBackrefs(bestRule.EndSrc ?? bestRule.WhileSrc ?? "", best);
+                    Paint(attrs, ms, Math.Min(me, len), f.NameAttr >= 0 ? f.NameAttr : parentAttr, len);
+                    PaintCaptures(g, text, attrs, best, bestRule.BeginCaptures, t, len, depth);
+                    st.Add(f);
+                } else {
+                    int a = AttrOf(bestRule.Name, t);
+                    Paint(attrs, ms, Math.Min(me, len), a >= 0 ? a : baseAttr, len);
+                    NoteSymbol(bestRule.Name, text, ms, Math.Min(me, len));
+                    PaintCaptures(g, text, attrs, best, bestRule.Captures, t, len, depth);
+                }
+                // an empty match that leaves the stack as it was must move on, or the line would loop for ever
+                if (me > pos || st.Count != depthBefore) {
+                    pos = me;
+                } else {
+                    pos = me + 1;
+                }
+            }
+        }
+
+        // Paints the captured groups of a match with their scopes, and scans them with their own patterns.
+        static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, Dictionary<int, TmCap> caps, Theme t, int len, int depth) {
+            if (caps.Count == 0) {
+                return;
+            }
+            List<int> keys = new List<int>(caps.Keys);
+            keys.Sort();
+            for (int i = 0; i < keys.Count; i++) {
+                int gi = keys[i];
+                if (gi >= m.Groups.Count) {
+                    continue;
+                }
+                Group gr = m.Groups[gi];
+                if (!gr.Success || gr.Length == 0) {
+                    continue;
+                }
+                TmCap cap = caps[gi];
+                int a = AttrOf(cap.Name, t);
+                Paint(attrs, gr.Index, gr.Index + gr.Length, a, len);
+                NoteSymbol(cap.Name, text, gr.Index, Math.Min(gr.Index + gr.Length, len));
+                if (cap.Pseudo != null && depth < 4) {
+                    List<TmFrame> sub = new List<TmFrame>();
+                    TmFrame f = new TmFrame();
+                    f.Rule = cap.Pseudo;
+                    f.NameAttr = a;
+                    f.ContentAttr = a;
+                    sub.Add(f);
+                    int limit = gr.Index + gr.Length;
+                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1);
+                }
+            }
+        }
+
+        // A short identity of a rule for the interned stack key (its position in the grammar's flat lists is not stable).
+        static string RuleKey(TmGrammar g, TmRule r) {
+            return (r.Name ?? "") + "/" + (r.ContentName ?? "") + "/" + (r.BeginSrc ?? "");
+        }
+    }
+}

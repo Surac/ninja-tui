@@ -1,0 +1,61 @@
+// A progress bar for dialogs: shows a job's phase, a bar and the share done; without a known size a moving block.
+using System;
+
+namespace NjTui {
+
+    // Phase text on the first row, the bar and the percentage on the second.
+    public sealed class ProgressBar : Control {
+        public IJobProgress Job;
+        int _tick;                      // frame counter for the moving block
+
+        // Bar at a position with a width; it reads the job on every draw.
+        public ProgressBar(int x, int y, int w, IJobProgress job) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = 2;
+            Job = job;
+            Focusable = false;
+        }
+
+        // Draws the phase, the bar and the percentage.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            string phase = Job.Phase;
+            long done = Job.Done;
+            long total = Job.Total;
+            if (Job.CancelRequested) {
+                phase = "Cancelling...";
+            }
+            string pct = "";
+            int barW = W;
+            if (total > 0) {
+                long p = Math.Min(100, done * 100 / total);
+                pct = " " + p.ToString().PadLeft(3) + "%";
+                barW = W - pct.Length;
+            }
+            s.Text(Bounds.X, Bounds.Y, phase.Length > W ? phase.Substring(0, W) : phase.PadRight(W), t.Dialog);
+            char full = s.Ascii ? '#' : '█';
+            char empty = s.Ascii ? '.' : '░';
+            char[] bar = new char[Math.Max(0, barW)];
+            if (total > 0) {
+                long fill = Math.Min(barW, done * barW / total);
+                for (int i = 0; i < bar.Length; i++) {
+                    bar[i] = i < fill ? full : empty;
+                }
+            } else {
+                _tick++;
+                int block = Math.Max(1, barW / 6);
+                int span = Math.Max(1, barW - block);
+                int pos = _tick % (2 * span);
+                if (pos >= span) {
+                    pos = 2 * span - pos;
+                }
+                for (int i = 0; i < bar.Length; i++) {
+                    bar[i] = i >= pos && i < pos + block ? full : empty;
+                }
+            }
+            s.Text(Bounds.X, Bounds.Y + 1, new string(bar) + pct, t.Dialog);
+        }
+    }
+}

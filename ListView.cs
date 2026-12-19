@@ -1,0 +1,580 @@
+// A list view (Windows WC_LISTVIEW): one list of items shown as icons (a grid of one-character icons with their
+// names below), as a list (names in columns, top to bottom) or as details (a table with column heads; a click on a
+// head sorts by that column, again the other way; dragging the line after a head sizes the column). Keys: arrows
+// move in the view, PgUp/PgDn, Home/End, Enter activates, letters type ahead; with Multi Space marks, Ctrl+A marks
+// all (again: none), Ctrl+click marks one more. Mouse: click selects, double click activates, wheel scrolls.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    public enum ListViewMode {
+        Icons, List, Details
+    }
+
+    // One item: its text (first column), icon and further cells (details columns).
+    public sealed class ListViewItem {
+        public string Text;
+        public char Icon = '☺';        // a smiley stands for every icon until the icon set is made anew (user 18.12.)
+        public List<string> Cells = new List<string>();
+        public bool Marked;
+        public bool Changed;            // drawn with "•" and bold text (a value that changed, e.g. a watch)
+        public object Tag;
+
+        // Item with a text and further cells.
+        public ListViewItem(string text, params string[] cells) {
+            Text = text ?? "";
+            Cells.AddRange(cells);
+        }
+
+        // The text of column c (0: the item's text).
+        public string Cell(int c) {
+            if (c == 0) {
+                return Text;
+            }
+            return c - 1 < Cells.Count ? Cells[c - 1] : "";
+        }
+    }
+
+    public sealed class ListView : Control {
+        public List<ListViewItem> Items = new List<ListViewItem>();
+        public List<string> Columns = new List<string>();      // heads of the details view (the first is the text)
+        public List<int> Widths = new List<int>();             // their widths (missing: 12)
+        public ListViewMode Mode = ListViewMode.Details;
+        public bool Multi;
+        public Action<ListViewItem> Activate;
+        public Action<ListViewItem> SelectionChanged;
+        public int SortColumn = -1;     // -1: in the order of Items
+        public bool SortDown;
+        public int Selected;            // index in the shown order
+        int _top;                       // first shown row (details, icons) or column (list)
+        readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
+        int _drag = -1;                 // details: the column whose right edge is dragged
+        List<ListViewItem> _shown = new List<ListViewItem>();
+        string _typed = "";
+        DateTime _typedAt;
+        DateTime _lastClick;
+        int _lastItem = -1;
+        const int IconCell = 12;        // width of an icon cell
+
+        // List view at a position with a size.
+        public ListView(int x, int y, int w, int h) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+        }
+
+        // The selected item, or null.
+        public ListViewItem SelectedItem {
+            get {
+                Order();
+                return Selected >= 0 && Selected < _shown.Count ? _shown[Selected] : null;
+            }
+        }
+
+        // The items in the order shown (sorted by SortColumn).
+        public List<ListViewItem> Shown {
+            get {
+                Order();
+                return _shown;
+            }
+        }
+
+        // Sorts the shown order.
+        void Order() {
+            _shown = new List<ListViewItem>(Items);
+            if (SortColumn >= 0) {
+                int c = SortColumn;
+                bool down = SortDown;
+                _shown.Sort(delegate(ListViewItem a, ListViewItem b) {
+                    int r = CompareCells(a.Cell(c), b.Cell(c));
+                    return down ? -r : r;
+                });
+            }
+            if (Selected >= _shown.Count) {
+                Selected = _shown.Count - 1;
+            }
+            if (Selected < 0 && _shown.Count > 0) {
+                Selected = 0;
+            }
+        }
+
+        // Numbers compare as numbers, other texts without case.
+        static int CompareCells(string a, string b) {
+            long x, y;
+            if (long.TryParse(a, out x) && long.TryParse(b, out y)) {
+                return x.CompareTo(y);
+            }
+            return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Width of column c.
+        int Width(int c) {
+            return c < Widths.Count ? Widths[c] : 12;
+        }
+
+        // Items per column in the list view, per row in the icon view.
+        int PerColumn {
+            get { return Math.Max(1, ListLane ? H - 1 : H); }
+        }
+
+        // List mode: the columns do not fit, a horizontal scroll lane takes the last row.
+        bool ListLane {
+            get {
+                if (Mode != ListViewMode.List || H < 3) {
+                    return false;
+                }
+                int cols = Math.Max(1, W / ListColWidth());
+                return (_shown.Count + H - 1) / Math.Max(1, H) > cols;
+            }
+        }
+
+        // Details and icons: the rows do not fit, a vertical scroll lane takes the last column.
+        bool RowLane {
+            get {
+                if (Mode == ListViewMode.Details) {
+                    return H >= 4 && _shown.Count > H - 1;
+                }
+                if (Mode == ListViewMode.Icons) {
+                    int per = Math.Max(1, W / IconCell);
+                    return H >= 3 && (_shown.Count + per - 1) / per > Math.Max(1, H / CellRows);
+                }
+                return false;
+            }
+        }
+
+        // The scroll lane of the current mode: cells, total and visible units, first visible unit; false when none.
+        bool Lane(out int x, out int y, out int len, out int total, out int visible) {
+            x = y = len = total = visible = 0;
+            if (RowLane) {
+                x = Bounds.X + W - 1;
+                if (Mode == ListViewMode.Details) {
+                    y = Bounds.Y + 1;
+                    len = H - 1;
+                    total = _shown.Count;
+                    visible = H - 1;
+                } else {
+                    y = Bounds.Y;
+                    len = H;
+                    total = (_shown.Count + PerRow - 1) / PerRow;
+                    visible = Math.Max(1, H / CellRows);
+                }
+                return true;
+            }
+            if (ListLane) {
+                x = Bounds.X;
+                y = Bounds.Y + H - 1;
+                len = W;
+                total = (_shown.Count + PerColumn - 1) / PerColumn;
+                visible = Math.Max(1, W / ListColWidth());
+                return true;
+            }
+            return false;
+        }
+
+        // Width for the items: without the column of a vertical scroll lane.
+        int ItemW {
+            get { return RowLane ? W - 1 : W; }
+        }
+
+        // Width of a list-view column: the longest name plus room for the icon and a gap.
+        int ListColWidth() {
+            int m = 4;
+            for (int i = 0; i < Items.Count; i++) {
+                m = Math.Max(m, Items[i].Text.Length + 4 + (Multi ? 4 : 0));     // a Multi view: room for "[X] "
+            }
+            return Math.Min(m, Math.Max(4, W - 1));
+        }
+
+        // Rows of one cell of the icon view: the character and the name below it.
+        int CellRows {
+            get { return 2; }
+        }
+
+        // Icons per row.
+        int PerRow {
+            get { return Math.Max(1, ItemW / IconCell); }
+        }
+
+        // Keeps the selection in view.
+        void Fit() {
+            if (Mode == ListViewMode.Details) {
+                int rows = Math.Max(1, H - 1);
+                if (Selected < _top) {
+                    _top = Selected;
+                }
+                if (Selected >= _top + rows) {
+                    _top = Selected - rows + 1;
+                }
+                _top = Math.Max(0, Math.Min(_top, Math.Max(0, _shown.Count - rows)));
+            } else if (Mode == ListViewMode.List) {
+                int cols = Math.Max(1, W / ListColWidth());
+                int col = Math.Max(0, Selected) / PerColumn;
+                if (col < _top) {
+                    _top = col;
+                }
+                if (col >= _top + cols) {
+                    _top = col - cols + 1;
+                }
+            } else {
+                int rows = Math.Max(1, H / CellRows);
+                int row = Math.Max(0, Selected) / PerRow;
+                if (row < _top) {
+                    _top = row;
+                }
+                if (row >= _top + rows) {
+                    _top = row - rows + 1;
+                }
+            }
+            _top = Math.Max(0, _top);
+        }
+
+        // Draws the view of the current mode.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            Order();
+            Fit();
+            s.Fill(new Rect(Bounds.X, Bounds.Y, W, H), ' ', t.List);
+            if (Mode == ListViewMode.Details) {
+                DrawDetails(s, t);
+            } else if (Mode == ListViewMode.List) {
+                DrawList(s, t);
+            } else {
+                DrawIcons(s, t);
+            }
+            int lx, ly, ll, lt, lv;
+            if (Lane(out lx, out ly, out ll, out lt, out lv)) {
+                if (Mode == ListViewMode.List) {
+                    s.Fill(new Rect(lx, ly, ll, 1), ' ', t.List);
+                    ScrollLane.DrawH(s, t, App.Workbench, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
+                } else {
+                    ScrollLane.DrawV(s, t, App.Workbench, lx, ly, ll, (t.List >> 4) & 15, lt, _top, lv);
+                }
+            }
+            if (Focused) {
+                s.CursorX = -1;
+            }
+        }
+
+        // The colour of an item's cells.
+        // Details and list views show the marks of a Multi view in a check column ("[X]"), so only the cursor item gets
+        // the selection colour there; the icon view has no room for it and colours marked items as well.
+        byte ItemAttr(Theme t, int k) {
+            bool marked = Multi && _shown[k].Marked && Mode == ListViewMode.Icons;
+            return ListNav.RowAttr(t, k == Selected || marked, Focused && k == Selected, t.List);
+        }
+
+        // The check column of a Multi view ("[X] " or "[ ] "), else "".
+        string Box(int k) {
+            if (!Multi) {
+                return "";
+            }
+            return _shown[k].Marked ? "[X] " : "[ ] ";
+        }
+
+        // A text cut to a width.
+        static string Cut(string s, int w) {
+            if (w <= 0) {
+                return "";
+            }
+            return s.Length > w ? s.Substring(0, Math.Max(0, w - 1)) + "…" : s;
+        }
+
+        // Details: the heads (with ▴/▾ on the sort column), then one row per item.
+        void DrawDetails(Screen s, Theme t) {
+            int ncol = Math.Max(1, Columns.Count);
+            int x = Bounds.X;
+            for (int c = 0; c < ncol && x < Bounds.X + W; c++) {
+                int w = c == ncol - 1 ? Bounds.X + W - x : Width(c);
+                string head = c < Columns.Count ? Columns[c] : "";
+                if (c == SortColumn) {
+                    head += SortDown ? (s.Ascii ? " v" : " ▾") : (s.Ascii ? " ^" : " ▴");
+                }
+                s.Fill(new Rect(x, Bounds.Y, Math.Min(w, Bounds.X + W - x), 1), ' ', t.Tab);
+                s.Text(x + 1, Bounds.Y, Cut(head, w - 2), t.Tab);
+                if (c < ncol - 1 && x + w - 1 < Bounds.X + W) {
+                    s.Put(x + w - 1, Bounds.Y, s.Ascii ? '|' : '│', t.Tab);
+                }
+                x += w;
+            }
+            int iw = ItemW;
+            int rows = H - 1;
+            for (int i = 0; i < rows; i++) {
+                int k = _top + i;
+                if (k >= _shown.Count) {
+                    break;
+                }
+                byte a = ItemAttr(t, k);
+                s.Fill(new Rect(Bounds.X, Bounds.Y + 1 + i, iw, 1), ' ', a);
+                x = Bounds.X;
+                for (int c = 0; c < ncol && x < Bounds.X + iw; c++) {
+                    int w = c == ncol - 1 ? Bounds.X + iw - x : Width(c);
+                    string cell = _shown[k].Cell(c);
+                    if (c == 0) {
+                        cell = Multi ? " " + Box(k) + cell : (_shown[k].Changed ? (s.Ascii ? '*' : '•') : ' ') + cell;
+                    }
+                    s.Text(x + (c == 0 ? 0 : 1), Bounds.Y + 1 + i, Cut(cell, w - 1), a);
+                    x += w;
+                }
+                for (int j = 0; _shown[k].Changed && j < iw; j++) {
+                    s.SetStyle(Bounds.X + j, Bounds.Y + 1 + i, Screen.StyleBold);
+                }
+            }
+        }
+
+        // List: names with their icon in columns from top to bottom.
+        void DrawList(Screen s, Theme t) {
+            int cw = ListColWidth();
+            int per = PerColumn;
+            for (int k = _top * per; k < _shown.Count; k++) {
+                int col = k / per - _top;
+                int x = Bounds.X + col * cw;
+                if (x + cw > Bounds.X + W + 1) {
+                    break;
+                }
+                int y = Bounds.Y + k % per;
+                byte a = ItemAttr(t, k);
+                string text = Box(k) + _shown[k].Icon + " " + _shown[k].Text;
+                s.Fill(new Rect(x, y, Math.Min(cw - 1, Bounds.X + W - x), 1), ' ', a);
+                s.Text(x + 1, y, Cut(text, Math.Min(cw - 2, Bounds.X + W - x - 1)), a);
+            }
+        }
+
+        // Icons: a grid of cells, the icon in the first row, the name below.
+        void DrawIcons(Screen s, Theme t) {
+            int per = PerRow;
+            int cr = CellRows;
+            int rows = Math.Max(1, H / cr);
+            for (int k = _top * per; k < _shown.Count; k++) {
+                int row = k / per - _top;
+                if (row >= rows) {
+                    break;
+                }
+                int x = Bounds.X + (k % per) * IconCell;
+                int y = Bounds.Y + row * cr;
+                byte a = ItemAttr(t, k);
+                string name = Cut(_shown[k].Text, IconCell - 2);
+                int ty = y + cr - 1;
+                s.Put(x + IconCell / 2 - 1, y, _shown[k].Icon, k == Selected ? a : t.List);
+                s.Fill(new Rect(x + 1, ty, IconCell - 2, 1), ' ', a);
+                s.Text(x + 1 + (IconCell - 2 - name.Length) / 2, ty, name, a);
+            }
+        }
+
+        // Moves the selection and reports it.
+        void Move(int k) {
+            if (_shown.Count == 0) {
+                return;
+            }
+            int old = Selected;
+            Selected = Math.Max(0, Math.Min(_shown.Count - 1, k));
+            Fit();
+            if (old != Selected && SelectionChanged != null) {
+                SelectionChanged(_shown[Selected]);
+            }
+        }
+
+        // Sorts by a column; the same column again turns the order around.
+        public void SortBy(int c) {
+            ListViewItem keep = SelectedItem;
+            if (SortColumn == c) {
+                SortDown = !SortDown;
+            } else {
+                SortColumn = c;
+                SortDown = false;
+            }
+            Order();
+            if (keep != null) {
+                Selected = _shown.IndexOf(keep);
+            }
+        }
+
+        // Keys of the view.
+        public override bool OnKey(KeyEvent e) {
+            Order();
+            int side = Mode == ListViewMode.Details ? 0 : (Mode == ListViewMode.List ? PerColumn : 1);
+            int page = Mode == ListViewMode.Details ? Math.Max(1, H - 2) : Mode == ListViewMode.List ? PerColumn * Math.Max(1, W / ListColWidth()) : PerRow * Math.Max(1, H / CellRows);
+            if (Multi && e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'A' || e.Ch == 'a')) {
+                bool all = true;
+                for (int i = 0; i < Items.Count; i++) {
+                    all = all && Items[i].Marked;
+                }
+                for (int i = 0; i < Items.Count; i++) {
+                    Items[i].Marked = !all;
+                }
+                return true;
+            }
+            if (e.Ctrl || e.Alt) {
+                return false;
+            }
+            switch (e.Code) {
+                case KeyCode.Up: Move(Selected - (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
+                case KeyCode.Down: Move(Selected + (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
+                case KeyCode.Left:
+                    if (side == 0) {
+                        return false;
+                    }
+                    Move(Selected - side);
+                    return true;
+                case KeyCode.Right:
+                    if (side == 0) {
+                        return false;
+                    }
+                    Move(Selected + side);
+                    return true;
+                case KeyCode.PgUp: Move(Selected - page); return true;
+                case KeyCode.PgDn: Move(Selected + page); return true;
+                case KeyCode.Home: Move(0); return true;
+                case KeyCode.End: Move(_shown.Count - 1); return true;
+                case KeyCode.Enter:
+                    if (Activate != null && SelectedItem != null) {
+                        Activate(SelectedItem);
+                        return true;
+                    }
+                    return false;
+            }
+            if (e.Code == KeyCode.Char && e.Ch == ' ' && Multi && SelectedItem != null) {
+                SelectedItem.Marked = !SelectedItem.Marked;
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ch > ' ') {
+                TypeAhead(e.Ch);
+                return true;
+            }
+            return false;
+        }
+
+        // Type-ahead over the item texts.
+        void TypeAhead(char c) {
+            if ((DateTime.Now - _typedAt).TotalMilliseconds > 1000) {
+                _typed = "";
+            }
+            _typedAt = DateTime.Now;
+            bool repeat = _typed.Length == 1 && char.ToUpperInvariant(_typed[0]) == char.ToUpperInvariant(c);
+            if (!repeat) {
+                _typed += c;
+            }
+            int first = _typed.Length > 1 ? 0 : 1;
+            for (int n = first; n < _shown.Count + first; n++) {
+                int k = (Selected + n) % Math.Max(1, _shown.Count);
+                if (_shown[k].Text.StartsWith(_typed, StringComparison.OrdinalIgnoreCase)) {
+                    Move(k);
+                    return;
+                }
+            }
+        }
+
+        // The shown item (index in the shown order) at a screen cell, or -1.
+        public int IndexAt(int x, int y) {
+            Order();
+            return ItemAt(x, y);
+        }
+
+        // The item at a screen cell, or -1.
+        int ItemAt(int x, int y) {
+            int cx = x - Bounds.X;
+            int cy = y - Bounds.Y;
+            int k;
+            if (Mode == ListViewMode.Details) {
+                k = _top + cy - 1;
+                return cy >= 1 && k < _shown.Count ? k : -1;
+            }
+            if (Mode == ListViewMode.List) {
+                k = (_top + cx / ListColWidth()) * PerColumn + cy;
+                return cy < PerColumn && k < _shown.Count ? k : -1;
+            }
+            if (cx / IconCell >= PerRow) {
+                return -1;
+            }
+            k = (_top + cy / CellRows) * PerRow + cx / IconCell;
+            return k < _shown.Count ? k : -1;
+        }
+
+        // The details column whose head contains a column x (relative), and whether x is on its right edge.
+        int HeadAt(int cx, out bool edge) {
+            edge = false;
+            int x = 0;
+            int ncol = Math.Max(1, Columns.Count);
+            for (int c = 0; c < ncol; c++) {
+                int w = c == ncol - 1 ? W - x : Width(c);
+                if (cx >= x && cx < x + w) {
+                    edge = c < ncol - 1 && cx == x + w - 1;
+                    return c;
+                }
+                x += w;
+            }
+            return -1;
+        }
+
+        // Clicks, double clicks, heads (sort, size) and the wheel.
+        public override bool OnMouse(KeyEvent e) {
+            Order();
+            int lx, ly, ll, lt, lv;
+            bool lane = Lane(out lx, out ly, out ll, out lt, out lv);
+            bool horiz = Mode == ListViewMode.List;
+            bool onLane = lane && (horiz ? e.Y == ly && e.X >= lx && e.X < lx + ll : e.X == lx && e.Y >= ly && e.Y < ly + ll);
+            int top = _top;
+            if (_drag < 0 && (onLane || _lane.Dragging) && _lane.Mouse(e, this, onLane, horiz ? e.X - lx : e.Y - ly, ll, lt, lv, ref top)) {
+                _top = top;
+                return true;
+            }
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                _top = Math.Max(0, _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
+                int max = Mode == ListViewMode.Details ? Math.Max(0, _shown.Count - (H - 1)) : _shown.Count;
+                _top = Math.Min(_top, max);
+                return true;
+            }
+            if (e.Mouse == MouseKind.Release) {
+                if (_drag >= 0) {
+                    _drag = -1;
+                    if (App.Capture == this) {
+                        App.Capture = null;
+                    }
+                }
+                return true;
+            }
+            if (e.Mouse == MouseKind.Drag && _drag >= 0) {
+                int x0 = Bounds.X;
+                for (int c = 0; c < _drag; c++) {
+                    x0 += Width(c);
+                }
+                while (Widths.Count <= _drag) {
+                    Widths.Add(12);
+                }
+                Widths[_drag] = Math.Max(3, e.X - x0 + 1);
+                return true;
+            }
+            if (e.Mouse != MouseKind.Press) {
+                return true;
+            }
+            if (Mode == ListViewMode.Details && e.Y == Bounds.Y) {
+                bool edge;
+                int c = HeadAt(e.X - Bounds.X, out edge);
+                if (edge) {
+                    _drag = c;
+                    App.Capture = this;
+                } else if (c >= 0) {
+                    SortBy(c);
+                }
+                return true;
+            }
+            int k = ItemAt(e.X, e.Y);
+            if (k < 0) {
+                return true;
+            }
+            if (Multi && e.Ctrl) {
+                _shown[k].Marked = !_shown[k].Marked;
+                Move(k);
+                return true;
+            }
+            Move(k);
+            if (k == _lastItem && (DateTime.Now - _lastClick).TotalMilliseconds < 500 && Activate != null) {
+                Activate(_shown[k]);
+            }
+            _lastItem = k;
+            _lastClick = DateTime.Now;
+            return true;
+        }
+    }
+}

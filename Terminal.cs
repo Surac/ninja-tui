@@ -1,0 +1,407 @@
+// Terminal access for the text UI: raw mode, size, byte input with timeout and UTF-8 output, using only VT/xterm
+// sequences on the data streams (works locally, in Windows Terminal, PuTTY and over ssh).
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace NjTui {
+
+    // The controlling terminal: switches raw mode on and off and moves bytes.
+    public sealed class Terminal : ITerminal {
+        Stream _in;
+        Stream _out;
+        byte[] _saved;                  // termios saved by tcgetattr (Unix)
+        uint _savedIn;                  // console modes saved (Windows)
+        uint _savedOut;
+        bool _raw;
+        public bool Mouse = true;       // report mouse events (SGR 1006)
+        public int Width = 80;
+        public int Height = 25;
+        readonly byte[] _buf = new byte[4096];
+        int _bufLen;
+        int _bufPos;
+
+        [DllImport("libc", SetLastError = true)]
+        static extern int tcgetattr(int fd, byte[] termios);
+
+        [DllImport("libc", SetLastError = true)]
+        static extern int tcsetattr(int fd, int action, byte[] termios);
+
+        [DllImport("libc")]
+        static extern void cfmakeraw(byte[] termios);
+
+        [DllImport("libc", SetLastError = true)]
+        static extern nint read(int fd, byte[] buf, nint count);
+
+        [DllImport("libc", SetLastError = true)]
+        static extern int poll(byte[] fds, uint nfds, int timeout);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr GetStdHandle(int which);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetConsoleMode(IntPtr handle, out uint mode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetConsoleMode(IntPtr handle, uint mode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool PeekConsoleInputW(IntPtr handle, [Out] InputRecord[] buffer, uint length, out uint read);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool ReadConsoleInputW(IntPtr handle, [Out] InputRecord[] buffer, uint length, out uint read);
+
+        // INPUT_RECORD of the Windows console (only the fields of KEY_EVENT_RECORD that are needed).
+        [StructLayout(LayoutKind.Explicit, Size = 20)]
+        struct InputRecord {
+            [FieldOffset(0)] public ushort EventType;      // 1 = KEY_EVENT
+            [FieldOffset(4)] public int KeyDown;
+            [FieldOffset(10)] public ushort VirtualKeyCode;
+            [FieldOffset(14)] public char UnicodeChar;
+            [FieldOffset(16)] public uint ControlKeyState;
+            [FieldOffset(4)] public short MouseX;           // MOUSE_EVENT (2): position, buttons, flags
+            [FieldOffset(6)] public short MouseY;
+            [FieldOffset(8)] public uint ButtonState;
+            [FieldOffset(16)] public uint EventFlags;
+        }
+
+        // Windows with KeyRecords and Mouse: the last mouse press read by ReadKeyRecord (vk -1): 1-based cell.
+        public int MouseX { get; set; }
+        public int MouseY { get; set; }
+
+        // Windows: key presses and releases with virtual key codes instead of VT input (games need the releases);
+        // set before Enter. Read them with ReadKeyRecord.
+        public bool KeyRecords { get; set; }
+
+        // KeyRecords is in effect (Windows console).
+        public bool HasKeyRecords {
+            get { return KeyRecords && OperatingSystem.IsWindows(); }
+        }
+
+        // Windows with KeyRecords: the next key press or release within ms milliseconds (false: none). vk is the
+        // virtual key code, ch the character (0 for none), ctrl the control key state (bit 3 left Ctrl, 2 right Ctrl,
+        // 1 left Alt, 0 right Alt, 4 Shift; 8 enhanced key).
+        public bool ReadKeyRecord(int ms, out int vk, out bool down, out char ch, out uint ctrl) {
+            vk = 0;
+            down = false;
+            ch = '\0';
+            ctrl = 0;
+            IntPtr h = GetStdHandle(-10);
+            long end = Environment.TickCount64 + Math.Max(0, ms);
+            InputRecord[] one = new InputRecord[1];
+            while (true) {
+                if (_wake) {
+                    _wake = false;
+                    return false;
+                }
+                long left = end - Environment.TickCount64;
+                if (WaitForSingleObject(h, (uint)Math.Max(0, Math.Min(50, left))) == 0) {
+                    uint n;
+                    if (ReadConsoleInputW(h, one, 1, out n) && n == 1 && one[0].EventType == 1) {
+                        vk = one[0].VirtualKeyCode;
+                        down = one[0].KeyDown != 0;
+                        ch = one[0].UnicodeChar;
+                        ctrl = one[0].ControlKeyState;
+                        return true;
+                    }
+                    if (n == 1 && one[0].EventType == 2 && one[0].EventFlags == 0 && (one[0].ButtonState & 1) != 0) {
+                        // a left button press (no move, no double click): vk -1, position in MouseX/MouseY
+                        vk = -1;
+                        down = true;
+                        MouseX = one[0].MouseX + 1;
+                        MouseY = one[0].MouseY - WindowTop() + 1;
+                        return true;
+                    }
+                    continue;
+                }
+                if (left <= 0) {
+                    return false;
+                }
+            }
+        }
+
+        InputRecord[] _records = new InputRecord[64];
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct ScreenBufferInfo {
+            public short SizeX, SizeY, CursorX, CursorY;
+            public ushort Attributes;
+            public short Left, Top, Right, Bottom;
+            public short MaxX, MaxY;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetConsoleScreenBufferInfo(IntPtr h, out ScreenBufferInfo info);
+
+        // Windows: the first buffer line shown in the window (mouse records count from the buffer's top).
+        static int WindowTop() {
+            ScreenBufferInfo i;
+            return GetConsoleScreenBufferInfo(GetStdHandle(-11), out i) ? i.Top : 0;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetConsoleOutputCP(uint cp);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetConsoleCP(uint cp);
+
+        int ITerminal.Width {
+            get { return Width; }
+        }
+
+        int ITerminal.Height {
+            get { return Height; }
+        }
+
+        bool ITerminal.Mouse {
+            get { return Mouse; }
+            set { Mouse = value; }
+        }
+
+        // Nothing to do for a real console.
+        public void EventStart() {
+        }
+
+        Action _interrupt;
+        bool _cancelHooked;
+
+        // Ctrl+C in cooked mode (the console's cancel key); the process is not ended while someone listens.
+        public event Action Interrupt {
+            add {
+                _interrupt += value;
+                if (!_cancelHooked) {
+                    _cancelHooked = true;
+                    Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) {
+                        Action a = _interrupt;
+                        if (a != null) {
+                            e.Cancel = true;
+                            a();
+                        }
+                    };
+                }
+            }
+            remove {
+                _interrupt -= value;
+            }
+        }
+
+        // Opens the standard streams.
+        public Terminal() {
+            _in = Console.OpenStandardInput();
+            _out = Console.OpenStandardOutput();
+            // the runtime sets up its own terminal handling on first use of the console size; do that before raw mode
+            UpdateSize();
+        }
+
+        // True when both standard input and output are a terminal.
+        public static bool IsInteractive {
+            get { return !Console.IsInputRedirected && !Console.IsOutputRedirected; }
+        }
+
+        // Raw input, alternate screen, mouse and bracketed paste on.
+        public void Enter() {
+            SetRaw(true);
+            string s = "\u001b[?1049h\u001b[?7l\u001b[?2004h\u001b[?25l";
+            if (Mouse) {
+                s += "\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h";
+            }
+            Write(s);
+            UpdateSize();
+        }
+
+        // Everything back as it was: normal screen, cooked input.
+        public void Leave() {
+            Write("\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?2004l\u001b[0m\u001b[?7h\u001b[?25h\u001b[?1049l");
+            SetRaw(false);
+        }
+
+        // Switches the terminal into or out of raw mode.
+        public void SetRaw(bool on) {
+            if (on == _raw) {
+                return;
+            }
+            if (OperatingSystem.IsWindows()) {
+                IntPtr hin = GetStdHandle(-10);
+                IntPtr hout = GetStdHandle(-11);
+                if (on) {
+                    GetConsoleMode(hin, out _savedIn);
+                    GetConsoleMode(hout, out _savedOut);
+                    SetConsoleCP(65001);
+                    SetConsoleOutputCP(65001);
+                    // input: VT sequences, no line/echo/processed input, extended flags (quick edit off); mouse via VT;
+                    // with KeyRecords plain key records (no VT translation)
+                    SetConsoleMode(hin, KeyRecords ? (Mouse ? 0x0090u : 0x0080u) : 0x0200 | 0x0080);
+                    // output: processed + VT processing + no auto return
+                    SetConsoleMode(hout, 0x0001 | 0x0004 | 0x0008);
+                } else {
+                    SetConsoleMode(hin, _savedIn);
+                    SetConsoleMode(hout, _savedOut);
+                }
+            } else {
+                if (on) {
+                    byte[] t = new byte[512];
+                    if (tcgetattr(0, t) == 0) {
+                        _saved = (byte[])t.Clone();
+                        cfmakeraw(t);
+                        tcsetattr(0, 0, t);
+                    }
+                } else if (_saved != null) {
+                    tcsetattr(0, 0, _saved);
+                }
+            }
+            _raw = on;
+        }
+
+        // Reads the terminal size; true when it changed.
+        public bool UpdateSize() {
+            int w = 80;
+            int h = 25;
+            try {
+                w = Console.WindowWidth;
+                h = Console.WindowHeight;
+            } catch (IOException) {
+            } catch (InvalidOperationException) {
+            }
+            if (w < 20) {
+                w = 20;
+            }
+            if (h < 6) {
+                h = 6;
+            }
+            bool changed = w != Width || h != Height;
+            Width = w;
+            Height = h;
+            return changed;
+        }
+
+        // Writes text as UTF-8.
+        public void Write(string s) {
+            byte[] b = Encoding.UTF8.GetBytes(s);
+            _out.Write(b, 0, b.Length);
+            _out.Flush();
+        }
+
+        volatile bool _wake;
+
+        // Ends a running WaitInput early (from any thread): the UI loop then runs posted work.
+        public void Wake() {
+            _wake = true;
+        }
+
+        // Waits up to ms milliseconds (negative: forever) for input; true when a byte can be read. Waits in slices
+        // of 50 ms so that Wake can end it.
+        public bool WaitInput(int ms) {
+            if (_bufPos < _bufLen) {
+                return true;
+            }
+            long end = ms < 0 ? long.MaxValue : Environment.TickCount64 + ms;
+            while (true) {
+                if (_wake) {
+                    _wake = false;
+                    return false;
+                }
+                long left = end - Environment.TickCount64;
+                if (left <= 0) {
+                    return WaitSlice(0);
+                }
+                if (WaitSlice((int)Math.Min(50, left))) {
+                    return true;
+                }
+            }
+        }
+
+        // One wait for input of at most ms milliseconds.
+        bool WaitSlice(int ms) {
+            if (OperatingSystem.IsWindows()) {
+                IntPtr h = GetStdHandle(-10);
+                uint r = WaitForSingleObject(h, ms < 0 ? 0xFFFFFFFF : (uint)ms);
+                if (r != 0) {
+                    return false;
+                }
+                return HasTextInput(h);
+            }
+            byte[] fds = new byte[8];
+            fds[4] = 1;                 // events = POLLIN (fd 0)
+            int n = poll(fds, 1, ms);
+            return n > 0;
+        }
+
+        // Windows: the console handle is also signaled by records that carry no text (window size, focus, menu,
+        // key releases); ReadFile would then block until the next key. Such records are removed here, so the
+        // loop goes on (and notices a new window size); true when a record with text is waiting.
+        bool HasTextInput(IntPtr h) {
+            uint n;
+            if (!PeekConsoleInputW(h, _records, (uint)_records.Length, out n)) {
+                return true;                // not a console (pipe): the stream has data
+            }
+            if (n == 0) {
+                return false;
+            }
+            for (int i = 0; i < n; i++) {
+                if (_records[i].EventType == 1 && _records[i].KeyDown != 0 && _records[i].UnicodeChar != '\0') {
+                    return true;
+                }
+            }
+            uint done;
+            ReadConsoleInputW(h, _records, n, out done);
+            return false;
+        }
+
+        // Next input byte, or -1 when none arrives within ms milliseconds (or the input ended).
+        public int ReadByte(int ms) {
+            if (_bufPos >= _bufLen) {
+                if (!WaitInput(ms)) {
+                    return -1;
+                }
+                // Unix: read the descriptor itself (the runtime's terminal stream edits lines and echoes)
+                int n = OperatingSystem.IsWindows() ? _in.Read(_buf, 0, _buf.Length) : (int)read(0, _buf, _buf.Length);
+                if (n < 0 && Marshal.GetLastPInvokeError() == 4) {
+                    return -1;          // EINTR (resize signal)
+                }
+                if (n <= 0) {
+                    return -2;
+                }
+                _bufLen = n;
+                _bufPos = 0;
+            }
+            return _buf[_bufPos++];
+        }
+
+        // Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
+        // consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        public bool HasSixel() {
+            if (HasKeyRecords) {
+                return Environment.GetEnvironmentVariable("WT_SESSION") != null;
+            }
+            Write("\x1b[c");
+            StringBuilder r = new StringBuilder();
+            long end = Environment.TickCount64 + 500;
+            while (Environment.TickCount64 < end) {
+                int b = ReadByte(100);
+                if (b < 0) {
+                    continue;
+                }
+                r.Append((char)b);
+                if (b == 'c') {
+                    break;
+                }
+            }
+            string a = r.ToString();
+            int q = a.IndexOf('?');
+            if (q < 0 || !a.EndsWith("c", StringComparison.Ordinal)) {
+                return false;
+            }
+            string[] p = a.Substring(q + 1, a.Length - q - 2).Split(';');
+            for (int i = 1; i < p.Length; i++) {
+                if (p[i] == "4") {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}

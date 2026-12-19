@@ -1,0 +1,1303 @@
+// Views of the text UI in the style of Turbo Vision: windows on a desktop, menu bar, status line.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    // Colors of the UI parts: attributes in the 16 color slots plus the RGB value of every slot
+    // (sent as the nearest of 256 colors when the terminal supports them); the default is the blue Turbo Pascal scheme.
+    // A surface color: cells whose background is a palette slot get another RGB background in one part of the
+    // screen (side bars, panel, tab rows), so the parts stand apart like in Visual Studio Code.
+    public sealed class Surface {
+        public int Slot;
+        public int Rgb;
+
+        // Surface that replaces the background slot by an RGB color.
+        public Surface(int slot, int rgb) {
+            Slot = slot;
+            Rgb = rgb;
+        }
+    }
+
+    public sealed class Theme {
+        public string Name = "classic";
+        // RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette
+        public int[] Rgb = {
+            0x000000, 0x0000AF, 0x005F00, 0x00875F, 0x870000, 0xAF00AF, 0xAF5F00, 0xAFAFAF,
+            0x585858, 0x5F5FFF, 0x5FFF5F, 0x5FFFFF, 0xFF5F5F, 0xFF5FFF, 0xFFFF5F, 0xFFFFFF
+        };
+        public byte Desktop = Color.Attr(Color.Blue, Color.LightGray);
+        public char DesktopChar = '░';
+        public byte Menu = Color.Attr(Color.Black, Color.LightGray);
+        public byte MenuHot = Color.Attr(Color.Red, Color.LightGray);
+        public byte MenuSel = Color.Attr(Color.White, Color.Green);
+        public byte MenuSelHot = Color.Attr(Color.Yellow, Color.Green);
+        public byte MenuDisabled = Color.Attr(Color.DarkGray, Color.LightGray);
+        public byte EditText = Color.Attr(Color.Yellow, Color.Blue);
+        public byte EditFrame = Color.Attr(Color.White, Color.Blue);
+        public byte EditFrameIdle = Color.Attr(Color.LightGray, Color.Blue);
+        public byte EditSel = Color.Attr(Color.Blue, Color.LightGray);
+        public byte EditComment = Color.Attr(Color.LightGray, Color.Blue);
+        public byte EditKeyword = Color.Attr(Color.White, Color.Blue);
+        public byte EditNumber = Color.Attr(Color.LightCyan, Color.Blue);
+        public byte EditString = Color.Attr(Color.LightGreen, Color.Blue);
+        public byte EditDirective = Color.Attr(Color.LightMagenta, Color.Blue);
+        public byte EditRegister = Color.Attr(Color.LightCyan, Color.Blue);
+        public byte EditBreak = Color.Attr(Color.White, Color.Red);
+        public byte EditExec = Color.Attr(Color.White, Color.Cyan);
+        public byte EditError = Color.Attr(Color.White, Color.Red);
+        public byte Dialog = Color.Attr(Color.Black, Color.LightGray);
+        public byte DialogFrame = Color.Attr(Color.Black, Color.LightGray);
+        public byte DialogHot = Color.Attr(Color.Red, Color.LightGray);
+        public byte Input = Color.Attr(Color.White, Color.Blue);
+        public byte InputSel = Color.Attr(Color.Black, Color.Cyan);
+        public byte Button = Color.Attr(Color.White, Color.Green);
+        public byte ButtonFocus = Color.Attr(Color.LightCyan, Color.Green);
+        public byte ButtonHot = Color.Attr(Color.Yellow, Color.Green);
+        public byte List = Color.Attr(Color.Black, Color.Cyan);
+        public byte ListSel = Color.Attr(Color.White, Color.Green);
+        public byte ListFocusSel = Color.Attr(Color.White, Color.Blue);
+        public byte Tool = Color.Attr(Color.Black, Color.Cyan);
+        public byte ToolFrame = Color.Attr(Color.White, Color.Cyan);
+        public byte ToolSel = Color.Attr(Color.White, Color.Blue);
+        public byte ToolHot = Color.Attr(Color.White, Color.Cyan);
+        public byte HelpLink = Color.Attr(Color.White, Color.Blue);
+        public byte HelpLinkSel = Color.Attr(Color.Yellow, Color.Blue);
+        public byte HelpHeading = Color.Attr(Color.White, Color.Cyan);
+        public byte HelpCode = Color.Attr(Color.Black, Color.LightGray);
+        public byte HelpEmph = Color.Attr(Color.White, Color.Cyan);
+        public byte HelpQuote = Color.Attr(Color.Black, Color.Cyan);
+        public byte HelpQuoteBar = Color.Attr(Color.Blue, Color.Blue);
+        public byte HelpNote = Color.Attr(Color.White, Color.Blue);
+        public byte HelpTip = Color.Attr(Color.White, Color.Green);
+        public byte HelpWarning = Color.Attr(Color.White, Color.Red);
+        public byte Status = Color.Attr(Color.Black, Color.LightGray);
+        public byte StatusHot = Color.Attr(Color.Red, Color.LightGray);
+        public byte Error = Color.Attr(Color.White, Color.Red);
+        // workbench (docked layout)
+        public byte Activity = Color.Attr(Color.White, Color.DarkGray);
+        public byte ActivitySel = Color.Attr(Color.White, Color.Blue);
+        public byte TabRow = Color.Attr(Color.White, Color.DarkGray);
+        public byte RowButtons = Color.Attr(Color.Black, Color.LightGray);   // the block of buttons at the end of a tab row
+        public byte TabRowFocus = Color.Attr(Color.Yellow, Color.DarkGray);  // the top edge of the area with the active window
+        public byte Hover = Color.Attr(Color.White, Color.Blue);             // a button or tab under the pointer
+        public byte Tab = Color.Attr(Color.White, Color.DarkGray);
+        public byte TabActive = Color.Attr(Color.White, Color.Black);
+        public byte TabFront = Color.Attr(Color.Yellow, Color.Black);
+        public byte Frame = Color.Attr(Color.LightGray, Color.Black);       // thin frame of an area without the focus
+        public byte AreaBody = Color.Attr(Color.LightGray, Color.Black);    // inside an area's frame
+        public byte Splitter = Color.Attr(Color.LightGray, Color.Black);
+        public byte StatusBar = Color.Attr(Color.White, Color.Blue);
+        public byte StatusBarHot = Color.Attr(Color.Yellow, Color.Blue);
+        public byte Empty = Color.Attr(Color.LightGray, Color.Black);
+        // smaller parts
+        public byte LabelFocus = Color.Attr(Color.Blue, Color.LightGray);
+        public byte ClusterFocus = Color.Attr(Color.White, Color.Cyan);
+        public byte ClusterHot = Color.Attr(Color.White, Color.Cyan);
+        public byte ListScroll = Color.Attr(Color.Black, Color.Cyan);
+        public byte ListIdleSel = Color.Attr(Color.Black, Color.LightGray);
+        public byte EditScroll = Color.Attr(Color.LightGray, Color.Blue);
+        public byte AboutText = Color.Attr(Color.White, Color.Black);
+        public byte AboutTitle = Color.Attr(Color.Yellow, Color.Black);
+        // window elements of the workbench
+        public byte WinBar = Color.Attr(Color.White, Color.Cyan);        // top bar of the active docked window
+        public byte WinBarIdle = Color.Attr(Color.Black, Color.LightGray);
+        public byte BarButtonOn = Color.Attr(Color.White, Color.Black);  // a switch that is on (bars, tab rows, frames)
+        public byte ScrollTrack = Color.Attr(Color.Cyan, Color.Blue);   // the foreground counts; the window's background shows
+        public byte ScrollThumb = Color.Attr(Color.White, Color.Blue);
+        public byte DropGuide = Color.Attr(Color.Yellow, Color.Black);  // where a dragged window will dock
+        // surfaces (256-color terminals only; null: the palette color stays)
+        public Surface SideSurface;
+        public Surface PanelSurface;
+        public Surface ActivitySurface;
+        public Surface TabsSurface;
+        public Surface EditorSurface;   // the editor area (the page around it is ActivitySurface)
+        public int DisabledRgb = -1;    // RGB color of disabled menu entries (-1: the slot of MenuDisabled)
+        public int FrameRgb = -1;       // RGB color of thin frame lines (-1: the slot of Frame)
+        public int ScrollLaneRgb = -1;
+        public int ScrollThumbRgb = -1; // RGB color of the thumb as a solid block in the lane (-1: a glyph)  // RGB background of the scroll bar lane (-1: the body color)
+        public int SplitterRgb = -1;    // RGB color of the gaps that are drag edges (-1: the DarkGray slot)
+
+        // The dark scheme of the workbench, in the style of Visual Studio Code.
+        public static Theme Dark() {
+            Theme t = new Theme();
+            t.Name = "dark";
+            t.Rgb = new int[] {
+                0x1C1C1C, 0x005FAF, 0x87AF5F, 0x005F87, 0xAF0000, 0x5F0087, 0xD78787, 0xD0D0D0,
+                0x303030, 0x5FAFD7, 0xAFD7AF, 0xAFD7FF, 0xFF875F, 0xD787AF, 0xFFFFAF, 0xFFFFFF
+            };
+            int bg = Color.Black;
+            int bar = Color.DarkGray;
+            t.Desktop = Color.Attr(Color.LightGray, bg);
+            t.DesktopChar = ' ';
+            t.Menu = Color.Attr(Color.LightGray, bar);
+            t.MenuHot = Color.Attr(Color.Yellow, bar);
+            t.MenuSel = Color.Attr(Color.White, Color.Blue);
+            t.MenuSelHot = Color.Attr(Color.Yellow, Color.Blue);
+            t.MenuDisabled = Color.Attr(Color.Black, bar);
+            t.DisabledRgb = 0x7A7A7A;          // gray on 256-color terminals (16 colors: dim black)
+            t.EditText = Color.Attr(Color.LightGray, bg);
+            t.EditFrame = Color.Attr(Color.White, bg);
+            t.EditFrameIdle = Color.Attr(Color.LightGray, bg);
+            t.EditSel = Color.Attr(Color.White, Color.Cyan);
+            t.EditComment = Color.Attr(Color.Green, bg);
+            t.EditKeyword = Color.Attr(Color.LightBlue, bg);
+            t.EditNumber = Color.Attr(Color.LightGreen, bg);
+            t.EditString = Color.Attr(Color.Brown, bg);
+            t.EditDirective = Color.Attr(Color.LightMagenta, bg);
+            t.EditRegister = Color.Attr(Color.LightCyan, bg);
+            t.EditBreak = Color.Attr(Color.White, Color.Red);
+            t.EditExec = Color.Attr(Color.Black, Color.Yellow);
+            t.EditError = Color.Attr(Color.White, Color.Red);
+            t.EditScroll = Color.Attr(Color.LightGray, bg);
+            t.Dialog = Color.Attr(Color.LightGray, bar);
+            t.DialogFrame = Color.Attr(Color.White, bar);
+            t.DialogHot = Color.Attr(Color.Yellow, bar);
+            t.LabelFocus = Color.Attr(Color.White, bar);
+            t.Input = Color.Attr(Color.White, bg);
+            t.InputSel = Color.Attr(Color.White, Color.Cyan);
+            t.Button = Color.Attr(Color.White, Color.Blue);
+            t.ButtonFocus = Color.Attr(Color.Black, Color.LightBlue);
+            t.ButtonHot = Color.Attr(Color.Yellow, Color.Blue);
+            t.List = Color.Attr(Color.LightGray, bg);
+            t.ListSel = Color.Attr(Color.White, bar);
+            t.ListFocusSel = Color.Attr(Color.White, Color.Cyan);
+            t.ListIdleSel = Color.Attr(Color.White, bar);
+            t.ListScroll = Color.Attr(Color.LightGray, bg);
+            t.ClusterFocus = Color.Attr(Color.White, Color.Cyan);
+            t.ClusterHot = Color.Attr(Color.Yellow, bg);
+            t.Tool = Color.Attr(Color.LightGray, bg);
+            t.ToolFrame = Color.Attr(Color.White, bg);
+            t.ToolSel = Color.Attr(Color.White, Color.Cyan);
+            t.ToolHot = Color.Attr(Color.Yellow, bg);
+            t.HelpLink = Color.Attr(Color.LightCyan, bg);
+            t.HelpLinkSel = Color.Attr(Color.White, Color.Cyan);
+            t.HelpHeading = Color.Attr(Color.White, bg);
+            t.HelpCode = Color.Attr(Color.Brown, bg);
+            t.HelpEmph = Color.Attr(Color.Yellow, bg);
+            t.HelpQuote = Color.Attr(Color.Green, bg);
+            t.HelpQuoteBar = Color.Attr(Color.Green, Color.Green);
+            t.HelpNote = Color.Attr(Color.White, Color.Blue);
+            t.HelpTip = Color.Attr(Color.Black, Color.Green);
+            t.HelpWarning = Color.Attr(Color.White, Color.Red);
+            t.Activity = Color.Attr(Color.LightGray, bar);
+            t.ActivitySel = Color.Attr(Color.LightBlue, bar);
+            t.Frame = Color.Attr(Color.DarkGray, bg);
+            t.AreaBody = Color.Attr(Color.LightGray, bg);
+            t.TabRow = Color.Attr(Color.LightGray, bar);
+            t.RowButtons = Color.Attr(Color.White, bg);
+            t.TabRowFocus = Color.Attr(Color.LightBlue, bg);
+            t.Hover = Color.Attr(Color.White, Color.Blue);
+            t.Tab = Color.Attr(Color.LightGray, bg);
+            t.TabActive = Color.Attr(Color.Black, Color.LightBlue);
+            t.TabFront = Color.Attr(Color.White, bg);
+            t.Splitter = Color.Attr(Color.LightGray, bg);
+            t.StatusBar = Color.Attr(Color.White, Color.Blue);
+            t.StatusBarHot = Color.Attr(Color.Yellow, Color.Blue);
+            t.Status = t.StatusBar;
+            t.StatusHot = t.StatusBarHot;
+            t.Error = Color.Attr(Color.White, Color.Red);
+            t.Empty = Color.Attr(Color.LightGray, bg);
+            t.AboutText = Color.Attr(Color.White, bg);
+            t.AboutTitle = Color.Attr(Color.Yellow, bg);
+            t.WinBar = Color.Attr(Color.White, Color.Cyan);
+            t.WinBarIdle = Color.Attr(Color.LightGray, bar);
+            t.BarButtonOn = Color.Attr(Color.Black, Color.LightBlue);
+            t.ScrollTrack = Color.Attr(Color.DarkGray, bg);
+            t.ScrollThumb = Color.Attr(Color.LightBlue, bg);
+            t.DropGuide = Color.Attr(Color.Yellow, bg);
+            t.SideSurface = new Surface(bg, 0x121212);      // side bars: a step above the page
+            t.PanelSurface = new Surface(bg, 0x121212);     // panel: the same step
+            t.ActivitySurface = new Surface(bar, 0x080808); // the page: activity bar, gaps between the areas
+            t.TabsSurface = new Surface(bar, 0x262626);     // collapsed strips
+            t.EditorSurface = new Surface(bg, 0x1C1C1C);    // editors: the lightest step
+            t.FrameRgb = 0x767676;
+            t.SplitterRgb = 0x303030;
+            t.ScrollLaneRgb = 0x262626;
+            t.ScrollThumbRgb = 0x585858;
+            return t;
+        }
+
+        // The light scheme of the workbench, in the style of Visual Studio Code Light.
+        public static Theme Light() {
+            Theme t = new Theme();
+            t.Name = "light";
+            t.Rgb = new int[] {
+                0x1C1C1C, 0x005FAF, 0x005F00, 0x005F87, 0xD70000, 0xAF00AF, 0x875F00, 0xDADADA,
+                0x585858, 0x0000FF, 0x005F5F, 0x005FAF, 0xAF0000, 0xAF00D7, 0xFFD787, 0xFFFFFF
+            };
+            int bg = Color.White;
+            int bar = Color.LightGray;
+            t.Desktop = Color.Attr(Color.DarkGray, bg);
+            t.DesktopChar = ' ';
+            t.Menu = Color.Attr(Color.Black, bar);
+            t.MenuHot = Color.Attr(Color.Blue, bar);
+            t.MenuSel = Color.Attr(Color.White, Color.Blue);
+            t.MenuSelHot = Color.Attr(Color.White, Color.Blue);
+            t.MenuDisabled = Color.Attr(Color.DarkGray, bar);
+            t.EditText = Color.Attr(Color.Black, bg);
+            t.EditFrame = Color.Attr(Color.Black, bg);
+            t.EditFrameIdle = Color.Attr(Color.DarkGray, bg);
+            t.EditSel = Color.Attr(Color.White, Color.Blue);
+            t.EditComment = Color.Attr(Color.Green, bg);
+            t.EditKeyword = Color.Attr(Color.LightBlue, bg);
+            t.EditNumber = Color.Attr(Color.LightGreen, bg);
+            t.EditString = Color.Attr(Color.LightRed, bg);
+            t.EditDirective = Color.Attr(Color.LightMagenta, bg);
+            t.EditRegister = Color.Attr(Color.LightCyan, bg);
+            t.EditBreak = Color.Attr(Color.White, Color.Red);
+            t.EditExec = Color.Attr(Color.Black, Color.Yellow);
+            t.EditError = Color.Attr(Color.White, Color.Red);
+            t.EditScroll = Color.Attr(Color.DarkGray, bg);
+            t.Dialog = Color.Attr(Color.Black, bar);
+            t.DialogFrame = Color.Attr(Color.Black, bar);
+            t.DialogHot = Color.Attr(Color.Blue, bar);
+            t.LabelFocus = Color.Attr(Color.Blue, bar);
+            t.Input = Color.Attr(Color.Black, bg);
+            t.InputSel = Color.Attr(Color.White, Color.Blue);
+            t.Button = Color.Attr(Color.White, Color.Blue);
+            t.ButtonFocus = Color.Attr(Color.White, Color.Black);
+            t.ButtonHot = Color.Attr(Color.White, Color.Blue);
+            t.List = Color.Attr(Color.Black, bg);
+            t.ListSel = Color.Attr(Color.Black, bar);
+            t.ListFocusSel = Color.Attr(Color.White, Color.Blue);
+            t.ListIdleSel = Color.Attr(Color.Black, bar);
+            t.ListScroll = Color.Attr(Color.DarkGray, bg);
+            t.ClusterFocus = Color.Attr(Color.White, Color.Blue);
+            t.ClusterHot = Color.Attr(Color.Blue, bg);
+            t.Tool = Color.Attr(Color.Black, bg);
+            t.ToolFrame = Color.Attr(Color.Black, bg);
+            t.ToolSel = Color.Attr(Color.White, Color.Blue);
+            t.ToolHot = Color.Attr(Color.Blue, bg);
+            t.HelpLink = Color.Attr(Color.Blue, bg);
+            t.HelpLinkSel = Color.Attr(Color.White, Color.Blue);
+            t.HelpHeading = Color.Attr(Color.Black, bg);
+            t.HelpCode = Color.Attr(Color.LightRed, bg);
+            t.HelpEmph = Color.Attr(Color.LightMagenta, bg);
+            t.HelpQuote = Color.Attr(Color.DarkGray, bg);
+            t.HelpQuoteBar = Color.Attr(Color.LightCyan, Color.LightCyan);
+            t.HelpNote = Color.Attr(Color.White, Color.Blue);
+            t.HelpTip = Color.Attr(Color.White, Color.Green);
+            t.HelpWarning = Color.Attr(Color.White, Color.Red);
+            t.Status = Color.Attr(Color.White, Color.Blue);
+            t.StatusHot = Color.Attr(Color.White, Color.Blue);
+            t.Error = Color.Attr(Color.White, Color.Red);
+            t.Activity = Color.Attr(Color.DarkGray, bar);
+            t.ActivitySel = Color.Attr(Color.Blue, bar);
+            t.Frame = Color.Attr(Color.DarkGray, bg);
+            t.AreaBody = Color.Attr(Color.Black, bg);
+            t.TabRow = Color.Attr(Color.DarkGray, bar);
+            t.RowButtons = Color.Attr(Color.Black, bg);
+            t.TabRowFocus = Color.Attr(Color.Blue, bg);
+            t.Hover = Color.Attr(Color.White, Color.Blue);
+            t.Tab = Color.Attr(Color.DarkGray, bg);
+            t.TabActive = Color.Attr(Color.White, Color.Blue);
+            t.TabFront = Color.Attr(Color.Black, bg);
+            t.Splitter = Color.Attr(Color.DarkGray, bg);
+            t.StatusBar = Color.Attr(Color.White, Color.Blue);
+            t.StatusBarHot = Color.Attr(Color.White, Color.Blue);
+            t.Empty = Color.Attr(Color.DarkGray, bg);
+            t.AboutText = Color.Attr(Color.Black, bg);
+            t.AboutTitle = Color.Attr(Color.Blue, bg);
+            t.WinBar = Color.Attr(Color.White, Color.Blue);
+            t.WinBarIdle = Color.Attr(Color.Black, bar);
+            t.BarButtonOn = Color.Attr(Color.Black, Color.Yellow);
+            t.ScrollTrack = Color.Attr(Color.LightGray, bg);
+            t.ScrollThumb = Color.Attr(Color.Blue, bg);
+            t.DropGuide = Color.Attr(Color.Blue, bg);
+            t.SideSurface = new Surface(bg, 0xEEEEEE);      // side bars: a step below the editor
+            t.PanelSurface = new Surface(bg, 0xEEEEEE);     // panel: the same step
+            t.ActivitySurface = new Surface(bar, 0xE4E4E4); // the page: activity bar, gaps between the areas
+            t.TabsSurface = new Surface(bar, 0xDADADA);     // collapsed strips
+            t.EditorSurface = new Surface(bg, 0xFFFFFF);    // editors
+            t.FrameRgb = 0x949494;
+            t.SplitterRgb = 0xC6C6C6;
+            t.ScrollLaneRgb = 0xE4E4E4;
+            t.ScrollThumbRgb = 0xAFAFAF;
+            return t;
+        }
+
+        // Names of the built-in schemes.
+        public static string[] Names() {
+            return new string[] { "dark", "light", "classic", "solarized-dark", "solarized-light", "nord", "gruvbox", "dracula", "high-contrast", "amber", "green", "retro-blue" };
+        }
+
+        // The name of a built-in scheme as lists show it.
+        public static string TitleOf(string name) {
+            switch (name) {
+                case "dark": return "Dark";
+                case "light": return "Light";
+                case "classic": return "Classic (blue)";
+                case "solarized-dark": return "Solarized Dark";
+                case "solarized-light": return "Solarized Light";
+                case "nord": return "Nord";
+                case "gruvbox": return "Gruvbox";
+                case "dracula": return "Dracula";
+                case "high-contrast": return "High contrast";
+                case "amber": return "Amber monitor";
+                case "green": return "Green monitor";
+                case "retro-blue": return "Retro blue (C64)";
+            }
+            return name;
+        }
+
+        // A scheme from a base scheme with another palette (the 16 slots) and its own surface shades: side bars,
+        // the page, collapsed strips, frame lines, the disabled gray, splitters, the scroll lane and its thumb.
+        static Theme Palette(Theme t, string name, int[] rgb, int side, int page, int tabs, int frame, int disabled, int splitter, int lane, int thumb) {
+            t.Name = name;
+            t.Rgb = rgb;
+            t.SideSurface = new Surface(t.SideSurface.Slot, side);
+            t.PanelSurface = new Surface(t.PanelSurface.Slot, side);
+            t.ActivitySurface = new Surface(t.ActivitySurface.Slot, page);
+            t.TabsSurface = new Surface(t.TabsSurface.Slot, tabs);
+            t.EditorSurface = new Surface(t.EditorSurface.Slot, rgb[t.EditorSurface.Slot]);
+            t.FrameRgb = frame;
+            t.DisabledRgb = disabled;
+            t.SplitterRgb = splitter;
+            t.ScrollLaneRgb = lane;
+            t.ScrollThumbRgb = thumb;
+            return t;
+        }
+
+        // A built-in scheme by name (null when unknown).
+        public static Theme ByName(string name) {
+            if (name == "dark") {
+                return Dark();
+            }
+            if (name == "light") {
+                return Light();
+            }
+            if (name == "classic") {
+                return new Theme();
+            }
+            // the 16 slots: black(bg) blue cyan... as in Dark: 0 page, 1 status/menu selection, 2 comment, 3 selection,
+            // 4 error, 5 magenta, 6 string, 7 text, 8 bars, 9 keyword, 10 number, 11 register, 12 light red,
+            // 13 directive, 14 yellow (hot keys), 15 white (bright text)
+            switch (name) {
+                case "solarized-dark":      // Ethan Schoonover's Solarized (MIT), base03 page
+                    return Palette(Dark(), name, new int[] {
+                        0x002630, 0x1B5E8C, 0x91A319, 0x175E73, 0xA02523, 0x6C71C4, 0xB58900, 0x9DAAAA,
+                        0x183A42, 0x5FA8E1, 0x9EB43A, 0x2AA198, 0xCB4B16, 0xD3699E, 0xE7C86E, 0xFDF6E3 },
+                        0x001E26, 0x001B22, 0x093540, 0x586E75, 0x073642, 0x073642, 0x2C5562, 0x657B83);
+                case "solarized-light":     // Solarized, base3 page
+                    return Palette(Light(), name, new int[] {
+                        0x002B36, 0x1B5E8C, 0x4F5C00, 0x175E73, 0xA02523, 0x6C3FA0, 0x7A5C00, 0xE0D9C0,
+                        0x495C63, 0x1B5E8C, 0x2F6F66, 0x0F6660, 0x8C340E, 0x8C2D62, 0xF3D98A, 0xFDF6E3 },
+                        0xEFEAD9, 0xE8E2CD, 0xDFD9C4, 0x93A1A1, 0xD8D1BA, 0xEFEAD9, 0xC5BEA8, 0x657B83);
+                case "nord":                // Arctic Ice Studio's Nord (MIT)
+                    return Palette(Dark(), name, new int[] {
+                        0x2E3440, 0x2A5580, 0xA3BE8C, 0x46627F, 0x953C44, 0xB48EAD, 0xEBCB8B, 0xD8DEE9,
+                        0x404652, 0x93C6D4, 0xB6D39C, 0x8FBCBB, 0xD08770, 0xC8A2C2, 0xF2DBAC, 0xEDF0F5 },
+                        0x2A2F3A, 0x242933, 0x353B49, 0x616E88, 0x353B49, 0x353B48, 0x4C566A, 0x7B88A1);
+                case "gruvbox":             // Pavel Pertsev's gruvbox dark (MIT)
+                    return Palette(Dark(), name, new int[] {
+                        0x282828, 0x2E5E68, 0xB8BB26, 0x3C6E58, 0x9D0006, 0xD3869B, 0xD79921, 0xEBDBB2,
+                        0x3C3836, 0x83A598, 0xC5C83A, 0x8EC07C, 0xFE8019, 0xE09EB0, 0xFABD2F, 0xFBF1C7 },
+                        0x242424, 0x1D2021, 0x3C3836, 0x7C6F64, 0x3C3836, 0x32302F, 0x504945, 0x928374);
+                case "dracula":             // Zeno Rocha's Dracula (MIT)
+                    return Palette(Dark(), name, new int[] {
+                        0x282A36, 0x4B4F8A, 0x6CC87F, 0x44475A, 0x9E2B34, 0xC39DF9, 0xF1FA8C, 0xE6E6E6,
+                        0x3B3C47, 0xC39DF9, 0x8BE9A0, 0x8BE9FD, 0xFF6E6E, 0xFF79C6, 0xF1FA8C, 0xF8F8F3 },
+                        0x23252F, 0x1E1F29, 0x2E313F, 0x6272A4, 0x2E313F, 0x2F3140, 0x44475A, 0x7A86B8);
+                case "high-contrast":       // black page, pure colors (WCAG AAA where the slots allow)
+                    return Palette(Dark(), name, new int[] {
+                        0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFFD700, 0xFFFFFF,
+                        0x262626, 0x87AFFF, 0x87FF87, 0x5FFFFF, 0xFF5F5F, 0xFF87FF, 0xFFFF00, 0xFFFFFF },
+                        0x000000, 0x000000, 0x1C1C1C, 0xFFFFFF, 0x808080, 0x1C1C1C, 0xFFFFFF, 0x9E9E9E);
+                case "amber":               // an amber phosphor monitor: every color a shade of amber
+                    return Palette(Dark(), name, new int[] {
+                        0x1A1000, 0x6D4200, 0xC07800, 0x6E4300, 0x6E2B00, 0x9A5E00, 0xE09A30, 0xFFB000,
+                        0x3A2600, 0xFFC040, 0xFFCC66, 0xFFD27A, 0xFF9A40, 0xFFB850, 0xFFE395, 0xFFEAB7 },
+                        0x150D00, 0x100A00, 0x2E1E00, 0x8A5A00, 0x2E1E00, 0x261900, 0x5A3A00, 0x9A6A20);
+                case "green":               // a green phosphor monitor (P1)
+                    return Palette(Dark(), name, new int[] {
+                        0x001A08, 0x00632A, 0x00B040, 0x005A26, 0x5A2A00, 0x2E8A40, 0x7ACC60, 0x33FF66,
+                        0x053412, 0x66FF99, 0x8CFFA8, 0x99FFB8, 0xB8E05A, 0x80FFB0, 0xC8FF8A, 0xCCFFD8 },
+                        0x00150A, 0x001006, 0x00301A, 0x00A040, 0x00301A, 0x00261A, 0x006030, 0x3A9A5A);
+                case "retro-blue":          // the 8-bit home computer look: light blue on blue
+                    return Palette(Dark(), name, new int[] {
+                        0x352879, 0x4C3FB0, 0x9AD284, 0x241A60, 0x8B2A2A, 0xB06AC8, 0xE0D870, 0xB1B1FF,
+                        0x1F1658, 0xD2D2FF, 0xB8EAA0, 0xA8E8EA, 0xE89A9A, 0xE0A8F0, 0xF2ECA5, 0xFFFFFF },
+                        0x2E2368, 0x281F5C, 0x382B81, 0x8C84E0, 0x382B81, 0x3A2E88, 0x6C5ED0, 0x9C94F0);
+            }
+            return null;
+        }
+    }
+
+    // Where a window lives in the workbench.
+    public enum DockSite {
+        Float,                          // overlapping window above the docked ones
+        Editor,                         // editor area (tabs, split into groups)
+        Left,                           // side bar
+        Right,                          // secondary side bar
+        Bottom                          // panel below the editors
+    }
+
+    // Base of everything on the screen.
+    public class View {
+        public Rect Bounds;
+        public UiApp App;
+        public string HelpContext = "";
+
+        // Draws the view.
+        public virtual void Draw(Screen s) {
+        }
+
+        // Handles a key; true when used.
+        public virtual bool OnKey(KeyEvent e) {
+            return false;
+        }
+
+        // Handles a mouse event (screen coordinates); true when used.
+        public virtual bool OnMouse(KeyEvent e) {
+            return false;
+        }
+    }
+
+    // A small button in a title bar or tab row: an icon that runs an action; On shows it highlighted (a switch).
+    public sealed class TitleButton {
+        public char Icon;
+        public char Ascii;              // icon for terminals without Unicode
+        public string Hint;             // shown in the status bar when the pointer is on it and when clicked
+        public Action Click;
+        public Func<bool> On;           // null: a plain button
+
+        // Button with icons, hint, action and optional switch state.
+        public TitleButton(char icon, char ascii, string hint, Action click, Func<bool> on) {
+            Icon = icon;
+            Ascii = ascii;
+            Hint = hint;
+            Click = click;
+            On = on;
+        }
+
+        // True when the button is a switch that is on.
+        public bool IsOn {
+            get { return On != null && On(); }
+        }
+    }
+
+    // A framed window with a title and a number, which can be moved, resized, zoomed and closed.
+    public class Window : View {
+        public string Title = "";
+        public int Number;
+        public bool Zoomed;
+        public Rect Normal;
+        public bool Closable = true;
+        public bool Resizable = true;
+        public int MinW = 16;
+        public int MinH = 4;
+        public byte FrameAttr;
+        public byte FrameIdleAttr;
+        public byte BodyAttr;
+        public string ColorRole = "";   // edit, tool or dialog: which theme colors the frame and body use
+
+        // Takes the frame and body colors of the role from a theme (also after the theme changed).
+        public void UseTheme(Theme t) {
+            if (ColorRole == "edit") {
+                FrameAttr = t.EditFrame;
+                FrameIdleAttr = t.EditFrameIdle;
+                BodyAttr = t.EditText;
+            } else if (ColorRole == "tool") {
+                FrameAttr = t.ToolFrame;
+                FrameIdleAttr = t.ToolFrame;
+                BodyAttr = t.Tool;
+            } else if (ColorRole == "dialog") {
+                FrameAttr = t.DialogFrame;
+                FrameIdleAttr = t.DialogFrame;
+                BodyAttr = t.Dialog;
+            }
+        }
+        public DockSite Dock = DockSite.Float;
+        public bool Dockable = true;    // false: always floats (boxes like About)
+        public DockSite HomeDock = DockSite.Float;  // last docked place (a floating window can go back there)
+        public int HomeGroup;
+        readonly List<TitleButton> _frameButtons = new List<TitleButton>();
+        int _frameButtonsX;             // screen column of the first frame button
+        public int Group;               // editor group (split) for Dock == Editor
+        public string TabTitle;         // short title on the tab (null: Title)
+        int _dragKind;                  // 1 move, 2 resize
+        int _dragX;
+        int _dragY;
+
+        // True while the frame is being dragged (move or resize).
+        protected bool Dragging {
+            get { return _dragKind != 0; }
+        }
+
+        // Interior rectangle (inside the frame).
+        public Rect Inner {
+            get {
+                int vb = VBar && Bounds.W > 6 ? 1 : 0;
+                int hb = HBar && Bounds.H > 5 ? 1 : 0;
+                int top = InnerTop;
+                return new Rect(Bounds.X + 1, Bounds.Y + 1 + top, Bounds.W - 2 - vb, Bounds.H - 2 - hb - top);
+            }
+        }
+
+        // Rows at the top of the interior that the window keeps for itself (an editor's ruler); the content starts below.
+        public virtual int InnerTop {
+            get { return 0; }
+        }
+
+        // The status bar segments of the window, rightmost first (default: its StatusInfo as one segment).
+        public virtual void StatusSegments(List<StatusSegment> into, Theme t) {
+            string info = StatusInfo();
+            if (info.Length > 0) {
+                into.Add(new StatusSegment(info, t.TabActive));
+            }
+        }
+
+        // ---- scroll bars: always shown in windows that scroll (inside the frame, so also when docked) ----
+
+        public bool VBar;               // a vertical scroll bar right of the content
+        public bool HBar;               // a horizontal scroll bar below the content
+        int _barDrag;                   // 1 vertical, 2 horizontal thumb dragged
+        int _barGrab;                   // thumb offset where it was grabbed
+
+        // Vertical scroll state: total lines, first shown line, shown lines.
+        public virtual void VScroll(out int total, out int top, out int visible) {
+            total = 1;
+            top = 0;
+            visible = 1;
+        }
+
+        // Scrolls so that a line is the first shown.
+        public virtual void SetVTop(int top) {
+        }
+
+        // Horizontal scroll state: widest line, first shown column, shown columns.
+        public virtual void HScroll(out int total, out int left, out int visible) {
+            total = 1;
+            left = 0;
+            visible = 1;
+        }
+
+        // Scrolls so that a column is the first shown.
+        public virtual void SetHLeft(int left) {
+        }
+
+        // Thumb of a bar: start and length within the track.
+        static void Thumb(int track, int total, int pos, int visible, out int start, out int len) {
+            ScrollLane.Thumb(track, total, pos, visible, out start, out len);
+        }
+
+        // Draws the scroll bars: arrows at the ends, the track and the thumb.
+        void DrawBars(Screen s) {
+            Rect r = Inner;
+            int body = (BodyAttr >> 4) & 15;
+            byte a = Color.Attr(App.Theme.ScrollThumb & 15, body);
+            byte tr = Color.Attr(App.Theme.ScrollTrack & 15, body);
+            bool thin = App.Workbench && !s.Ascii;     // modern look: a colored lane with a block thumb, no arrows
+            bool block = thin && s.Color256 && App.Theme.ScrollThumbRgb >= 0 && App.Theme.ScrollLaneRgb >= 0;
+            if (VBar && Bounds.W > 6) {
+                int total, top, visible;
+                VScroll(out total, out top, out visible);
+                ScrollLane.DrawV(s, App.Theme, App.Workbench, r.X + r.W, r.Y, r.H, body, total, top, visible);
+            }
+            if (HBar && Bounds.H > 5) {
+                int total, left, visible;
+                HScroll(out total, out left, out visible);
+                ScrollLane.DrawH(s, App.Theme, App.Workbench, r.X, r.Y + r.H, r.W, body, total, left, visible);
+                if (VBar && Bounds.W > 6 && !(thin && total <= visible && left <= 0)) {
+                    s.Put(r.X + r.W, r.Y + r.H, ' ', thin ? tr : a);
+                    if (thin && App.Theme.ScrollLaneRgb >= 0) {
+                        s.SetBgRgb(r.X + r.W, r.Y + r.H, App.Theme.ScrollLaneRgb);
+                    }
+                }
+            }
+        }
+
+        // Mouse on a scroll bar: arrows step, the track pages, the thumb drags; true when the bar took the event.
+        public bool BarMouse(KeyEvent e) {
+            Rect r = Inner;
+            if (_barDrag != 0) {
+                if (e.Mouse == MouseKind.Drag) {
+                    BarDrag(e, r);
+                }
+                if (e.Mouse == MouseKind.Release) {
+                    _barDrag = 0;
+                    App.Capture = null;
+                }
+                return true;
+            }
+            if (e.Mouse != MouseKind.Press || e.Button != 0) {
+                return false;
+            }
+            if (VBar && Bounds.W > 6 && e.X == r.X + r.W && e.Y >= r.Y && e.Y < r.Y + r.H) {
+                int total, top, visible, start, len;
+                VScroll(out total, out top, out visible);
+                Thumb(r.H - 2, total, top, visible, out start, out len);
+                int i = e.Y - r.Y - 1;
+                if (e.Y == r.Y) {
+                    SetVTop(top - 1);
+                } else if (e.Y == r.Y + r.H - 1) {
+                    SetVTop(top + 1);
+                } else if (i < start) {
+                    SetVTop(top - visible);
+                } else if (i >= start + len) {
+                    SetVTop(top + visible);
+                } else {
+                    _barDrag = 1;
+                    _barGrab = i - start;
+                    App.Capture = this;
+                }
+                return true;
+            }
+            if (HBar && Bounds.H > 5 && e.Y == r.Y + r.H && e.X >= r.X && e.X < r.X + r.W) {
+                int total, left, visible, start, len;
+                HScroll(out total, out left, out visible);
+                Thumb(r.W - 2, total, left, visible, out start, out len);
+                int i = e.X - r.X - 1;
+                if (e.X == r.X) {
+                    SetHLeft(left - 4);
+                } else if (e.X == r.X + r.W - 1) {
+                    SetHLeft(left + 4);
+                } else if (i < start) {
+                    SetHLeft(left - visible);
+                } else if (i >= start + len) {
+                    SetHLeft(left + visible);
+                } else {
+                    _barDrag = 2;
+                    _barGrab = i - start;
+                    App.Capture = this;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // Moves the content with a dragged thumb.
+        void BarDrag(KeyEvent e, Rect r) {
+            int total, pos, visible, start, len;
+            if (_barDrag == 1) {
+                VScroll(out total, out pos, out visible);
+                int track = r.H - 2;
+                Thumb(track, total, pos, visible, out start, out len);
+                int want = e.Y - r.Y - 1 - _barGrab;
+                int room = Math.Max(1, track - len);
+                SetVTop((int)((long)Math.Max(0, Math.Min(room, want)) * Math.Max(0, total - visible) / room));
+            } else {
+                HScroll(out total, out pos, out visible);
+                int track = r.W - 2;
+                Thumb(track, total, pos, visible, out start, out len);
+                int want = e.X - r.X - 1 - _barGrab;
+                int room = Math.Max(1, track - len);
+                SetHLeft((int)((long)Math.Max(0, Math.Min(room, want)) * Math.Max(0, total - visible) / room));
+            }
+        }
+
+        // Mouse for the window: the scroll bars first, then the window's own handling.
+        public bool DispatchMouse(KeyEvent e) {
+            if (BarMouse(e)) {
+                return true;
+            }
+            return OnMouse(e);
+        }
+
+        // True when this window is the active one.
+        public bool Active {
+            get { return App != null && App.ActiveWindow == this; }
+        }
+
+        // Draws frame and content.
+        public override void Draw(Screen s) {
+            if (FloatLook) {
+                DrawFloat(s);
+                return;
+            }
+            byte fa = Active ? FrameAttr : FrameIdleAttr;
+            s.Fill(Bounds, ' ', BodyAttr);
+            s.Frame(Bounds, fa, Active);
+            string t = Title.Length > Bounds.W - 10 ? "…" + Title.Substring(Title.Length - Math.Max(1, Bounds.W - 11)) : Title;
+            if (t.Length > 0) {
+                int tx = Bounds.X + (Bounds.W - t.Length - 2) / 2;
+                s.Text(tx, Bounds.Y, " " + t + " ", fa);
+            }
+            if (Active && Closable) {
+                s.Text(Bounds.X + 2, Bounds.Y, s.Ascii ? "[x]" : "[■]", fa);
+            }
+            if (Number > 0 && Number < 10) {
+                s.Text(Bounds.X + Bounds.W - (Active && Resizable ? 8 : 4), Bounds.Y, Number.ToString(), fa);
+            }
+            if (Active && Resizable) {
+                s.Text(Bounds.X + Bounds.W - 5, Bounds.Y, Zoomed ? (s.Ascii ? "[v]" : "[↕]") : (s.Ascii ? "[^]" : "[↑]"), fa);
+                s.Put(Bounds.X + Bounds.W - 1, Bounds.Y + Bounds.H - 1, s.Ascii ? '/' : '┘', fa);
+            }
+            DrawFrameButtons(s, fa);
+            Rect clip = s.Clip;
+            s.Clip = Inner;
+            DrawContent(s);
+            s.Clip = clip;
+            DrawBars(s);
+            DrawFrameExtras(s);
+        }
+
+        // True for a floating window of the workbench: a colored title bar and a thin frame instead of the Turbo
+        // Pascal frame.
+        bool FloatLook {
+            get { return App != null && App.Workbench && Dock == DockSite.Float; }
+        }
+
+        // Column of the close button of a floating window (×, at the right end of the title bar).
+        int FloatCloseX {
+            get { return Bounds.X + Bounds.W - 3; }
+        }
+
+        // Column of the maximize button of a floating window (left of the close button).
+        int FloatZoomX {
+            get { return Closable ? FloatCloseX - 2 : FloatCloseX; }
+        }
+
+        // A floating window of the workbench: the title bar is a color block with the title at the left and the
+        // switches, maximize and close at the right; the rest has a thin frame with round corners.
+        void DrawFloat(Screen s) {
+            Theme t = App.Theme;
+            byte fa = Active ? FrameAttr : FrameIdleAttr;
+            byte bar = Active ? t.WinBar : t.WinBarIdle;
+            s.Fill(Bounds, ' ', BodyAttr);
+            s.Frame(Bounds, fa, false);
+            if (!s.Ascii) {
+                s.Put(Bounds.X, Bounds.Y + Bounds.H - 1, '╰', fa);
+                s.Put(Bounds.X + Bounds.W - 1, Bounds.Y + Bounds.H - 1, '╯', fa);
+            }
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
+            int right = Bounds.X + Bounds.W - 1;
+            if (Closable) {
+                s.Put(FloatCloseX, Bounds.Y, s.Ascii ? 'x' : '×', bar);
+                right = FloatCloseX - 1;
+            }
+            if (Resizable) {
+                s.Put(FloatZoomX, Bounds.Y, Zoomed ? (s.Ascii ? 'o' : '▣') : (s.Ascii ? 'O' : '□'), bar);
+                right = FloatZoomX - 1;
+            }
+            _frameButtons.Clear();
+            List<TitleButton> list = Active && App.WindowButtons != null ? App.WindowButtons(this) : new List<TitleButton>();
+            int bw = UiApp.ButtonWidth;
+            int bx = right - list.Count * bw;
+            if (list.Count > 0 && bx > Bounds.X + 8) {
+                _frameButtonsX = bx;
+                for (int i = 0; i < list.Count; i++) {
+                    TitleButton b = list[i];
+                    s.Put(bx + i * bw, Bounds.Y, s.Ascii ? b.Ascii : b.Icon, b.IsOn ? t.BarButtonOn : bar);
+                    _frameButtons.Add(b);
+                }
+                right = bx - 1;
+            }
+            string title = Title;
+            int room = right - Bounds.X - 2;
+            if (title.Length > room && room > 1) {
+                title = "…" + title.Substring(title.Length - room + 1);
+            }
+            if (room > 1) {
+                s.Text(Bounds.X + 2, Bounds.Y, title, bar);
+            }
+            if (Resizable && !s.Ascii) {
+                s.Put(Bounds.X + Bounds.W - 1, Bounds.Y + Bounds.H - 1, '◢', fa);
+            }
+            Rect clip = s.Clip;
+            s.Clip = Inner;
+            DrawContent(s);
+            s.Clip = clip;
+            DrawBars(s);
+            DrawFrameExtras(s);
+        }
+
+        // Draws the interior.
+        public virtual void DrawContent(Screen s) {
+        }
+
+        // Draws scroll bars or indicators on the frame after the content.
+        public virtual void DrawFrameExtras(Screen s) {
+        }
+
+        // True when the window uses right clicks at this cell itself (no context menu opens there).
+        public virtual bool OwnsRightClick(int x, int y) {
+            return false;
+        }
+
+        // Menu for a right click at a screen cell; null when the window has none of its own.
+        public virtual Menu ContextMenu(int x, int y) {
+            return null;
+        }
+
+        // Keys of this window for the footer while it is active (null: the standard keys).
+        public virtual List<StatusItem> FooterKeys() {
+            return null;
+        }
+
+        // Hint for the status line when the pointer rests on a part of the window (toolbars and the like).
+        public virtual string HoverHint(int x, int y) {
+            return "";
+        }
+
+        // Facts for the status bar of the workbench (an editor shows its cursor position).
+        public virtual string StatusInfo() {
+            return "";
+        }
+
+        // Asks before the window closes (editors ask to save); true when it may close.
+        public virtual bool CanClose() {
+            return true;
+        }
+
+        // Called after the size changed.
+        public virtual void Resized() {
+        }
+
+        // Switches between the normal size and the whole desktop.
+        public void ToggleZoom() {
+            if (!Resizable) {
+                return;
+            }
+            if (Zoomed) {
+                Bounds = Normal;
+                Zoomed = false;
+            } else {
+                Normal = Bounds;
+                Bounds = App.DesktopArea;
+                Zoomed = true;
+            }
+            Resized();
+        }
+
+        // Moves and resizes the window to r, kept on the desktop.
+        public void Place(Rect r) {
+            Rect d = App.DesktopArea;
+            if (r.W < MinW) {
+                r.W = MinW;
+            }
+            if (r.H < MinH) {
+                r.H = MinH;
+            }
+            if (r.W > d.W) {
+                r.W = d.W;
+            }
+            if (r.H > d.H) {
+                r.H = d.H;
+            }
+            if (r.X < d.X) {
+                r.X = d.X;
+            }
+            if (r.Y < d.Y) {
+                r.Y = d.Y;
+            }
+            if (r.X + r.W > d.X + d.W) {
+                r.X = d.X + d.W - r.W;
+            }
+            if (r.Y + r.H > d.Y + d.H) {
+                r.Y = d.Y + d.H - r.H;
+            }
+            Bounds = r;
+            Zoomed = false;
+            Resized();
+        }
+
+        // The window's title buttons in the top frame line, left of the number (floating windows of the workbench).
+        void DrawFrameButtons(Screen s, byte fa) {
+            _frameButtons.Clear();
+            if (!Active || App == null || !App.Workbench || Dock != DockSite.Float || App.WindowButtons == null) {
+                return;
+            }
+            List<TitleButton> list = App.WindowButtons(this);
+            int end = Bounds.X + Bounds.W - (Resizable ? 9 : 5);
+            int bw = UiApp.ButtonWidth;
+            int x = end - list.Count * bw - 1;
+            if (list.Count == 0 || x < Bounds.X + 6) {
+                return;
+            }
+            _frameButtonsX = x + 1;
+            s.Put(x, Bounds.Y, ' ', fa);
+            for (int i = 0; i < list.Count; i++) {
+                TitleButton b = list[i];
+                s.Put(x + 1 + i * bw, Bounds.Y, s.Ascii ? b.Ascii : b.Icon, b.IsOn ? App.Theme.BarButtonOn : fa);
+                s.Put(x + 2 + i * bw, Bounds.Y, ' ', fa);
+                _frameButtons.Add(b);
+            }
+        }
+
+        // The title button of the frame at a screen cell, or null.
+        public TitleButton FrameButtonAt(int x, int y) {
+            if (y == Bounds.Y && _frameButtons.Count > 0 && x >= _frameButtonsX && x < _frameButtonsX + _frameButtons.Count * UiApp.ButtonWidth) {
+                return _frameButtons[(x - _frameButtonsX) / UiApp.ButtonWidth];
+            }
+            return null;
+        }
+
+        // Frame mouse handling: close box, zoom box, title buttons, moving by the title, resizing by the corner.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press && e.Button == 0) {
+                if (e.Y == Bounds.Y && _frameButtons.Count > 0 && e.X >= _frameButtonsX && e.X < _frameButtonsX + _frameButtons.Count * UiApp.ButtonWidth) {
+                    TitleButton b = _frameButtons[(e.X - _frameButtonsX) / UiApp.ButtonWidth];
+                    b.Click();
+                    return true;
+                }
+                if (e.Y == Bounds.Y && FloatLook) {
+                    if (Closable && e.X >= FloatCloseX && e.X <= FloatCloseX + 1) {
+                        App.CloseWindow(this);
+                        return true;
+                    }
+                    if (Resizable && e.X >= FloatZoomX && e.X <= FloatZoomX + 1) {
+                        ToggleZoom();
+                        return true;
+                    }
+                }
+                if (e.Y == Bounds.Y && !FloatLook) {
+                    if (Closable && e.X >= Bounds.X + 2 && e.X <= Bounds.X + 4) {
+                        App.CloseWindow(this);
+                        return true;
+                    }
+                    if (Resizable && e.X >= Bounds.X + Bounds.W - 5 && e.X <= Bounds.X + Bounds.W - 3) {
+                        ToggleZoom();
+                        return true;
+                    }
+                }
+                if (e.Y == Bounds.Y) {
+                    _dragKind = 1;
+                    _dragX = e.X - Bounds.X;
+                    _dragY = e.Y - Bounds.Y;
+                    App.Capture = this;
+                    return true;
+                }
+                if (Resizable && e.Y == Bounds.Y + Bounds.H - 1 && e.X >= Bounds.X + Bounds.W - 2) {
+                    _dragKind = 2;
+                    App.Capture = this;
+                    return true;
+                }
+            }
+            if (_dragKind != 0 && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
+                if (_dragKind == 1) {
+                    Place(new Rect(e.X - _dragX, e.Y - _dragY, Bounds.W, Bounds.H));
+                    if (Dock == DockSite.Float && App.Workbench && Dockable) {
+                        App.FloatDragged(this, e.X, e.Y, e.Mouse == MouseKind.Release);
+                    }
+                } else {
+                    Place(new Rect(Bounds.X, Bounds.Y, e.X - Bounds.X + 1, e.Y - Bounds.Y + 1));
+                }
+                if (e.Mouse == MouseKind.Release) {
+                    _dragKind = 0;
+                    App.Capture = null;
+                }
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // One entry of a pull-down menu ("-" = separator, "~" marks the hot letter).
+    public sealed class MenuItem {
+        public string Text;
+        public string KeyText;
+        public string Command;
+        public string Hint;
+        public Func<bool> Enabled;
+        public Func<bool> Checked;      // a switch: shows a check mark when on
+        public Func<bool> Visible;      // null: always in the menu; else only while it is true
+        public string WhyNot = "";      // why a grayed entry is not available (status line)
+        public bool PaletteOnly;        // left out of the menu, found by the command palette
+        public Action Run;              // runs instead of Command (entries of a window menu)
+        public string Module = "";      // the tool module the entry belongs to ("": the editor itself; see MenuModules)
+
+        // Entry with text, shortcut text, command and status line hint.
+        public MenuItem(string text, string keyText, string command, string hint) {
+            Text = text;
+            KeyText = keyText ?? "";
+            Command = command;
+            Hint = hint ?? "";
+        }
+    }
+
+    // A button of the tool bar in the menu bar: a short glyph text that runs a command; Group starts a new group.
+    public sealed class ToolButton {
+        public string Text;
+        public string Command;
+        public string Hint;
+        public string Key;
+        public bool Group;
+        public Func<bool> Enabled;
+        public Action Action;           // runs instead of the command (a tool bar in a dialog or window)
+        public Func<bool> Checked;      // drawn as chosen while true (the current tool of a palette)
+        public int X = -1;              // where it was drawn last (-1: not shown)
+        public int W;
+
+        // Button with its text, command, status line hint and shortcut text.
+        public ToolButton(string text, string command, string hint, string key, bool group) {
+            Text = text;
+            Command = command;
+            Hint = hint ?? "";
+            Key = key ?? "";
+            Group = group;
+        }
+    }
+
+    // A pull-down menu of the menu bar.
+    public sealed class Menu {
+        public string Title;
+        public List<MenuItem> Items = new List<MenuItem>();
+        public List<MenuItem> All = new List<MenuItem>();   // every entry, also the hidden ones
+        public Func<bool> Visible;      // null: always on the menu bar; else only while it is true
+        public string Module = "";      // the tool module of the whole menu ("": the editor itself; see MenuModules)
+        public int X;
+        public int W;                   // width of the title on the menu bar (with its spaces)
+
+        // Menu with a title such as "~F~ile".
+        public Menu(string title) {
+            Title = title;
+        }
+
+        // Adds an entry.
+        public Menu Add(string text, string keyText, string command, string hint) {
+            MenuItem it = new MenuItem(text, keyText, command, hint);
+            Items.Add(it);
+            All.Add(it);
+            return this;
+        }
+
+        // Makes the last entry available only while a condition holds (else it is grayed out).
+        public Menu When(Func<bool> enabled) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Enabled = enabled;
+            }
+            return this;
+        }
+
+        // Makes the last entry available only while a condition holds; why tells the status line what is missing.
+        public Menu When(Func<bool> enabled, string why) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Enabled = enabled;
+                All[All.Count - 1].WhyNot = why ?? "";
+            }
+            return this;
+        }
+
+        // Shows a check mark before the last entry while a switch is on.
+        public Menu Check(Func<bool> on) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Checked = on;
+            }
+            return this;
+        }
+
+        // Keeps the last entry in the menu only while a condition holds (entries that never apply are left out).
+        public Menu Only(Func<bool> visible) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Visible = visible;
+            }
+            return this;
+        }
+
+        // Marks the last entry as part of a tool module (see MenuModules): without that module it is left out of the
+        // menu and the command palette.
+        public Menu In(string module) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Module = module ?? "";
+            }
+            return this;
+        }
+
+        // Marks the whole menu as part of a tool module.
+        public Menu OfModule(string module) {
+            Module = module ?? "";
+            return this;
+        }
+
+        // True when the entry is shown: its module is there and its own condition holds.
+        public static bool Shown(MenuItem it) {
+            if (!MenuModules.Has(it.Module)) {
+                return false;
+            }
+            return it.Visible == null || it.Visible();
+        }
+
+        // Leaves the last entry out of the menu; the command palette still finds it.
+        public Menu PaletteOnly() {
+            if (All.Count > 0) {
+                All[All.Count - 1].Visible = delegate() { return false; };
+                All[All.Count - 1].PaletteOnly = true;
+            }
+            return this;
+        }
+
+        // Adds a separator line.
+        public Menu Separator() {
+            MenuItem it = new MenuItem("-", "", null, null);
+            Items.Add(it);
+            All.Add(it);
+            return this;
+        }
+
+        // Rebuilds the shown entries from all entries: hidden ones go, and so do separators that would stand at the
+        // top, at the bottom or next to another separator.
+        public void Refresh() {
+            bool any = false;
+            for (int i = 0; i < All.Count; i++) {
+                if (All[i].Visible != null || All[i].Module.Length > 0) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) {
+                return;         // nothing to hide (context menus fill Items directly)
+            }
+            List<MenuItem> list = new List<MenuItem>();
+            for (int i = 0; i < All.Count; i++) {
+                MenuItem it = All[i];
+                if (!Shown(it)) {
+                    continue;
+                }
+                if (it.Text == "-" && (list.Count == 0 || list[list.Count - 1].Text == "-")) {
+                    continue;
+                }
+                list.Add(it);
+            }
+            while (list.Count > 0 && list[list.Count - 1].Text == "-") {
+                list.RemoveAt(list.Count - 1);
+            }
+            Items = list;
+        }
+    }
+
+    // The tool modules of the program, for the menus: every menu entry names the module it belongs to ("" for the
+    // editor itself). The suite (today's ninja) has every module; an editor-only edition registers none and its menus
+    // show only the editor's entries. Module names: asm (assemblers, build of source), debug (debugger), sim
+    // (simulators, emulators, boards, targets), xray (disassembler, file structure, binary tools), forth (Forth tools),
+    // art (ASCII art editor), cli (ninja command line tools).
+    public static class MenuModules {
+        static System.Collections.Generic.HashSet<string> _present;     // null: every module is there (the suite)
+
+        // True when a module is there ("" is always there).
+        public static bool Has(string module) {
+            if (string.IsNullOrEmpty(module) || _present == null) {
+                return true;
+            }
+            return _present.Contains(module);
+        }
+
+        // Sets the modules that are there (null: all of them).
+        public static void Only(string[] modules) {
+            if (modules == null) {
+                _present = null;
+                return;
+            }
+            _present = new System.Collections.Generic.HashSet<string>(modules);
+        }
+
+        // True when every module is there.
+        public static bool All {
+            get { return _present == null; }
+        }
+    }
+
+    // One clickable entry of the status line.
+    public sealed class StatusItem {
+        public string Text;             // "~F1~ Help"
+        public string Command;
+        public int X0 = -1;             // column as last drawn on a StatusBar
+
+        // Entry with text and command.
+        public StatusItem(string text, string command) {
+            Text = text;
+            Command = command;
+        }
+    }
+
+    // Hot letter of a "~x~" text, or '\0'.
+    public static class Hot {
+
+        // The character after the first '~'.
+        public static char Letter(string s) {
+            int i = s.IndexOf('~');
+            return i >= 0 && i + 1 < s.Length ? char.ToUpperInvariant(s[i + 1]) : '\0';
+        }
+
+        // Length of the text without the '~' marks.
+        public static int Length(string s) {
+            int n = 0;
+            for (int i = 0; i < s.Length; i++) {
+                if (s[i] != '~') {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        // A title shortened to width characters: the end is kept (a file's extension), the middle gives way to "…".
+        public static string Shorten(string t, int width) {
+            if (width <= 0) {
+                return "";
+            }
+            if (t.Length <= width) {
+                return t;
+            }
+            if (width <= 3) {
+                return t.Substring(0, width - 1) + "…";
+            }
+            int tail = Math.Min(t.Length, (width - 1) / 2);
+            return t.Substring(0, width - 1 - tail) + "…" + t.Substring(t.Length - tail);
+        }
+
+        // A file name cut to a width: the extension stays whole, the name before it loses its middle ("fil…_5.asm"),
+        // so that names that differ at the end stay apart; other texts as Shorten.
+        public static string ShortenName(string t, int width) {
+            if (t.Length <= width) {
+                return t;
+            }
+            int dot = t.LastIndexOf('.');
+            if (dot <= 0 || t.Length - dot > width / 2 || t.IndexOf(' ') >= 0) {
+                return Shorten(t, width);
+            }
+            string ext = t.Substring(dot);
+            return Shorten(t.Substring(0, dot), width - ext.Length) + ext;
+        }
+
+        // The text without the '~' marks.
+        public static string Plain(string s) {
+            return s.Replace("~", "");
+        }
+
+        // Breaks a text with '~' marks into rows of at most width visible characters at blanks ('\n' always
+        // breaks); a word longer than a row is cut. The marks stay in the rows.
+        public static List<string> Wrap(string s, int width) {
+            List<string> rows = new List<string>();
+            if (width < 1) {
+                width = 1;
+            }
+            string[] paras = s.Split('\n');
+            for (int p = 0; p < paras.Length; p++) {
+                string para = paras[p];
+                int start = 0;                  // one pass over the text: a long help text in a narrow dialog stays fast
+                while (true) {
+                    int vis = 0, cut = -1, at = -1;
+                    for (int i = start; i < para.Length; i++) {
+                        if (para[i] == '~') {
+                            continue;
+                        }
+                        if (vis == width) {
+                            at = i;
+                            break;
+                        }
+                        if (para[i] == ' ') {
+                            cut = i;
+                        }
+                        vis++;
+                    }
+                    if (at < 0) {
+                        rows.Add(para.Substring(start));
+                        break;
+                    }
+                    if (para[at] == ' ') {
+                        cut = at;
+                    }
+                    if (cut <= start) {
+                        rows.Add(para.Substring(start, at - start));
+                        start = at;
+                    } else {
+                        rows.Add(para.Substring(start, cut - start));
+                        start = cut + 1;
+                    }
+                }
+            }
+            return rows;
+        }
+    }
+}

@@ -1,0 +1,428 @@
+// Charts as a dialog control, drawn with quadrant blocks (▘▝▀▖▌▞▛▗▚▐▜▄▙▟█): every character cell is a 2 x 2 grid of
+// dots, so a chart of 60 x 12 cells has 120 x 24 dots. Kinds: column (grouped), line, area, scatter and pie; the
+// value axis has round tick labels, the category axis the names, a legend names the series. Left/Right move the
+// marker over the categories (the status line of the control tells the values), Tab-free: K changes the kind.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace NjTui {
+
+    public enum ChartKind {
+        Column, Line, Area, Scatter, Pie
+    }
+
+    // One series: a name and one value per category.
+    public sealed class ChartSeries {
+        public string Name;
+        public readonly List<double> Values = new List<double>();
+
+        // A series with its values.
+        public ChartSeries(string name, params double[] values) {
+            Name = name;
+            Values.AddRange(values);
+        }
+    }
+
+    // Categories (x axis) and series.
+    public sealed class ChartData {
+        public string Title = "";
+        public readonly List<string> Categories = new List<string>();
+        public readonly List<ChartSeries> Series = new List<ChartSeries>();
+
+        // The largest and smallest value over all series (min is at most 0: columns start at zero).
+        public void Range(out double min, out double max) {
+            min = 0;
+            max = 0;
+            for (int i = 0; i < Series.Count; i++) {
+                for (int k = 0; k < Series[i].Values.Count; k++) {
+                    min = Math.Min(min, Series[i].Values[k]);
+                    max = Math.Max(max, Series[i].Values[k]);
+                }
+            }
+            if (max == min) {
+                max = min + 1;
+            }
+        }
+    }
+
+    public sealed class ChartView : Control {
+        public ChartData Data;
+        public ChartKind Kind = ChartKind.Column;
+        public int Marker;                      // the category under the marker
+        public bool Legend = true;
+        public Action<string> Info;             // told the values under the marker
+
+        static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
+        static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };
+
+        int[] _mask;                            // per cell: the dots set (bit 0 top left, 1 top right, 2 bottom left, 3 bottom right)
+        int[] _who;                             // per cell: the series that set a dot last
+        int _cw, _ch;                           // plot size in cells
+        int[] _bar, _barWho;                    // columns: per cell column the bar height in eighths of a cell, and its series
+        int[] _back;                            // pie: per cell the slice in the background (-1: the chart's background)
+
+        // A chart on data.
+        public ChartView(int x, int y, int w, int h, ChartData data) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            Data = data;
+        }
+
+        // Sets a dot of the plot (dot coordinates) for a series.
+        void Dot(int px, int py, int who) {
+            if (px < 0 || py < 0 || px >= _cw * 2 || py >= _ch * 2) {
+                return;
+            }
+            int c = (py / 2) * _cw + px / 2;
+            _mask[c] |= 1 << ((py & 1) * 2 + (px & 1));
+            _who[c] = who;
+        }
+
+        // A line of dots (Bresenham).
+        void Stroke(int x0, int y0, int x1, int y1, int who) {
+            int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0);
+            int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+            int err = dx + dy;
+            for (int n = 0; n < 4000; n++) {
+                Dot(x0, y0, who);
+                if (x0 == x1 && y0 == y1) {
+                    return;
+                }
+                int e2 = 2 * err;
+                if (e2 >= dy) {
+                    err += dy;
+                    x0 += sx;
+                }
+                if (e2 <= dx) {
+                    err += dx;
+                    y0 += sy;
+                }
+            }
+        }
+
+        // A round upper limit of the value axis and its step: 1, 2 or 5 times a power of ten.
+        static double NiceStep(double span, int ticks) {
+            double raw = span / Math.Max(1, ticks);
+            double p = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+            double f = raw / p;
+            return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+        }
+
+        // A number as short text.
+        static string Num(double v) {
+            if (Math.Abs(v) >= 1e6) {
+                return (v / 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "M";
+            }
+            if (Math.Abs(v) >= 1e4) {
+                return (v / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "k";
+            }
+            return v.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        // Draws title, axes, the plot and the legend.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            Rect b = Bounds;
+            byte body = t.Dialog;
+            int bg = (body >> 4) & 15;
+            s.Fill(b, ' ', body);
+            if (Data == null || Data.Series.Count == 0) {
+                return;
+            }
+            int top = Data.Title.Length > 0 ? 1 : 0;
+            if (top == 1) {
+                s.Text(b.X + Math.Max(0, (W - Data.Title.Length) / 2), b.Y, Data.Title, t.DialogHot);
+            }
+            int legendW = 0;
+            if (Legend) {
+                for (int i = 0; i < Data.Series.Count; i++) {
+                    legendW = Math.Max(legendW, Data.Series[i].Name.Length + 3);
+                }
+                if (Kind == ChartKind.Pie) {
+                    for (int i = 0; i < Data.Categories.Count; i++) {
+                        legendW = Math.Max(legendW, Data.Categories[i].Length + 3);
+                    }
+                }
+                legendW = Math.Min(legendW + 1, W / 3);
+            }
+            double min, max;
+            Data.Range(out min, out max);
+            double step = NiceStep(max - min, Math.Max(2, (H - 3) / 3));
+            double top2 = Math.Ceiling(max / step) * step;
+            double bot2 = min < 0 ? Math.Floor(min / step) * step : 0;
+            int labelW = Kind == ChartKind.Pie ? 0 : Math.Max(Num(top2).Length, Num(bot2).Length) + 1;
+            int px0 = b.X + labelW;
+            _cw = Math.Max(1, W - labelW - legendW);
+            _ch = Math.Max(1, H - top - (Kind == ChartKind.Pie ? 0 : 1));
+            _mask = new int[_cw * _ch];
+            _who = new int[_cw * _ch];
+            _bar = new int[_cw];
+            _barWho = new int[_cw];
+            _back = null;
+            int py0 = b.Y + top;
+            int dw = _cw * 2, dh = _ch * 2;
+            int cats = Math.Max(1, Data.Categories.Count);
+            if (Kind == ChartKind.Pie) {
+                DrawPie(dw, dh);
+            } else {
+                // grid lines at the ticks (dim dots on the cell rows, drawn first as text)
+                for (double v = bot2; v <= top2 + step / 2; v += step) {
+                    int row = (int)Math.Round((top2 - v) / (top2 - bot2) * (_ch - 1));
+                    string lab = Num(v);
+                    s.Text(b.X + labelW - 1 - lab.Length, py0 + row, lab, t.EditComment);
+                    for (int x = 0; x < _cw; x++) {
+                        s.Put(px0 + x, py0 + row, s.Ascii ? '.' : '┈', t.EditComment);
+                    }
+                }
+                DrawSeries(dw, dh, cats, bot2, top2);
+            }
+            // the dots as characters; the quadrant characters need the grid's cell colour = series colour
+            for (int y = 0; y < _ch; y++) {
+                for (int x = 0; x < _cw; x++) {
+                    int m = _mask[y * _cw + x];
+                    if (m == 0) {
+                        continue;
+                    }
+                    int col = Palette[_who[y * _cw + x] % Palette.Length];
+                    int back = _back != null && _back[y * _cw + x] >= 0 ? Palette[_back[y * _cw + x] % Palette.Length] : bg;
+                    char c = s.Ascii ? '#' : QuadChars[m];
+                    s.Put(px0 + x, py0 + y, c, Color.Attr(col, back));
+                }
+            }
+            if (Kind == ChartKind.Column) {
+                string eighth = " ▁▂▃▄▅▆▇█";
+                for (int x = 0; x < _cw; x++) {
+                    if (_bar[x] <= 0) {
+                        continue;
+                    }
+                    byte a = Color.Attr(Palette[_barWho[x] % Palette.Length], bg);
+                    int h8 = _bar[x];
+                    for (int y = 0; y < _ch && h8 > 0; y++) {
+                        int part = Math.Min(8, h8);
+                        s.Put(px0 + x, py0 + _ch - 1 - y, s.Ascii ? '#' : eighth[part], a);
+                        h8 -= part;
+                    }
+                }
+            }
+            if (Kind != ChartKind.Pie) {
+                // category names under the groups, the marker as an arrow
+                int slotW = Math.Max(1, _cw / cats);
+                for (int k = 0; k < Data.Categories.Count; k++) {
+                    string name = Data.Categories[k];
+                    int x = px0 + k * _cw / cats + Math.Max(0, (slotW - name.Length) / 2);
+                    if (name.Length > slotW) {
+                        name = name.Substring(0, Math.Max(1, slotW - 1)) + (s.Ascii ? "~" : "…");
+                    }
+                    s.Text(x, py0 + _ch, name, k == Marker ? t.DialogHot : t.EditComment);
+                }
+            }
+            if (Legend) {
+                int lx = b.X + W - legendW + 1;
+                if (Kind == ChartKind.Pie) {
+                    for (int i = 0; i < Data.Categories.Count && top + i < H; i++) {
+                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
+                        s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Categories[i], legendW - 3), body);
+                    }
+                } else {
+                    for (int i = 0; i < Data.Series.Count && top + i < H; i++) {
+                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
+                        s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Series[i].Name, legendW - 3), body);
+                    }
+                }
+            }
+            if (Focused) {
+                s.CursorX = -1;
+            }
+        }
+
+        // The series of a column, line, area or scatter chart into the dot grid.
+        void DrawSeries(int dw, int dh, int cats, double bot, double top) {
+            int n = Data.Series.Count;
+            double span = top - bot;
+            Func<double, int> yOf = delegate(double v) { return (int)Math.Round((top - v) / span * (dh - 1)); };
+            int zero = yOf(0);
+            for (int si = 0; si < n; si++) {
+                ChartSeries se = Data.Series[si];
+                int prevX = -1, prevY = -1;
+                for (int k = 0; k < se.Values.Count && k < cats; k++) {
+                    double v = se.Values[k];
+                    int slot0 = k * dw / cats, slot1 = (k + 1) * dw / cats;
+                    int cx = (slot0 + slot1) / 2;
+                    int y = yOf(v);
+                    if (Kind == ChartKind.Column) {
+                        // one column of cells per bar, its height in eighths of a cell (▁▂▃▄▅▆▇█)
+                        int cs0 = slot0 / 2, cs1 = Math.Max(cs0 + 1, slot1 / 2);
+                        int pad = (cs1 - cs0) >= 4 ? 1 : 0;
+                        int bw = Math.Max(1, (cs1 - cs0 - 2 * pad) / n);
+                        int x0 = cs0 + pad + si * bw + Math.Max(0, (cs1 - cs0 - 2 * pad - bw * n) / 2);
+                        double eighths = (v - bot) / span * _ch * 8;
+                        for (int x = x0; x < x0 + bw && x < _cw; x++) {
+                            _bar[x] = (int)Math.Round(eighths);
+                            _barWho[x] = si;
+                        }
+                    } else if (Kind == ChartKind.Scatter) {
+                        Dot(cx, y, si);
+                        Dot(cx + 1, y, si);
+                    } else {
+                        if (prevX >= 0) {
+                            Stroke(prevX, prevY, cx, y, si);
+                        }
+                        Dot(cx, y, si);
+                        if (Kind == ChartKind.Area) {
+                            int fromX = prevX >= 0 ? prevX : cx;
+                            for (int x = fromX; x <= cx; x++) {
+                                double f = cx == fromX ? 1 : (double)(x - fromX) / (cx - fromX);
+                                int yy = prevX >= 0 ? (int)Math.Round(prevY + (y - prevY) * f) : y;
+                                for (int q = yy; q <= zero; q++) {
+                                    Dot(x, q, si);
+                                }
+                            }
+                        }
+                        prevX = cx;
+                        prevY = y;
+                    }
+                }
+            }
+        }
+
+        // The first series as a pie: one slice per category. A terminal cell is about twice as high as wide, so the pie
+        // is measured in cell widths (a row counts two) to come out round. Each cell holds four quadrants and two colours
+        // (the quadrant character's colour and the cell's background), so a cell on the edge between two slices shows
+        // both slices instead of a stair step.
+        void DrawPie(int dw, int dh) {
+            ChartSeries se = Data.Series[0];
+            double sum = 0;
+            for (int k = 0; k < se.Values.Count; k++) {
+                sum += Math.Max(0, se.Values[k]);
+            }
+            if (sum <= 0) {
+                return;
+            }
+            _back = new int[_cw * _ch];
+            double r = Math.Min(_cw / 2.0, _ch) - 0.25;
+            double cx = _cw / 2.0, cy = _ch / 2.0;
+            int[] q = new int[4];
+            for (int y = 0; y < _ch; y++) {
+                for (int x = 0; x < _cw; x++) {
+                    for (int k = 0; k < 4; k++) {
+                        double fx = x + ((k & 1) == 0 ? 0.25 : 0.75);
+                        double fy = y + ((k & 2) == 0 ? 0.25 : 0.75);
+                        q[k] = SliceAt(se, sum, fx - cx, (fy - cy) * 2, r);
+                    }
+                    // the most frequent slice becomes the character's colour, the next one the background
+                    int a = -1, an = 0, b = -1, bn = 0;
+                    for (int k = 0; k < 4; k++) {
+                        int n = 0;
+                        for (int m = 0; m < 4; m++) {
+                            if (q[m] == q[k]) {
+                                n++;
+                            }
+                        }
+                        if (q[k] == a || q[k] == b) {
+                            continue;
+                        }
+                        if (n > an || (n == an && a < 0)) {
+                            b = a;
+                            bn = an;
+                            a = q[k];
+                            an = n;
+                        } else if (n > bn || (n == bn && b < 0)) {
+                            b = q[k];
+                            bn = n;
+                        }
+                    }
+                    int c = y * _cw + x;
+                    if (a < 0) {        // mostly outside: the slice is the character, the chart background stays
+                        a = b;
+                        b = -1;
+                    }
+                    if (a < 0) {
+                        _back[c] = -1;
+                        continue;
+                    }
+                    int mask = 0;
+                    for (int k = 0; k < 4; k++) {
+                        if (q[k] == a) {
+                            mask |= 1 << k;
+                        }
+                    }
+                    _mask[c] = mask;
+                    _who[c] = a;
+                    _back[c] = b;
+                }
+            }
+        }
+
+        // The slice under a point (dx, dy in cell widths from the middle), or -1 outside the pie of radius r.
+        static int SliceAt(ChartSeries se, double sum, double dx, double dy, double r) {
+            if (dx * dx + dy * dy > r * r) {
+                return -1;
+            }
+            double ang = Math.Atan2(dx, -dy);
+            if (ang < 0) {
+                ang += 2 * Math.PI;
+            }
+            double acc = 0;
+            int slice = 0;
+            for (int k = 0; k < se.Values.Count; k++) {
+                acc += Math.Max(0, se.Values[k]) / sum * 2 * Math.PI;
+                slice = k;
+                if (ang <= acc) {
+                    break;
+                }
+            }
+            return slice;
+        }
+
+        // The values under the marker as text.
+        void Report() {
+            if (Info == null || Data == null || Data.Categories.Count == 0) {
+                return;
+            }
+            StringBuilder b = new StringBuilder(Data.Categories[Marker] + ":");
+            for (int i = 0; i < Data.Series.Count; i++) {
+                if (Marker < Data.Series[i].Values.Count) {
+                    b.Append("  ").Append(Data.Series[i].Name).Append(" ").Append(Num(Data.Series[i].Values[Marker]));
+                }
+            }
+            Info(b.ToString());
+        }
+
+        // Left/Right move the marker over the categories, K changes the kind of chart, L the legend.
+        public override bool OnKey(KeyEvent e) {
+            int n = Data != null ? Data.Categories.Count : 0;
+            if (e.Alt || e.Ctrl) {
+                return false;
+            }
+            if (e.Code == KeyCode.Left && n > 0) {
+                Marker = (Marker + n - 1) % n;
+            } else if (e.Code == KeyCode.Right && n > 0) {
+                Marker = (Marker + 1) % n;
+            } else if (e.Code == KeyCode.Char && char.ToLowerInvariant(e.Ch) == 'k') {
+                Kind = (ChartKind)(((int)Kind + 1) % 5);
+            } else if (e.Code == KeyCode.Char && char.ToLowerInvariant(e.Ch) == 'l') {
+                Legend = !Legend;
+            } else {
+                return false;
+            }
+            Report();
+            return true;
+        }
+
+        // A click puts the marker on the category under it.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse != MouseKind.Press || Data == null || Data.Categories.Count == 0 || _cw == 0) {
+                return false;
+            }
+            int labelW = Kind == ChartKind.Pie ? 0 : 4;
+            int k = (e.X - Bounds.X - labelW) * Data.Categories.Count / Math.Max(1, _cw);
+            Marker = Math.Max(0, Math.Min(Data.Categories.Count - 1, k));
+            Report();
+            return true;
+        }
+    }
+}

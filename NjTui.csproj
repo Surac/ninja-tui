@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- nj-tui: a text user interface library for .NET 10 terminal programs (terminal, input, screen, windows, menus,
+       dialogs, controls, docked workbench, editor, help viewer, file dialog) with its test and fuzzing tools
+       (namespace NjTui.Testing). No dependencies besides .NET itself. The build output is nj-tui.dll. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NjTui</RootNamespace>
+    <AssemblyName>nj-tui</AssemblyName>
+    <PackageId>nj-tui</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Markus Fischhaber</Authors>
+    <Description>Text UI library for .NET terminal programs: windows, menus, dialogs, controls, a docked workbench, a text editor, a help viewer, mouse and paste input, and an input fuzzer for programs built on it.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

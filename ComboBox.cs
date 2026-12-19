@@ -1,0 +1,250 @@
+// A drop-down choice (combo box) for dialogs: one line showing the chosen item with a ▾ mark; Alt+Down, F4, Enter,
+// Space or a click opens the list below it (above when there is no room), where typing filters the items, Enter or a
+// click chooses and Esc or a click outside closes. Up/Down and the first letter change the choice without opening it.
+// The drop-down with edit (a value of one's own or one from a list) is an InputLine with Choices (Dialogs.cs).
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    // The drop-down control.
+    public sealed class ComboBox : Control {
+        public List<string> Items = new List<string>();
+        public Action<int> Changed;     // the choice changed (the item's index)
+        public int MaxRows = 10;        // the open list's most rows
+        int _selected = -1;
+
+        // The chosen item (-1: none).
+        public int Selected {
+            get { return _selected; }
+            set { _selected = value < -1 || value >= Items.Count ? -1 : value; }
+        }
+
+        // The chosen item's text ("" when none).
+        public string Text {
+            get { return _selected >= 0 && _selected < Items.Count ? Items[_selected] : ""; }
+        }
+
+        // A drop-down at a position, one row high.
+        public ComboBox(int x, int y, int w) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = 1;
+        }
+
+        // Chooses an item and tells Changed when it is another one.
+        public void Choose(int index) {
+            if (index < 0 || index >= Items.Count) {
+                return;
+            }
+            bool other = index != _selected;
+            _selected = index;
+            if (other && Changed != null) {
+                Changed(index);
+            }
+        }
+
+        // The chosen text, cut with "…", and the ▾ mark at the right.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            byte a = Focused ? t.InputSel : t.Input;
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), 1), ' ', a);
+            int room = Math.Max(0, W - 4);
+            string text = Text;
+            if (text.Length > room) {
+                text = room > 0 ? text.Substring(0, room - 1) + "…" : "";
+            }
+            s.Text(Bounds.X + 1, Bounds.Y, text, a);
+            if (W >= 3) {
+                s.Put(Bounds.X + W - 2, Bounds.Y, s.Ascii ? 'v' : '▾', a);
+            }
+            if (Focused) {
+                s.CursorX = -1;
+            }
+        }
+
+        // Keys: Alt+Down, F4, Enter, Space open the list; Up/Down, Home/End and a letter change the choice in place.
+        public override bool OnKey(KeyEvent e) {
+            if ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Alt && !e.Ctrl)) {
+                Open();
+                return true;
+            }
+            if (e.Code == KeyCode.Down && !e.Alt) {
+                Choose(Math.Min(Items.Count - 1, _selected + 1));
+                return true;
+            }
+            if (e.Code == KeyCode.Up && !e.Alt) {
+                Choose(Math.Max(0, _selected - 1));
+                return true;
+            }
+            if (e.Code == KeyCode.Home) {
+                Choose(0);
+                return true;
+            }
+            if (e.Code == KeyCode.End) {
+                Choose(Items.Count - 1);
+                return true;
+            }
+            if (e.Code == KeyCode.Char && !e.Alt && !e.Ctrl && !char.IsControl(e.Ch)) {
+                for (int n = 1; n <= Items.Count; n++) {        // the next item that starts with the letter
+                    int k = (_selected + n + Items.Count) % Items.Count;
+                    if (Items[k].Length > 0 && char.ToUpperInvariant(Items[k].TrimStart()[0]) == char.ToUpperInvariant(e.Ch)) {
+                        Choose(k);
+                        return true;
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // A click opens the list; the wheel changes the choice.
+        public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press) {
+                Open();
+            } else if (e.Mouse == MouseKind.WheelDown) {
+                Choose(Math.Min(Items.Count - 1, _selected + 1));
+            } else if (e.Mouse == MouseKind.WheelUp) {
+                Choose(Math.Max(0, _selected - 1));
+            }
+            return true;
+        }
+
+        // The hot key of the label that names this control opens the list too.
+        public override void Press() {
+            if (Owner != null) {
+                Owner.FocusOn(this);
+            }
+        }
+
+        // Opens the list under the control and waits until it is closed.
+        public void Open() {
+            if (App == null || Items.Count == 0) {
+                return;
+            }
+            DropList d = new DropList(App, Bounds, Items, _selected, MaxRows);
+            App.Exec(d);
+            if (d.Result >= 0) {
+                Choose(d.Result);
+            }
+        }
+    }
+
+    // The open list of a ComboBox or of an InputLine with Choices: a frame with the (filtered) items; the filter text
+    // shows in the top frame line. Result: the chosen item's index, -1 when closed without a choice.
+    sealed class DropList : Dialog {
+        readonly List<string> _items;
+        readonly ListBox _list;
+        readonly List<int> _map = new List<int>();     // list row -> item index
+        string _filter = "";
+
+        // The list for a control at anchor (screen position), placed below it (above when the screen has no room below).
+        public DropList(UiApp app, Rect anchor, List<string> items, int selected, int maxRows) : base("", 10, 3) {
+            _items = items;
+            App = app;
+            UseTheme(App.Theme);
+            int widest = anchor.W;
+            for (int i = 0; i < items.Count; i++) {
+                widest = Math.Max(widest, items[i].Length + 4);
+            }
+            int w = Math.Min(widest, App.Screen.Width);
+            int rows = Math.Max(1, Math.Min(maxRows, items.Count));
+            int h = rows + 2;
+            int x = Math.Max(0, Math.Min(anchor.X - 1, App.Screen.Width - w));
+            int y = anchor.Y + 1;
+            if (y + h > App.Screen.Height - 1) {
+                y = Math.Max(0, anchor.Y - h);
+            }
+            Bounds = new Rect(x, y, w, h);
+            _list = new ListBox(1, 1, w - 2, rows);
+            _list.ClickActivates = true;
+            _list.Activate = delegate(int k) {
+                if (k >= 0 && k < _map.Count) {
+                    Close(_map[k]);
+                }
+            };
+            Add(_list);
+            Refill();
+            for (int k = 0; k < _map.Count; k++) {
+                if (_map[k] == selected) {
+                    _list.Selected = k;
+                }
+            }
+        }
+
+        // The items that contain the filter text (case ignored).
+        void Refill() {
+            _map.Clear();
+            _list.Items.Clear();
+            for (int i = 0; i < _items.Count; i++) {
+                if (_filter.Length == 0 || _items[i].IndexOf(_filter, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    _map.Add(i);
+                    _list.Items.Add(_items[i]);
+                }
+            }
+            _list.Selected = 0;
+            _list.Top = 0;
+        }
+
+        // A thin frame with the filter in its top line, and the list.
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            s.Fill(Bounds, ' ', t.List);
+            if (App.Workbench) {
+                s.RoundFrame(Bounds, t.List);
+            } else {
+                s.Frame(Bounds, t.List, false);
+            }
+            if (_filter.Length > 0) {
+                string f = " " + _filter + " ";
+                if (f.Length > Bounds.W - 2) {
+                    f = f.Substring(f.Length - (Bounds.W - 2));
+                }
+                s.Text(Bounds.X + 1, Bounds.Y, f, t.InputSel);
+            }
+            _list.Layout();
+            _list.Draw(s);
+        }
+
+        // Typing filters, Backspace takes a letter back, Enter chooses, Esc closes; the rest moves in the list.
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Esc || (e.Code == KeyCode.Up && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Tab) {
+                Close(-1);
+                return true;
+            }
+            if (e.Code == KeyCode.Enter) {
+                int k = _list.Selected;
+                Close(k >= 0 && k < _map.Count ? _map[k] : -1);
+                return true;
+            }
+            if (e.Code == KeyCode.Backspace) {
+                if (_filter.Length > 0) {
+                    _filter = _filter.Substring(0, _filter.Length - 1);
+                    Refill();
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Char && !e.Alt && !e.Ctrl && !char.IsControl(e.Ch)) {
+                _filter += e.Ch;
+                Refill();
+                return true;
+            }
+            return _list.OnKey(e);
+        }
+
+        // A click outside closes; inside, the list takes it.
+        public override bool OnMouse(KeyEvent e) {
+            if (!Bounds.Contains(e.X, e.Y)) {
+                if (e.Mouse == MouseKind.Press) {
+                    Close(-1);
+                }
+                return true;
+            }
+            if (_list.Bounds.Contains(e.X, e.Y) || e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                return _list.OnMouse(e);
+            }
+            return true;
+        }
+    }
+}
