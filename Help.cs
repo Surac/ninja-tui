@@ -943,8 +943,13 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Lays out a table with column rules: columns as wide as their content, the last column wraps; with a
-        /// header row (separator row present) the first row is emphasized and underlined.
+        /// Lays out a table in a box. Each column gets at least its longest word and at most its longest cell; the
+        /// room that is left goes to the columns by how much more they want. Cells wrap at words inside their column
+        /// ("&lt;br&gt;" breaks a line, a word longer than the column is cut into pieces) and keep their alignment
+        /// (":--", ":-:", "--:"). With a header row (separator row present) the first row is emphasized and ruled
+        /// off with a double line; when a row takes several lines, rules separate all rows. A table whose longest
+        /// words do not fit gets narrower columns down to four characters, then it is wider than the window and
+        /// scrolls sideways.
         /// </summary>
         void Table(List<string[]> rows, string[] align, bool header, int width) {
             Theme t = App.Theme;
@@ -955,137 +960,264 @@ namespace NjTui {
             for (int r = 0; r < rows.Count; r++) {
                 cols = Math.Max(cols, rows[r].Length);
             }
-            int[] w = new int[cols];
+            if (cols == 0) {
+                return;
+            }
+            int[] minW = new int[cols];
+            int[] maxW = new int[cols];
             for (int r = 0; r < rows.Count; r++) {
                 for (int c = 0; c < rows[r].Length; c++) {
-                    w[c] = Math.Max(w[c], CellWidth(rows[r][c]));
+                    int longest;
+                    int full = CellWidth(rows[r][c], out longest);
+                    maxW[c] = Math.Max(maxW[c], full);
+                    minW[c] = Math.Max(minW[c], longest);
                 }
             }
-            int fixedW = 0;
-            for (int c = 0; c < cols - 1; c++) {
-                w[c] = Math.Min(w[c], Math.Max(8, width / 3));
-                fixedW += w[c] + 3;
+            int avail = width - (3 * cols + 1);         // "│ a │ b │"
+            int[] w = new int[cols];
+            int sum = 0;
+            for (int c = 0; c < cols; c++) {
+                w[c] = Math.Max(1, minW[c]);
+                maxW[c] = Math.Max(w[c], maxW[c]);
+                sum += w[c];
             }
-            int last = Math.Max(10, width - fixedW);
-            if (w[cols - 1] < last) {
-                last = Math.Max(1, w[cols - 1]);
-            }
-            for (int r = 0; r < rows.Count; r++) {
-                bool head = header && r == 0;
-                byte normal = head ? t.HelpHeading : t.Tool;
-                HelpLine hl = NewLine();
-                for (int c = 0; c < cols; c++) {
-                    string cell = c < rows[r].Length ? rows[r][c] : "";
-                    if (c == cols - 1) {
-                        int startLines = _lines.Count;
-                        // last column: wrap with a hanging indent that repeats the column rules
-                        Paragraph("", "", cell, Math.Max(1, last), normal);
-                        if (_lines.Count == startLines) {
-                            _lines.Add(new HelpLine());
-                        }
-                        for (int k = startLines; k < _lines.Count; k++) {
-                            HelpLine part = _lines[k];
-                            HelpLine row = k == startLines ? hl : RuleIndent(w, cols, t);
-                            int shift = row.Text.Length;
-                            int skip = RowStart();
-                            for (int q = 0; q < _links.Count; q++) {
-                                if (_links[q].Line == k) {
-                                    _links[q].X += shift - skip;
-                                }
-                            }
-                            if (k == startLines) {
-                                // the cell's first line may be shorter than the column: alignment
-                                int len = part.Text.Length - skip;
-                                char al = AlignOf(align, c);
-                                int pad = al == 'r' ? Math.Max(0, last - len) : al == 'c' ? Math.Max(0, (last - len) / 2) : 0;
-                                if (pad > 0 && _lines.Count == startLines + 1) {
-                                    Append(row, new string(' ', pad), t.Tool);
-                                    for (int q = 0; q < _links.Count; q++) {
-                                        if (_links[q].Line == k) {
-                                            _links[q].X += pad;
-                                        }
-                                    }
-                                }
-                            }
-                            row.Text.Append(part.Text.ToString(skip, part.Text.Length - skip));
-                            row.Attr.AddRange(part.Attr.GetRange(skip, part.Attr.Count - skip));
-                            _lines[k] = row;
-                        }
-                        break;
+            // too wide at the longest words: the widest columns give up room, down to four characters
+            while (sum > avail) {
+                int widest = 0;
+                for (int c = 1; c < cols; c++) {
+                    if (w[c] > w[widest]) {
+                        widest = c;
                     }
-                    int before = hl.Text.Length;
-                    Inline(hl, cell, normal, width, false);
-                    int clen = hl.Text.Length - before;
-                    if (clen > w[c]) {
-                        hl.Text.Length = before + w[c];
-                        hl.Attr.RemoveRange(before + w[c], hl.Attr.Count - before - w[c]);
-                        for (int q = 0; q < _links.Count; q++) {
-                            if (_links[q].Line == _lines.Count && _links[q].X + _links[q].Len > before + w[c]) {
-                                _links[q].Len = Math.Max(0, before + w[c] - _links[q].X);
-                            }
-                        }
-                        clen = w[c];
-                    }
-                    char a = AlignOf(align, c);
-                    int lead = a == 'r' ? w[c] - clen : a == 'c' ? (w[c] - clen) / 2 : 0;
-                    if (lead > 0) {
-                        // move the cell right: insert spaces before it
-                        hl.Text.Insert(before, new string(' ', lead));
-                        hl.Attr.InsertRange(before, new List<byte>(new byte[lead]));
-                        for (int q = before; q < before + lead; q++) {
-                            hl.Attr[q] = t.Tool;
-                        }
-                        for (int q = 0; q < _links.Count; q++) {
-                            if (_links[q].Line == _lines.Count && _links[q].X >= before) {
-                                _links[q].X += lead;
-                            }
-                        }
-                    }
-                    Append(hl, new string(' ', w[c] - clen - lead) + " ", t.Tool);
-                    Append(hl, "│", t.HelpQuote);
-                    Append(hl, " ", t.Tool);
                 }
-                if (head) {
-                    HelpLine ul = NewLine();
+                if (w[widest] <= 4) {
+                    break;
+                }
+                w[widest]--;
+                sum--;
+            }
+            // room left: shared by how much each column wants beyond what it has
+            int extra = avail - sum;
+            int want = 0;
+            for (int c = 0; c < cols; c++) {
+                want += maxW[c] - w[c];
+            }
+            if (extra > 0 && want > 0) {
+                if (extra >= want) {
                     for (int c = 0; c < cols; c++) {
-                        int cw = c == cols - 1 ? last : w[c];
-                        Append(ul, new string('─', cw + (c == 0 ? 1 : 2)), t.HelpQuote);
-                        if (c < cols - 1) {
-                            Append(ul, "┼", t.HelpQuote);
+                        w[c] = maxW[c];
+                    }
+                } else {
+                    int given = 0;
+                    for (int c = 0; c < cols; c++) {
+                        int g = (int)((long)extra * (maxW[c] - w[c]) / want);
+                        w[c] += g;
+                        given += g;
+                    }
+                    for (int c = 0; given < extra && c < cols; c++) {
+                        if (w[c] < maxW[c]) {
+                            w[c]++;
+                            given++;
                         }
                     }
-                    _lines.Add(ul);
                 }
             }
+            // the cells, wrapped to their columns
+            List<HelpLine>[,] cells = new List<HelpLine>[rows.Count, cols];
+            List<HelpLink>[,] cellLinks = new List<HelpLink>[rows.Count, cols];
+            int[] height = new int[rows.Count];
+            bool tall = false;
+            for (int r = 0; r < rows.Count; r++) {
+                byte normal = header && r == 0 ? t.HelpHeading : t.Tool;
+                height[r] = 1;
+                for (int c = 0; c < cols; c++) {
+                    cellLinks[r, c] = new List<HelpLink>();
+                    cells[r, c] = CellLines(c < rows[r].Length ? rows[r][c] : "", normal, w[c], cellLinks[r, c]);
+                    height[r] = Math.Max(height[r], cells[r, c].Count);
+                }
+                if (height[r] > 1 && !(header && r == 0)) {
+                    tall = true;
+                }
+            }
+            _lines.Add(TableRule(w, '┌', '─', '┬', '┐'));
+            for (int r = 0; r < rows.Count; r++) {
+                for (int k = 0; k < height[r]; k++) {
+                    HelpLine hl = NewLine();
+                    Append(hl, "│", t.HelpQuote);
+                    for (int c = 0; c < cols; c++) {
+                        List<HelpLine> cl = cells[r, c];
+                        HelpLine part = k < cl.Count ? cl[k] : null;
+                        int len = part != null ? part.Text.Length : 0;
+                        char al = AlignOf(align, c);
+                        int lead = al == 'r' ? w[c] - len : al == 'c' ? (w[c] - len) / 2 : 0;
+                        lead = Math.Max(0, lead);
+                        Append(hl, " " + new string(' ', lead), t.Tool);
+                        if (part != null) {
+                            int x0 = hl.Text.Length;
+                            List<HelpLink> ls = cellLinks[r, c];
+                            for (int q = 0; q < ls.Count; q++) {
+                                if (ls[q].Line == k) {
+                                    AddLink(_lines.Count, x0 + ls[q].X, ls[q].Len, ls[q].Target);
+                                }
+                            }
+                            AppendLine(hl, part);
+                        }
+                        Append(hl, new string(' ', Math.Max(0, w[c] - len - lead)) + " ", t.Tool);
+                        Append(hl, "│", t.HelpQuote);
+                    }
+                    _lines.Add(hl);
+                }
+                if (r < rows.Count - 1) {
+                    if (header && r == 0) {
+                        _lines.Add(TableRule(w, '╞', '═', '╪', '╡'));
+                    } else if (tall) {
+                        _lines.Add(TableRule(w, '├', '─', '┼', '┤'));
+                    }
+                }
+            }
+            _lines.Add(TableRule(w, '└', '─', '┴', '┘'));
         }
 
-        /// <summary>Number of columns in front of the table text on a line (the quote bar).</summary>
-        int RowStart() {
-            return _quoteOn ? 2 : 0;
-        }
-
-        /// <summary>Start of a continuation line of a table row: blank cells with their column rules.</summary>
-        HelpLine RuleIndent(int[] w, int cols, Theme t) {
+        /// <summary>A rule line of a table box: left corner, the line over each column, the crossings, right corner.</summary>
+        HelpLine TableRule(int[] w, char left, char line, char cross, char right) {
+            StringBuilder b = new StringBuilder();
+            b.Append(left);
+            for (int c = 0; c < w.Length; c++) {
+                b.Append(line, w[c] + 2);
+                b.Append(c < w.Length - 1 ? cross : right);
+            }
             HelpLine hl = NewLine();
-            for (int c = 0; c < cols - 1; c++) {
-                Append(hl, new string(' ', w[c] + 1), t.Tool);
-                Append(hl, "│", t.HelpQuote);
-                Append(hl, " ", t.Tool);
+            Append(hl, b.ToString(), App.Theme.HelpQuote);
+            return hl;
+        }
+
+        /// <summary>Appends a rendered line (text, colors and text styles) to another.</summary>
+        static void AppendLine(HelpLine dst, HelpLine src) {
+            if (src.Style != null) {
+                if (dst.Style == null) {
+                    dst.Style = new List<byte>();
+                }
+                while (dst.Style.Count < dst.Text.Length) {
+                    dst.Style.Add(0);
+                }
+                for (int i = 0; i < src.Text.Length; i++) {
+                    dst.Style.Add(i < src.Style.Count ? src.Style[i] : (byte)0);
+                }
+            }
+            dst.Text.Append(src.Text.ToString());
+            dst.Attr.AddRange(src.Attr);
+        }
+
+        /// <summary>
+        /// The lines of a table cell wrapped to a column width: at blanks, at "&lt;br&gt;", and inside a word longer
+        /// than the column. links gets the cell's links (Line: the cell line, X: the column in it).
+        /// </summary>
+        List<HelpLine> CellLines(string cell, byte normal, int cw, List<HelpLink> links) {
+            List<HelpLine> result = new List<HelpLine>();
+            string[] parts = BrTag.Split(cell.Trim());
+            for (int p = 0; p < parts.Length; p++) {
+                List<string> ws = new List<string>();
+                List<byte> a = new List<byte>();
+                List<string> tg = new List<string>();
+                List<int> st = new List<int>();
+                Tokens(parts[p].Trim(), normal, ws, a, tg, st);
+                HelpLine hl = new HelpLine();
+                for (int k = 0; k < ws.Count; k++) {
+                    string run = ws[k];
+                    int i = 0;
+                    while (i < run.Length) {
+                        int sp = run.IndexOf(' ', i);
+                        string piece = sp < 0 ? run.Substring(i) : run.Substring(i, sp - i + 1);
+                        i += piece.Length;
+                        if (hl.Text.Length == 0) {
+                            piece = piece.TrimStart(' ');
+                        }
+                        string word = piece.TrimEnd(' ');
+                        if (hl.Text.Length > 0 && hl.Text.Length + word.Length > cw) {
+                            result.Add(TrimLine(hl));
+                            hl = new HelpLine();
+                            piece = piece.TrimStart(' ');
+                            word = piece.TrimEnd(' ');
+                        }
+                        // a word longer than the column: pieces of the column's width
+                        while (word.Length > cw) {
+                            CellLink(links, result.Count, hl.Text.Length, cw, tg[k]);
+                            Append(hl, word.Substring(0, cw), a[k], st[k]);
+                            result.Add(hl);
+                            hl = new HelpLine();
+                            word = word.Substring(cw);
+                            piece = piece.Substring(cw);
+                        }
+                        if (piece.Length == 0) {
+                            continue;
+                        }
+                        CellLink(links, result.Count, hl.Text.Length, word.Length, tg[k]);
+                        Append(hl, piece, a[k], st[k]);
+                    }
+                }
+                result.Add(TrimLine(hl));
+            }
+            return result;
+        }
+
+        /// <summary>Records a link piece of a table cell; a piece right after one of the same link on its line extends it.</summary>
+        static void CellLink(List<HelpLink> links, int line, int x, int len, string target) {
+            if (target == null || len <= 0) {
+                return;
+            }
+            if (links.Count > 0) {
+                HelpLink last = links[links.Count - 1];
+                if (last.Line == line && last.Target == target && last.X + last.Len >= x - 1) {
+                    last.Len = x + len - last.X;
+                    return;
+                }
+            }
+            HelpLink k = new HelpLink();
+            k.Line = line;
+            k.X = x;
+            k.Len = len;
+            k.Target = target;
+            links.Add(k);
+        }
+
+        /// <summary>Removes the blanks at the end of a rendered line.</summary>
+        static HelpLine TrimLine(HelpLine hl) {
+            int n = hl.Text.Length;
+            while (n > 0 && hl.Text[n - 1] == ' ') {
+                n--;
+            }
+            hl.Text.Length = n;
+            hl.Attr.RemoveRange(n, hl.Attr.Count - n);
+            if (hl.Style != null && hl.Style.Count > n) {
+                hl.Style.RemoveRange(n, hl.Style.Count - n);
             }
             return hl;
         }
 
-        /// <summary>Visible width of a table cell (Markdown marks and link targets removed).</summary>
-        int CellWidth(string cell) {
-            List<string> ws = new List<string>();
-            List<byte> a = new List<byte>();
-            List<string> tg = new List<string>();
-            Tokens(cell, App.Theme.Tool, ws, a, tg, new List<int>());
-            int n = 0;
-            for (int i = 0; i < ws.Count; i++) {
-                n += ws[i].Length;
+        /// <summary>"&lt;br&gt;", "&lt;br/&gt;" or "&lt;br /&gt;": a line break inside a table cell.</summary>
+        static readonly System.Text.RegularExpressions.Regex BrTag = new System.Text.RegularExpressions.Regex("<br\\s*/?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>Visible width of a table cell (Markdown marks and link targets removed) and of its longest word.</summary>
+        int CellWidth(string cell, out int longest) {
+            longest = 0;
+            int widest = 0;
+            string[] parts = BrTag.Split(cell.Trim());
+            for (int p = 0; p < parts.Length; p++) {
+                List<string> ws = new List<string>();
+                List<byte> a = new List<byte>();
+                List<string> tg = new List<string>();
+                Tokens(parts[p].Trim(), App.Theme.Tool, ws, a, tg, new List<int>());
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < ws.Count; i++) {
+                    b.Append(ws[i]);
+                }
+                string s = b.ToString().Trim();
+                widest = Math.Max(widest, s.Length);
+                string[] words = s.Split(' ');
+                for (int i = 0; i < words.Length; i++) {
+                    longest = Math.Max(longest, words[i].Length);
+                }
             }
-            return n;
+            return widest;
         }
 
         /// <summary>Makes this window a live preview of an edited Markdown text: the topic follows the text as it changes.</summary>

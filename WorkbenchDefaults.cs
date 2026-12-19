@@ -390,6 +390,10 @@ namespace NjTui {
         /// has those commands), for a docked window the "…" menu of its area.
         /// </summary>
         public Menu StandardContextMenu(Window w, int x, int y) {
+            HexView hx = w as HexView;
+            if (hx != null && hx.Inner.Contains(x, y)) {
+                return hx.OptionsMenu();
+            }
             EditorWindow e = w as EditorWindow;
             if (e != null) {
                 int l, c;

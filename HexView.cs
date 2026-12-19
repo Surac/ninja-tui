@@ -1,7 +1,12 @@
-// The hex view and editor of the library: a file's (or a text's) bytes as offset, hex and character columns, units
-// of 1, 2, 4 or 8 bytes in either byte order. Typing overwrites (hex digits in the hex column, characters in the
-// character column), Ins inserts a zero byte, Del removes the byte, Tab changes the column, Ctrl+G goes to an offset,
-// Ctrl+F finds bytes or "text" (F3 again), Ctrl+Z/Ctrl+Y undo and redo, Shift+keys and dragging select.
+// The hex view and editor of the library: a file's (or a text's) bytes as offset, value and character columns. The
+// values are units of 1, 2, 4 or 8 bytes in either byte order, written in hex, decimal, octal or binary; rows hold
+// 4 to 64 bytes (or as many as fit), with a wider gap every 8 bytes; offsets in hex or decimal; the character column
+// in ASCII, Latin-1, code page 437 or EBCDIC; bytes colored by kind (zero, printable, blank, control, high).
+// Typing overwrites (hex digits in the value column, characters in the character column), Ins inserts a zero byte,
+// Del removes the byte, Tab changes the column, Ctrl+G goes to an offset, Ctrl+F finds bytes or "text" (F3 again),
+// Ctrl+Z/Ctrl+Y undo and redo, Shift+keys and dragging select, Ctrl+A selects all, Ctrl+C copies the bytes as hex
+// (in the character column as text). OptionsMenu gives all display switches and the copy formats; HexInspector
+// shows what the bytes at the cursor mean as numbers, times, text and more.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,6 +54,18 @@ namespace NjTui {
         public int Unit = DefaultUnit;
         /// <summary>values of 2+ bytes: most significant byte first</summary>
         public bool BigEndian = DefaultBig;
+        /// <summary>bytes per row: 0 picks 16, 8, 4, 2 or 1 by the window's width, else this many (rounded down to a multiple of Unit)</summary>
+        public int RowBytes;
+        /// <summary>a wider gap after every 8 bytes of a row</summary>
+        public bool GroupGap = true;
+        /// <summary>offsets in decimal instead of hex</summary>
+        public bool DecimalOffsets;
+        /// <summary>how the value column writes a value: "hex", "dec" (unsigned), "oct" or "bin"; typing needs "hex"</summary>
+        public string Format = "hex";
+        /// <summary>code page of the character column: "ascii", "latin1", "cp437" or "ebcdic" (IBM 037)</summary>
+        public string Charset = "ascii";
+        /// <summary>bytes colored by kind: zero, printable, blank, other control, high (0x80 and above)</summary>
+        public bool ClassColors = true;
         readonly List<HexEdit> _undo = new List<HexEdit>();
         readonly List<HexEdit> _redo = new List<HexEdit>();
 
@@ -110,31 +127,112 @@ namespace NjTui {
             return r == 1;
         }
 
-        /// <summary>Bytes per row: 16 when the window is wide enough, else 8 or 4 (never less than one value).</summary>
+        /// <summary>Bytes per row: RowBytes, else 16 when the window is wide enough, then 8, 4, 2 (never less than one value).</summary>
         public int PerRow {
             get {
-                int w = Inner.W;
-                if (w >= 10 + HexWidth(16) + 2 + 16) {
-                    return 16;
+                if (RowBytes > 0) {
+                    return Math.Max(Unit, RowBytes - RowBytes % Unit);
                 }
-                return Math.Max(Unit, w >= 10 + HexWidth(8) + 2 + 8 ? 8 : 4);
+                int w = Inner.W;
+                for (int per = 16; per > Unit; per /= 2) {
+                    if (w >= RowWidth(per)) {
+                        return per;
+                    }
+                }
+                return Unit;
             }
         }
 
-        /// <summary>Columns of the hex part for per bytes: each value takes two digits per byte and a blank.</summary>
+        /// <summary>Columns a row of per bytes takes: offset, value column, character column.</summary>
+        int RowWidth(int per) {
+            return OffsetWidth + 2 + HexWidth(per) + 1 + per;
+        }
+
+        /// <summary>Columns of the offset: 8 hex digits or 10 decimal ones.</summary>
+        int OffsetWidth {
+            get { return DecimalOffsets ? 10 : 8; }
+        }
+
+        /// <summary>Columns of one value in the value column (the widest value of the unit in the format).</summary>
+        int CellWidth {
+            get {
+                int u = Unit == 1 ? 0 : Unit == 2 ? 1 : Unit == 4 ? 2 : 3;
+                switch (Format) {
+                    case "dec": return new int[] { 3, 5, 10, 20 }[u];
+                    case "oct": return new int[] { 3, 6, 11, 22 }[u];
+                    case "bin": return Unit * 8;
+                }
+                return Unit * 2;
+            }
+        }
+
+        /// <summary>Column (from the value column's start) of value g of a row: a blank after each value, one more every 8 bytes.</summary>
+        int ValueX(int g) {
+            return g * (CellWidth + 1) + (GroupGap ? g * Unit / 8 : 0);
+        }
+
+        /// <summary>Columns of the value column for per bytes.</summary>
         int HexWidth(int per) {
-            return per / Unit * (Unit * 2 + 1);
+            return ValueX(per / Unit);
         }
 
         /// <summary>
-        /// Column (from the hex part's start) of byte i of a row: inside a value of several bytes the bytes stand in
-        /// the order of the value (little endian: the last byte first).
+        /// Column (from the value column's start) of byte i of a row: in hex, inside a value of several bytes the
+        /// bytes stand in the order of the value (little endian: the last byte first); other formats: the value's start.
         /// </summary>
         int HexCol(int i) {
             int g = i / Unit;
+            if (Format != "hex") {
+                return ValueX(g);
+            }
             int k = i % Unit;
             int slot = BigEndian || Unit == 1 ? k : Unit - 1 - k;
-            return g * (Unit * 2 + 1) + slot * 2;
+            return ValueX(g) + slot * 2;
+        }
+
+        /// <summary>A value written in the view's format, CellWidth wide (right-aligned).</summary>
+        string FormatValue(ulong v, int n) {
+            string s;
+            switch (Format) {
+                case "dec": s = v.ToString(System.Globalization.CultureInfo.InvariantCulture); break;
+                case "oct": s = System.Convert.ToString((long)v, 8); break;
+                case "bin": s = System.Convert.ToString((long)v, 2).PadLeft(n * 8, '0'); break;
+                default: s = v.ToString("X" + (n * 2)); break;
+            }
+            return s.PadLeft(CellWidth);
+        }
+
+        static readonly string Cp437 = "\u00B7\u263A\u263B\u2665\u2666\u2663\u2660\u2022\u25D8\u25CB\u25D9\u2642\u2640\u266A\u266B\u263C\u25BA\u25C4\u2195\u203C\u00B6\u00A7\u25AC\u21A8\u2191\u2193\u2192\u2190\u221F\u2194\u25B2\u25BC !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u2302\u00C7\u00FC\u00E9\u00E2\u00E4\u00E0\u00E5\u00E7\u00EA\u00EB\u00E8\u00EF\u00EE\u00EC\u00C4\u00C5\u00C9\u00E6\u00C6\u00F4\u00F6\u00F2\u00FB\u00F9\u00FF\u00D6\u00DC\u00A2\u00A3\u00A5\u20A7\u0192\u00E1\u00ED\u00F3\u00FA\u00F1\u00D1\u00AA\u00BA\u00BF\u2310\u00AC\u00BD\u00BC\u00A1\u00AB\u00BB\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255D\u255C\u255B\u2510\u2514\u2534\u252C\u251C\u2500\u253C\u255E\u255F\u255A\u2554\u2569\u2566\u2560\u2550\u256C\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256B\u256A\u2518\u250C\u2588\u2584\u258C\u2590\u2580\u03B1\u00DF\u0393\u03C0\u03A3\u03C3\u00B5\u03C4\u03A6\u0398\u03A9\u03B4\u221E\u03C6\u03B5\u2229\u2261\u00B1\u2265\u2264\u2320\u2321\u00F7\u2248\u00B0\u2219\u00B7\u221A\u207F\u00B2\u25A0\u25A0";
+        static readonly string Ebcdic037 = "................................................................ .\u00E2\u00E4\u00E0\u00E1\u00E3\u00E5\u00E7\u00F1\u00A2.<(+|&\u00E9\u00EA\u00EB\u00E8\u00ED\u00EE\u00EF\u00EC\u00DF!$*);\u00AC-/\u00C2\u00C4\u00C0\u00C1\u00C3\u00C5\u00C7\u00D1\u00A6,%_>?\u00F8\u00C9\u00CA\u00CB\u00C8\u00CD\u00CE\u00CF\u00CC`:#@'=\"\u00D8abcdefghi\u00AB\u00BB\u00F0\u00FD\u00FE\u00B1\u00B0jklmnopqr\u00AA\u00BA\u00E6\u00B8\u00C6\u00A4\u00B5~stuvwxyz\u00A1\u00BF\u00D0\u00DD\u00DE\u00AE^\u00A3\u00A5\u00B7\u00A9\u00A7\u00B6\u00BC\u00BD\u00BE[]\u00AF\u00A8\u00B4\u00D7{ABCDEFGHI.\u00F4\u00F6\u00F2\u00F3\u00F5}JKLMNOPQR\u00B9\u00FB\u00FC\u00F9\u00FA\u00FF\\\u00F7STUVWXYZ\u00B2\u00D4\u00D6\u00D2\u00D3\u00D50123456789\u00B3\u00DB\u00DC\u00D9\u00DA.";
+
+        /// <summary>The character a byte shows as in the character column ('.' where the code page has none).</summary>
+        public char CharOf(byte b) {
+            switch (Charset) {
+                case "latin1":
+                    return b >= 32 && b < 127 || b > 0xA0 ? (char)b : '.';
+                case "cp437":
+                    return b == 0 || b == 0xFF ? '.' : Cp437[b];
+                case "ebcdic":
+                    return Ebcdic037[b];
+            }
+            return b >= 32 && b < 127 ? (char)b : '.';
+        }
+
+        /// <summary>The color of a byte by its kind (zero, printable, blank, other control, high), or by zero / not zero.</summary>
+        byte ClassAttr(byte b, Theme t) {
+            if (b == 0) {
+                return t.EditComment;
+            }
+            if (!ClassColors) {
+                return t.EditNumber;
+            }
+            if (b == 9 || b == 10 || b == 13 || b == 32) {
+                return t.EditString;
+            }
+            if (b < 32 || b == 127) {
+                return t.EditKeyword;
+            }
+            return b < 127 ? t.EditNumber : t.EditDirective;
         }
 
         /// <summary>Sets the unit (1, 2, 4, 8 bytes) and the byte order; new windows take them over.</summary>
@@ -146,8 +244,8 @@ namespace NjTui {
             ScrollToCursor();
         }
 
-        /// <summary>The value of Unit bytes at p in the chosen byte order (fewer at the end of the data).</summary>
-        ulong ValueAt(int p, out int n) {
+        /// <summary>The value of Unit bytes at p in the chosen byte order (fewer at the end of the data); n: the bytes it took.</summary>
+        public ulong ValueAt(int p, out int n) {
             ulong v = 0;
             n = Math.Min(Unit, Data.Count - p);
             for (int k = 0; k < n; k++) {
@@ -220,41 +318,173 @@ namespace NjTui {
             ScrollToCursor();
         }
 
-        /// <summary>Draws offset, hex bytes and characters; the cursor byte is marked in both columns.</summary>
+        /// <summary>Draws offset, values and characters; the cursor byte (or the selection) is marked in both columns.</summary>
         public override void DrawContent(Screen s) {
             Theme t = App.Theme;
             Rect r = Inner;
             int per = PerRow;
             s.Fill(r, ' ', t.EditText);
-            int hexX = r.X + 10;
+            int hexX = r.X + OffsetWidth + 2;
             int txtX = hexX + HexWidth(per) + 1;
+            bool hex = Format == "hex";
             for (int y = 0; y < r.H; y++) {
                 int row = Top + y;
                 int start = row * per;
                 if (start > Data.Count) {
                     break;
                 }
-                s.Text(r.X, r.Y + y, start.ToString("X8"), t.EditComment);
+                s.Text(r.X, r.Y + y, DecimalOffsets ? start.ToString("D10") : start.ToString("X8"), t.EditComment);
                 for (int i = 0; i < per; i++) {
                     int p = start + i;
                     if (p >= Data.Count) {
                         break;
                     }
                     byte b = Data[p];
-                    bool cur = p == Pos || Anchor >= 0 && p >= SelStart && p < SelEnd;
-                    byte ha = cur && !InText ? t.EditSel : b == 0 ? t.EditComment : t.EditNumber;
-                    byte ca = cur && InText ? t.EditSel : t.EditText;
-                    s.Text(hexX + HexCol(i), r.Y + y, b.ToString("X2"), ha);
-                    char c = b >= 32 && b < 127 ? (char)b : '.';
-                    s.Put(txtX + i, r.Y + y, c, cur && !InText ? t.EditSel : ca);
+                    bool cur = Marked(p);
+                    if (hex) {
+                        s.Text(hexX + HexCol(i), r.Y + y, b.ToString("X2"), cur && !InText ? t.EditSel : ClassAttr(b, t));
+                    } else if (i % Unit == 0) {
+                        int n;
+                        ulong v = ValueAt(p, out n);
+                        bool any = false;
+                        for (int k = 0; k < n; k++) {
+                            any |= Marked(p + k);
+                        }
+                        s.Text(hexX + ValueX(i / Unit), r.Y + y, FormatValue(v, n), any && !InText ? t.EditSel : v == 0 ? t.EditComment : t.EditNumber);
+                    }
+                    s.Put(txtX + i, r.Y + y, CharOf(b), cur ? t.EditSel : ClassColors ? ClassAttr(b, t) : t.EditText);
                 }
             }
             if (Active && App.Modal.Count == 0 && !App.MenuActive) {
                 int row = Pos / per - Top;
                 int col = Pos % per;
-                s.CursorX = InText ? txtX + col : hexX + HexCol(col) + (Low ? 1 : 0);
+                s.CursorX = InText ? txtX + col : hexX + HexCol(col) + (Low && hex ? 1 : 0);
                 s.CursorY = r.Y + row;
                 s.CursorBlock = true;
+            }
+        }
+
+        /// <summary>True when byte p is the cursor byte or selected.</summary>
+        bool Marked(int p) {
+            return p == Pos || Anchor >= 0 && p >= SelStart && p < SelEnd;
+        }
+
+        /// <summary>
+        /// The display switches and copy formats as a menu (its entries run directly): unit, byte order, format,
+        /// row length, gap, offsets, code page, colors, copy as hex, C array, Base64 or text. The workbench's
+        /// right-click menu of a hex view is this one.
+        /// </summary>
+        public Menu OptionsMenu() {
+            Menu m = new Menu("Hex");
+            int[] units = { 1, 2, 4, 8 };
+            string[] unitNames = { "~1~ byte values", "~2~ 16-bit values", "~4~ 32-bit values", "~8~ 64-bit values" };
+            for (int i = 0; i < units.Length; i++) {
+                int u = units[i];
+                Opt(m, unitNames[i], "values of " + (u * 8) + " bits", delegate() { return Unit == u; }, delegate() { SetUnit(u, BigEndian); });
+            }
+            Opt(m, "~B~ig endian", "most significant byte first in values of 2 and more bytes", delegate() { return BigEndian; }, delegate() { SetUnit(Unit, !BigEndian); });
+            m.Separator();
+            string[] formats = { "hex", "dec", "oct", "bin" };
+            string[] formatNames = { "~H~ex", "~D~ecimal", "~O~ctal", "Bi~n~ary" };
+            for (int i = 0; i < formats.Length; i++) {
+                string f = formats[i];
+                Opt(m, formatNames[i], "write the values in " + formatNames[i].Replace("~", "").ToLowerInvariant() + (f == "hex" ? "" : " (typing bytes needs hex)"), delegate() { return Format == f; }, delegate() { SetFormat(f); });
+            }
+            m.Separator();
+            int[] rows = { 0, 8, 16, 32, 64 };
+            for (int i = 0; i < rows.Length; i++) {
+                int n = rows[i];
+                Opt(m, n == 0 ? "Row ~f~its the window" : n + " bytes per row", n == 0 ? "16, 8 or 4 bytes per row, as many as fit" : n + " bytes in every row", delegate() { return RowBytes == n; }, delegate() { RowBytes = n; ScrollToCursor(); });
+            }
+            Opt(m, "~G~ap every 8 bytes", "a wider gap after every 8 bytes", delegate() { return GroupGap; }, delegate() { GroupGap = !GroupGap; });
+            Opt(m, "Dec~i~mal offsets", "offsets in decimal instead of hex", delegate() { return DecimalOffsets; }, delegate() { DecimalOffsets = !DecimalOffsets; });
+            Opt(m, "~C~olors by kind", "zero, printable, blank, control and high bytes in their own colors", delegate() { return ClassColors; }, delegate() { ClassColors = !ClassColors; });
+            m.Separator();
+            string[] sets = { "ascii", "latin1", "cp437", "ebcdic" };
+            string[] setNames = { "~A~SCII", "~L~atin-1", "Code page 4~3~7", "~E~BCDIC (037)" };
+            for (int i = 0; i < sets.Length; i++) {
+                string c = sets[i];
+                Opt(m, "Characters " + setNames[i], "the character column in " + setNames[i].Replace("~", ""), delegate() { return Charset == c; }, delegate() { Charset = c; });
+            }
+            m.Separator();
+            Opt(m, "Copy as he~x~", "the selected bytes (or the cursor byte) as \"4E 49 4E\"", null, delegate() { Copy("hex"); });
+            Opt(m, "Copy as C a~r~ray", "the selected bytes as { 0x4E, 0x49 }", null, delegate() { Copy("c"); });
+            Opt(m, "Copy as Base~6~4", "the selected bytes in Base64", null, delegate() { Copy("base64"); });
+            Opt(m, "Copy as ~t~ext", "the selected bytes as characters of the code page", null, delegate() { Copy("text"); });
+            return m;
+        }
+
+        /// <summary>Adds a menu entry that runs an action; on gives the check mark of a switch (null: none).</summary>
+        static void Opt(Menu m, string text, string hint, Func<bool> on, Action run) {
+            MenuItem it = new MenuItem(text, "", null, hint);
+            it.Checked = on;
+            it.Run = run;
+            m.Items.Add(it);
+            m.All.Add(it);
+        }
+
+        /// <summary>Sets the format of the value column ("hex", "dec", "oct", "bin").</summary>
+        public void SetFormat(string format) {
+            Format = format;
+            Low = false;
+            ScrollToCursor();
+        }
+
+        /// <summary>
+        /// Copies the selected bytes (or the cursor byte) to the clipboard: "hex" as "4E 49 4E", "c" as a C array,
+        /// "base64", or "text" as characters of the code page.
+        /// </summary>
+        public void Copy(string kind) {
+            int a = HasSelection ? SelStart : Pos;
+            int n = HasSelection ? SelEnd - SelStart : Pos < Data.Count ? 1 : 0;
+            if (n <= 0) {
+                return;
+            }
+            byte[] bytes = Data.GetRange(a, n).ToArray();
+            StringBuilder b = new StringBuilder();
+            if (kind == "base64") {
+                b.Append(System.Convert.ToBase64String(bytes));
+            } else if (kind == "text") {
+                for (int i = 0; i < bytes.Length; i++) {
+                    b.Append(CharOf(bytes[i]));
+                }
+            } else if (kind == "c") {
+                b.Append("{ ");
+                for (int i = 0; i < bytes.Length; i++) {
+                    b.Append(i > 0 ? (i % 12 == 0 ? ",\n  " : ", ") : "").Append("0x").Append(bytes[i].ToString("X2"));
+                }
+                b.Append(" }");
+            } else {
+                for (int i = 0; i < bytes.Length; i++) {
+                    b.Append(i > 0 ? " " : "").Append(bytes[i].ToString("X2"));
+                }
+            }
+            EditorWindow.SetClipboard(b.ToString());
+            App.Message = "Copied " + n + " byte" + (n == 1 ? "" : "s") + (kind == "hex" ? " as hex" : kind == "c" ? " as a C array" : kind == "base64" ? " as Base64" : " as text");
+        }
+
+        /// <summary>
+        /// True when a file looks binary: a zero byte, or many control characters, in its first 8 KiB (programs open
+        /// such files in a hex view).
+        /// </summary>
+        public static bool LooksBinary(string path) {
+            try {
+                using (FileStream f = File.OpenRead(path)) {
+                    byte[] b = new byte[8192];
+                    int n = f.Read(b, 0, b.Length);
+                    int ctl = 0;
+                    for (int i = 0; i < n; i++) {
+                        if (b[i] == 0) {
+                            return true;
+                        }
+                        if (b[i] < 32 && b[i] != 9 && b[i] != 10 && b[i] != 13 && b[i] != 12 && b[i] != 27) {
+                            ctl++;
+                        }
+                    }
+                    return n > 0 && ctl * 10 > n;
+                }
+            } catch (Exception) {
+                return false;
             }
         }
 
@@ -268,6 +498,9 @@ namespace NjTui {
                 v = "  " + (Unit == 1 ? "" : (n * 8) + "-bit " + (BigEndian ? "BE " : "LE ")) + val.ToString("X" + (n * 2)) + " = " + val;
             }
             string sel = HasSelection ? "  sel 0x" + SelStart.ToString("X") + "-0x" + (SelEnd - 1).ToString("X") + " (" + (SelEnd - SelStart) + ")" : "";
+            if (Format != "hex") {
+                v += "  " + Format;
+            }
             return "0x" + Pos.ToString("X") + " (" + Pos + ")" + v + sel + "  " + Data.Count + " bytes" + (Modified ? "  *" : "");
         }
 
@@ -483,7 +716,7 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Right:
-                    if (!InText && !Low && Pos < Data.Count) {
+                    if (!InText && !Low && Pos < Data.Count && Format == "hex") {
                         Low = true;
                     } else {
                         MoveTo(Pos + 1);
@@ -553,6 +786,15 @@ namespace NjTui {
                     Find();
                     return true;
                 }
+                if (u == 'A' && Data.Count > 0) {
+                    Anchor = 0;
+                    MoveTo(Data.Count - 1);
+                    return true;
+                }
+                if (u == 'C') {
+                    Copy(InText ? "text" : "hex");
+                    return true;
+                }
                 if (u == 'Z' && _undo.Count > 0) {
                     HexEdit h = _undo[_undo.Count - 1];
                     _undo.RemoveAt(_undo.Count - 1);
@@ -581,8 +823,12 @@ namespace NjTui {
                 }
                 return true;
             }
-            int d = Uri.IsHexDigit(c) ? Convert.ToInt32(c.ToString(), 16) : -1;
+            int d = Uri.IsHexDigit(c) ? System.Convert.ToInt32(c.ToString(), 16) : -1;
             if (d < 0) {
+                return true;
+            }
+            if (Format != "hex") {
+                App.Message = "Typing bytes needs the hex format (or type characters in the character column: Tab)";
                 return true;
             }
             byte old = Pos < Data.Count ? Data[Pos] : (byte)0;
@@ -611,7 +857,7 @@ namespace NjTui {
                 int before = Pos;
                 bool drag = e.Mouse == MouseKind.Drag || e.Shift;
                 int per = PerRow;
-                int hexX = r.X + 10;
+                int hexX = r.X + OffsetWidth + 2;
                 int txtX = hexX + HexWidth(per) + 1;
                 int row = Top + e.Y - r.Y;
                 int col;
@@ -622,11 +868,19 @@ namespace NjTui {
                 } else if (e.X >= hexX && e.X < hexX + HexWidth(per)) {
                     InText = false;
                     int rel = e.X - hexX;
-                    int gw = Unit * 2 + 1;
-                    int off = Math.Min(rel % gw, Unit * 2 - 1);
-                    int slot = off / 2;
-                    col = rel / gw * Unit + (BigEndian || Unit == 1 ? slot : Unit - 1 - slot);
-                    Low = off % 2 == 1;
+                    int g = 0;
+                    while (g + 1 < per / Unit && ValueX(g + 1) <= rel) {
+                        g++;
+                    }
+                    int off = Math.Min(Math.Max(0, rel - ValueX(g)), CellWidth - 1);
+                    if (Format == "hex") {
+                        int slot = off / 2;
+                        col = g * Unit + (BigEndian || Unit == 1 ? slot : Unit - 1 - slot);
+                        Low = off % 2 == 1;
+                    } else {
+                        col = g * Unit;
+                        Low = false;
+                    }
                 } else {
                     return true;
                 }

@@ -1,6 +1,7 @@
 // The parts a text editor program needs around EditorWindow, ready to use: commands, keys and menus for folding,
 // bookmarks, the outline, word wrap, guides, line ends, encodings and languages, find and replace, split views; the
-// language picker and the settings dialog; outline and bookmarks as side panels at the right (as tabs or stacked).
+// language picker and the settings dialog; outline and bookmarks as side panels at the right (as tabs or stacked);
+// the hex view with its inspector and the Markdown preview (EditorKitViews.cs).
 // A program makes one EditorKit, adds its commands and the menus it wants, and keeps its own file handling.
 using System;
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ namespace NjTui {
     /// Editor features for a UiApp: AddCommands registers them, BindKeys the usual keys, EditMenu/SearchMenu/FormatMenu
     /// and ViewItems give the menus. The commands act on the active editor (UiApp.ActiveEditor).
     /// </summary>
-    public sealed class EditorKit {
+    public sealed partial class EditorKit {
         /// <summary>The application the kit works in.</summary>
         public readonly UiApp App;
         /// <summary>The options shared by the editors (the view switches and the Settings dialog change them).</summary>
@@ -53,8 +54,9 @@ namespace NjTui {
 
         /// <summary>
         /// Registers the commands: edit.* (undo, clipboard, fold, indent, comment), search.* (find, replace, go to line,
-        /// bookmarks), view.* (outline, bookmarks, stacked, indent guides, wrap guides; split, line numbers, word wrap,
-        /// whitespace and ruler are standard commands of UiApp),
+        /// bookmarks), view.* (outline, bookmarks, stacked, indent guides, wrap guides, hex view, hex inspector, Markdown
+        /// preview; split, line numbers, word wrap, whitespace and ruler are standard commands of UiApp), hex.* (unit,
+        /// byte order),
         /// format.* (line ends, encodings, language), options.editor and the status line fields edit.lineend,
         /// edit.encoding, edit.language.
         /// </summary>
@@ -124,6 +126,13 @@ namespace NjTui {
             App.Command("format.reload", delegate() { App.OpenPopup(_reopen, App.Screen.Width / 2 - 12, App.Screen.Height / 3); });
             App.Command("edit.lineend", OpenFormatMenu);
             App.Command("edit.encoding", OpenFormatMenu);
+            AddViewCommands();
+            Func<Window, List<TitleButton>> buttons = App.WindowButtons;
+            App.WindowButtons = delegate(Window w) {
+                List<TitleButton> l = buttons != null ? buttons(w) : new List<TitleButton>();
+                l.AddRange(ViewButtons(w));
+                return l;
+            };
             Action prev = App.Idle;
             App.Idle = delegate() {
                 if (prev != null) {
@@ -193,7 +202,7 @@ namespace NjTui {
                 .Add("~C~lear bookmarks", "", "search.clearmarks", "Remove all bookmarks of the text").When(HasEditor, "No file is open");
         }
 
-        /// <summary>Adds the view entries to a menu: outline, bookmarks, stacked, split, the view switches, wrap guides, Settings.</summary>
+        /// <summary>Adds the view entries to a menu: outline, bookmarks, stacked, split, hex view and inspector, Markdown preview, the view switches, wrap guides, Settings.</summary>
         public void ViewItems(Menu m) {
             m.Add("Outli~n~e", "F8", "view.outline", "The structure of the text as a tree at the right").Check(delegate() { return App.PanelShown(Outline); })
                 .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
@@ -201,7 +210,9 @@ namespace NjTui {
                 .Separator()
                 .Add("Split ~v~ertically", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
                 .Add("Split ~h~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
-                .Separator()
+                .Separator();
+            ViewModeItems(m);
+            m.Separator()
                 .Add("~L~ine numbers", "", "view.linenumbers", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
                 .Add("~W~ord wrap", "", "view.wordwrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
                 .Add("White~s~pace", "", "view.whitespace", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
