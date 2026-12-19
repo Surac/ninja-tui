@@ -76,6 +76,8 @@ namespace NjTui {
         public bool AutoPairs = true;
         /// <summary>a column ruler above the text</summary>
         public bool Ruler = false;
+        /// <summary>a thin vertical line on every indent level of the leading blanks (blank lines take the smaller level of their neighbours)</summary>
+        public bool IndentGuides = false;
         /// <summary>column of the wrap guide, a vertical line where lines should end (0: none)</summary>
         public int WrapGuide = 0;
         /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
@@ -2873,6 +2875,46 @@ namespace NjTui {
 
         // ---- drawing ----
 
+        /// <summary>Columns of the leading blanks of a line; -1 for a line of blanks only.</summary>
+        int LeadWidth(string text) {
+            int col = 0;
+            for (int i = 0; i < text.Length; i++) {
+                if (text[i] == ' ') {
+                    col++;
+                } else if (text[i] == '\t') {
+                    col = (col / Options.TabSize + 1) * Options.TabSize;
+                } else {
+                    return col;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Indent guide depth of a line: its leading blanks, for a blank line the smaller depth of the nearest text lines around it.</summary>
+        int GuideDepth(int l) {
+            int w = LeadWidth(Lines[l]);
+            if (w >= 0) {
+                return w;
+            }
+            int up = 0;
+            for (int i = l - 1; i >= 0 && i >= l - 200; i--) {
+                int u = LeadWidth(Lines[i]);
+                if (u >= 0) {
+                    up = u;
+                    break;
+                }
+            }
+            int down = 0;
+            for (int i = l + 1; i < Lines.Count && i <= l + 200; i++) {
+                int d = LeadWidth(Lines[i]);
+                if (d >= 0) {
+                    down = d;
+                    break;
+                }
+            }
+            return Math.Min(up, down);
+        }
+
         /// <summary>The wrap guide: a thin line in the blank cells of the guide column (text that is longer stays visible).</summary>
         void DrawGuide(Screen s, Rect r, Theme t) {
             if (Options.WrapGuide <= 0) {
@@ -3116,6 +3158,15 @@ namespace NjTui {
                             }
                         }
                         col += w;
+                    }
+                    if (Options.IndentGuides && k == 0 && !marked && (sl1 < 0 || l < sl1 || l > sl2)) {
+                        int depth = GuideDepth(l);
+                        for (int c = 0; c < depth; c += Math.Max(1, Options.IndentSize)) {
+                            int x = c - left;
+                            if (x >= 0 && x < r.W) {
+                                s.Put(r.X + x, r.Y + y, s.Ascii ? '|' : '│', t.EditComment);
+                            }
+                        }
                     }
                     int foldEnd;
                     if (lastRow && _folds.TryGetValue(l, out foldEnd)) {
