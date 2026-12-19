@@ -64,12 +64,14 @@
             },
             {
               "match": "=(?![=>])",
-              "name": "keyword.operator.equal.alias.d"
+              "name": "keyword.operator.equal.alias.d",
+              "ninjaFirst": "="
             },
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "a"
         }
       ]
     },
@@ -83,11 +85,13 @@
             {
               "include": "#integer-literal"
             }
-          ]
+          ],
+          "ninjaFirst": "a"
         },
         {
           "match": "\\balign\\b\\s*(?!\\()",
-          "name": "storage.modifier.align-attribute.d"
+          "name": "storage.modifier.align-attribute.d",
+          "ninjaFirst": "a"
         }
       ]
     },
@@ -101,7 +105,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "`"
         }
       ]
     },
@@ -114,13 +119,15 @@
           "match": ".",
           "name": "string.delimited.d"
         }
-      ]
+      ],
+      "ninjaFirst": "q"
     },
     "arithmetic-expression": {
       "patterns": [
         {
           "match": "\\^\\^|\\+\\+|--|(?<!/)\\+(?!/)|[-~]|(?<!/)\\*(?!/)|(?<![*+/])/(?![*+/])|%",
-          "name": "keyword.operator.numeric.d"
+          "name": "keyword.operator.numeric.d",
+          "ninjaFirst": "%*+-/^~"
         }
       ]
     },
@@ -131,15 +138,18 @@
         },
         {
           "match": "\\b(align|even|naked|db|ds|di|dl|df|dd|de)\\b|:",
-          "name": "keyword.asm-instruction.d"
+          "name": "keyword.asm-instruction.d",
+          "ninjaFirst": ":aden"
         },
         {
           "match": "\\b__LOCAL_SIZE\\b",
-          "name": "constant.language.assembly.d"
+          "name": "constant.language.assembly.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b(offsetof|seg)\\b",
-          "name": "support.type.assembly.d"
+          "name": "support.type.assembly.d",
+          "ninjaFirst": "os"
         },
         {
           "include": "#asm-type-prefix"
@@ -196,9 +206,11 @@
                 {
                   "include": "#asm-instruction"
                 }
-              ]
+              ],
+              "ninjaFirst": "{"
             }
-          ]
+          ],
+          "ninjaFirst": "a"
         }
       ]
     },
@@ -206,7 +218,8 @@
       "patterns": [
         {
           "match": "\\b((near\\s+ptr)|(far\\s+ptr)|(byte\\s+ptr)|(short\\s+ptr)|(int\\s+ptr)|(word\\s+ptr)|(dword\\s+ptr)|(qword\\s+ptr)|(float\\s+ptr)|(double\\s+ptr)|(real\\s+ptr))\\b",
-          "name": "support.type.asm-type-prefix.d"
+          "name": "support.type.asm-type-prefix.d",
+          "ninjaFirst": "bdfinqrsw"
         }
       ]
     },
@@ -235,7 +248,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "a"
         }
       ]
     },
@@ -243,7 +257,8 @@
       "patterns": [
         {
           "match": ">>>=|\\^\\^=|>>=|<<=|~=|\\^=|\\|=|&=|%=|/=|\\*=|-=|\\+=|=(?!>)",
-          "name": "keyword.operator.assign.d"
+          "name": "keyword.operator.assign.d",
+          "ninjaFirst": "%&*+-/<=>^|~"
         }
       ]
     },
@@ -266,7 +281,8 @@
         },
         {
           "match": "\\b(static|extern|abstract|final|override|synchronized|auto|scope|const|immutable|inout|shared|__gshared|nothrow|pure|ref)\\b",
-          "name": "entity.other.attribute-name.d"
+          "name": "entity.other.attribute-name.d",
+          "ninjaFirst": "_acefinoprs"
         },
         {
           "include": "#property"
@@ -277,11 +293,13 @@
       "patterns": [
         {
           "match": "\\b(auto|bool|byte|ubyte|short|ushort|int|uint|long|ulong|char|wchar|dchar|float|double|real|ifloat|idouble|ireal|cfloat|cdouble|creal|void|noreturn)\\b",
-          "name": "storage.type.basic-type.d"
+          "name": "storage.type.basic-type.d",
+          "ninjaFirst": "abcdfilnrsuvw"
         },
         {
           "match": "\\b(string|wstring|dstring|size_t|ptrdiff_t)\\b(?!\\s*=)",
-          "name": "storage.type.basic-type.d"
+          "name": "storage.type.basic-type.d",
+          "ninjaFirst": "dpsw"
         }
       ]
     },
@@ -289,7 +307,8 @@
       "patterns": [
         {
           "match": "\\b(0[Bb])[01_]+(Lu|LU|uL|UL|[LUu])?\\b",
-          "name": "constant.numeric.integer.binary.d"
+          "name": "constant.numeric.integer.binary.d",
+          "ninjaFirst": "0"
         }
       ]
     },
@@ -297,7 +316,8 @@
       "patterns": [
         {
           "match": "[\\&^|]",
-          "name": "keyword.operator.bitwise.d"
+          "name": "keyword.operator.bitwise.d",
+          "ninjaFirst": "&^|"
         }
       ]
     },
@@ -316,7 +336,8 @@
               "name": "comment.block.end.d"
             }
           },
-          "name": "comment.block.content.d"
+          "name": "comment.block.content.d",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -324,7 +345,8 @@
       "patterns": [
         {
           "match": "\\bbreak\\b",
-          "name": "keyword.control.break.d"
+          "name": "keyword.control.break.d",
+          "ninjaFirst": "b"
         }
       ]
     },
@@ -353,7 +375,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "c"
         }
       ]
     },
@@ -382,7 +405,8 @@
             {
               "include": "#extended-type"
             }
-          ]
+          ],
+          "ninjaFirst": "c"
         }
       ]
     },
@@ -404,9 +428,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "c"
         }
       ]
     },
@@ -421,7 +447,8 @@
       "patterns": [
         {
           "match": "[\\w\\s]+",
-          "name": "string.character.d"
+          "name": "string.character.d",
+          "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -438,7 +465,8 @@
             {
               "include": "#escape-sequence"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -453,7 +481,8 @@
               "name": "entity.name.class.d"
             }
           },
-          "match": "\\b(class)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(class)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "c"
         },
         {
           "include": "#protection-attribute"
@@ -492,7 +521,8 @@
       "patterns": [
         {
           "match": ":",
-          "name": "support.type.colon.d"
+          "name": "support.type.colon.d",
+          "ninjaFirst": ":"
         }
       ]
     },
@@ -500,7 +530,8 @@
       "patterns": [
         {
           "match": ",",
-          "name": "keyword.operator.comma.d"
+          "name": "keyword.operator.comma.d",
+          "ninjaFirst": ","
         }
       ]
     },
@@ -537,7 +568,8 @@
         },
         {
           "match": "\\belse\\b",
-          "name": "keyword.control.else.d"
+          "name": "keyword.control.else.d",
+          "ninjaFirst": "e"
         },
         {
           "include": "#colon"
@@ -551,7 +583,8 @@
       "patterns": [
         {
           "match": "\\s([:?])\\s",
-          "name": "keyword.operator.ternary.d"
+          "name": "keyword.operator.ternary.d",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         }
       ]
     },
@@ -565,7 +598,8 @@
         },
         {
           "match": "\\belse\\b",
-          "name": "keyword.control.else.d"
+          "name": "keyword.control.else.d",
+          "ninjaFirst": "e"
         }
       ]
     },
@@ -573,7 +607,8 @@
       "patterns": [
         {
           "match": "\\bthis\\b",
-          "name": "entity.name.function.constructor.d"
+          "name": "entity.name.function.constructor.d",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -581,7 +616,8 @@
       "patterns": [
         {
           "match": "\\bcontinue\\b",
-          "name": "keyword.control.continue.d"
+          "name": "keyword.control.continue.d",
+          "ninjaFirst": "c"
         }
       ]
     },
@@ -607,11 +643,13 @@
             {
               "include": "#identifier"
             }
-          ]
+          ],
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdebug\\b\\s*(?!\\()",
-          "name": "keyword.other.debug.plain.d"
+          "name": "keyword.other.debug.plain.d",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -619,7 +657,8 @@
       "patterns": [
         {
           "match": "\\bdebug\\b\\s*(?==)",
-          "name": "keyword.other.debug-specification.d"
+          "name": "keyword.other.debug-specification.d",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -627,7 +666,8 @@
       "patterns": [
         {
           "match": "\\b((\\.[0-9])|(0\\.)|(([1-9]|(0[1-9_]))[0-9_]*\\.))[0-9_]*((e-|E-|e\\+|E\\+|[Ee])[0-9][0-9_]*)?[FLf]?i?\\b",
-          "name": "constant.numeric.float.decimal.d"
+          "name": "constant.numeric.float.decimal.d",
+          "ninjaFirst": ".0123456789"
         }
       ]
     },
@@ -635,7 +675,8 @@
       "patterns": [
         {
           "match": "\\b(0(?=[^BXbx\\d]))|([1-9][0-9_]*)(Lu|LU|uL|UL|[LUu])?\\b",
-          "name": "constant.numeric.integer.decimal.d"
+          "name": "constant.numeric.integer.decimal.d",
+          "ninjaFirst": "0123456789"
         }
       ]
     },
@@ -682,7 +723,8 @@
               "name": "meta.default.colon.d"
             }
           },
-          "match": "\\b(default)\\s*(:)"
+          "match": "\\b(default)\\s*(:)",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -690,7 +732,8 @@
       "patterns": [
         {
           "match": "\\bdelete\\s+",
-          "name": "keyword.other.delete.d"
+          "name": "keyword.other.delete.d",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -711,7 +754,8 @@
         {
           "include": "#delimited-string-braces"
         }
-      ]
+      ],
+      "ninjaFirst": "q"
     },
     "delimited-string-angle-brackets": {
       "patterns": [
@@ -723,7 +767,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "<"
         }
       ]
     },
@@ -737,7 +782,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         }
       ]
     },
@@ -751,7 +797,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -765,7 +812,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
       ]
     },
@@ -794,11 +842,13 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdeprecated\\b\\s*(?!\\()",
-          "name": "keyword.other.deprecated.plain.d"
+          "name": "keyword.other.deprecated.plain.d",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -806,7 +856,8 @@
       "patterns": [
         {
           "match": "\\b~this\\s*\\(\\s*\\)",
-          "name": "entity.name.class.destructor.d"
+          "name": "entity.name.class.destructor.d",
+          "ninjaFirst": "~"
         }
       ]
     },
@@ -814,7 +865,8 @@
       "patterns": [
         {
           "match": "\\bdo\\b",
-          "name": "keyword.control.do.d"
+          "name": "keyword.control.do.d",
+          "ninjaFirst": "d"
         }
       ]
     },
@@ -841,7 +893,8 @@
             {
               "include": "#double-quoted-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         }
       ]
     },
@@ -849,7 +902,8 @@
       "patterns": [
         {
           "match": "\\n+",
-          "name": "string.character.end-of-line.d"
+          "name": "string.character.end-of-line.d",
+          "ninjaFirst": "\n"
         }
       ]
     },
@@ -880,9 +934,11 @@
             },
             {
               "match": "=(?![=>])",
-              "name": "keyword.operator.equal.alias.d"
+              "name": "keyword.operator.equal.alias.d",
+              "ninjaFirst": "="
             }
-          ]
+          ],
+          "ninjaFirst": "e"
         }
       ]
     },
@@ -896,7 +952,8 @@
             }
           },
           "end": "(?!__NEVER_MATCH__)__NEVER_MATCH__",
-          "name": "text.eof.d"
+          "name": "text.eof.d",
+          "ninjaFirst": "_"
         }
       ]
     },
@@ -904,7 +961,8 @@
       "patterns": [
         {
           "match": "=(?![=>])",
-          "name": "keyword.operator.equal.d"
+          "name": "keyword.operator.equal.d",
+          "ninjaFirst": "="
         }
       ]
     },
@@ -912,15 +970,18 @@
       "patterns": [
         {
           "match": "(\\\\(?:quot|amp|lt|gt|OElig|oelig|Scaron|scaron|Yuml|circ|tilde|ensp|emsp|thinsp|zwnj|zwj|lrm|rlm|ndash|mdash|lsquo|rsquo|sbquo|ldquo|rdquo|bdquo|dagger|Dagger|permil|lsaquo|rsaquo|euro|nbsp|iexcl|cent|pound|curren|yen|brvbar|sect|uml|copy|ordf|laquo|not|shy|reg|macr|deg|plusmn|sup2|sup3|acute|micro|para|middot|cedil|sup1|ordm|raquo|frac14|frac12|frac34|iquest|Agrave|Aacute|Acirc|Atilde|Auml|Aring|Aelig|Ccedil|egrave|eacute|ecirc|iuml|eth|ntilde|ograve|oacute|ocirc|otilde|ouml|divide|oslash|ugrave|uacute|ucirc|uuml|yacute|thorn|yuml|fnof|Alpha|Beta|Gamma|Delta|Epsilon|Zeta|Eta|Theta|Iota|Kappa|Lambda|Mu|Nu|Xi|Omicron|Pi|Rho|Sigma|Tau|Upsilon|Phi|Chi|Psi|Omega|alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigmaf?|tau|upsilon|phi|chi|psi|omega|thetasym|upsih|piv|bull|hellip|prime|Prime|oline|frasl|weierp|image|real|trade|alefsym|larr|uarr|rarr|darr|harr|crarr|lArr|uArr|rArr|dArr|hArr|forall|part|exist|empty|nabla|isin|notin|ni|prod|sum|minux|lowast|radic|prop|infin|ang|and|or|cap|cup|int|there4|sim|cong|asymp|ne|equiv|le|ge|sub|sup|nsub|sube|supe|oplus|otimes|perp|sdot|lceil|rceil|lfloor|rfloor|loz|spades|clubs|hearts|diams|lang|rang))",
-          "name": "constant.character.escape-sequence.entity.d"
+          "name": "constant.character.escape-sequence.entity.d",
+          "ninjaFirst": "\\"
         },
         {
           "match": "(\\\\(?:x[_\\h]{2}|u[_\\h]{4}|U[_\\h]{8}|[0-7]{1,3}))",
-          "name": "constant.character.escape-sequence.number.d"
+          "name": "constant.character.escape-sequence.number.d",
+          "ninjaFirst": "\\"
         },
         {
           "match": "(\\\\[\"'0?\\\\abfnrtv])",
-          "name": "constant.character.escape-sequence.d"
+          "name": "constant.character.escape-sequence.d",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -1020,7 +1081,8 @@
       "patterns": [
         {
           "match": "\\b((\\.\\s*)?[_\\w][_\\d\\w]*)(\\s*\\.\\s*[_\\w][_\\d\\w]*)*\\b",
-          "name": "entity.name.type.d"
+          "name": "entity.name.type.d",
+          "ninjaFirst": ".0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "begin": "\\[",
@@ -1038,7 +1100,8 @@
           "patterns": [
             {
               "match": "\\.\\.|\\$",
-              "name": "keyword.operator.slice.d"
+              "name": "keyword.operator.slice.d",
+              "ninjaFirst": "$."
             },
             {
               "include": "#type"
@@ -1046,7 +1109,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -1068,9 +1132,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -1078,7 +1144,8 @@
       "patterns": [
         {
           "match": "\\bfinally\\b",
-          "name": "keyword.control.throw.d"
+          "name": "keyword.control.throw.d",
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -1110,9 +1177,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -1133,14 +1202,17 @@
               "patterns": [
                 {
                   "match": ";",
-                  "name": "keyword.operator.semi-colon.d"
+                  "name": "keyword.operator.semi-colon.d",
+                  "ninjaFirst": ";"
                 },
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -1161,14 +1233,17 @@
               "patterns": [
                 {
                   "match": ";",
-                  "name": "keyword.operator.semi-colon.d"
+                  "name": "keyword.operator.semi-colon.d",
+                  "ninjaFirst": ";"
                 },
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -1176,7 +1251,8 @@
       "patterns": [
         {
           "match": "\\b(nothrow|pure)\\b",
-          "name": "storage.type.modifier.function-attribute.d"
+          "name": "storage.type.modifier.function-attribute.d",
+          "ninjaFirst": "np"
         },
         {
           "include": "#property"
@@ -1200,11 +1276,13 @@
       "patterns": [
         {
           "match": "=>",
-          "name": "keyword.operator.lambda.d"
+          "name": "keyword.operator.lambda.d",
+          "ninjaFirst": "="
         },
         {
           "match": "\\b(function|delegate)\\b",
-          "name": "keyword.other.function-literal.d"
+          "name": "keyword.other.function-literal.d",
+          "ninjaFirst": "df"
         },
         {
           "begin": "\\b([_\\w][_\\d\\w]*)\\s*(=>)",
@@ -1221,7 +1299,8 @@
             {
               "include": "source.d"
             }
-          ]
+          ],
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "begin": "(?<=[()])(\\s*)(\\{)",
@@ -1238,7 +1317,8 @@
             {
               "include": "source.d"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r {\u0080"
         }
       ]
     },
@@ -1246,7 +1326,8 @@
       "patterns": [
         {
           "match": "(?!type(?:of|id))((\\.\\s*)?[_\\w][_\\d\\w]*)(\\s*\\.\\s*[_\\w][_\\d\\w]*)*\\s*(?=\\()",
-          "name": "entity.name.function.d"
+          "name": "entity.name.function.d",
+          "ninjaFirst": ".0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -1264,15 +1345,18 @@
       "patterns": [
         {
           "match": "\\bgoto\\s+default\\b",
-          "name": "keyword.control.goto.d"
+          "name": "keyword.control.goto.d",
+          "ninjaFirst": "g"
         },
         {
           "match": "\\bgoto\\s+case\\b",
-          "name": "keyword.control.goto.d"
+          "name": "keyword.control.goto.d",
+          "ninjaFirst": "g"
         },
         {
           "match": "\\bgoto\\b",
-          "name": "keyword.control.goto.d"
+          "name": "keyword.control.goto.d",
+          "ninjaFirst": "g"
         }
       ]
     },
@@ -1285,9 +1369,11 @@
           "patterns": [
             {
               "match": "[_s\\h]+",
-              "name": "constant.character.hex-string.d"
+              "name": "constant.character.hex-string.d",
+              "ninjaFirst": "0123456789ABCDEF_abcdefs"
             }
-          ]
+          ],
+          "ninjaFirst": "x"
         }
       ]
     },
@@ -1295,7 +1381,8 @@
       "patterns": [
         {
           "match": "\\b0[Xx][_\\h]*(\\.[_\\h]*)?(p-|P-|p\\+|P\\+|[Pp])[0-9][0-9_]*[FLf]?i?\\b",
-          "name": "constant.numeric.float.hexadecimal.d"
+          "name": "constant.numeric.float.hexadecimal.d",
+          "ninjaFirst": "0"
         }
       ]
     },
@@ -1303,7 +1390,8 @@
       "patterns": [
         {
           "match": "\\b(0[Xx])(\\h[_\\h]*)(Lu|LU|uL|UL|[LUu])?\\b",
-          "name": "constant.numeric.integer.hexadecimal.d"
+          "name": "constant.numeric.integer.hexadecimal.d",
+          "ninjaFirst": "0"
         }
       ]
     },
@@ -1311,7 +1399,8 @@
       "patterns": [
         {
           "match": "\\b((\\.\\s*)?[_\\w][_\\d\\w]*)(\\s*\\.\\s*[_\\w][_\\d\\w]*)*\\b",
-          "name": "variable.d"
+          "name": "variable.d",
+          "ninjaFirst": ".0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -1319,7 +1408,8 @@
       "patterns": [
         {
           "match": ",",
-          "name": "keyword.other.comma.d"
+          "name": "keyword.other.comma.d",
+          "ninjaFirst": ","
         },
         {
           "include": "#identifier"
@@ -1330,7 +1420,8 @@
       "patterns": [
         {
           "match": "\\b(!??is)\\b",
-          "name": "keyword.operator.identity.d"
+          "name": "keyword.operator.identity.d",
+          "ninjaFirst": "!i"
         }
       ]
     },
@@ -1350,7 +1441,8 @@
             {
               "include": "#double-quoted-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1374,7 +1466,8 @@
         {
           "include": "#token-string-content"
         }
-      ]
+      ],
+      "ninjaFirst": "i"
     },
     "ies-wysiwyg-string": {
       "patterns": [
@@ -1392,7 +1485,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1414,13 +1508,16 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         },
         {
           "match": "\\belse\\b\\s*",
-          "name": "keyword.control.else.d"
+          "name": "keyword.control.else.d",
+          "ninjaFirst": "e"
         }
       ]
     },
@@ -1452,7 +1549,8 @@
             {
               "include": "#comment"
             }
-          ]
+          ],
+          "ninjaFirst": "is"
         }
       ]
     },
@@ -1484,7 +1582,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1492,7 +1591,8 @@
       "patterns": [
         {
           "match": "([A-Z_a-z][_\\d\\w]*)(\\s*\\.\\s*[A-Z_a-z][_\\d\\w]*)*",
-          "name": "variable.parameter.import.d"
+          "name": "variable.parameter.import.d",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -1500,7 +1600,8 @@
       "patterns": [
         {
           "match": "\\b(!??in)\\b",
-          "name": "keyword.operator.in.d"
+          "name": "keyword.operator.in.d",
+          "ninjaFirst": "!i"
         }
       ]
     },
@@ -1508,7 +1609,8 @@
       "patterns": [
         {
           "match": "\\bin\\b",
-          "name": "keyword.control.in.d"
+          "name": "keyword.control.in.d",
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1520,12 +1622,14 @@
           "patterns": [
             {
               "match": "\\.\\.|\\$",
-              "name": "keyword.operator.slice.d"
+              "name": "keyword.operator.slice.d",
+              "ninjaFirst": "$."
             },
             {
               "include": "#expression-no-index"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -1553,13 +1657,15 @@
               "name": "entity.name.type.interface.d"
             }
           },
-          "match": "\\b(interface)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(interface)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "i"
         }
       ]
     },
     "interpolation-escape": {
       "match": "\\\\\\$",
-      "name": "constant.character.escape-sequence.d"
+      "name": "constant.character.escape-sequence.d",
+      "ninjaFirst": "\\"
     },
     "interpolation-sequence": {
       "begin": "\\$\\(",
@@ -1579,13 +1685,15 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "$"
     },
     "invariant": {
       "patterns": [
         {
           "match": "\\binvariant\\s*\\(\\s*\\)",
-          "name": "entity.name.class.invariant.d"
+          "name": "entity.name.class.invariant.d",
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1614,7 +1722,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1622,443 +1731,553 @@
       "patterns": [
         {
           "match": "\\babstract\\b",
-          "name": "keyword.token.abstract.d"
+          "name": "keyword.token.abstract.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\balias\\b",
-          "name": "keyword.token.alias.d"
+          "name": "keyword.token.alias.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\balign\\b",
-          "name": "keyword.token.align.d"
+          "name": "keyword.token.align.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\basm\\b",
-          "name": "keyword.token.asm.d"
+          "name": "keyword.token.asm.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\bassert\\b",
-          "name": "keyword.token.assert.d"
+          "name": "keyword.token.assert.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\bauto\\b",
-          "name": "keyword.token.auto.d"
+          "name": "keyword.token.auto.d",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\bbool\\b",
-          "name": "keyword.token.bool.d"
+          "name": "keyword.token.bool.d",
+          "ninjaFirst": "b"
         },
         {
           "match": "\\bbreak\\b",
-          "name": "keyword.token.break.d"
+          "name": "keyword.token.break.d",
+          "ninjaFirst": "b"
         },
         {
           "match": "\\bbyte\\b",
-          "name": "keyword.token.byte.d"
+          "name": "keyword.token.byte.d",
+          "ninjaFirst": "b"
         },
         {
           "match": "\\bcase\\b",
-          "name": "keyword.token.case.d"
+          "name": "keyword.token.case.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcast\\b",
-          "name": "keyword.token.cast.d"
+          "name": "keyword.token.cast.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcatch\\b",
-          "name": "keyword.token.catch.d"
+          "name": "keyword.token.catch.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcdouble\\b",
-          "name": "keyword.token.cdouble.d"
+          "name": "keyword.token.cdouble.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcent\\b",
-          "name": "keyword.token.cent.d"
+          "name": "keyword.token.cent.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcfloat\\b",
-          "name": "keyword.token.cfloat.d"
+          "name": "keyword.token.cfloat.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bchar\\b",
-          "name": "keyword.token.char.d"
+          "name": "keyword.token.char.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bclass\\b",
-          "name": "keyword.token.class.d"
+          "name": "keyword.token.class.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bconst\\b",
-          "name": "keyword.token.const.d"
+          "name": "keyword.token.const.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcontinue\\b",
-          "name": "keyword.token.continue.d"
+          "name": "keyword.token.continue.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bcreal\\b",
-          "name": "keyword.token.creal.d"
+          "name": "keyword.token.creal.d",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\bdchar\\b",
-          "name": "keyword.token.dchar.d"
+          "name": "keyword.token.dchar.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdebug\\b",
-          "name": "keyword.token.debug.d"
+          "name": "keyword.token.debug.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdefault\\b",
-          "name": "keyword.token.default.d"
+          "name": "keyword.token.default.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdelegate\\b",
-          "name": "keyword.token.delegate.d"
+          "name": "keyword.token.delegate.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdelete\\b",
-          "name": "keyword.token.delete.d"
+          "name": "keyword.token.delete.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdeprecated\\b",
-          "name": "keyword.token.deprecated.d"
+          "name": "keyword.token.deprecated.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdo\\b",
-          "name": "keyword.token.do.d"
+          "name": "keyword.token.do.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\bdouble\\b",
-          "name": "keyword.token.double.d"
+          "name": "keyword.token.double.d",
+          "ninjaFirst": "d"
         },
         {
           "match": "\\belse\\b",
-          "name": "keyword.token.else.d"
+          "name": "keyword.token.else.d",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\benum\\b",
-          "name": "keyword.token.enum.d"
+          "name": "keyword.token.enum.d",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\bexport\\b",
-          "name": "keyword.token.export.d"
+          "name": "keyword.token.export.d",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\bextern\\b",
-          "name": "keyword.token.extern.d"
+          "name": "keyword.token.extern.d",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\bfalse\\b",
-          "name": "constant.language.boolean.false.d"
+          "name": "constant.language.boolean.false.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bfinal\\b",
-          "name": "keyword.token.final.d"
+          "name": "keyword.token.final.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bfinally\\b",
-          "name": "keyword.token.finally.d"
+          "name": "keyword.token.finally.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bfloat\\b",
-          "name": "keyword.token.float.d"
+          "name": "keyword.token.float.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bfor\\b",
-          "name": "keyword.token.for.d"
+          "name": "keyword.token.for.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bforeach\\b",
-          "name": "keyword.token.foreach.d"
+          "name": "keyword.token.foreach.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bforeach_reverse\\b",
-          "name": "keyword.token.foreach_reverse.d"
+          "name": "keyword.token.foreach_reverse.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bfunction\\b",
-          "name": "keyword.token.function.d"
+          "name": "keyword.token.function.d",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\bgoto\\b",
-          "name": "keyword.token.goto.d"
+          "name": "keyword.token.goto.d",
+          "ninjaFirst": "g"
         },
         {
           "match": "\\bidouble\\b",
-          "name": "keyword.token.idouble.d"
+          "name": "keyword.token.idouble.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bif\\b",
-          "name": "keyword.token.if.d"
+          "name": "keyword.token.if.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bifloat\\b",
-          "name": "keyword.token.ifloat.d"
+          "name": "keyword.token.ifloat.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bimmutable\\b",
-          "name": "keyword.token.immutable.d"
+          "name": "keyword.token.immutable.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bimport\\b",
-          "name": "keyword.token.import.d"
+          "name": "keyword.token.import.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bin\\b",
-          "name": "keyword.token.in.d"
+          "name": "keyword.token.in.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\binout\\b",
-          "name": "keyword.token.inout.d"
+          "name": "keyword.token.inout.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bint\\b",
-          "name": "keyword.token.int.d"
+          "name": "keyword.token.int.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\binterface\\b",
-          "name": "keyword.token.interface.d"
+          "name": "keyword.token.interface.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\binvariant\\b",
-          "name": "keyword.token.invariant.d"
+          "name": "keyword.token.invariant.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bireal\\b",
-          "name": "keyword.token.ireal.d"
+          "name": "keyword.token.ireal.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\bis\\b",
-          "name": "keyword.token.is.d"
+          "name": "keyword.token.is.d",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\blazy\\b",
-          "name": "keyword.token.lazy.d"
+          "name": "keyword.token.lazy.d",
+          "ninjaFirst": "l"
         },
         {
           "match": "\\blong\\b",
-          "name": "keyword.token.long.d"
+          "name": "keyword.token.long.d",
+          "ninjaFirst": "l"
         },
         {
           "match": "\\bmacro\\b",
-          "name": "keyword.token.macro.d"
+          "name": "keyword.token.macro.d",
+          "ninjaFirst": "m"
         },
         {
           "match": "\\bmixin\\b",
-          "name": "keyword.token.mixin.d"
+          "name": "keyword.token.mixin.d",
+          "ninjaFirst": "m"
         },
         {
           "match": "\\bmodule\\b",
-          "name": "keyword.token.module.d"
+          "name": "keyword.token.module.d",
+          "ninjaFirst": "m"
         },
         {
           "match": "\\bnew\\b",
-          "name": "keyword.token.new.d"
+          "name": "keyword.token.new.d",
+          "ninjaFirst": "n"
         },
         {
           "match": "\\bnothrow\\b",
-          "name": "keyword.token.nothrow.d"
+          "name": "keyword.token.nothrow.d",
+          "ninjaFirst": "n"
         },
         {
           "match": "\\bnull\\b",
-          "name": "constant.language.null.d"
+          "name": "constant.language.null.d",
+          "ninjaFirst": "n"
         },
         {
           "match": "\\bout\\b",
-          "name": "keyword.token.out.d"
+          "name": "keyword.token.out.d",
+          "ninjaFirst": "o"
         },
         {
           "match": "\\boverride\\b",
-          "name": "keyword.token.override.d"
+          "name": "keyword.token.override.d",
+          "ninjaFirst": "o"
         },
         {
           "match": "\\bpackage\\b",
-          "name": "keyword.token.package.d"
+          "name": "keyword.token.package.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\bpragma\\b",
-          "name": "keyword.token.pragma.d"
+          "name": "keyword.token.pragma.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\bprivate\\b",
-          "name": "keyword.token.private.d"
+          "name": "keyword.token.private.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\bprotected\\b",
-          "name": "keyword.token.protected.d"
+          "name": "keyword.token.protected.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\bpublic\\b",
-          "name": "keyword.token.public.d"
+          "name": "keyword.token.public.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\bpure\\b",
-          "name": "keyword.token.pure.d"
+          "name": "keyword.token.pure.d",
+          "ninjaFirst": "p"
         },
         {
           "match": "\\breal\\b",
-          "name": "keyword.token.real.d"
+          "name": "keyword.token.real.d",
+          "ninjaFirst": "r"
         },
         {
           "match": "\\bref\\b",
-          "name": "keyword.token.ref.d"
+          "name": "keyword.token.ref.d",
+          "ninjaFirst": "r"
         },
         {
           "match": "\\breturn\\b",
-          "name": "keyword.token.return.d"
+          "name": "keyword.token.return.d",
+          "ninjaFirst": "r"
         },
         {
           "match": "\\bscope\\b",
-          "name": "keyword.token.scope.d"
+          "name": "keyword.token.scope.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bshared\\b",
-          "name": "keyword.token.shared.d"
+          "name": "keyword.token.shared.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bshort\\b",
-          "name": "keyword.token.short.d"
+          "name": "keyword.token.short.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bstatic\\b",
-          "name": "keyword.token.static.d"
+          "name": "keyword.token.static.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bstruct\\b",
-          "name": "keyword.token.struct.d"
+          "name": "keyword.token.struct.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bsuper\\b",
-          "name": "keyword.token.super.d"
+          "name": "keyword.token.super.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bswitch\\b",
-          "name": "keyword.token.switch.d"
+          "name": "keyword.token.switch.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\bsynchronized\\b",
-          "name": "keyword.token.synchronized.d"
+          "name": "keyword.token.synchronized.d",
+          "ninjaFirst": "s"
         },
         {
           "match": "\\btemplate\\b",
-          "name": "keyword.token.template.d"
+          "name": "keyword.token.template.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\bthis\\b",
-          "name": "keyword.token.this.d"
+          "name": "keyword.token.this.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\bthrow\\b",
-          "name": "keyword.token.throw.d"
+          "name": "keyword.token.throw.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\btrue\\b",
-          "name": "constant.language.boolean.true.d"
+          "name": "constant.language.boolean.true.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\btry\\b",
-          "name": "keyword.token.try.d"
+          "name": "keyword.token.try.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\btypedef\\b",
-          "name": "keyword.token.typedef.d"
+          "name": "keyword.token.typedef.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\btypeid\\b",
-          "name": "keyword.token.typeid.d"
+          "name": "keyword.token.typeid.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\btypeof\\b",
-          "name": "keyword.token.typeof.d"
+          "name": "keyword.token.typeof.d",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\bubyte\\b",
-          "name": "keyword.token.ubyte.d"
+          "name": "keyword.token.ubyte.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bucent\\b",
-          "name": "keyword.token.ucent.d"
+          "name": "keyword.token.ucent.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\buint\\b",
-          "name": "keyword.token.uint.d"
+          "name": "keyword.token.uint.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bulong\\b",
-          "name": "keyword.token.ulong.d"
+          "name": "keyword.token.ulong.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bunion\\b",
-          "name": "keyword.token.union.d"
+          "name": "keyword.token.union.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bunittest\\b",
-          "name": "keyword.token.unittest.d"
+          "name": "keyword.token.unittest.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bushort\\b",
-          "name": "keyword.token.ushort.d"
+          "name": "keyword.token.ushort.d",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\bversion\\b",
-          "name": "keyword.token.version.d"
+          "name": "keyword.token.version.d",
+          "ninjaFirst": "v"
         },
         {
           "match": "\\bvoid\\b",
-          "name": "keyword.token.void.d"
+          "name": "keyword.token.void.d",
+          "ninjaFirst": "v"
         },
         {
           "match": "\\bvolatile\\b",
-          "name": "keyword.token.volatile.d"
+          "name": "keyword.token.volatile.d",
+          "ninjaFirst": "v"
         },
         {
           "match": "\\bwchar\\b",
-          "name": "keyword.token.wchar.d"
+          "name": "keyword.token.wchar.d",
+          "ninjaFirst": "w"
         },
         {
           "match": "\\bwhile\\b",
-          "name": "keyword.token.while.d"
+          "name": "keyword.token.while.d",
+          "ninjaFirst": "w"
         },
         {
           "match": "\\bwith\\b",
-          "name": "keyword.token.with.d"
+          "name": "keyword.token.with.d",
+          "ninjaFirst": "w"
         },
         {
           "match": "\\b__FILE__\\b",
-          "name": "keyword.token.__FILE__.d"
+          "name": "keyword.token.__FILE__.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__MODULE__\\b",
-          "name": "keyword.token.__MODULE__.d"
+          "name": "keyword.token.__MODULE__.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__LINE__\\b",
-          "name": "keyword.token.__LINE__.d"
+          "name": "keyword.token.__LINE__.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__FUNCTION__\\b",
-          "name": "keyword.token.__FUNCTION__.d"
+          "name": "keyword.token.__FUNCTION__.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__PRETTY_FUNCTION__\\b",
-          "name": "keyword.token.__PRETTY_FUNCTION__.d"
+          "name": "keyword.token.__PRETTY_FUNCTION__.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__gshared\\b",
-          "name": "keyword.token.__gshared.d"
+          "name": "keyword.token.__gshared.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__traits\\b",
-          "name": "keyword.token.__traits.d"
+          "name": "keyword.token.__traits.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__vector\\b",
-          "name": "keyword.token.__vector.d"
+          "name": "keyword.token.__vector.d",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b__parameters\\b",
-          "name": "keyword.token.__parameters.d"
+          "name": "keyword.token.__parameters.d",
+          "ninjaFirst": "_"
         }
       ]
     },
@@ -2066,7 +2285,8 @@
       "patterns": [
         {
           "match": "\\b(?!abstract|alias|align|asm|assert|auto|bool|break|byte|case|cast|catch|cdouble|cent|cfloat|char|class|const|continue|creal|dchar|debug|default|delegate|delete|deprecated|do|double|else|enum|export|extern|false|final|finally|float|for|foreach|foreach_reverse|function|goto|idouble|if|ifloat|immutable|import|in|inout|int|interface|invariant|ireal|is|lazy|long|macro|mixin|module|new|nothrow|noreturn|null|out|override|package|pragma|private|protected|public|pure|real|ref|return|scope|shared|short|static|struct|super|switch|synchronized|template|this|throw|true|try|typedef|typeid|typeof|ubyte|ucent|uint|ulong|union|unittest|ushort|version|void|volatile|wchar|while|with|__FILE__|__MODULE__|__LINE__|__FUNCTION__|__PRETTY_FUNCTION__|__gshared|__traits|__vector|__parameters)[A-Z_a-z][0-9A-Z_a-z]*\\s*:",
-          "name": "entity.name.d"
+          "name": "entity.name.d",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -2108,7 +2328,8 @@
       "patterns": [
         {
           "match": "//+.*$",
-          "name": "comment.line.d"
+          "name": "comment.line.d",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -2134,7 +2355,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "e"
         },
         {
           "begin": "\\bextern\\s*\\(",
@@ -2153,7 +2375,8 @@
             {
               "include": "#linkage-type"
             }
-          ]
+          ],
+          "ninjaFirst": "e"
         }
       ]
     },
@@ -2161,7 +2384,8 @@
       "patterns": [
         {
           "match": "C|C\\+\\+|D|Windows|Pascal|System",
-          "name": "storage.modifier.linkage-type.d"
+          "name": "storage.modifier.linkage-type.d",
+          "ninjaFirst": "CDPSW"
         }
       ]
     },
@@ -2169,7 +2393,8 @@
       "patterns": [
         {
           "match": "\\|\\||&&|==|!=?",
-          "name": "keyword.operator.logical.d"
+          "name": "keyword.operator.logical.d",
+          "ninjaFirst": "!&=|"
         }
       ]
     },
@@ -2177,7 +2402,8 @@
       "patterns": [
         {
           "match": "\\b(const|immutable|inout|shared)\\b",
-          "name": "storage.type.modifier.member-function-attribute"
+          "name": "storage.type.modifier.member-function-attribute",
+          "ninjaFirst": "cis"
         }
       ]
     },
@@ -2206,7 +2432,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -2235,7 +2462,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -2264,7 +2492,8 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -2279,7 +2508,8 @@
               "name": "entity.name.type.mixintemplate.d"
             }
           },
-          "match": "\\b(mixin\\s*template)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(mixin\\s*template)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -2312,7 +2542,8 @@
             {
               "include": "#comment"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -2320,7 +2551,8 @@
       "patterns": [
         {
           "match": "([A-Z_a-z][_\\d\\w]*)(\\s*\\.\\s*[A-Z_a-z][_\\d\\w]*)*",
-          "name": "variable.parameter.module.d"
+          "name": "variable.parameter.module.d",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -2344,7 +2576,8 @@
             {
               "include": "#nesting-block-comment"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -2352,7 +2585,8 @@
       "patterns": [
         {
           "match": "\\bnew\\s+",
-          "name": "keyword.other.new.d"
+          "name": "keyword.other.new.d",
+          "ninjaFirst": "n"
         }
       ]
     },
@@ -2463,15 +2697,18 @@
       "patterns": [
         {
           "match": "[:?]",
-          "name": "keyword.operator.ternary.assembly.d"
+          "name": "keyword.operator.ternary.assembly.d",
+          "ninjaFirst": ":?"
         },
         {
           "match": "[]\\[]",
-          "name": "keyword.operator.bracket.assembly.d"
+          "name": "keyword.operator.bracket.assembly.d",
+          "ninjaFirst": "[]"
         },
         {
           "match": ">>>|\\|\\||&&|==|!=|<=|>=|<<|>>|[-!%\\&*+/<>^|~]",
-          "name": "keyword.operator.assembly.d"
+          "name": "keyword.operator.assembly.d",
+          "ninjaFirst": "!%&*+-/<=>^|~"
         }
       ]
     },
@@ -2494,11 +2731,13 @@
             {
               "include": "#identifier"
             }
-          ]
+          ],
+          "ninjaFirst": "o"
         },
         {
           "match": "\\bout\\b",
-          "name": "keyword.control.out.d"
+          "name": "keyword.control.out.d",
+          "ninjaFirst": "o"
         }
       ]
     },
@@ -2511,7 +2750,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
       ]
     },
@@ -2519,7 +2759,8 @@
       "patterns": [
         {
           "match": "\\bthis\\s*\\(\\s*this\\s*\\)\\s",
-          "name": "entity.name.class.postblit.d"
+          "name": "entity.name.class.postblit.d",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -2527,7 +2768,8 @@
       "patterns": [
         {
           "match": "\\bpragma\\s*\\(\\s*[_\\w][_\\d\\w]*\\s*\\)",
-          "name": "keyword.other.pragma.d"
+          "name": "keyword.other.pragma.d",
+          "ninjaFirst": "p"
         },
         {
           "begin": "\\bpragma\\s*\\(\\s*[_\\w][_\\d\\w]*\\s*,",
@@ -2537,11 +2779,14 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "p"
         },
         {
           "match": "^#!.+",
-          "name": "gfm.markup.header.preprocessor.script-tag.d"
+          "name": "gfm.markup.header.preprocessor.script-tag.d",
+          "ninjaFirst": "#",
+          "ninjaBol": true
         }
       ]
     },
@@ -2556,7 +2801,8 @@
       "patterns": [
         {
           "match": "@(property|safe|trusted|system|disable|nogc)\\b",
-          "name": "entity.name.tag.property.d"
+          "name": "entity.name.tag.property.d",
+          "ninjaFirst": "@"
         },
         {
           "include": "#user-defined-attribute"
@@ -2567,7 +2813,8 @@
       "patterns": [
         {
           "match": "\\b(private|package|protected|public|export)\\b",
-          "name": "keyword.other.protections.d"
+          "name": "keyword.other.protections.d",
+          "ninjaFirst": "ep"
         }
       ]
     },
@@ -2575,7 +2822,8 @@
       "patterns": [
         {
           "match": "\\b(XMM0|XMM1|XMM2|XMM3|XMM4|XMM5|XMM6|XMM7|MM0|MM1|MM2|MM3|MM4|MM5|MM6|MM7|ST\\(0\\)|ST\\(1\\)|ST\\(2\\)|ST\\(3\\)|ST\\(4\\)|ST\\(5\\)|ST\\(6\\)|ST\\(7\\)|ST|TR1|TR2|TR3|TR4|TR5|TR6|TR7|DR0|DR1|DR2|DR3|DR4|DR5|DR6|DR7|CR0|CR2|CR3|CR4|EAX|EBX|ECX|EDX|EBP|ESP|EDI|ESI|AL|AH|AX|BL|BH|BX|CL|CH|CX|DL|DH|DX|BP|SP|DI|SI|ES|CS|SS|DS|GS|FS)\\b",
-          "name": "storage.type.assembly.register.d"
+          "name": "storage.type.assembly.register.d",
+          "ninjaFirst": "ABCDEFGMSTX"
         }
       ]
     },
@@ -2583,7 +2831,8 @@
       "patterns": [
         {
           "match": "\\b(RAX|RBX|RCX|RDX|BPL|RBP|SPL|RSP|DIL|RDI|SIL|RSI|R8B|R8W|R8D?|R9B|R9W|R9D?|R10B|R10W|R10D?|R11B|R11W|R11D?|R12B|R12W|R12D?|R13B|R13W|R13D?|R14B|R14W|R14D?|R15B|R15W|R15D?|XMM8|XMM9|XMM10|XMM11|XMM12|XMM13|XMM14|XMM15|YMM0|YMM1|YMM2|YMM3|YMM4|YMM5|YMM6|YMM7|YMM8|YMM9|YMM10|YMM11|YMM12|YMM13|YMM14|YMM15)\\b",
-          "name": "storage.type.assembly.register-64.d"
+          "name": "storage.type.assembly.register-64.d",
+          "ninjaFirst": "BDRSXY"
         }
       ]
     },
@@ -2591,7 +2840,8 @@
       "patterns": [
         {
           "match": "!<>=?|<>=|!>=|!<=|<=|>=|<>|!>|!<|[<>]",
-          "name": "keyword.operator.rel.d"
+          "name": "keyword.operator.rel.d",
+          "ninjaFirst": "!<>"
         }
       ]
     },
@@ -2599,7 +2849,8 @@
       "patterns": [
         {
           "match": "\\breturn\\b",
-          "name": "keyword.control.return.d"
+          "name": "keyword.control.return.d",
+          "ninjaFirst": "r"
         }
       ]
     },
@@ -2607,7 +2858,8 @@
       "patterns": [
         {
           "match": "\\bscope\\s*\\((exit|success|failure)\\)",
-          "name": "keyword.control.scope.d"
+          "name": "keyword.control.scope.d",
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2615,7 +2867,8 @@
       "patterns": [
         {
           "match": ";",
-          "name": "meta.statement.end.d"
+          "name": "meta.statement.end.d",
+          "ninjaFirst": ";"
         }
       ]
     },
@@ -2623,7 +2876,8 @@
       "patterns": [
         {
           "match": "\\b(shared\\s+)?static\\s+this\\s*\\(\\s*\\)",
-          "name": "entity.name.class.constructor.shared-static.d"
+          "name": "entity.name.class.constructor.shared-static.d",
+          "ninjaFirst": "s"
         },
         {
           "include": "#function-body"
@@ -2634,7 +2888,8 @@
       "patterns": [
         {
           "match": "\\b(shared\\s+)?static\\s+~this\\s*\\(\\s*\\)",
-          "name": "entity.name.class.destructor.static.d"
+          "name": "entity.name.class.destructor.static.d",
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2642,7 +2897,8 @@
       "patterns": [
         {
           "match": "<<|>>>??",
-          "name": "keyword.operator.shift.d"
+          "name": "keyword.operator.shift.d",
+          "ninjaFirst": "<>"
         },
         {
           "include": "#add-expression"
@@ -2653,7 +2909,8 @@
       "patterns": [
         {
           "match": "\\b(__(?:FILE|FILE_FULL_PATH|MODULE|LINE|FUNCTION|PRETTY_FUNCTION)__)\\b",
-          "name": "constant.language.special-keyword.d"
+          "name": "constant.language.special-keyword.d",
+          "ninjaFirst": "_"
         }
       ]
     },
@@ -2661,7 +2918,8 @@
       "patterns": [
         {
           "match": "#\\s*line.*",
-          "name": "gfm.markup.italic.special-token-sequence.d"
+          "name": "gfm.markup.italic.special-token-sequence.d",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -2669,7 +2927,8 @@
       "patterns": [
         {
           "match": "\\b(__(?:DATE|TIME|TIMESTAMP|VENDOR|VERSION)__)\\b",
-          "name": "gfm.markup.raw.special-tokens.d"
+          "name": "gfm.markup.raw.special-tokens.d",
+          "ninjaFirst": "_"
         }
       ]
     },
@@ -2702,7 +2961,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2723,14 +2983,17 @@
               "patterns": [
                 {
                   "match": ";",
-                  "name": "keyword.operator.semi-colon.d"
+                  "name": "keyword.operator.semi-colon.d",
+                  "ninjaFirst": ";"
                 },
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2751,14 +3014,17 @@
               "patterns": [
                 {
                   "match": ";",
-                  "name": "keyword.operator.semi-colon.d"
+                  "name": "keyword.operator.semi-colon.d",
+                  "ninjaFirst": ";"
                 },
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2784,7 +3050,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2792,7 +3059,8 @@
       "patterns": [
         {
           "match": "\\b(deprecated|enum|static|extern|abstract|final|override|synchronized|auto|scope|const|immutable|inout|shared|__gshared|nothrow|pure|ref)\\b",
-          "name": "storage.class.d"
+          "name": "storage.class.d",
+          "ninjaFirst": "_acdefinoprs"
         },
         {
           "include": "#linkage-attribute"
@@ -2850,7 +3118,8 @@
               "name": "entity.name.type.struct.d"
             }
           },
-          "match": "\\b(struct)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(struct)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2872,9 +3141,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2896,9 +3167,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -2913,7 +3186,8 @@
               "name": "entity.name.type.template.d"
             }
           },
-          "match": "\\b(template)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(template)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -2921,7 +3195,8 @@
       "patterns": [
         {
           "match": "\\bthrow\\b",
-          "name": "keyword.control.throw.d"
+          "name": "keyword.control.throw.d",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -2942,7 +3217,8 @@
         {
           "include": "#token-string-content"
         }
-      ]
+      ],
+      "ninjaFirst": "q"
     },
     "token-string-content": {
       "patterns": [
@@ -2953,7 +3229,8 @@
             {
               "include": "#token-string-content"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         },
         {
           "include": "#comment"
@@ -2982,7 +3259,8 @@
         },
         {
           "match": "~=?|>>>|>>=?|>=?|=>|==?|<>|<=|<<?|%=|[#%]|&=|&&|[$\\&]|\\|=|\\|\\|?|\\+=|\\+\\+?|\\^=|\\^\\^=?|\\^|\\*=|[]()*\\[{}]|\\.\\.\\.?|[.?]|!>=?|!=|!<>=?|!<=?|!|/=|[,/:;@]|-=|--?",
-          "name": "meta.lexical.token.symbolic.d"
+          "name": "meta.lexical.token.symbolic.d",
+          "ninjaFirst": "!#$%&()*+,-./:;<=>?@[]^{|}~"
         },
         {
           "include": "#identifier"
@@ -3034,7 +3312,8 @@
             {
               "include": "#traits-argument"
             }
-          ]
+          ],
+          "ninjaFirst": "_"
         }
       ]
     },
@@ -3042,7 +3321,8 @@
       "patterns": [
         {
           "match": "isAbstractClass|isArithmetic|isAssociativeArray|isFinalClass|isPOD|isNested|isFloating|isIntegral|isScalar|isStaticArray|isUnsigned|isVirtualFunction|isVirtualMethod|isAbstractFunction|isFinalFunction|isStaticFunction|isOverrideFunction|isRef|isOut|isLazy|hasMember|identifier|getAliasThis|getAttributes|getMember|getOverloads|getProtection|getVirtualFunctions|getVirtualMethods|getUnitTests|parent|classInstanceSize|getVirtualIndex|allMembers|derivedMembers|isSame|compiles",
-          "name": "support.constant.traits-keyword.d"
+          "name": "support.constant.traits-keyword.d",
+          "ninjaFirst": "acdghip"
         }
       ]
     },
@@ -3050,7 +3330,8 @@
       "patterns": [
         {
           "match": "\\btry\\b",
-          "name": "keyword.control.try.d"
+          "name": "keyword.control.try.d",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -3075,7 +3356,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "!"
         }
       ]
     },
@@ -3083,7 +3365,8 @@
       "patterns": [
         {
           "match": "(const|immutable|inout|shared)\\b",
-          "name": "storage.type.modifier.d"
+          "name": "storage.type.modifier.d",
+          "ninjaFirst": "cis"
         }
       ]
     },
@@ -3091,7 +3374,8 @@
       "patterns": [
         {
           "match": "\\b(struct|union|class|interface|enum|function|delegate|super|const|immutable|inout|shared|return|__parameters)\\b",
-          "name": "keyword.other.storage.type-specialization.d"
+          "name": "keyword.other.storage.type-specialization.d",
+          "ninjaFirst": "_cdefirsu"
         }
       ]
     },
@@ -3099,7 +3383,8 @@
       "patterns": [
         {
           "match": "\\btypeid\\s*(?=\\()",
-          "name": "keyword.other.typeid.d"
+          "name": "keyword.other.typeid.d",
+          "ninjaFirst": "t"
         }
       ]
     },
@@ -3110,12 +3395,14 @@
       "patterns": [
         {
           "match": "return",
-          "name": "keyword.control.return.d"
+          "name": "keyword.control.return.d",
+          "ninjaFirst": "r"
         },
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "t"
     },
     "union-declaration": {
       "patterns": [
@@ -3128,7 +3415,8 @@
               "name": "entity.name.type.union.d"
             }
           },
-          "match": "\\b(union)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b"
+          "match": "\\b(union)(?:\\s+([A-Z_a-z][_\\w\\d]*))?\\b",
+          "ninjaFirst": "u"
         }
       ]
     },
@@ -3136,7 +3424,8 @@
       "patterns": [
         {
           "match": "@([_\\w][_\\d\\w]*)\\b",
-          "name": "entity.name.tag.user-defined-property.d"
+          "name": "entity.name.tag.user-defined-property.d",
+          "ninjaFirst": "@"
         },
         {
           "begin": "@([_\\w][_\\d\\w]*)?\\(",
@@ -3146,7 +3435,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -3154,11 +3444,13 @@
       "patterns": [
         {
           "match": "\\bversion\\s*\\(\\s*unittest\\s*\\)",
-          "name": "keyword.other.version.unittest.d"
+          "name": "keyword.other.version.unittest.d",
+          "ninjaFirst": "v"
         },
         {
           "match": "\\bversion\\s*\\(\\s*assert\\s*\\)",
-          "name": "keyword.other.version.assert.d"
+          "name": "keyword.other.version.assert.d",
+          "ninjaFirst": "v"
         },
         {
           "begin": "\\bversion\\s*\\(",
@@ -3180,7 +3472,8 @@
             {
               "include": "#identifier"
             }
-          ]
+          ],
+          "ninjaFirst": "v"
         },
         {
           "include": "#version-specification"
@@ -3191,7 +3484,8 @@
       "patterns": [
         {
           "match": "\\bversion\\b\\s*(?==)",
-          "name": "keyword.other.version-specification.d"
+          "name": "keyword.other.version-specification.d",
+          "ninjaFirst": "v"
         }
       ]
     },
@@ -3199,7 +3493,8 @@
       "patterns": [
         {
           "match": "\\bvoid\\b",
-          "name": "support.type.void.d"
+          "name": "support.type.void.d",
+          "ninjaFirst": "v"
         }
       ]
     },
@@ -3221,9 +3516,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "w"
         }
       ]
     },
@@ -3245,9 +3542,11 @@
                 {
                   "include": "source.d"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             }
-          ]
+          ],
+          "ninjaFirst": "w"
         }
       ]
     },
@@ -3271,7 +3570,8 @@
             {
               "include": "#wysiwyg-characters"
             }
-          ]
+          ],
+          "ninjaFirst": "r"
         }
       ]
     }

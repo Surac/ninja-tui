@@ -41,7 +41,8 @@
           "include": "#block-comment",
           "name": "comment"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "comment": {
       "begin": "(^[\\t ]+)?(?=;)",
@@ -60,7 +61,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.semicolon.scheme"
+          "name": "comment.line.semicolon.scheme",
+          "ninjaFirst": ";"
         }
       ]
     },
@@ -68,43 +70,52 @@
       "patterns": [
         {
           "match": "#[ft|]",
-          "name": "constant.language.boolean.scheme"
+          "name": "constant.language.boolean.scheme",
+          "ninjaFirst": "#"
         },
         {
           "match": "(?<=[(\\s])((#[ei])?[0-9]+(\\.[0-9]+)?|(#x)\\h+|(#o)[0-7]+|(#b)[01]+)(?=[]\"'(),;\\[\\s])",
-          "name": "constant.numeric.scheme"
+          "name": "constant.numeric.scheme",
+          "ninjaFirst": "#0123456789"
         }
       ]
     },
     "illegal": {
       "match": "[]()\\[]",
-      "name": "invalid.illegal.parenthesis.scheme"
+      "name": "invalid.illegal.parenthesis.scheme",
+      "ninjaFirst": "()[]"
     },
     "language-functions": {
       "patterns": [
         {
           "match": "(?<=([(\\[\\s]))(do|or|and|else|quasiquote|begin|if|case|set!|cond|let|unquote|define|let\\*|unquote-splicing|delay|letrec)(?=([(\\s]))",
-          "name": "keyword.control.scheme"
+          "name": "keyword.control.scheme",
+          "ninjaFirst": "abcdeiloqsu"
         },
         {
           "match": "(?<=([(\\s]))(char-alphabetic|char-lower-case|char-numeric|char-ready|char-upper-case|char-whitespace|(?:char|string)(?:-ci)?(?:=|<=?|>=?)|atom|boolean|bound-identifier=|char|complex|identifier|integer|symbol|free-identifier=|inexact|eof-object|exact|list|(?:in|out)put-port|pair|real|rational|zero|vector|negative|odd|null|string|eq|equal|eqv|even|number|positive|procedure)(\\?)(?=([(\\s]))",
-          "name": "support.function.boolean-test.scheme"
+          "name": "support.function.boolean-test.scheme",
+          "ninjaFirst": "abcefilnoprsvz"
         },
         {
           "match": "(?<=([(\\s]))(char->integer|exact->inexact|inexact->exact|integer->char|symbol->string|list->vector|list->string|identifier->symbol|vector->list|string->list|string->number|string->symbol|number->string)(?=([(\\s]))",
-          "name": "support.function.convert-type.scheme"
+          "name": "support.function.convert-type.scheme",
+          "ninjaFirst": "ceilnsv"
         },
         {
           "match": "(?<=([(\\s]))(set-c[ad]r|(?:vector|string)-(?:fill|set))(!)(?=([(\\s]))",
-          "name": "support.function.with-side-effects.scheme"
+          "name": "support.function.with-side-effects.scheme",
+          "ninjaFirst": "sv"
         },
         {
           "match": "(?<=([(\\s]))(>=?|<=?|[-*+/=])(?=([(\\s]))",
-          "name": "keyword.operator.arithmetic.scheme"
+          "name": "keyword.operator.arithmetic.scheme",
+          "ninjaFirst": "*+-/<=>"
         },
         {
           "match": "(?<=([(\\s]))(append|apply|approximate|call-with-current-continuation|call/cc|catch|construct-identifier|define-syntax|display|foo|for-each|force|format|cd|gen-counter|gen-loser|generate-identifier|last-pair|length|let-syntax|letrec-syntax|list|list-ref|list-tail|load|log|macro|magnitude|map|map-streams|max|member|memq|memv|min|newline|nil|not|peek-char|rationalize|read|read-char|return|reverse|sequence|substring|syntax|syntax-rules|transcript-off|transcript-on|truncate|unwrap-syntax|values-list|write|write-char|cons|c([ad]){1,4}r|abs|acos|angle|asin|assoc|assq|assv|atan|ceiling|cos|floor|round|sin|sqrt|tan|(?:real|imag)-part|numerator|denominatormodulo|expt??|remainder|quotient|lcm|call-with-(?:in|out)put-file|c(?:lose|urrent)-(?:in|out)put-port|with-(?:in|out)put-from-file|open-(?:in|out)put-file|char-(?:downcase|upcase|ready)|make-(?:polar|promise|rectangular|string|vector)string(?:-(?:append|copy|length|ref))?|vector-(?:length|ref))(?=([(\\s]))",
-          "name": "support.function.general.scheme"
+          "name": "support.function.general.scheme",
+          "ninjaFirst": "acdefgilmnopqrstuvw"
         }
       ]
     },
@@ -117,7 +128,8 @@
             }
           },
           "match": "(')\\s*(\\p{alnum}[!$%\\&*-/:<-@^_~[:alnum:]]*)",
-          "name": "constant.other.symbol.scheme"
+          "name": "constant.other.symbol.scheme",
+          "ninjaFirst": "'"
         },
         {
           "captures": {
@@ -135,7 +147,8 @@
             }
           },
           "match": "(')\\s*((\\()\\s*(\\)))",
-          "name": "constant.other.empty-list.schem"
+          "name": "constant.other.empty-list.schem",
+          "ninjaFirst": "'"
         },
         {
           "begin": "(')\\s*",
@@ -150,7 +163,8 @@
             {
               "include": "#quoted"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -167,7 +181,8 @@
         {
           "include": "#quoted"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r q\u0080"
     },
     "quoted": {
       "patterns": [
@@ -192,7 +207,8 @@
             {
               "include": "#quoted"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "include": "#quote"
@@ -254,7 +270,8 @@
             {
               "include": "#illegal"
             }
-          ]
+          ],
+          "ninjaFirst": "d"
         },
         {
           "begin": "(?<=\\()(lambda)\\s+(\\()((?:(\\p{alnum}[!$%\\&*-/:<-@^_~[:alnum:]]*|[._])\\s+)*(\\p{alnum}[!$%\\&*-/:<-@^_~[:alnum:]]*|[._])?)(\\))",
@@ -284,7 +301,8 @@
             {
               "include": "#illegal"
             }
-          ]
+          ],
+          "ninjaFirst": "l"
         },
         {
           "begin": "(?<=\\()(define)\\s(\\p{alnum}[!$%\\&*-/:<-@^_~[:alnum:]]*)\\s*.*?",
@@ -308,7 +326,8 @@
             {
               "include": "#illegal"
             }
-          ]
+          ],
+          "ninjaFirst": "d"
         },
         {
           "include": "#quote-sexp"
@@ -327,19 +346,23 @@
         },
         {
           "match": "(?<=[(\\s])(#\\\\)(space|newline|tab)(?=[)\\s])",
-          "name": "constant.character.named.scheme"
+          "name": "constant.character.named.scheme",
+          "ninjaFirst": "#"
         },
         {
           "match": "(?<=[(\\s])(#\\\\)x[0-9A-F]{2,4}(?=[)\\s])",
-          "name": "constant.character.hex-literal.scheme"
+          "name": "constant.character.hex-literal.scheme",
+          "ninjaFirst": "#"
         },
         {
           "match": "(?<=[(\\s])(#\\\\).(?=[)\\s])",
-          "name": "constant.character.escape.scheme"
+          "name": "constant.character.escape.scheme",
+          "ninjaFirst": "#"
         },
         {
           "match": "(?<=[ ()])\\.(?=[ ()])",
-          "name": "punctuation.separator.cons.scheme"
+          "name": "punctuation.separator.cons.scheme",
+          "ninjaFirst": "."
         },
         {
           "include": "#sexp"
@@ -347,7 +370,8 @@
         {
           "include": "#illegal"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "string": {
       "begin": "(\")",
@@ -366,9 +390,11 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.scheme"
+          "name": "constant.character.escape.scheme",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     }
   },
   "scopeName": "source.scheme"

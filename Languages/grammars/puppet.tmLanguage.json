@@ -16,7 +16,9 @@
     {
       "begin": "^\\s*/\\*",
       "end": "\\*/",
-      "name": "comment.block.puppet"
+      "name": "comment.block.puppet",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "\\b(node)\\b",
@@ -33,7 +35,8 @@
       "patterns": [
         {
           "match": "\\bdefault\\b",
-          "name": "keyword.puppet"
+          "name": "keyword.puppet",
+          "ninjaFirst": "d"
         },
         {
           "include": "#strings"
@@ -41,7 +44,8 @@
         {
           "include": "#regex-literal"
         }
-      ]
+      ],
+      "ninjaFirst": "n"
     },
     {
       "begin": "\\b(class)\\s+((?:[a-z][0-9_a-z]*)?(?:::[a-z][0-9_a-z]*)+|[a-z][0-9_a-z]*)\\s*",
@@ -68,9 +72,11 @@
           "patterns": [
             {
               "match": "\\b((?:[-\".0-9A-Z_a-z]+::)*[-\".0-9A-Z_a-z]+)\\b",
-              "name": "support.type.puppet"
+              "name": "support.type.puppet",
+              "ninjaFirst": "\"-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         },
         {
           "include": "#line_comment"
@@ -81,7 +87,8 @@
         {
           "include": "#parameter-default-types"
         }
-      ]
+      ],
+      "ninjaFirst": "c"
     },
     {
       "begin": "^\\s*(plan)\\s+((?:[a-z][0-9_a-z]*)?(?:::[a-z][0-9_a-z]*)+|[a-z][0-9_a-z]*)\\s*",
@@ -105,7 +112,9 @@
         {
           "include": "#parameter-default-types"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r p\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^\\s*(define|function)\\s+([a-z][0-9_a-z]*|(?:[a-z][0-9_a-z]*)?(?:::[a-z][0-9_a-z]*)+)\\s*(\\()",
@@ -129,7 +138,9 @@
         {
           "include": "#parameter-default-types"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r df\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -137,7 +148,8 @@
           "name": "keyword.control.puppet"
         }
       },
-      "match": "\\b(case|else|elsif|if|unless)(?!::)\\b"
+      "match": "\\b(case|else|elsif|if|unless)(?!::)\\b",
+      "ninjaFirst": "ceiu"
     },
     {
       "include": "#keywords"
@@ -159,7 +171,8 @@
     },
     {
       "match": "((\\$?)\"?[A-Z_a-z\\x7F-ÿ][0-9A-Z_a-z\\x7F-ÿ]*\"?):(?=\\s+|$)",
-      "name": "entity.name.section.puppet"
+      "name": "entity.name.section.puppet",
+      "ninjaFirst": "\"$ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u007F\u0080"
     },
     {
       "include": "#numbers"
@@ -176,31 +189,38 @@
       },
       "contentName": "variable.parameter.include.puppet",
       "end": "(?=\\s|$)",
-      "name": "meta.include.puppet"
+      "name": "meta.include.puppet",
+      "ninjaFirst": "cir"
     },
     {
       "match": "\\b\\w+\\s*(?==>)\\s*",
-      "name": "constant.other.key.puppet"
+      "name": "constant.other.key.puppet",
+      "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     {
       "match": "(?<=\\{)\\s*\\w+\\s*(?=})",
-      "name": "constant.other.bareword.puppet"
+      "name": "constant.other.bareword.puppet",
+      "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     {
       "match": "\\b(alert|crit|debug|defined|emerg|err|escape|fail|failed|file|generate|gsub|info|notice|package|realize|search|tag|tagged|template|warning)\\b(?!.*\\{)",
-      "name": "support.function.puppet"
+      "name": "support.function.puppet",
+      "ninjaFirst": "acdefginprstw"
     },
     {
       "match": "=>",
-      "name": "punctuation.separator.key-value.puppet"
+      "name": "punctuation.separator.key-value.puppet",
+      "ninjaFirst": "="
     },
     {
       "match": "->",
-      "name": "keyword.control.orderarrow.puppet"
+      "name": "keyword.control.orderarrow.puppet",
+      "ninjaFirst": "-"
     },
     {
       "match": "~>",
-      "name": "keyword.control.notifyarrow.puppet"
+      "name": "keyword.control.notifyarrow.puppet",
+      "ninjaFirst": "~"
     },
     {
       "include": "#regex-literal"
@@ -223,7 +243,8 @@
       "name": "meta.array.puppet",
       "patterns": [
         {
-          "match": "\\s*,\\s*"
+          "match": "\\s*,\\s*",
+          "ninjaFirst": "\t\n\u000B\f\r ,\u0080"
         },
         {
           "include": "#parameter-default-types"
@@ -231,13 +252,15 @@
         {
           "include": "#line_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "constants": {
       "patterns": [
         {
           "match": "\\b(absent|directory|false|file|present|running|stopped|true)\\b(?!.*\\{)",
-          "name": "constant.language.puppet"
+          "name": "constant.language.puppet",
+          "ninjaFirst": "adfprst"
         }
       ]
     },
@@ -262,11 +285,13 @@
         {
           "include": "#interpolated_puppet"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "escaped_char": {
       "match": "\\\\.",
-      "name": "constant.character.escape.puppet"
+      "name": "constant.character.escape.puppet",
+      "ninjaFirst": "\\"
     },
     "function_call": {
       "begin": "([A-Z_a-z][0-9A-Z_a-z]*)(\\()",
@@ -278,9 +303,11 @@
         },
         {
           "match": ",",
-          "name": "punctuation.separator.parameters.puppet"
+          "name": "punctuation.separator.parameters.puppet",
+          "ninjaFirst": ","
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "hash": {
       "begin": "\\{",
@@ -299,7 +326,8 @@
       "patterns": [
         {
           "match": "\\b\\w+\\s*(?==>)\\s*",
-          "name": "constant.other.key.puppet"
+          "name": "constant.other.key.puppet",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#parameter-default-types"
@@ -307,7 +335,8 @@
         {
           "include": "#line_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "heredoc": {
       "patterns": [
@@ -332,7 +361,8 @@
             {
               "include": "#interpolated_puppet"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "begin": "@\\(\\p{blank}*([^\\t )/:]+)\\p{blank}*(:\\p{blank}*[a-z][+0-9A-Z_a-z]*\\p{blank}*)?(/\\p{blank}*[$Lnrst]*)?\\p{blank}*\\)",
@@ -347,7 +377,8 @@
               "name": "punctuation.definition.string.end.puppet"
             }
           },
-          "name": "string.unquoted.heredoc.puppet"
+          "name": "string.unquoted.heredoc.puppet",
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -375,7 +406,8 @@
             {
               "include": "$self"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "begin": "(\\$\\{)(_[0-9A-Z_a-z]*)",
@@ -399,7 +431,8 @@
             {
               "include": "$self"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "begin": "(\\$\\{)(([a-z][0-9_a-z]*)?(?:::[a-z][0-9_a-z]*)*)",
@@ -423,7 +456,8 @@
             {
               "include": "$self"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "begin": "\\$\\{",
@@ -444,7 +478,8 @@
             {
               "include": "$self"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -454,7 +489,8 @@
           "name": "keyword.puppet"
         }
       },
-      "match": "\\b(undef)\\b"
+      "match": "\\b(undef)\\b",
+      "ninjaFirst": "u"
     },
     "line_comment": {
       "patterns": [
@@ -468,7 +504,9 @@
             }
           },
           "match": "^((#).*$\\n?)",
-          "name": "meta.comment.full-line.puppet"
+          "name": "meta.comment.full-line.puppet",
+          "ninjaFirst": "#",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -477,7 +515,8 @@
             }
           },
           "match": "(#).*$\\n?",
-          "name": "comment.line.number-sign.puppet"
+          "name": "comment.line.number-sign.puppet",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -496,7 +535,8 @@
         {
           "include": "#nested_braces"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "nested_braces_interpolated": {
       "begin": "\\{",
@@ -516,7 +556,8 @@
         {
           "include": "#nested_braces_interpolated"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "nested_brackets": {
       "begin": "\\[",
@@ -533,7 +574,8 @@
         {
           "include": "#nested_brackets"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "nested_brackets_interpolated": {
       "begin": "\\[",
@@ -553,7 +595,8 @@
         {
           "include": "#nested_brackets_interpolated"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "nested_parens": {
       "begin": "\\(",
@@ -570,7 +613,8 @@
         {
           "include": "#nested_parens"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "nested_parens_interpolated": {
       "begin": "\\(",
@@ -590,7 +634,8 @@
         {
           "include": "#nested_parens_interpolated"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "numbers": {
       "patterns": [
@@ -640,13 +685,15 @@
       "patterns": [
         {
           "match": "(?<![$A-Za-z])([A-Z][0-9A-Z_a-z]*)(?![0-9A-Z_a-z])",
-          "name": "storage.type.puppet"
+          "name": "storage.type.puppet",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         }
       ]
     },
     "regex-literal": {
       "match": "(/)(.+?)[^\\\\]/",
-      "name": "string.regexp.literal.puppet"
+      "name": "string.regexp.literal.puppet",
+      "ninjaFirst": "/"
     },
     "resource-definition": {
       "begin": "(?:^|\\b)(::[a-z][0-9_a-z]*|[a-z][0-9_a-z]*|(?:[a-z][0-9_a-z]*)?(?:::[a-z][0-9_a-z]*)+)\\s*(\\{)\\s*",
@@ -667,7 +714,8 @@
         {
           "include": "#array"
         }
-      ]
+      ],
+      "ninjaFirst": ":abcdefghijklmnopqrstuvwxyz"
     },
     "resource-parameters": {
       "patterns": [
@@ -681,7 +729,8 @@
             }
           },
           "match": "((\\$+)[A-Z_a-z][0-9A-Z_a-z]*)\\s*(?=[),])",
-          "name": "meta.function.argument.puppet"
+          "name": "meta.function.argument.puppet",
+          "ninjaFirst": "$"
         },
         {
           "begin": "((\\$+)[A-Z_a-z][0-9A-Z_a-z]*)\\s*(=)\\s*\\s*",
@@ -702,7 +751,8 @@
             {
               "include": "#parameter-default-types"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -724,7 +774,8 @@
         {
           "include": "#escaped_char"
         }
-      ]
+      ],
+      "ninjaFirst": "'"
     },
     "strings": {
       "patterns": [
@@ -745,7 +796,8 @@
             }
           },
           "match": "(\\$)(\\d+)",
-          "name": "variable.other.readwrite.global.pre-defined.puppet"
+          "name": "variable.other.readwrite.global.pre-defined.puppet",
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -754,7 +806,8 @@
             }
           },
           "match": "(\\$)_[0-9A-Z_a-z]*",
-          "name": "variable.other.readwrite.global.puppet"
+          "name": "variable.other.readwrite.global.puppet",
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -763,7 +816,8 @@
             }
           },
           "match": "(\\$)(([a-z][0-9A-Z_a-z]*)?(?:::[a-z][0-9A-Z_a-z]*)*)",
-          "name": "variable.other.readwrite.global.puppet"
+          "name": "variable.other.readwrite.global.puppet",
+          "ninjaFirst": "$"
         }
       ]
     }

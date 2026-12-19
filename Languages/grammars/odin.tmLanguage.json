@@ -50,7 +50,8 @@
             }
           },
           "match": "(@)\\s*([A-Z_a-z]\\w*)\\b",
-          "name": "meta.attribute.odin"
+          "name": "meta.attribute.odin",
+          "ninjaFirst": "@"
         },
         {
           "begin": "(@)\\s*(\\()",
@@ -72,11 +73,13 @@
           "patterns": [
             {
               "match": "\\b([A-Z_a-z]\\w*)\\b",
-              "name": "entity.other.attribute-name.odin"
+              "name": "entity.other.attribute-name.odin",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             },
             {
               "match": ",",
-              "name": "punctuation.odin"
+              "name": "punctuation.odin",
+              "ninjaFirst": ","
             },
             {
               "begin": "=",
@@ -90,9 +93,11 @@
                 {
                   "include": "#expressions"
                 }
-              ]
+              ],
+              "ninjaFirst": "="
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -100,59 +105,73 @@
       "patterns": [
         {
           "match": "\\b(i(?:8|16|32|64|128|nt))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\b(u(?:8|16|32|64|128|int|intptr))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "u"
         },
         {
           "match": "\\b((?:u16|u32|u64|u128|i16|i32|i64|i128)le)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "iu"
         },
         {
           "match": "\\b((?:i16|i32|i64|i128|u16|u32|u64|u128)be)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "iu"
         },
         {
           "match": "\\b(f(?:16|32|64))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\b(f(?:16|32|64)le)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\b(f(?:16|32|64)be)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "f"
         },
         {
           "match": "\\b(complex(?:32|64|128))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\b(quaternion(?:64|128|256))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "q"
         },
         {
           "match": "\\b(b(?:ool|8|16|32|64))\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "b"
         },
         {
           "match": "\\b(string|cstring|rune)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "crs"
         },
         {
           "match": "\\b(rawptr)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "r"
         },
         {
           "match": "\\b(any|typeid)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "at"
         },
         {
           "match": "\\b(byte)\\b",
-          "name": "support.type.primitive.odin"
+          "name": "support.type.primitive.odin",
+          "ninjaFirst": "b"
         }
       ]
     },
@@ -174,7 +193,8 @@
         {
           "include": "#block-comment"
         }
-      ]
+      ],
+      "ninjaFirst": "/"
     },
     "block-definition": {
       "begin": "\\{",
@@ -194,7 +214,8 @@
         {
           "include": "#statements"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "block-label": {
       "captures": {
@@ -206,7 +227,8 @@
         }
       },
       "match": "(\\w+)(:)\\s*(?=for|switch|if|\\{)",
-      "name": "meta.block.label.odin"
+      "name": "meta.block.label.odin",
+      "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "case-clause": {
       "begin": "\\b(case)\\b",
@@ -226,7 +248,8 @@
         {
           "include": "#expressions"
         }
-      ]
+      ],
+      "ninjaFirst": "c"
     },
     "comments": {
       "patterns": [
@@ -241,7 +264,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.double-slash.odin"
+          "name": "comment.line.double-slash.odin",
+          "ninjaFirst": "/"
         },
         {
           "begin": "#!",
@@ -251,7 +275,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.shebang.odin"
+          "name": "comment.line.shebang.odin",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -265,7 +290,8 @@
         }
       },
       "match": "([A-Z_a-z]\\w*)\\s*(:\\s*:)",
-      "name": "meta.definition.variable.odin"
+      "name": "meta.definition.variable.odin",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "distinct-type-assignment": {
       "begin": "\\b([A-Z_a-z]\\w*)\\s*(:\\s*:)\\s*(?=(distinct)\\b)",
@@ -286,7 +312,8 @@
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "expressions": {
       "patterns": [
@@ -346,17 +373,21 @@
       "patterns": [
         {
           "match": ",",
-          "name": "punctuation.odin"
+          "name": "punctuation.odin",
+          "ninjaFirst": ","
         },
         {
           "match": "!",
-          "name": "keyword.operator.logical.odin"
+          "name": "keyword.operator.logical.odin",
+          "ninjaFirst": "!"
         },
         {
           "match": "[A-Z_a-z][-0-9A-Z_a-z]*",
-          "name": "entity.other.attribute-name.odin"
+          "name": "entity.other.attribute-name.odin",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "import-declaration": {
       "begin": "\\b((?:|foreign\\s+)import)\\b",
@@ -384,7 +415,8 @@
             {
               "include": "#comments"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         },
         {
           "include": "#strings"
@@ -392,17 +424,20 @@
         {
           "include": "#comments"
         }
-      ]
+      ],
+      "ninjaFirst": "fi"
     },
     "keywords": {
       "patterns": [
         {
           "match": "\\b(import|foreign|package)\\b",
-          "name": "keyword.control.odin"
+          "name": "keyword.control.odin",
+          "ninjaFirst": "fip"
         },
         {
           "match": "\\b(if|else|or_else|when|where|for|in|not_in|defer|switch|return|or_return)\\b",
-          "name": "keyword.control.odin"
+          "name": "keyword.control.odin",
+          "ninjaFirst": "definorsw"
         },
         {
           "captures": {
@@ -413,99 +448,123 @@
               "name": "entity.name.label.odin"
             }
           },
-          "match": "\\b((?:|or_)(?:break|continue))\\b\\s*(\\w+)?"
+          "match": "\\b((?:|or_)(?:break|continue))\\b\\s*(\\w+)?",
+          "ninjaFirst": "bco"
         },
         {
           "match": "\\b(fallthrough|case|dynamic)\\b",
-          "name": "keyword.control.odin"
+          "name": "keyword.control.odin",
+          "ninjaFirst": "cdf"
         },
         {
           "match": "\\b(do|force_inline|no_inline)\\b",
-          "name": "keyword.control.odin"
+          "name": "keyword.control.odin",
+          "ninjaFirst": "dfn"
         },
         {
           "match": "\\b(asm)\\b",
-          "name": "keyword.control.odin"
+          "name": "keyword.control.odin",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\b(auto_cast|distinct|using)\\b",
-          "name": "storage.modifier.odin"
+          "name": "storage.modifier.odin",
+          "ninjaFirst": "adu"
         },
         {
           "match": "\\b(context)\\b",
-          "name": "keyword.context.odin"
+          "name": "keyword.context.odin",
+          "ninjaFirst": "c"
         },
         {
           "match": "\\b(ODIN_(?:ARCH|OS))\\b",
-          "name": "variable.other.constant.odin"
+          "name": "variable.other.constant.odin",
+          "ninjaFirst": "O"
         },
         {
           "match": "\\b(nil|true|false)\\b",
-          "name": "constant.language.odin"
+          "name": "constant.language.odin",
+          "ninjaFirst": "fnt"
         },
         {
           "match": "---",
-          "name": "constant.language.odin"
+          "name": "constant.language.odin",
+          "ninjaFirst": "-"
         },
         {
           "match": "\\b(\\d([_\\d])*(\\.\\d([_\\d])*)?)(([Ee])([-+])?\\d+)?[ijk]?\\b",
-          "name": "constant.numeric.odin"
+          "name": "constant.numeric.odin",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "\\b((0b([01_])+)|(0o([_\\d])+)|(0d([_\\d])+)|(0[Xhx]([_\\h])+))i?\\b",
-          "name": "constant.numeric.odin"
+          "name": "constant.numeric.odin",
+          "ninjaFirst": "0"
         },
         {
           "match": "\\b(struct|enum|union|map|bit_set|bit_field|matrix)\\b",
-          "name": "storage.type.odin"
+          "name": "storage.type.odin",
+          "ninjaFirst": "bemsu"
         },
         {
           "match": "[-%*+/]=|%%=",
-          "name": "keyword.operator.assignment.compound.odin"
+          "name": "keyword.operator.assignment.compound.odin",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "(?:[|~]|&~?|<<|>>)=",
-          "name": "keyword.operator.assignment.compound.bitwise.odin"
+          "name": "keyword.operator.assignment.compound.bitwise.odin",
+          "ninjaFirst": "&<>|~"
         },
         {
           "match": "[!=]=",
-          "name": "keyword.operator.comparison.odin"
+          "name": "keyword.operator.comparison.odin",
+          "ninjaFirst": "!="
         },
         {
           "match": "[<>]=?",
-          "name": "keyword.operator.relational.odin"
+          "name": "keyword.operator.relational.odin",
+          "ninjaFirst": "<>"
         },
         {
           "match": "\\.\\.[<=]",
-          "name": "keyword.operator.range.odin"
+          "name": "keyword.operator.range.odin",
+          "ninjaFirst": "."
         },
         {
           "match": "\\.\\.",
-          "name": "keyword.operator.spread.odin"
+          "name": "keyword.operator.spread.odin",
+          "ninjaFirst": "."
         },
         {
           "match": ":[:=]|=",
-          "name": "keyword.operator.assignment.odin"
+          "name": "keyword.operator.assignment.odin",
+          "ninjaFirst": ":="
         },
         {
           "match": "&",
-          "name": "keyword.operator.address.odin"
+          "name": "keyword.operator.address.odin",
+          "ninjaFirst": "&"
         },
         {
           "match": "\\^",
-          "name": "keyword.operator.address.odin"
+          "name": "keyword.operator.address.odin",
+          "ninjaFirst": "^"
         },
         {
           "match": "->",
-          "name": "storage.type.function.arrow.odin"
+          "name": "storage.type.function.arrow.odin",
+          "ninjaFirst": "-"
         },
         {
           "match": "@|([-!%*+/:|]|<<?|>>?|~)=?|=|: : ?|\\$",
-          "name": "keyword.operator.odin"
+          "name": "keyword.operator.odin",
+          "ninjaFirst": "!$%*+-/:<=>@|~"
         },
         {
           "match": "#[A-Z_a-z]\\w*",
-          "name": "entity.name.tag.odin"
+          "name": "entity.name.tag.odin",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -525,12 +584,14 @@
       "patterns": [
         {
           "match": "\\[",
-          "name": "punctuation.definition.bracket.square.odin"
+          "name": "punctuation.definition.bracket.square.odin",
+          "ninjaFirst": "["
         },
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "bm"
     },
     "object-definition": {
       "begin": "\\{",
@@ -550,7 +611,8 @@
         {
           "include": "#statements"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "package-name-declaration": {
       "captures": {
@@ -561,7 +623,9 @@
           "name": "entity.name.type.module.odin"
         }
       },
-      "match": "^\\s*(package)\\s+([A-Z_a-z]\\w*)"
+      "match": "^\\s*(package)\\s+([A-Z_a-z]\\w*)",
+      "ninjaFirst": "\t\n\u000B\f\r p\u0080",
+      "ninjaBol": true
     },
     "parameters": {
       "begin": "\\(",
@@ -584,7 +648,8 @@
         {
           "include": "#expressions"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "procedure-assignment": {
       "begin": "\\b([A-Z_a-z]\\w*)\\s*(:\\s*:|=)\\s*(#\\w+)?\\s*(?=proc\\b)",
@@ -605,7 +670,8 @@
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "procedure-calls": {
       "patterns": [
@@ -630,7 +696,8 @@
             {
               "include": "#type-declaration"
             }
-          ]
+          ],
+          "ninjaFirst": "ct"
         },
         {
           "begin": "\\b((?:size|align)_of)\\b\\s*(\\()",
@@ -653,7 +720,8 @@
             {
               "include": "#type-declaration"
             }
-          ]
+          ],
+          "ninjaFirst": "as"
         },
         {
           "begin": "\\b(len|cap|offset_of_selector|offset_of_member|offset_of|offset_of_by_string|type_of|type_info_of|typeid_of|swizzle|complex|quaternion|real|imag|jmag|kmag|conj|expand_values|min|max|abs|clamp|soa_zip|soa_unzip|make|new|new_clone|resize|reserve|append|delete|free|free_all|assert|panic)\\b\\s*(\\()",
@@ -676,7 +744,8 @@
             {
               "include": "#expressions"
             }
-          ]
+          ],
+          "ninjaFirst": "acdefijklmnopqrst"
         },
         {
           "begin": "([A-Z_a-z]\\w*)\\s*(\\()",
@@ -699,7 +768,8 @@
             {
               "include": "#expressions"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -712,11 +782,13 @@
           "name": "punctuation.accessor.odin"
         }
       },
-      "match": "([A-Z_a-z]\\w*)\\s*(\\.)\\s*(?=[A-Z_a-z]\\w*)"
+      "match": "([A-Z_a-z]\\w*)\\s*(\\.)\\s*(?=[A-Z_a-z]\\w*)",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "punctuation": {
       "match": "[](),.;\\[\\\\{}]",
-      "name": "punctuation.odin"
+      "name": "punctuation.odin",
+      "ninjaFirst": "(),.;[\\]{}"
     },
     "return-type-declaration": {
       "begin": "->",
@@ -776,12 +848,14 @@
             {
               "include": "#punctuation"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "include": "#type-name"
         }
-      ]
+      ],
+      "ninjaFirst": "-"
     },
     "slice": {
       "begin": "\\[",
@@ -800,16 +874,19 @@
       "patterns": [
         {
           "match": "\\?",
-          "name": "keyword.operator.array.odin"
+          "name": "keyword.operator.array.odin",
+          "ninjaFirst": "?"
         },
         {
           "match": ":",
-          "name": "keyword.operator.slice.odin"
+          "name": "keyword.operator.slice.odin",
+          "ninjaFirst": ":"
         },
         {
           "include": "#expressions"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "statements": {
       "patterns": [
@@ -852,23 +929,28 @@
       "patterns": [
         {
           "match": "\\\\(x1b|e|033)\\[[0-9;]*m",
-          "name": "constant.character.escape.ansi-color-sequence.odin"
+          "name": "constant.character.escape.ansi-color-sequence.odin",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\([\"'\\\\abefnrtuv]|x\\h{2}|u\\h{4}|U\\h{8}|[0-7]{3})",
-          "name": "constant.character.escape.odin"
+          "name": "constant.character.escape.odin",
+          "ninjaFirst": "\\"
         },
         {
           "match": "%([%E-HMTUXb-imo-tvwxz])",
-          "name": "constant.character.escape.placeholders.odin"
+          "name": "constant.character.escape.placeholders.odin",
+          "ninjaFirst": "%"
         },
         {
           "match": "%(\\d*\\.?\\d*f)",
-          "name": "constant.character.escape.placeholders-floats.odin"
+          "name": "constant.character.escape.placeholders-floats.odin",
+          "ninjaFirst": "%"
         },
         {
           "match": "\\\\.",
-          "name": "invalid.illegal.unknown-escape.odin"
+          "name": "invalid.illegal.unknown-escape.odin",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -892,7 +974,8 @@
             {
               "include": "#string-escaped-char"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -912,7 +995,8 @@
             {
               "include": "#string-escaped-char"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "begin": "`",
@@ -927,7 +1011,8 @@
               "name": "punctuation.definition.string.end.odin"
             }
           },
-          "name": "string.quoted.raw.odin"
+          "name": "string.quoted.raw.odin",
+          "ninjaFirst": "`"
         }
       ]
     },
@@ -949,7 +1034,8 @@
         {
           "include": "#expressions"
         }
-      ]
+      ],
+      "ninjaFirst": "?"
     },
     "type-annotation": {
       "begin": "(?:([A-Z_a-z]\\w*)\\s*(,)\\s*)?(?:([A-Z_a-z]\\w*)\\s*(,)\\s*)?([A-Z_a-z]\\w*)\\s*(:)",
@@ -979,7 +1065,8 @@
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "type-assignment": {
       "begin": "\\b([A-Z_a-z]\\w*)\\s*(:\\s*:)\\s*(?=(struct|union|enum|bit_set|bit_field)\\b)",
@@ -1000,7 +1087,8 @@
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "type-declaration": {
       "name": "meta.type.declaration.odin",
@@ -1029,7 +1117,8 @@
             {
               "include": "#expressions"
             }
-          ]
+          ],
+          "ninjaFirst": "bepsu"
         },
         {
           "include": "#comments"
@@ -1066,7 +1155,8 @@
             {
               "include": "#type-declaration"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "include": "#property-access"
@@ -1081,7 +1171,8 @@
     },
     "type-name": {
       "match": "\\b[A-Z_a-z]\\w*\\b",
-      "name": "entity.name.type.odin"
+      "name": "entity.name.type.odin",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "type-parameter": {
       "captures": {
@@ -1092,7 +1183,8 @@
           "name": "entity.name.type.parameter.odin"
         }
       },
-      "match": "(\\$)\\s*\\b([A-Z_a-z]\\w*)\\b"
+      "match": "(\\$)\\s*\\b([A-Z_a-z]\\w*)\\b",
+      "ninjaFirst": "$"
     },
     "union-member-access": {
       "begin": "([A-Z_a-z]\\w*)\\s*(\\.)\\s*(\\()",
@@ -1117,7 +1209,8 @@
         {
           "include": "#type-declaration"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "union-non-nil-access": {
       "captures": {
@@ -1131,7 +1224,8 @@
           "name": "punctuation.accessor.optional.odin"
         }
       },
-      "match": "([A-Z_a-z]\\w*)\\s*(\\.)\\s*(\\?)"
+      "match": "([A-Z_a-z]\\w*)\\s*(\\.)\\s*(\\?)",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "variable-assignment": {
       "captures": {
@@ -1155,11 +1249,13 @@
         }
       },
       "match": "(?:([A-Z_a-z]\\w*)\\s*(,)\\s*)?(?:([A-Z_a-z]\\w*)\\s*(,)\\s*)?([A-Z_a-z]\\w*)\\s*(:\\s*=)",
-      "name": "meta.definition.variable.odin"
+      "name": "meta.definition.variable.odin",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "variable-name": {
       "match": "\\b[A-Z_a-z]\\w*\\b",
-      "name": "variable.name.odin"
+      "name": "variable.name.odin",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     }
   },
   "scopeName": "source.odin"

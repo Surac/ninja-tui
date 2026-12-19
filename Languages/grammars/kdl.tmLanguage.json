@@ -80,11 +80,13 @@
         }
       },
       "match": "(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*(=)",
-      "name": "entity.other.attribute-name.kdl"
+      "name": "entity.other.attribute-name.kdl",
+      "ninjaFirst": "!$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
     },
     "binary": {
       "match": "\\b0b[01][01_]*\\b",
-      "name": "constant.numeric.integer.binary.rust"
+      "name": "constant.numeric.integer.binary.rust",
+      "ninjaFirst": "0"
     },
     "block_comment": {
       "begin": "/\\*",
@@ -97,7 +99,8 @@
         {
           "include": "#block_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "/"
     },
     "block_doc_comment": {
       "begin": "/\\*[!*](?![*/])",
@@ -110,81 +113,99 @@
         {
           "include": "#block_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "/"
     },
     "boolean": {
       "match": "#(?:true|false)",
-      "name": "constant.language.boolean.kdl"
+      "name": "constant.language.boolean.kdl",
+      "ninjaFirst": "#"
     },
     "decimal": {
       "match": "\\b[-+0-9][0-9_]*\\b",
-      "name": "constant.numeric.integer.decimal.rust"
+      "name": "constant.numeric.integer.decimal.rust",
+      "ninjaFirst": "+-0123456789"
     },
     "float_exp": {
       "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?[Ee][-+]?[0-9_]+\\b",
-      "name": "constant.numeric.float.rust"
+      "name": "constant.numeric.float.rust",
+      "ninjaFirst": "0123456789"
     },
     "float_fraction": {
       "match": "\\b([-+0-9])[0-9_]*\\.[0-9][0-9_]*([Ee][-+]?[0-9_]+)?\\b",
-      "name": "constant.numeric.float.rust"
+      "name": "constant.numeric.float.rust",
+      "ninjaFirst": "+-0123456789"
     },
     "float_keyword": {
       "match": "#(?:nan|inf|-inf)",
-      "name": "constant.language.other.kdl"
+      "name": "constant.language.other.kdl",
+      "ninjaFirst": "#"
     },
     "forbidden_ident": {
       "match": "(?<!#)(?:true|false|null|nan|-?inf)",
-      "name": "invalid.illegal.kdl.bad-ident"
+      "name": "invalid.illegal.kdl.bad-ident",
+      "ninjaFirst": "-fint"
     },
     "hexadecimal": {
       "match": "\\b0x\\h[_\\h]*\\b",
-      "name": "constant.numeric.integer.hexadecimal.rust"
+      "name": "constant.numeric.integer.hexadecimal.rust",
+      "ninjaFirst": "0"
     },
     "ident_string": {
       "match": "(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*",
-      "name": "string.unquoted"
+      "name": "string.unquoted",
+      "ninjaFirst": "!$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
     },
     "line_comment": {
       "begin": "//",
       "end": "$",
-      "name": "comment.line.double-slash.kdl"
+      "name": "comment.line.double-slash.kdl",
+      "ninjaFirst": "/"
     },
     "node_name": {
       "match": "((?<=[;{])|^)\\s*(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*",
-      "name": "entity.name.tag"
+      "name": "entity.name.tag",
+      "ninjaFirst": "\t\n\u000B\f\r !$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
     },
     "null": {
       "match": "#null",
-      "name": "constant.language.null.kdl"
+      "name": "constant.language.null.kdl",
+      "ninjaFirst": "#"
     },
     "octal": {
       "match": "\\b0o[0-7][0-7_]*\\b",
-      "name": "constant.numeric.integer.octal.rust"
+      "name": "constant.numeric.integer.octal.rust",
+      "ninjaFirst": "0"
     },
     "raw-string": {
       "begin": "(#+)(\"(?:\"\"|))",
       "end": "\\2\\1",
-      "name": "string.quoted.other.raw.kdl"
+      "name": "string.quoted.other.raw.kdl",
+      "ninjaFirst": "#"
     },
     "slashdash_block_comment": {
       "begin": "/-\\s*\\{",
       "end": "}",
-      "name": "comment.block.slashdash.kdl"
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "/"
     },
     "slashdash_comment": {
       "begin": "(?<!^)\\s*/-\\s*",
       "end": "\\s",
-      "name": "comment.block.slashdash.kdl"
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
     },
     "slashdash_node_comment": {
       "begin": "(?<=^)\\s*/-[^{]+$",
       "end": ";|(?<!\\\\)$",
-      "name": "comment.block.slashdash.kdl"
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
     },
     "slashdash_node_with_children_comment": {
       "begin": "(?<=^)\\s*/-[^{]+\\{",
       "end": "}",
-      "name": "comment.block.slashdash.kdl"
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
     },
     "string_multi_line": {
       "begin": "\"\"\"",
@@ -193,9 +214,11 @@
       "patterns": [
         {
           "match": "\\\\(:?[\"\\\\bfnrst]|u\\{\\h{1,6}})",
-          "name": "constant.character.escape.kdl"
+          "name": "constant.character.escape.kdl",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "string_single_line": {
       "begin": "\"",
@@ -204,9 +227,11 @@
       "patterns": [
         {
           "match": "\\\\(:?[\"\\\\bfnrst]|u\\{\\h{1,6}})",
-          "name": "constant.character.escape.kdl"
+          "name": "constant.character.escape.kdl",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     }
   },
   "scopeName": "source.kdl"

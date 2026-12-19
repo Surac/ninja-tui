@@ -34,7 +34,8 @@
             }
           },
           "match": "(;;).*$",
-          "name": "comment.line.wat"
+          "name": "comment.line.wat",
+          "ninjaFirst": ";"
         },
         {
           "begin": "\\(;",
@@ -49,7 +50,8 @@
               "name": "punctuation.definition.comment.wat"
             }
           },
-          "name": "comment.block.wat"
+          "name": "comment.block.wat",
+          "ninjaFirst": "("
         }
       ]
     },
@@ -64,7 +66,8 @@
                 }
               },
               "match": "\\b(i8x16)(?:\\s+0x\\h{1,2}){16}\\b",
-              "name": "constant.numeric.vector.wat"
+              "name": "constant.numeric.vector.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -73,7 +76,8 @@
                 }
               },
               "match": "\\b(i16x8)(?:\\s+0x\\h{1,4}){8}\\b",
-              "name": "constant.numeric.vector.wat"
+              "name": "constant.numeric.vector.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -82,7 +86,8 @@
                 }
               },
               "match": "\\b(i32x4)(?:\\s+0x\\h{1,8}){4}\\b",
-              "name": "constant.numeric.vector.wat"
+              "name": "constant.numeric.vector.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -91,7 +96,8 @@
                 }
               },
               "match": "\\b(i64x2)(?:\\s+0x\\h{1,16}){2}\\b",
-              "name": "constant.numeric.vector.wat"
+              "name": "constant.numeric.vector.wat",
+              "ninjaFirst": "i"
             }
           ]
         },
@@ -99,23 +105,28 @@
           "patterns": [
             {
               "match": "[-+]?\\b[0-9][0-9]*(?:\\.[0-9][0-9]*)?(?:[Ee][-+]?[0-9]+)?\\b",
-              "name": "constant.numeric.float.wat"
+              "name": "constant.numeric.float.wat",
+              "ninjaFirst": "+-0123456789"
             },
             {
               "match": "[-+]?\\b0x(\\h*\\.\\h+|\\h+\\.?)[Pp][-+]?[0-9]+\\b",
-              "name": "constant.numeric.float.wat"
+              "name": "constant.numeric.float.wat",
+              "ninjaFirst": "+-0"
             },
             {
               "match": "[-+]?\\binf\\b",
-              "name": "constant.numeric.float.wat"
+              "name": "constant.numeric.float.wat",
+              "ninjaFirst": "+-i"
             },
             {
               "match": "[-+]?\\bnan:0x\\h\\h*\\b",
-              "name": "constant.numeric.float.wat"
+              "name": "constant.numeric.float.wat",
+              "ninjaFirst": "+-n"
             },
             {
               "match": "[-+]?\\b(?:0x\\h\\h*|\\d\\d*)\\b",
-              "name": "constant.numeric.integer.wat"
+              "name": "constant.numeric.integer.wat",
+              "ninjaFirst": "+-0123456789\u0080"
             }
           ]
         }
@@ -132,7 +143,8 @@
                 }
               },
               "match": "\\b(i(?:32|64))\\.trunc_sat_f(?:32|64)_[su]\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             }
           ]
         },
@@ -145,7 +157,8 @@
                 }
               },
               "match": "\\b(i32)\\.extend(?:8|16)_s\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -154,7 +167,8 @@
                 }
               },
               "match": "\\b(i64)\\.extend(?:8|16|32)_s\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             }
           ]
         },
@@ -167,7 +181,8 @@
                 }
               },
               "match": "\\b(memory)\\.(?:copy|fill|init|drop)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "m"
             }
           ]
         },
@@ -180,7 +195,8 @@
                 }
               },
               "match": "\\b(v128)\\.(?:const|and|or|xor|not|andnot|bitselect|load|store)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "v"
             },
             {
               "captures": {
@@ -189,7 +205,8 @@
                 }
               },
               "match": "\\b(i8x16)\\.(?:shuffle|swizzle|splat|replace_lane|add|sub|mul|neg|shl|shr_[su]|eq|ne|lt_[su]|le_[su]|gt_[su]|ge_[su]|min_[su]|max_[su]|any_true|all_true|extract_lane_[su]|add_saturate_[su]|sub_saturate_[su]|avgr_u|narrow_i16x8_[su])\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -198,7 +215,8 @@
                 }
               },
               "match": "\\b(i16x8)\\.(?:splat|replace_lane|add|sub|mul|neg|shl|shr_[su]|eq|ne|lt_[su]|le_[su]|gt_[su]|ge_[su]|min_[su]|max_[su]|any_true|all_true|extract_lane_[su]|add_saturate_[su]|sub_saturate_[su]|avgr_u|load8x8_[su]|narrow_i32x4_[su]|widen_(low|high)_i8x16_[su])\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -207,7 +225,8 @@
                 }
               },
               "match": "\\b(i32x4)\\.(?:splat|replace_lane|add|sub|mul|neg|shl|shr_[su]|eq|ne|lt_[su]|le_[su]|gt_[su]|ge_[su]|min_[su]|max_[su]|any_true|all_true|extract_lane|load16x4_[su]|trunc_sat_f32x4_[su]|widen_(low|high)_i16x8_[su])\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -216,7 +235,8 @@
                 }
               },
               "match": "\\b(i64x2)\\.(?:splat|replace_lane|add|sub|mul|neg|shl|shr_[su]|extract_lane|load32x2_[su])\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -225,7 +245,8 @@
                 }
               },
               "match": "\\b(f32x4)\\.(?:splat|replace_lane|add|sub|mul|neg|extract_lane|eq|ne|lt|le|gt|ge|abs|min|max|div|sqrt|convert_i32x4_[su])\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -234,7 +255,8 @@
                 }
               },
               "match": "\\b(f64x2)\\.(?:splat|replace_lane|add|sub|mul|neg|extract_lane|eq|ne|lt|le|gt|ge|abs|min|max|div|sqrt)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -243,7 +265,8 @@
                 }
               },
               "match": "\\b(v8x16)\\.(?:load_splat|shuffle|swizzle)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "v"
             },
             {
               "captures": {
@@ -252,7 +275,8 @@
                 }
               },
               "match": "\\b(v16x8)\\.load_splat\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "v"
             },
             {
               "captures": {
@@ -261,7 +285,8 @@
                 }
               },
               "match": "\\b(v32x4)\\.load_splat\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "v"
             },
             {
               "captures": {
@@ -270,7 +295,8 @@
                 }
               },
               "match": "\\b(v64x2)\\.load_splat\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "v"
             }
           ]
         },
@@ -292,7 +318,8 @@
                 }
               },
               "match": "\\b(i32)\\.(atomic)\\.(?:load(?:8_u|16_u)?|store(?:8|16)?|wait|(rmw)\\.(?:add|sub|and|or|xor|xchg|cmpxchg)|(rmw(?:8|16))\\.(?:add|sub|and|or|xor|xchg|cmpxchg)_u)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -310,7 +337,8 @@
                 }
               },
               "match": "\\b(i64)\\.(atomic)\\.(?:load(?:(?:8|16|32)_u)?|store(?:8|16|32)?|wait|(rmw)\\.(?:add|sub|and|or|xor|xchg|cmpxchg)|(rmw(?:8|16|32))\\.(?:add|sub|and|or|xor|xchg|cmpxchg)_u)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -319,11 +347,13 @@
                 }
               },
               "match": "\\b(atomic)\\.(?:notify|fence)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "a"
             },
             {
               "match": "\\bshared\\b",
-              "name": "storage.modifier.wat"
+              "name": "storage.modifier.wat",
+              "ninjaFirst": "s"
             }
           ]
         },
@@ -336,7 +366,8 @@
                 }
               },
               "match": "\\b(ref)\\.(?:null|is_null|func|extern)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "r"
             },
             {
               "captures": {
@@ -345,11 +376,13 @@
                 }
               },
               "match": "\\b(table)\\.(?:get|size|grow|fill|init|copy)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "t"
             },
             {
               "match": "\\b(?:extern|func|null)ref\\b",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "efn"
             }
           ]
         },
@@ -357,7 +390,8 @@
           "patterns": [
             {
               "match": "\\breturn_call(?:_indirect)?\\b",
-              "name": "keyword.control.wat"
+              "name": "keyword.control.wat",
+              "ninjaFirst": "r"
             }
           ]
         },
@@ -365,11 +399,13 @@
           "patterns": [
             {
               "match": "\\b(?:try|catch|throw|rethrow|br_on_exn)\\b",
-              "name": "keyword.control.wat"
+              "name": "keyword.control.wat",
+              "ninjaFirst": "bcrt"
             },
             {
               "match": "(?<=\\()event\\b",
-              "name": "storage.type.wat"
+              "name": "storage.type.wat",
+              "ninjaFirst": "e"
             }
           ]
         },
@@ -382,7 +418,8 @@
                 }
               },
               "match": "\\b(i32|i64|f32|f64|externref|funcref|nullref|exnref)\\.p(?:ush|op)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "efin"
             }
           ]
         },
@@ -395,7 +432,8 @@
                 }
               },
               "match": "\\b(i32)\\.(?:load|load(?:8|16)(?:_[su])?|store(?:8|16)?)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -404,7 +442,8 @@
                 }
               },
               "match": "\\b(i64)\\.(?:load|load(?:8|16|32)(?:_[su])?|store(?:8|16|32)?)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -413,7 +452,8 @@
                 }
               },
               "match": "\\b(f(?:32|64))\\.(?:load|store)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -422,7 +462,8 @@
                 }
               },
               "match": "\\b(memory)\\.(?:size|grow)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "m"
             },
             {
               "captures": {
@@ -430,7 +471,8 @@
                   "name": "entity.other.attribute-name.wat"
                 }
               },
-              "match": "\\b(offset|align)=\\b"
+              "match": "\\b(offset|align)=\\b",
+              "ninjaFirst": "ao"
             },
             {
               "captures": {
@@ -439,7 +481,8 @@
                 }
               },
               "match": "\\b(local)\\.(?:get|set|tee)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "l"
             },
             {
               "captures": {
@@ -448,7 +491,8 @@
                 }
               },
               "match": "\\b(global)\\.[gs]et\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "g"
             },
             {
               "captures": {
@@ -457,7 +501,8 @@
                 }
               },
               "match": "\\b(i(?:32|64))\\.(const|eqz?|ne|lt_[su]|gt_[su]|le_[su]|ge_[su]|clz|ctz|popcnt|add|sub|mul|div_[su]|rem_[su]|and|or|xor|shl|shr_[su]|rotl|rotr)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -466,7 +511,8 @@
                 }
               },
               "match": "\\b(f(?:32|64))\\.(const|eq|ne|lt|gt|le|ge|abs|neg|ceil|floor|trunc|nearest|sqrt|add|sub|mul|div|min|max|copysign)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -475,7 +521,8 @@
                 }
               },
               "match": "\\b(i32)\\.(wrap_i64|trunc_(f(?:32|64))_[su]|reinterpret_f32)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -484,7 +531,8 @@
                 }
               },
               "match": "\\b(i64)\\.(extend_i32_[su]|trunc_f(32|64)_[su]|reinterpret_f64)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -493,7 +541,8 @@
                 }
               },
               "match": "\\b(f32)\\.(convert_i(32|64)_[su]|demote_f64|reinterpret_i32)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -502,15 +551,18 @@
                 }
               },
               "match": "\\b(f64)\\.(convert_i(32|64)_[su]|promote_f32|reinterpret_i64)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "f"
             },
             {
               "match": "\\b(?:unreachable|nop|block|loop|if|then|else|end|br|br_if|br_table|return|call|call_indirect)\\b",
-              "name": "keyword.control.wat"
+              "name": "keyword.control.wat",
+              "ninjaFirst": "bceilnrtu"
             },
             {
               "match": "\\b(?:drop|select)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "ds"
             }
           ]
         },
@@ -523,7 +575,8 @@
                 }
               },
               "match": "\\b(ref)\\.(?:eq|test|cast)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "r"
             },
             {
               "captures": {
@@ -532,7 +585,8 @@
                 }
               },
               "match": "\\b(struct)\\.(?:new_canon|new_canon_default|get|get_s|get_u|set)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "s"
             },
             {
               "captures": {
@@ -541,7 +595,8 @@
                 }
               },
               "match": "\\b(array)\\.(?:new_canon|new_canon_default|get|get_s|get_u|set|len|new_canon_fixed|new_canon_data|new_canon_elem)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "a"
             },
             {
               "captures": {
@@ -550,7 +605,8 @@
                 }
               },
               "match": "\\b(i31)\\.(?:new|get_s|get_u)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -559,7 +615,8 @@
                 }
               },
               "match": "\\bbr_on_(?:non_null|cast|cast_fail)\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "b"
             },
             {
               "captures": {
@@ -568,7 +625,8 @@
                 }
               },
               "match": "\\b(extern)\\.(?:in|ex)ternalize\\b",
-              "name": "keyword.operator.word.wat"
+              "name": "keyword.operator.word.wat",
+              "ninjaFirst": "e"
             }
           ]
         }
@@ -592,7 +650,8 @@
                   "name": "storage.modifier.wat"
                 }
               },
-              "match": "(?<=\\(data)\\s+(passive)\\b"
+              "match": "(?<=\\(data)\\s+(passive)\\b",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             }
           ]
         },
@@ -600,7 +659,8 @@
           "patterns": [
             {
               "match": "(?<=\\()(?:module|import|export|memory|data|table|elem|start|func|type|param|result|global|local)\\b",
-              "name": "storage.type.wat"
+              "name": "storage.type.wat",
+              "ninjaFirst": "defgilmprst"
             },
             {
               "captures": {
@@ -609,7 +669,8 @@
                 }
               },
               "match": "(?<=\\()\\s*(mut)\\b",
-              "name": "storage.modifier.wat"
+              "name": "storage.modifier.wat",
+              "ninjaFirst": "\t\n\u000B\f\r m\u0080"
             },
             {
               "captures": {
@@ -617,7 +678,8 @@
                   "name": "entity.name.function.wat"
                 }
               },
-              "match": "(?<=\\(func|\\(start|call|return_call|ref\\.func)\\s+(\\$[!#-'*+\\--:<-Z\\\\^-z|~]*)"
+              "match": "(?<=\\(func|\\(start|call|return_call|ref\\.func)\\s+(\\$[!#-'*+\\--:<-Z\\\\^-z|~]*)",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             },
             {
               "begin": "\\)\\s+(\\$[!#-'*+\\--:<-Z\\\\^-z|~]*)",
@@ -630,9 +692,11 @@
               "patterns": [
                 {
                   "match": "(?<=\\s)\\$[!#-'*+\\--:<-Z\\\\^-z|~]*",
-                  "name": "entity.name.function.wat"
+                  "name": "entity.name.function.wat",
+                  "ninjaFirst": "$"
                 }
-              ]
+              ],
+              "ninjaFirst": ")"
             },
             {
               "captures": {
@@ -640,11 +704,13 @@
                   "name": "support.type.function.wat"
                 }
               },
-              "match": "(?<=\\(type)\\s+(\\$[!#-'*+\\--:<-Z\\\\^-z|~]*)"
+              "match": "(?<=\\(type)\\s+(\\$[!#-'*+\\--:<-Z\\\\^-z|~]*)",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             },
             {
               "match": "\\$[!#-'*+\\--:<-Z\\\\^-z|~]*\\b",
-              "name": "variable.other.wat"
+              "name": "variable.other.wat",
+              "ninjaFirst": "$"
             }
           ]
         }
@@ -667,9 +733,11 @@
       "patterns": [
         {
           "match": "\\\\([\"'\\\\nt]|\\h{2})",
-          "name": "constant.character.escape.wat"
+          "name": "constant.character.escape.wat",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "types": {
       "patterns": [
@@ -677,7 +745,8 @@
           "patterns": [
             {
               "match": "\\bv128\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "v"
             }
           ]
         },
@@ -685,7 +754,8 @@
           "patterns": [
             {
               "match": "\\b(?:extern|func|null)ref\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "efn"
             }
           ]
         },
@@ -693,7 +763,8 @@
           "patterns": [
             {
               "match": "\\bexnref\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "e"
             }
           ]
         },
@@ -701,7 +772,8 @@
           "patterns": [
             {
               "match": "\\b(?:i32|i64|f32|f64)\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "fi"
             }
           ]
         },
@@ -709,7 +781,8 @@
           "patterns": [
             {
               "match": "\\b(?:i8|i16|ref|funcref|externref|anyref|eqref|i31ref|nullfuncref|nullexternref|structref|arrayref|nullref)\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "aefinrs"
             }
           ]
         },
@@ -717,7 +790,8 @@
           "patterns": [
             {
               "match": "\\b(?:type|func|extern|any|eq|nofunc|noextern|struct|array|none)\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "aefnst"
             }
           ]
         },
@@ -725,7 +799,8 @@
           "patterns": [
             {
               "match": "\\b(?:struct|array|sub|final|rec|field|mut)\\b(?!\\.)",
-              "name": "entity.name.type.wat"
+              "name": "entity.name.type.wat",
+              "ninjaFirst": "afmrs"
             }
           ]
         }

@@ -18,11 +18,13 @@
     {
       "begin": "/\\*",
       "end": "\\*/",
-      "name": "comment.block.oracle"
+      "name": "comment.block.oracle",
+      "ninjaFirst": "/"
     },
     {
       "match": "--.*$",
-      "name": "comment.line.double-dash.oracle"
+      "name": "comment.line.double-dash.oracle",
+      "ninjaFirst": "-"
     },
     {
       "match": "(?i)^\\s*rem\\s+.*$",
@@ -85,7 +87,8 @@
     },
     {
       "match": "[!:<>]?=|<>|[+<>]|(?<!\\.)\\*|-|(?<!^)/|\\|\\|",
-      "name": "keyword.operator.oracle"
+      "name": "keyword.operator.oracle",
+      "ninjaFirst": "!*+-/:<=>|"
     },
     {
       "match": "(?i)\\b(true|false|null|is\\s+(not\\s+)?null)\\b",
@@ -93,7 +96,8 @@
     },
     {
       "match": "\\b\\d+(\\.\\d+)?\\b",
-      "name": "constant.numeric.oracle"
+      "name": "constant.numeric.oracle",
+      "ninjaFirst": "0123456789\u0080"
     },
     {
       "match": "(?i)\\b(if|elsif|else|end\\s+if|loop|end\\s+loop|for|while|case|end\\s+case|continue|return|goto)\\b",
@@ -225,12 +229,14 @@
     {
       "begin": "'",
       "end": "'",
-      "name": "string.quoted.single.oracle"
+      "name": "string.quoted.single.oracle",
+      "ninjaFirst": "'"
     },
     {
       "begin": "\"",
       "end": "\"",
-      "name": "string.quoted.double.oracle"
+      "name": "string.quoted.double.oracle",
+      "ninjaFirst": "\""
     },
     {
       "match": "(?i)\\b(char|varchar2??|nchar|nvarchar2|boolean|date|timestamp(\\s+with(\\s+local)?\\s+time\\s+zone)?|interval\\s*day(\\(\\d*\\))?\\s*to\\s*month|interval\\s*year(\\(\\d*\\))?\\s*to\\s*second(\\(\\d*\\))?|xmltype|blob|clob|nclob|bfile|long|long\\s+raw|raw|number|integer|decimal|smallint|float|binary_(float|double|integer)|pls_(float|double|integer)|rowid|urowid|vararray|naturaln??|positiven??|signtype|simple_(float|double|integer))\\b",

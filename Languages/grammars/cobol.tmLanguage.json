@@ -29,7 +29,9 @@
   "patterns": [
     {
       "match": "^([ *][ *][ *][ *][ *][ *])([Dd]\\s.*)$",
-      "name": "token.info-token.cobol"
+      "name": "token.info-token.cobol",
+      "ninjaFirst": " *",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -40,7 +42,9 @@
           "name": "comment.line.cobol.newpage"
         }
       },
-      "match": "^([ *][ *][ *][ *][ *][ *])(/.*)$"
+      "match": "^([ *][ *][ *][ *][ *][ *])(/.*)$",
+      "ninjaFirst": " *",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -51,7 +55,9 @@
           "name": "comment.line.cobol.fixed"
         }
       },
-      "match": "^([ *][ *][ *][ *][ *][ *])(\\*.*)$"
+      "match": "^([ *][ *][ *][ *][ *][ *])(\\*.*)$",
+      "ninjaFirst": " *",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -62,11 +68,15 @@
           "name": "comment.line.cobol.newpage"
         }
       },
-      "match": "^([0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s])(/.*)$"
+      "match": "^([0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s])(/.*)$",
+      "ninjaFirst": "\t\n\u000B\f\r 0123456789\u0080",
+      "ninjaBol": true
     },
     {
       "match": "^[0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s]$",
-      "name": "constant.numeric.cobol"
+      "name": "constant.numeric.cobol",
+      "ninjaFirst": "\t\n\u000B\f\r 0123456789\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -77,7 +87,9 @@
           "name": "comment.line.cobol.fixed"
         }
       },
-      "match": "^([0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s])(\\*.*)$"
+      "match": "^([0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s][0-9\\s])(\\*.*)$",
+      "ninjaFirst": "\t\n\u000B\f\r 0123456789\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -88,7 +100,9 @@
           "name": "comment.line.cobol.fixed"
         }
       },
-      "match": "^([- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s])(\\*.*)$"
+      "match": "^([- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s][- #$%+.0-9@-Za-z\\s])(\\*.*)$",
+      "ninjaFirst": "\t\n\u000B\f\r #$%+-.0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -99,7 +113,9 @@
           "name": "variable.other.constant"
         }
       },
-      "match": "^\\s+(78)\\s+([0-9A-Za-z][-0-9A-Z_a-z]+)"
+      "match": "^\\s+(78)\\s+([0-9A-Za-z][-0-9A-Z_a-z]+)",
+      "ninjaFirst": "\t\n\u000B\f\r \u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -124,11 +140,15 @@
           "name": "comment.line.cobol.newpage"
         }
       },
-      "match": "^([#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s])(/.*)$"
+      "match": "^([#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s][#$%.0-9@-Za-z\\s])(/.*)$",
+      "ninjaFirst": "\t\n\u000B\f\r #$%.0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u0080",
+      "ninjaBol": true
     },
     {
       "match": "^\\*.*$",
-      "name": "comment.line.cobol.fixed"
+      "name": "comment.line.cobol.fixed",
+      "ninjaFirst": "*",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -305,51 +325,63 @@
           "name": "string.cobol"
         }
       },
-      "match": "(\\*>)\\s+(@[0-9A-Za-z][-0-9A-Za-z]+)\\s+(.*)$"
+      "match": "(\\*>)\\s+(@[0-9A-Za-z][-0-9A-Za-z]+)\\s+(.*)$",
+      "ninjaFirst": "*"
     },
     {
       "match": "(\\*>.*)$",
-      "name": "comment.line.modern"
+      "name": "comment.line.modern",
+      "ninjaFirst": "*"
     },
     {
       "match": "(>>.*)$",
-      "name": "strong comment.line.set.cobol"
+      "name": "strong comment.line.set.cobol",
+      "ninjaFirst": ">"
     },
     {
       "match": "([NUnu][Xx]|[HXhx])'\\h*'",
-      "name": "constant.numeric.integer.hexadecimal.cobol"
+      "name": "constant.numeric.integer.hexadecimal.cobol",
+      "ninjaFirst": "HNUXhnux"
     },
     {
       "match": "([NUnu][Xx]|[HXhx])'.*'",
-      "name": "invalid.illegal.hexadecimal.cobol"
+      "name": "invalid.illegal.hexadecimal.cobol",
+      "ninjaFirst": "HNUXhnux"
     },
     {
       "match": "([NUnu][Xx]|[HXhx])\"\\h*\"",
-      "name": "constant.numeric.integer.hexadecimal.cobol"
+      "name": "constant.numeric.integer.hexadecimal.cobol",
+      "ninjaFirst": "HNUXhnux"
     },
     {
       "match": "([NUnu][Xx]|[HXhx])\".*\"",
-      "name": "invalid.illegal.hexadecimal.cobol"
+      "name": "invalid.illegal.hexadecimal.cobol",
+      "ninjaFirst": "HNUXhnux"
     },
     {
       "match": "[Bb]\"[01]\"",
-      "name": "constant.numeric.integer.boolean.cobol"
+      "name": "constant.numeric.integer.boolean.cobol",
+      "ninjaFirst": "Bb"
     },
     {
       "match": "[Bb]'[01]'",
-      "name": "constant.numeric.integer.boolean.cobol"
+      "name": "constant.numeric.integer.boolean.cobol",
+      "ninjaFirst": "Bb"
     },
     {
       "match": "[Oo]\"[0-7]*\"",
-      "name": "constant.numeric.integer.octal.cobol"
+      "name": "constant.numeric.integer.octal.cobol",
+      "ninjaFirst": "Oo"
     },
     {
       "match": "[Oo]\".*\"",
-      "name": "invalid.illegal.octal.cobol"
+      "name": "invalid.illegal.octal.cobol",
+      "ninjaFirst": "Oo"
     },
     {
       "match": "(#)([0-9A-Za-z][-0-9A-Za-z]+)",
-      "name": "meta.symbol.forced.cobol"
+      "name": "meta.symbol.forced.cobol",
+      "ninjaFirst": "#"
     },
     {
       "begin": "((?<![-()0-9A-Z_a-z])(?i:installation|author|source-computer|object-computer|date-written|security|date-compiled)(\\.|$))",
@@ -363,7 +395,9 @@
       "patterns": [
         {
           "match": "^([ 0-9][ 0-9][ 0-9][ 0-9][ 0-9][ 0-9])",
-          "name": "constant.numeric.cobol"
+          "name": "constant.numeric.cobol",
+          "ninjaFirst": " 0123456789",
+          "ninjaBol": true
         }
       ]
     },
@@ -380,7 +414,8 @@
         }
       },
       "match": "(?<=([(\\[]))((-\\+)*\\s*[ *-9]+)(?=([])]))",
-      "name": "constant.numeric.cobol"
+      "name": "constant.numeric.cobol",
+      "ninjaFirst": "\t\n\u000B\f\r *+,-./0123456789\u0080"
     },
     {
       "include": "#number-complex-constant"
@@ -404,19 +439,24 @@
       "patterns": [
         {
           "match": "^(\\s*\\*.*)$",
-          "name": "comment.line.sql"
+          "name": "comment.line.sql",
+          "ninjaFirst": "\t\n\u000B\f\r *\u0080",
+          "ninjaBol": true
         },
         {
           "match": "(--.*)$",
-          "name": "comment.line.sql"
+          "name": "comment.line.sql",
+          "ninjaFirst": "-"
         },
         {
           "match": "(\\*>.*)$",
-          "name": "comment.line.modern"
+          "name": "comment.line.modern",
+          "ninjaFirst": "*"
         },
         {
           "match": "(:([-0-9A-Z_a-z])*)",
-          "name": "variable.cobol"
+          "name": "variable.cobol",
+          "ninjaFirst": ":"
         },
         {
           "include": "source.openesql"
@@ -431,7 +471,8 @@
       "patterns": [
         {
           "match": "(\\()",
-          "name": "meta.symbol.cobol"
+          "name": "meta.symbol.cobol",
+          "ninjaFirst": "("
         },
         {
           "include": "#cics-keywords"
@@ -450,7 +491,8 @@
         },
         {
           "match": "([-0-9A-Z_a-z]*[0-9A-Za-z]|(#?[0-9A-Za-z]+[-0-9A-Z_a-z]*[0-9A-Za-z]))",
-          "name": "variable.cobol"
+          "name": "variable.cobol",
+          "ninjaFirst": "#-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -462,7 +504,8 @@
       "patterns": [
         {
           "match": "(\\()",
-          "name": "meta.symbol.cobol"
+          "name": "meta.symbol.cobol",
+          "ninjaFirst": "("
         },
         {
           "include": "#dli-keywords"
@@ -484,7 +527,8 @@
         },
         {
           "match": "([-0-9A-Z_a-z]*[0-9A-Za-z]|(#?[0-9A-Za-z]+[-0-9A-Z_a-z]*[0-9A-Za-z]))",
-          "name": "variable.cobol"
+          "name": "variable.cobol",
+          "ninjaFirst": "#-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -496,11 +540,13 @@
       "patterns": [
         {
           "match": "(\\*>.*)$",
-          "name": "comment.line.modern"
+          "name": "comment.line.modern",
+          "ninjaFirst": "*"
         },
         {
           "match": "(:([-A-Za-z])*)",
-          "name": "variable.cobol"
+          "name": "variable.cobol",
+          "ninjaFirst": ":"
         },
         {
           "include": "source.openesql"
@@ -515,15 +561,18 @@
       "patterns": [
         {
           "match": "(--.*)$",
-          "name": "comment.line.sql"
+          "name": "comment.line.sql",
+          "ninjaFirst": "-"
         },
         {
           "match": "(\\*>.*)$",
-          "name": "comment.line.modern"
+          "name": "comment.line.modern",
+          "ninjaFirst": "*"
         },
         {
           "match": "(:([-A-Za-z])*)",
-          "name": "variable.cobol"
+          "name": "variable.cobol",
+          "ninjaFirst": ":"
         },
         {
           "include": "source.openesql"
@@ -564,7 +613,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "match": "(\")(CBL_.*)(\")"
+      "match": "(\")(CBL_.*)(\")",
+      "ninjaFirst": "\""
     },
     {
       "captures": {
@@ -578,7 +628,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "match": "(\")(PC_.*)(\")"
+      "match": "(\")(PC_.*)(\")",
+      "ninjaFirst": "\""
     },
     {
       "begin": "\"",
@@ -593,7 +644,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.double.cobol"
+      "name": "string.quoted.double.cobol",
+      "ninjaFirst": "\""
     },
     {
       "captures": {
@@ -607,7 +659,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "match": "(')(CBL_.*)(')"
+      "match": "(')(CBL_.*)(')",
+      "ninjaFirst": "'"
     },
     {
       "captures": {
@@ -621,7 +674,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "match": "(')(PC_.*)(')"
+      "match": "(')(PC_.*)(')",
+      "ninjaFirst": "'"
     },
     {
       "begin": "'",
@@ -636,7 +690,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.single.cobol"
+      "name": "string.quoted.single.cobol",
+      "ninjaFirst": "'"
     },
     {
       "begin": "(?<![-\\w])[GZgz]\"",
@@ -651,7 +706,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.double.cobol"
+      "name": "string.quoted.double.cobol",
+      "ninjaFirst": "GZgz"
     },
     {
       "begin": "(?<![-\\w])[GZgz]'",
@@ -666,7 +722,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.single.cobol"
+      "name": "string.quoted.single.cobol",
+      "ninjaFirst": "GZgz"
     },
     {
       "begin": "(?<![-\\w])[GNgn]\"",
@@ -681,7 +738,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.double.cobol"
+      "name": "string.quoted.double.cobol",
+      "ninjaFirst": "GNgn"
     },
     {
       "begin": "(?<![-\\w])[GNgn]'",
@@ -696,7 +754,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.single.cobol"
+      "name": "string.quoted.single.cobol",
+      "ninjaFirst": "GNgn"
     },
     {
       "begin": "(?<![-\\w])[Uu]\"",
@@ -711,7 +770,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.utf8.double.cobol"
+      "name": "string.quoted.utf8.double.cobol",
+      "ninjaFirst": "Uu"
     },
     {
       "begin": "(?<![-\\w])[Uu]'",
@@ -726,7 +786,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.utf8.single.cobol"
+      "name": "string.quoted.utf8.single.cobol",
+      "ninjaFirst": "Uu"
     },
     {
       "match": "(?<![-_])(?i:id\\s+division|identification\\s+division|identification|id|property-id|getter|setter|entry|function-id|end\\s+attribute|attribute|interface-id|indexer-id|factory|ctl|class-control|options|environment\\s+division|environment-name|environment-value|environment|configuration\\s+section|configuration|decimal-point\\s+is|decimal-point|console\\s+is|call-convention|special-names|cursor\\s+is|update|picture\\s+symbol|currency\\s+sign|currency|repository|input-output\\s+section|input-output|file\\s+section|file-control|select|optional|i-o-control|data\\s+division|working-storage\\s+section|working-storage|section|local-storage|linkage\\s+section|linkage|communication|report|screen\\s+section|object-storage|object\\s+section|class-object|fd|rd|cd|sd|printing|procedure\\s+division|procedure|division|references|debugging|end\\s+declaratives|declaratives|end\\s+static|end\\s+factory|end\\s+class-object|based-storage|size|font|national-edited|national)(?![-0-9A-Z_a-z])",
@@ -806,7 +867,8 @@
     },
     {
       "match": "(?<![-_])(?:by value|by reference|by content|property-value)(?![-0-9A-Z_a-z])",
-      "name": "keyword.other.cobol"
+      "name": "keyword.other.cobol",
+      "ninjaFirst": "bp"
     },
     {
       "match": "(?<![-_])(?i:attr-string|automatic|auto-skip|footing|next|group|indicate|source|control|full|required|of|input|output|i-o|extend|file|error|exception|overflow|goto|off|on|proceed|procedures?|through|invalid|data|normal|eop|returning|to|for|giving|into|by|params|remainder|also|numeric|free|depending|converting|replacing|after|before|all|leading|first|recursive|initialized|global|common|initial|resident|reference|content|are\\sstandard|are|renames|like|format\\stime|values|omitted|value|constant|ascending|descending|key|retry|until|varying|with|no|advancing|up|down|uccurs|ignore\\s+lock|lock|length|delimited|count|delimiter|redefines|from\\s+console|from\\s+command-line|from\\s+user\\s+name|from\\s+day\\s+yyyyddd|from\\s+day|from\\s+time|from\\s+day-of-week|from\\s+escape|from\\s+day\\s+yyyyddd|from\\s+date\\s+yyyymmdd|from\\s+date|from|raising|crt\\s+status|status|class|upon\\s+crt|upon|lines|columns|step|linage|auto|line|position|col|reports|code-set|reporting|arithmetic|localize|program|class|interface|in|at\\s+end|page|name)(?![-0-9A-Z_a-z])",
@@ -841,7 +903,8 @@
         }
       },
       "match": "(operator-id\\s+[-*+/])",
-      "name": "keyword.operator-id.cobol"
+      "name": "keyword.operator-id.cobol",
+      "ninjaFirst": "o"
     },
     {
       "captures": {
@@ -863,7 +926,8 @@
           "name": "entity.name.function.cobol"
         }
       },
-      "match": "(::)([-.0-9A-Z_a-z]*)"
+      "match": "(::)([-.0-9A-Z_a-z]*)",
+      "ninjaFirst": ":"
     },
     {
       "captures": {
@@ -1076,7 +1140,9 @@
     },
     {
       "match": "^([0-9][0-9][0-9][0-9][0-9][0-9])",
-      "name": "constant.numeric.cobol"
+      "name": "constant.numeric.cobol",
+      "ninjaFirst": "0123456789",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -1096,11 +1162,13 @@
           "name": "meta.symbol.cobol"
         }
       },
-      "match": "(\\()([0-9]*)(:)([0-9]*)(\\))"
+      "match": "(\\()([0-9]*)(:)([0-9]*)(\\))",
+      "ninjaFirst": "("
     },
     {
       "match": "([-0-9A-Z_a-z]*[0-9A-Za-z]|(#?[0-9A-Za-z]+[-0-9A-Z_a-z]*[0-9A-Za-z]))",
-      "name": "meta.symbol.cobol"
+      "name": "meta.symbol.cobol",
+      "ninjaFirst": "#-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     }
   ],
   "repository": {
@@ -1118,11 +1186,13 @@
     },
     "number-complex-constant": {
       "match": "([-+])?((([0-9]+(\\.[0-9]+))|(\\.[0-9]+))(([Ee])([-+])?[0-9]+)?)([DFLUdflu]|UL|ul)?(?=\\s|\\.$|[),])",
-      "name": "constant.numeric.cobol"
+      "name": "constant.numeric.cobol",
+      "ninjaFirst": "+-.0123456789"
     },
     "number-simple-constant": {
       "match": "([-+])?([0-9]+)(?=\\s|\\.$|[),])",
-      "name": "constant.numeric.cobol"
+      "name": "constant.numeric.cobol",
+      "ninjaFirst": "+-0123456789"
     },
     "string-double-quoted-constant": {
       "begin": "\"",
@@ -1136,7 +1206,8 @@
         "0": {
           "name": "punctuation.definition.string.end.cobol"
         }
-      }
+      },
+      "ninjaFirst": "\""
     },
     "string-quoted-constant": {
       "begin": "'",
@@ -1151,7 +1222,8 @@
           "name": "punctuation.definition.string.end.cobol"
         }
       },
-      "name": "string.quoted.single.cobol"
+      "name": "string.quoted.single.cobol",
+      "ninjaFirst": "'"
     }
   },
   "scopeName": "source.cobol"

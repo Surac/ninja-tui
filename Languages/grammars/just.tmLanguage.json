@@ -70,7 +70,9 @@
           "name": "variable.other.just"
         }
       },
-      "match": "^(alias)\\s+([A-Z_a-z][-0-9A-Z_a-z]*)\\s*(:=)\\s*([A-Z_a-z][-0-9A-Z_a-z]*)"
+      "match": "^(alias)\\s+([A-Z_a-z][-0-9A-Z_a-z]*)\\s*(:=)\\s*([A-Z_a-z][-0-9A-Z_a-z]*)",
+      "ninjaFirst": "a",
+      "ninjaBol": true
     },
     "assignment": {
       "patterns": [
@@ -102,7 +104,8 @@
             {
               "include": "source.shell"
             }
-          ]
+          ],
+          "ninjaFirst": "`"
         },
         {
           "captures": {
@@ -121,7 +124,8 @@
               "name": "string.interpolated.just"
             }
           },
-          "match": "(`)([^`]*)(`)"
+          "match": "(`)([^`]*)(`)",
+          "ninjaFirst": "`"
         }
       ]
     },
@@ -129,7 +133,8 @@
       "patterns": [
         {
           "match": "\\b(true|false)\\b",
-          "name": "constant.language.boolean.just"
+          "name": "constant.language.boolean.just",
+          "ninjaFirst": "ft"
         }
       ]
     },
@@ -137,7 +142,8 @@
       "patterns": [
         {
           "match": "\\b(arch|num_cpus|os|os_family|shell|env_var|env_var_or_default|env|is_dependency|invocation_directory|invocation_dir|invocation_directory_native|invocation_dir_native|justfile|justfile_directory|justfile_dir|just_executable|just_pid|source_file|source_directory|source_dir|module_file|module_directory|module_dir|append|prepend|encode_uri_component|quote|replace|replace_regex|trim|trim_end|trim_end_match|trim_end_matches|trim_start|trim_start_match|trim_start_matches|capitalize|kebabcase|lowercamelcase|lowercase|shoutykebabcase|shoutysnakecase|snakecase|titlecase|uppercamelcase|uppercase|absolute_path|blake3|blake3_file|canonicalize|extension|file_name|file_stem|parent_directory|parent_dir|without_extension|clean|join|path_exists|error|assert|sha256|sha256_file|uuid|choose|datetime|datetime_utc|semver_matches|style|cache_directory|cache_dir|config_directory|config_dir|config_local_directory|config_local_dir|data_directory|data_dir|data_local_directory|data_local_dir|executable_directory|executable_dir|home_directory|home_dir|which|require|read)\\b",
-          "name": "support.function.builtin.just"
+          "name": "support.function.builtin.just",
+          "ninjaFirst": "abcdefhijklmnopqrstuw"
         }
       ]
     },
@@ -145,7 +151,8 @@
       "patterns": [
         {
           "match": "\\b(HEX|HEXLOWER|HEXUPPER|PATH_SEP|PATH_VAR_SEP|CLEAR|NORMAL|BOLD|ITALIC|UNDERLINE|INVERT|HIDE|STRIKETHROUGH|BLACK|RED|GREEN|YELLOW|BLUE|MAGENTA|CYAN|WHITE|BG_BLACK|BG_RED|BG_GREEN|BG_YELLOW|BG_BLUE|BG_MAGENTA|BG_CYAN|BG_WHITE)\\b",
-          "name": "constant.language.const.just"
+          "name": "constant.language.const.just",
+          "ninjaFirst": "BCGHIMNPRSUWY"
         },
         {
           "include": "#builtin-functions"
@@ -159,7 +166,8 @@
       "patterns": [
         {
           "match": "#(?!!).*$",
-          "name": "comment.line.number-sign.just"
+          "name": "comment.line.number-sign.just",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -167,7 +175,8 @@
       "patterns": [
         {
           "match": "\\b(if|else)\\b",
-          "name": "keyword.control.conditional.just"
+          "name": "keyword.control.conditional.just",
+          "ninjaFirst": "ei"
         }
       ]
     },
@@ -186,7 +195,9 @@
               "include": "source.js"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s+(#!/usr/bin/env\\s+(?:-S\\s+)?deno.*)$",
@@ -201,7 +212,9 @@
               "include": "source.ts"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s+(#!/usr/bin/env\\s+(?:-S\\s+)?perl.*)$",
@@ -216,7 +229,9 @@
               "include": "source.perl"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s+(#!/usr/bin/env\\s+(?:-S\\s+)?python.*)$",
@@ -231,7 +246,9 @@
               "include": "source.python"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s+(#!/usr/bin/env\\s+(?:-S\\s+)?ruby.*)$",
@@ -246,7 +263,9 @@
               "include": "source.ruby"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s+(#!/usr/bin/env\\s+(?:-S\\s+)?(?:|ba|z|fi)sh.*)$",
@@ -261,7 +280,9 @@
               "include": "source.shell"
             }
           ],
-          "while": "^(?=\\s*$|\\s)"
+          "while": "^(?=\\s*$|\\s)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -284,7 +305,8 @@
             }
           },
           "match": "(?<!\\{)(\\{\\{)\\{?(?!\\{)(.*?)(}})",
-          "name": "string.interpolated.escaping.just"
+          "name": "string.interpolated.escaping.just",
+          "ninjaFirst": "{"
         }
       ]
     },
@@ -314,23 +336,28 @@
       "patterns": [
         {
           "match": "/",
-          "name": "keyword.operator.path-join.just"
+          "name": "keyword.operator.path-join.just",
+          "ninjaFirst": "/"
         },
         {
           "match": "\\+",
-          "name": "keyword.operator.concat.just"
+          "name": "keyword.operator.concat.just",
+          "ninjaFirst": "+"
         },
         {
           "match": "&&",
-          "name": "keyword.operator.and.just"
+          "name": "keyword.operator.and.just",
+          "ninjaFirst": "&"
         },
         {
           "match": "\\|\\|",
-          "name": "keyword.operator.or.just"
+          "name": "keyword.operator.or.just",
+          "ninjaFirst": "|"
         },
         {
           "match": "(==|=~|!=)",
-          "name": "keyword.operator.equality.just"
+          "name": "keyword.operator.equality.just",
+          "ninjaFirst": "!="
         }
       ]
     },
@@ -349,7 +376,9 @@
         {
           "include": "#strings"
         }
-      ]
+      ],
+      "ninjaFirst": "i",
+      "ninjaBol": true
     },
     "keywords": {
       "patterns": [
@@ -389,17 +418,21 @@
         {
           "include": "#strings"
         }
-      ]
+      ],
+      "ninjaFirst": "m",
+      "ninjaBol": true
     },
     "number": {
       "patterns": [
         {
           "match": "(?<![-A-Z_a-z])(?:\\.\\d+|\\d+\\.\\d+|\\d+\\.|[1-9]\\d*)",
-          "name": "constant.numeric.just"
+          "name": "constant.numeric.just",
+          "ninjaFirst": ".0123456789\u0080"
         },
         {
           "match": "\\b[0-9]+[-A-Z_a-z]+\\b",
-          "name": "invalid.illegal.name.just"
+          "name": "invalid.illegal.name.just",
+          "ninjaFirst": "0123456789"
         }
       ]
     },
@@ -413,7 +446,8 @@
         {
           "include": "#parenthesis"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "recipe-attributes": {
       "patterns": [
@@ -426,7 +460,9 @@
               "name": "support.function.system.just"
             }
           },
-          "match": "^\\[([-A-z]+)\\s*(?:,(\\s*[-A-z]+\\s*))*]\\s*$"
+          "match": "^\\[([-A-z]+)\\s*(?:,(\\s*[-A-z]+\\s*))*]\\s*$",
+          "ninjaFirst": "[",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -451,7 +487,9 @@
               ]
             }
           },
-          "match": "^\\[([-A-z]+)(?:(:)(.*?)|(\\((.*?)\\)))?]\\s*$"
+          "match": "^\\[([-A-z]+)(?:(:)(.*?)|(\\((.*?)\\)))?]\\s*$",
+          "ninjaFirst": "[",
+          "ninjaBol": true
         }
       ]
     },
@@ -475,7 +513,8 @@
                   ]
                 }
               },
-              "match": "\\(([A-Z_a-z][-0-9A-Z_a-z]*)(.*)\\)"
+              "match": "\\(([A-Z_a-z][-0-9A-Z_a-z]*)(.*)\\)",
+              "ninjaFirst": "("
             }
           ]
         },
@@ -483,7 +522,8 @@
           "name": "keyword.operator.and.just"
         }
       },
-      "match": "([A-Z_a-z][-0-9A-Z_a-z]*)|(\\((?:[^()]|\\([^)]*\\))*\\))|(&&)"
+      "match": "([A-Z_a-z][-0-9A-Z_a-z]*)|(\\((?:[^()]|\\([^)]*\\))*\\))|(&&)",
+      "ninjaFirst": "&(ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "recipe-operators": {
       "patterns": [
@@ -493,7 +533,9 @@
               "name": "keyword.operator.quiet.just"
             }
           },
-          "match": "^\\s+(@)"
+          "match": "^\\s+(@)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -501,7 +543,9 @@
               "name": "keyword.operator.error-suppression.just"
             }
           },
-          "match": "^\\s+(-)"
+          "match": "^\\s+(-)",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -538,7 +582,8 @@
           ]
         }
       },
-      "match": "([$*+])?([A-Z_a-z][0-9A-Z_a-z]*)(?:(=)(?:[A-Z_a-z][0-9A-Z_a-z]*|(\".*?\"|'.*?')|(`.*?`)|(\\((?:[^()]|\\([^)]*\\))*\\))))?"
+      "match": "([$*+])?([A-Z_a-z][0-9A-Z_a-z]*)(?:(=)(?:[A-Z_a-z][0-9A-Z_a-z]*|(\".*?\"|'.*?')|(`.*?`)|(\\((?:[^()]|\\([^)]*\\))*\\))))?",
+      "ninjaFirst": "$*+ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "recipes": {
       "patterns": [
@@ -568,7 +613,9 @@
               ]
             }
           },
-          "match": "^(@_|_@|[@_])?([A-Za-z][-0-9A-Z_a-z]*)(?:\\s+(.*?))?\\s*(:)(.*)"
+          "match": "^(@_|_@|[@_])?([A-Za-z][-0-9A-Z_a-z]*)(?:\\s+(.*?))?\\s*(:)(.*)",
+          "ninjaFirst": "@ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz",
+          "ninjaBol": true
         },
         {
           "include": "#recipe-operators"
@@ -589,7 +636,9 @@
               "name": "keyword.other.reserved.just"
             }
           },
-          "match": "^(alias|export|unexport|import|mod|set)\\s+"
+          "match": "^(alias|export|unexport|import|mod|set)\\s+",
+          "ninjaFirst": "aeimsu",
+          "ninjaBol": true
         }
       ]
     },
@@ -616,7 +665,9 @@
             {
               "include": "#comments"
             }
-          ]
+          ],
+          "ninjaFirst": "s",
+          "ninjaBol": true
         }
       ]
     },
@@ -624,7 +675,8 @@
       "patterns": [
         {
           "match": "([\"']{1,3})\\{+(\\1)",
-          "name": "string.quoted.double.indented.just"
+          "name": "string.quoted.double.indented.just",
+          "ninjaFirst": "\"'"
         },
         {
           "begin": "([fx])?(\"\"\")",
@@ -641,12 +693,14 @@
           "patterns": [
             {
               "match": "\\\\.(?:(?<=u)\\{.+?})?",
-              "name": "constant.character.escape.just"
+              "name": "constant.character.escape.just",
+              "ninjaFirst": "\\"
             },
             {
               "include": "#escaping"
             }
-          ]
+          ],
+          "ninjaFirst": "\"fx"
         },
         {
           "begin": "([fx])?(\")",
@@ -663,12 +717,14 @@
           "patterns": [
             {
               "match": "\\\\.(?:(?<=u)\\{.+?})?",
-              "name": "constant.character.escape.just"
+              "name": "constant.character.escape.just",
+              "ninjaFirst": "\\"
             },
             {
               "include": "#escaping"
             }
-          ]
+          ],
+          "ninjaFirst": "\"fx"
         },
         {
           "begin": "([fx])?(''')",
@@ -686,7 +742,8 @@
             {
               "include": "#escaping"
             }
-          ]
+          ],
+          "ninjaFirst": "'fx"
         },
         {
           "begin": "([fx])?(')",
@@ -704,7 +761,8 @@
             {
               "include": "#escaping"
             }
-          ]
+          ],
+          "ninjaFirst": "'fx"
         }
       ]
     },
@@ -719,7 +777,9 @@
               "name": "variable.other.just"
             }
           },
-          "match": "^(unexport)\\s+([A-Z_a-z][-0-9A-Z_a-z]*)"
+          "match": "^(unexport)\\s+([A-Z_a-z][-0-9A-Z_a-z]*)",
+          "ninjaFirst": "u",
+          "ninjaBol": true
         },
         {
           "begin": "^(?:(export)\\s+)?([A-Z_a-z][-0-9A-Z_a-z]*)\\s*(:=)",
@@ -742,7 +802,9 @@
             {
               "include": "#comments"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz",
+          "ninjaBol": true
         }
       ]
     }

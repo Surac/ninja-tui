@@ -19,7 +19,8 @@
     },
     {
       "match": "\\b(_)\\b",
-      "name": "keyword.unused.elm"
+      "name": "keyword.unused.elm",
+      "ninjaFirst": "_"
     },
     {
       "include": "#type-signature"
@@ -41,15 +42,18 @@
     },
     {
       "match": "\\b([0-9]+\\.[0-9]+([Ee][-+]?[0-9]+)?|[0-9]+[Ee][-+]?[0-9]+)\\b",
-      "name": "constant.numeric.float.elm"
+      "name": "constant.numeric.float.elm",
+      "ninjaFirst": "0123456789"
     },
     {
       "match": "\\b([0-9]+)\\b",
-      "name": "constant.numeric.elm"
+      "name": "constant.numeric.elm",
+      "ninjaFirst": "0123456789"
     },
     {
       "match": "\\b(0x\\h+)\\b",
-      "name": "constant.numeric.elm"
+      "name": "constant.numeric.elm",
+      "ninjaFirst": "0"
     },
     {
       "include": "#glsl"
@@ -79,7 +83,8 @@
         }
       },
       "match": "(\\{)\\s+([a-z][0-9A-Z_a-z]*)\\s+(\\|)\\s+([a-z][0-9A-Z_a-z]*)",
-      "name": "meta.record.field.update.elm"
+      "name": "meta.record.field.update.elm",
+      "ninjaFirst": "{"
     },
     {
       "captures": {
@@ -94,7 +99,8 @@
         }
       },
       "match": "(\\|)\\s+([a-z][0-9A-Z_a-z]*)\\s+(=)",
-      "name": "meta.record.field.update.elm"
+      "name": "meta.record.field.update.elm",
+      "ninjaFirst": "|"
     },
     {
       "captures": {
@@ -106,7 +112,8 @@
         }
       },
       "match": "(\\{)\\s+([a-z][0-9A-Z_a-z]*)\\s+$",
-      "name": "meta.record.field.update.elm"
+      "name": "meta.record.field.update.elm",
+      "ninjaFirst": "{"
     },
     {
       "captures": {
@@ -121,7 +128,8 @@
         }
       },
       "match": "(\\{)\\s+([a-z][0-9A-Z_a-z]*)\\s+(=)",
-      "name": "meta.record.field.elm"
+      "name": "meta.record.field.elm",
+      "ninjaFirst": "{"
     },
     {
       "captures": {
@@ -136,11 +144,13 @@
         }
       },
       "match": "(,)\\s+([a-z][0-9A-Z_a-z]*)\\s+(=)",
-      "name": "meta.record.field.elm"
+      "name": "meta.record.field.elm",
+      "ninjaFirst": ","
     },
     {
       "match": "([{}])",
-      "name": "punctuation.bracket.elm"
+      "name": "punctuation.bracket.elm",
+      "ninjaFirst": "{}"
     },
     {
       "include": "#unit"
@@ -153,22 +163,26 @@
     },
     {
       "match": "(->)",
-      "name": "keyword.operator.arrow.elm"
+      "name": "keyword.operator.arrow.elm",
+      "ninjaFirst": "-"
     },
     {
       "include": "#infix_op"
     },
     {
       "match": "([:=\\\\|])",
-      "name": "keyword.other.elm"
+      "name": "keyword.other.elm",
+      "ninjaFirst": ":=\\|"
     },
     {
       "match": "\\b(type|as|port|exposing|alias|infixl|infixr?)\\s+",
-      "name": "keyword.other.elm"
+      "name": "keyword.other.elm",
+      "ninjaFirst": "aeipt"
     },
     {
       "match": "\\b(if|then|else|case|of|let|in)\\s+",
-      "name": "keyword.control.elm"
+      "name": "keyword.control.elm",
+      "ninjaFirst": "ceilot"
     },
     {
       "include": "#record-accessor"
@@ -201,7 +215,8 @@
         {
           "include": "#block_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "char": {
       "begin": "'",
@@ -220,17 +235,21 @@
       "patterns": [
         {
           "match": "\\\\(NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[\"\\&'\\\\abfnrtv]|x\\h{1,5})",
-          "name": "constant.character.escape.elm"
+          "name": "constant.character.escape.elm",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\^[@-_]",
-          "name": "constant.character.escape.control.elm"
+          "name": "constant.character.escape.control.elm",
+          "ninjaFirst": "^"
         }
-      ]
+      ],
+      "ninjaFirst": "'"
     },
     "comma": {
       "match": "(,)",
-      "name": "punctuation.separator.comma.elm"
+      "name": "punctuation.separator.comma.elm",
+      "ninjaFirst": ","
     },
     "comments": {
       "patterns": [
@@ -242,7 +261,8 @@
             }
           },
           "end": "$",
-          "name": "comment.line.double-dash.elm"
+          "name": "comment.line.double-dash.elm",
+          "ninjaFirst": "-"
         },
         {
           "include": "#block_comment"
@@ -251,11 +271,13 @@
     },
     "constructor": {
       "match": "\\b[A-Z][0-9A-Z_a-z]*\\b",
-      "name": "constant.type-constructor.elm"
+      "name": "constant.type-constructor.elm",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     },
     "debug": {
       "match": "\\b(Debug)\\b",
-      "name": "invalid.illegal.debug.elm"
+      "name": "invalid.illegal.debug.elm",
+      "ninjaFirst": "D"
     },
     "glsl": {
       "begin": "(\\[)(glsl)(\\|)",
@@ -281,7 +303,8 @@
         {
           "include": "source.glsl"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "import": {
       "begin": "^\\b(import)\\s+",
@@ -295,7 +318,8 @@
       "patterns": [
         {
           "match": "(as|exposing)",
-          "name": "keyword.control.elm"
+          "name": "keyword.control.elm",
+          "ninjaFirst": "ae"
         },
         {
           "include": "#module_chunk"
@@ -305,16 +329,20 @@
         },
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "include": "#module-exports"
         }
-      ]
+      ],
+      "ninjaFirst": "i",
+      "ninjaBol": true
     },
     "infix_op": {
       "match": "(</>|<\\?>|<\\||<=|\\|\\||&&|>=|\\|>|\\|=|\\|\\.|\\+\\+|::|/=|==|//|>>|<<|[-*+/<>^])",
-      "name": "keyword.operator.elm"
+      "name": "keyword.operator.elm",
+      "ninjaFirst": "&*+-/:<=>^|"
     },
     "module": {
       "begin": "^\\b((port |effect )?module)\\s+",
@@ -339,16 +367,20 @@
         },
         {
           "match": "(exposing)",
-          "name": "keyword.other.elm"
+          "name": "keyword.other.elm",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "include": "#module-exports"
         }
-      ]
+      ],
+      "ninjaFirst": "emp",
+      "ninjaBol": true
     },
     "module-exports": {
       "begin": "(\\()",
@@ -367,39 +399,47 @@
       "patterns": [
         {
           "match": "\\b[a-z]['0-9A-Z_a-z]*",
-          "name": "entity.name.function.elm"
+          "name": "entity.name.function.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": "\\b[A-Z]['0-9A-Z_a-z]*",
-          "name": "storage.type.elm"
+          "name": "storage.type.elm",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         },
         {
           "match": ",",
-          "name": "punctuation.separator.comma.elm"
+          "name": "punctuation.separator.comma.elm",
+          "ninjaFirst": ","
         },
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "include": "#comma"
         },
         {
           "match": "\\(\\.\\.\\)",
-          "name": "punctuation.parens.ellipses.elm"
+          "name": "punctuation.parens.ellipses.elm",
+          "ninjaFirst": "("
         },
         {
           "match": "\\.\\.",
-          "name": "punctuation.parens.ellipses.elm"
+          "name": "punctuation.parens.ellipses.elm",
+          "ninjaFirst": "."
         },
         {
           "include": "#infix_op"
         },
         {
           "match": "\\(.*?\\)",
-          "name": "meta.other.unknown.elm"
+          "name": "meta.other.unknown.elm",
+          "ninjaFirst": "("
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "module-prefix": {
       "captures": {
@@ -411,19 +451,23 @@
         }
       },
       "match": "([A-Z][0-9A-Z_a-z]*)(\\.)",
-      "name": "meta.module.name.elm"
+      "name": "meta.module.name.elm",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     },
     "module_chunk": {
       "match": "[A-Z][0-9A-Z_a-z]*",
-      "name": "support.module.elm"
+      "name": "support.module.elm",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     },
     "parens": {
       "match": "([()])",
-      "name": "punctuation.parens.elm"
+      "name": "punctuation.parens.elm",
+      "ninjaFirst": "()"
     },
     "period": {
       "match": "\\.",
-      "name": "keyword.other.period.elm"
+      "name": "keyword.other.period.elm",
+      "ninjaFirst": "."
     },
     "record-accessor": {
       "captures": {
@@ -435,7 +479,8 @@
         }
       },
       "match": "(\\.)([a-z][0-9A-Z_a-z]*)",
-      "name": "meta.record.accessor"
+      "name": "meta.record.accessor",
+      "ninjaFirst": "."
     },
     "record-prefix": {
       "captures": {
@@ -450,11 +495,13 @@
         }
       },
       "match": "([a-z][0-9A-Z_a-z]*)(\\.)([a-z][0-9A-Z_a-z]*)",
-      "name": "record.accessor.elm"
+      "name": "record.accessor.elm",
+      "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
     },
     "square_brackets": {
       "match": "[]\\[]",
-      "name": "punctuation.definition.list.elm"
+      "name": "punctuation.definition.list.elm",
+      "ninjaFirst": "[]"
     },
     "string-quote": {
       "begin": "\"",
@@ -473,13 +520,16 @@
       "patterns": [
         {
           "match": "\\\\(NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[\"\\&'\\\\abfnrtv]|x\\h{1,5})",
-          "name": "constant.character.escape.elm"
+          "name": "constant.character.escape.elm",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\^[@-_]",
-          "name": "constant.character.escape.control.elm"
+          "name": "constant.character.escape.control.elm",
+          "ninjaFirst": "^"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "string-triple": {
       "begin": "\"\"\"",
@@ -498,17 +548,22 @@
       "patterns": [
         {
           "match": "\\\\(NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[\"\\&'\\\\abfnrtv]|x\\h{1,5})",
-          "name": "constant.character.escape.elm"
+          "name": "constant.character.escape.elm",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\^[@-_]",
-          "name": "constant.character.escape.control.elm"
+          "name": "constant.character.escape.control.elm",
+          "ninjaFirst": "^"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "top_level_value": {
       "match": "^[a-z][0-9A-Z_a-z]*\\b",
-      "name": "entity.name.function.top_level.elm"
+      "name": "entity.name.function.top_level.elm",
+      "ninjaFirst": "abcdefghijklmnopqrstuvwxyz",
+      "ninjaBol": true
     },
     "type-alias-declaration": {
       "begin": "^(type\\s+)(alias\\s+)([A-Z]['0-9A-Z_a-z]*)\\s+",
@@ -528,22 +583,26 @@
       "patterns": [
         {
           "match": "\\n\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\n"
         },
         {
           "match": "=",
-          "name": "keyword.operator.assignment.elm"
+          "name": "keyword.operator.assignment.elm",
+          "ninjaFirst": "="
         },
         {
           "include": "#module-prefix"
         },
         {
           "match": "\\b[A-Z][0-9A-Z_a-z]*\\b",
-          "name": "storage.type.elm"
+          "name": "storage.type.elm",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         },
         {
           "match": "\\b[a-z][0-9A-Z_a-z]*\\b",
-          "name": "variable.type.elm"
+          "name": "variable.type.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "include": "#comments"
@@ -551,7 +610,9 @@
         {
           "include": "#type-record"
         }
-      ]
+      ],
+      "ninjaFirst": "t",
+      "ninjaBol": true
     },
     "type-declaration": {
       "begin": "^(type\\s+)([A-Z]['0-9A-Z_a-z]*)\\s+",
@@ -573,11 +634,14 @@
             }
           },
           "match": "^\\s*([A-Z][0-9A-Z_a-z]*)\\b",
-          "name": "meta.record.field.elm"
+          "name": "meta.record.field.elm",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ\u0080",
+          "ninjaBol": true
         },
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "captures": {
@@ -589,26 +653,31 @@
             }
           },
           "match": "([=|])\\s+([A-Z][0-9A-Z_a-z]*)\\b",
-          "name": "meta.record.field.elm"
+          "name": "meta.record.field.elm",
+          "ninjaFirst": "=|"
         },
         {
           "match": "=",
-          "name": "keyword.operator.assignment.elm"
+          "name": "keyword.operator.assignment.elm",
+          "ninjaFirst": "="
         },
         {
           "match": "->",
-          "name": "keyword.operator.arrow.elm"
+          "name": "keyword.operator.arrow.elm",
+          "ninjaFirst": "-"
         },
         {
           "include": "#module-prefix"
         },
         {
           "match": "\\b[a-z][0-9A-Z_a-z]*\\b",
-          "name": "variable.type.elm"
+          "name": "variable.type.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": "\\b[A-Z][0-9A-Z_a-z]*\\b",
-          "name": "storage.type.elm"
+          "name": "storage.type.elm",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         },
         {
           "include": "#comments"
@@ -616,7 +685,9 @@
         {
           "include": "#type-record"
         }
-      ]
+      ],
+      "ninjaFirst": "t",
+      "ninjaBol": true
     },
     "type-record": {
       "begin": "(\\{)",
@@ -635,11 +706,13 @@
       "patterns": [
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "match": "->",
-          "name": "keyword.operator.arrow.elm"
+          "name": "keyword.operator.arrow.elm",
+          "ninjaFirst": "-"
         },
         {
           "captures": {
@@ -651,22 +724,26 @@
             }
           },
           "match": "([a-z][0-9A-Z_a-z]*)\\s+(:)",
-          "name": "meta.record.field.elm"
+          "name": "meta.record.field.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": ",",
-          "name": "punctuation.separator.comma.elm"
+          "name": "punctuation.separator.comma.elm",
+          "ninjaFirst": ","
         },
         {
           "include": "#module-prefix"
         },
         {
           "match": "\\b[a-z][0-9A-Z_a-z]*\\b",
-          "name": "variable.type.elm"
+          "name": "variable.type.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": "\\b[A-Z][0-9A-Z_a-z]*\\b",
-          "name": "storage.type.elm"
+          "name": "storage.type.elm",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         },
         {
           "include": "#comments"
@@ -674,7 +751,8 @@
         {
           "include": "#type-record"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "type-signature": {
       "begin": "^(port\\s+)?([_a-z]['0-9A-Z_a-z]*)\\s+(:)",
@@ -695,32 +773,39 @@
         {
           "include": "#type-signature-chunk"
         }
-      ]
+      ],
+      "ninjaFirst": "_abcdefghijklmnopqrstuvwxyz",
+      "ninjaBol": true
     },
     "type-signature-chunk": {
       "patterns": [
         {
           "match": "->",
-          "name": "keyword.operator.arrow.elm"
+          "name": "keyword.operator.arrow.elm",
+          "ninjaFirst": "-"
         },
         {
           "match": "\\s+",
-          "name": "punctuation.spaces.elm"
+          "name": "punctuation.spaces.elm",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080"
         },
         {
           "include": "#module-prefix"
         },
         {
           "match": "\\b[a-z][0-9A-Z_a-z]*\\b",
-          "name": "variable.type.elm"
+          "name": "variable.type.elm",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": "\\b[A-Z][0-9A-Z_a-z]*\\b",
-          "name": "storage.type.elm"
+          "name": "storage.type.elm",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         },
         {
           "match": "\\(\\)",
-          "name": "constant.unit.elm"
+          "name": "constant.unit.elm",
+          "ninjaFirst": "("
         },
         {
           "include": "#comma"
@@ -738,11 +823,13 @@
     },
     "unit": {
       "match": "\\(\\)",
-      "name": "constant.unit.elm"
+      "name": "constant.unit.elm",
+      "ninjaFirst": "("
     },
     "value": {
       "match": "\\b[a-z][0-9A-Z_a-z]*\\b",
-      "name": "meta.value.elm"
+      "name": "meta.value.elm",
+      "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
     }
   },
   "scopeName": "source.elm"

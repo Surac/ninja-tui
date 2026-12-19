@@ -7,11 +7,13 @@
   "patterns": [
     {
       "match": "\\b(From|Require|Import|Export|Local|Global|Include)\\b",
-      "name": "keyword.control.import.rocq"
+      "name": "keyword.control.import.rocq",
+      "ninjaFirst": "EFGILR"
     },
     {
       "match": "\\b((Open|Close|Delimit|Undelimit|Bind|Declare)\\s+Scope)\\b",
-      "name": "keyword.control.import.rocq"
+      "name": "keyword.control.import.rocq",
+      "ninjaFirst": "BCDOU"
     },
     {
       "captures": {
@@ -22,11 +24,13 @@
           "name": "entity.name.function.theorem.rocq"
         }
       },
-      "match": "\\b(Theorem|Lemma|Remark|Fact|Corollary|Property|Proposition)\\s+(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(Theorem|Lemma|Remark|Fact|Corollary|Property|Proposition)\\s+(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "CFLPRT"
     },
     {
       "match": "\\bGoal\\b",
-      "name": "keyword.source.rocq"
+      "name": "keyword.source.rocq",
+      "ninjaFirst": "G"
     },
     {
       "captures": {
@@ -40,7 +44,8 @@
           "name": "entity.name.assumption.rocq"
         }
       },
-      "match": "\\b(Parameters?|Axioms?|Conjectures?|Variables?|Hypothesis|Hypotheses)(\\s+Inline)?\\b\\s*\\(?\\s*(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(Parameters?|Axioms?|Conjectures?|Variables?|Hypothesis|Hypotheses)(\\s+Inline)?\\b\\s*\\(?\\s*(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "ACHPV"
     },
     {
       "captures": {
@@ -51,7 +56,8 @@
           "name": "entity.name.assumption.rocq"
         }
       },
-      "match": "\\b(Context)\\b\\s*`?\\s*([({])?\\s*(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(Context)\\b\\s*`?\\s*([({])?\\s*(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "C"
     },
     {
       "captures": {
@@ -65,7 +71,8 @@
           "name": "entity.name.function.rocq"
         }
       },
-      "match": "(\\b(?:Program|Local)\\s+)?\\b(Definition|Fixpoint|CoFixpoint|Function|Example|Let(?:(?:\\s+|\\s+Co)Fixpoint)?|Instance|Equations|Equations?)\\s+(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "(\\b(?:Program|Local)\\s+)?\\b(Definition|Fixpoint|CoFixpoint|Function|Example|Let(?:(?:\\s+|\\s+Co)Fixpoint)?|Instance|Equations|Equations?)\\s+(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "CDEFILP"
     },
     {
       "captures": {
@@ -73,7 +80,8 @@
           "name": "keyword.source.rocq"
         }
       },
-      "match": "\\b((Show\\s+)?Obligation\\s+Tactic|Obligations\\s+of|Obligation|Next\\s+Obligation(\\s+of)?|Solve\\s+Obligations(\\s+of)?|Solve\\s+All\\s+Obligations|Admit\\s+Obligations(\\s+of)?|Instance)\\b"
+      "match": "\\b((Show\\s+)?Obligation\\s+Tactic|Obligations\\s+of|Obligation|Next\\s+Obligation(\\s+of)?|Solve\\s+Obligations(\\s+of)?|Solve\\s+All\\s+Obligations|Admit\\s+Obligations(\\s+of)?|Instance)\\b",
+      "ninjaFirst": "AINOS"
     },
     {
       "captures": {
@@ -84,7 +92,8 @@
           "name": "entity.name.type.rocq"
         }
       },
-      "match": "\\b(CoInductive|Inductive|Variant|Record|Structure|Class)\\s+(>\\s*)?(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(CoInductive|Inductive|Variant|Record|Structure|Class)\\s+(>\\s*)?(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "CIRSV"
     },
     {
       "captures": {
@@ -95,7 +104,8 @@
           "name": "entity.name.function.ltac"
         }
       },
-      "match": "\\b(Ltac)\\s+(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(Ltac)\\s+(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "L"
     },
     {
       "captures": {
@@ -109,47 +119,58 @@
           "name": "entity.name.function.ltac"
         }
       },
-      "match": "\\b(Ltac2)\\s+(mutable\\s+)?(rec\\s+)?(([_ \\p{L}])(['0-9_ \\p{L}])*)"
+      "match": "\\b(Ltac2)\\s+(mutable\\s+)?(rec\\s+)?(([_\u00A0\\p{L}])(['0-9_\u00A0\\p{L}])*)",
+      "ninjaFirst": "L"
     },
     {
       "match": "\\b(Hint(\\s+Mode)?|Create\\s+HintDb|Constructors|Resolve|Rewrite|Ltac2??|Implicit(\\s+Types?)?|Set|Unset|Remove\\s+Printing|Arguments|((Tactic|Reserved)\\s+)?Notation|Infix|Section|Module(\\s+Type)?|End|Check|Print(\\s+All)?|Eval|Compute|Search|Universe|Coercions|Generalizable(\\s+(All|Variable))?|Existing(\\s+(Class|Instance))?|Canonical|About|Locate|Collection|Typeclasses\\s+(Opaque|Transparent))\\b",
-      "name": "keyword.source.rocq"
+      "name": "keyword.source.rocq",
+      "ninjaFirst": "ACEGHILMNPRSTU"
     },
     {
       "match": "\\b(Proof|Qed|Defined|Save|Abort(\\s+All)?|Undo(\\s+To)?|Restart|Focus|Unfocus|Unfocused|Show\\s+Proof|Show\\s+Existentials|Show|Unshelve)\\b",
-      "name": "keyword.source.rocq"
+      "name": "keyword.source.rocq",
+      "ninjaFirst": "ADFPQRSU"
     },
     {
       "match": "\\b(Quit|Drop|Time|Redirect|Timeout|Fail)\\b",
-      "name": "keyword.debug.rocq"
+      "name": "keyword.debug.rocq",
+      "ninjaFirst": "DFQRT"
     },
     {
       "match": "\\b(admit|Admitted)\\b",
-      "name": "invalid.illegal.admit.rocq"
+      "name": "invalid.illegal.admit.rocq",
+      "ninjaFirst": "Aa"
     },
     {
       "match": "[-*+:<=>{|}¬→↔∧∨≠≤≥]",
-      "name": "keyword.operator.rocq"
+      "name": "keyword.operator.rocq",
+      "ninjaFirst": "*+-:<=>{|}\u0080"
     },
     {
       "match": "\\b(forall|exists|Type|Set|Prop|nat|bool|option|list|unit|sum|prod|comparison|Empty_set)\\b|[∀∃]",
-      "name": "support.type.rocq"
+      "name": "support.type.rocq",
+      "ninjaFirst": "EPSTbceflnopsu\u0080"
     },
     {
       "match": "\\b(try|repeat|rew|progress|fresh|solve|now|first|tryif|at|once|do|only)\\b",
-      "name": "keyword.control.ltac"
+      "name": "keyword.control.ltac",
+      "ninjaFirst": "adfnoprst"
     },
     {
       "match": "\\b(into|with|eqn|by|move|as|using)\\b",
-      "name": "keyword.control.ltac"
+      "name": "keyword.control.ltac",
+      "ninjaFirst": "abeimuw"
     },
     {
       "match": "\\b(match|lazymatch|multimatch|match!|lazy_match!|multi_match!|fun|with|return|end|let|in|if|then|else|fix|for|where|and)\\b|λ",
-      "name": "keyword.control.gallina"
+      "name": "keyword.control.gallina",
+      "ninjaFirst": "aefilmrtw\u0080"
     },
     {
       "match": "\\b(intros??|revert|induction|destruct|auto|eauto|tauto|eassumption|apply|eapply|assumption|constructor|econstructor|reflexivity|inversion|injection|assert|split|esplit|omega|fold|unfold|specialize|rewrite|erewrite|change|symmetry|refine|simpl|intuition|firstorder|generalize|idtac|exists??|eexists|elim|eelim|rename|subst|congruence|trivial|left|right|set|pose|discriminate|clear|clearbody|contradict|contradiction|exact|dependent|remember|case|easy|unshelve|pattern|transitivity|etransitivity|f_equal|exfalso|replace|abstract|cycle|swap|revgoals|shelve|unshelve)\\b",
-      "name": "support.function.builtin.ltac"
+      "name": "support.function.builtin.ltac",
+      "ninjaFirst": "acdefgiloprstu"
     },
     {
       "applyEndPatternLast": 1,
@@ -166,7 +187,8 @@
         {
           "include": "#block_double_quoted_string"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     {
       "applyEndPatternLast": 1,
@@ -180,19 +202,23 @@
         {
           "include": "#block_double_quoted_string"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     {
       "match": "\\b((0([Xx])\\h+)|([0-9]+(\\.[0-9]+)?))\\b",
-      "name": "constant.numeric.gallina"
+      "name": "constant.numeric.gallina",
+      "ninjaFirst": "0123456789"
     },
     {
       "match": "\\b(True|False|tt|false|true|Some|None|nil|cons|pair|inl|inr|[OS]|Eq|Lt|Gt|id|ex|all|unique)\\b",
-      "name": "constant.language.constructor.gallina"
+      "name": "constant.language.constructor.gallina",
+      "ninjaFirst": "EFGLNOSTacefinptu"
     },
     {
       "match": "\\b_\\b",
-      "name": "constant.language.wildcard.rocq"
+      "name": "constant.language.wildcard.rocq",
+      "ninjaFirst": "_"
     },
     {
       "begin": "\"",
@@ -207,7 +233,8 @@
           "name": "punctuation.definition.string.end.rocq"
         }
       },
-      "name": "string.quoted.double.rocq"
+      "name": "string.quoted.double.rocq",
+      "ninjaFirst": "\""
     }
   ],
   "repository": {
@@ -223,7 +250,8 @@
         {
           "include": "#block_double_quoted_string"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "block_double_quoted_string": {
       "applyEndPatternLast": 1,
@@ -239,7 +267,8 @@
           "name": "punctuation.definition.string.end.rocq"
         }
       },
-      "name": "string.quoted.double.rocq"
+      "name": "string.quoted.double.rocq",
+      "ninjaFirst": "\""
     },
     "doc_comment": {
       "applyEndPatternLast": 1,
@@ -256,7 +285,8 @@
         {
           "include": "#block_double_quoted_string"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     }
   },
   "scopeName": "source.rocq"

@@ -24,7 +24,8 @@
         {
           "include": "source.cairo0"
         }
-      ]
+      ],
+      "ninjaFirst": "i"
     },
     {
       "begin": "\\b(with)\\s+(.+)\\s*\\{",
@@ -48,7 +49,8 @@
         {
           "include": "source.cairo0"
         }
-      ]
+      ],
+      "ninjaFirst": "w"
     },
     {
       "begin": "\\b(with_attr)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\s*[({]",
@@ -72,35 +74,43 @@
         {
           "include": "source.cairo0"
         }
-      ]
+      ],
+      "ninjaFirst": "w"
     },
     {
       "match": "\\belse\\b",
-      "name": "keyword.control.else"
+      "name": "keyword.control.else",
+      "ninjaFirst": "e"
     },
     {
       "match": "\\b(call|jmp|ret|abs|rel|if)\\b",
-      "name": "keyword.other.opcode"
+      "name": "keyword.other.opcode",
+      "ninjaFirst": "acijr"
     },
     {
       "match": "\\b([af]p)\\b",
-      "name": "keyword.other.register"
+      "name": "keyword.other.register",
+      "ninjaFirst": "af"
     },
     {
       "match": "\\b(const|let|local|tempvar|felt|as|from|import|static_assert|return|assert|cast|alloc_locals|with|with_attr|nondet|dw|codeoffset|new|using|and)\\b",
-      "name": "keyword.other.meta"
+      "name": "keyword.other.meta",
+      "ninjaFirst": "acdfilnrstuw"
     },
     {
       "match": "\\b(SIZE(?:OF_LOCALS|))\\b",
-      "name": "markup.italic"
+      "name": "markup.italic",
+      "ninjaFirst": "S"
     },
     {
       "match": "//[^\\n]*\\n",
-      "name": "comment.line.sharp"
+      "name": "comment.line.sharp",
+      "ninjaFirst": "/"
     },
     {
       "match": "\\b[A-Z_a-z][0-9A-Z_a-z]*:\\s*$",
-      "name": "entity.name.function"
+      "name": "entity.name.function",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     {
       "begin": "\\b(func)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\s*[({]",
@@ -124,7 +134,8 @@
         {
           "include": "source.cairo0"
         }
-      ]
+      ],
+      "ninjaFirst": "f"
     },
     {
       "begin": "\\b(struct|namespace)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\s*\\{",
@@ -148,23 +159,28 @@
         {
           "include": "source.cairo0"
         }
-      ]
+      ],
+      "ninjaFirst": "ns"
     },
     {
       "match": "\\b[-+]?[0-9]+\\b",
-      "name": "constant.numeric.decimal"
+      "name": "constant.numeric.decimal",
+      "ninjaFirst": "+-0123456789"
     },
     {
       "match": "\\b[-+]?0x\\h+\\b",
-      "name": "constant.numeric.hexadecimal"
+      "name": "constant.numeric.hexadecimal",
+      "ninjaFirst": "+-0"
     },
     {
       "match": "'[^']*'",
-      "name": "string.quoted.single"
+      "name": "string.quoted.single",
+      "ninjaFirst": "'"
     },
     {
       "match": "\"[^\"]*\"",
-      "name": "string.quoted.double"
+      "name": "string.quoted.double",
+      "ninjaFirst": "\""
     },
     {
       "begin": "%\\{",
@@ -188,7 +204,8 @@
         {
           "include": "source.python"
         }
-      ]
+      ],
+      "ninjaFirst": "%"
     }
   ],
   "scopeName": "source.cairo0"

@@ -81,7 +81,8 @@
           "include": "#block-comment",
           "name": "comment"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "class": {
       "match": "(?i)(?<=^|[(\\s])(?:two-way-stream|synonym-stream|symbol|structure-object|structure-class|string-stream|stream|standard-object|standard-method|standard-generic-function|standard-class|sequence|restart|real|readtable|ratio|random-state|package|number|method|integer|hash-table|generic-function|file-stream|echo-stream|concatenated-stream|class|built-in-class|broadcast-stream|bit-vector|array)(?=([()\\s]))",
@@ -104,7 +105,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.semicolon.commonlisp"
+          "name": "comment.line.semicolon.commonlisp",
+          "ninjaFirst": ";"
         }
       ]
     },
@@ -120,7 +122,8 @@
         },
         {
           "match": "(?<=^|[(\\s]|,@|,\\.?)([-+]?[0-9]+(?:/[0-9]+)*|[-+]?[0-9]*\\.?[0-9]+([Ee][-+]?[0-9]+)?|(#[Bb])[-+/01]+|(#[Oo])[-+/-7]+|(#[Xx])[-+/\\h]+|(#[0-9]+[Rr]?)[-+/-9A-Za-z]+)(?=([)\\s]))",
-          "name": "constant.numeric.commonlisp"
+          "name": "constant.numeric.commonlisp",
+          "ninjaFirst": "#+-.0123456789"
         },
         {
           "match": "(?i)(?<=\\s)(\\.)(?=\\s)",
@@ -128,7 +131,8 @@
         },
         {
           "match": "(?<=^|[(\\s]|,@|,\\.?)([-+]?[0-9]*\\.[0-9]*(([DEFLSdefls])[-+]?[0-9]+)?|[-+]?[0-9]+(\\.[0-9]*)?([DEFLSdefls])[-+]?[0-9]+)(?=([)\\s]))",
-          "name": "constant.numeric.commonlisp"
+          "name": "constant.numeric.commonlisp",
+          "ninjaFirst": "+-.0123456789"
         }
       ]
     },
@@ -455,7 +459,8 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.commonlisp"
+          "name": "constant.character.escape.commonlisp",
+          "ninjaFirst": "\\"
         },
         {
           "captures": {
@@ -516,9 +521,11 @@
         },
         {
           "match": "(~\\n)",
-          "name": "variable.other.constant.formattedstring.commonlisp"
+          "name": "variable.other.constant.formattedstring.commonlisp",
+          "ninjaFirst": "~"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "style-guide": {
       "patterns": [

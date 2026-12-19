@@ -59,7 +59,8 @@
           "name": "keyword.operator.logical.graphql"
         }
       },
-      "match": "\\s*(&)"
+      "match": "\\s*(&)",
+      "ninjaFirst": "\t\n\u000B\f\r &\u0080"
     },
     "graphql-arguments": {
       "begin": "\\s*(\\()",
@@ -120,12 +121,14 @@
             {
               "include": "#graphql-skip-newlines"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "graphql-boolean-value": {
       "captures": {
@@ -133,7 +136,8 @@
           "name": "constant.language.boolean.graphql"
         }
       },
-      "match": "\\s*\\b(true|false)\\b"
+      "match": "\\s*\\b(true|false)\\b",
+      "ninjaFirst": "\t\n\u000B\f\r ft\u0080"
     },
     "graphql-colon": {
       "captures": {
@@ -141,7 +145,8 @@
           "name": "punctuation.colon.graphql"
         }
       },
-      "match": "\\s*(:)"
+      "match": "\\s*(:)",
+      "ninjaFirst": "\t\n\u000B\f\r :\u0080"
     },
     "graphql-comma": {
       "captures": {
@@ -149,7 +154,8 @@
           "name": "punctuation.comma.graphql"
         }
       },
-      "match": "\\s*(,)"
+      "match": "\\s*(,)",
+      "ninjaFirst": "\t\n\u000B\f\r ,\u0080"
     },
     "graphql-comment": {
       "patterns": [
@@ -160,7 +166,8 @@
             }
           },
           "match": "(\\s*)(#).*",
-          "name": "comment.line.graphql.js"
+          "name": "comment.line.graphql.js",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080"
         },
         {
           "begin": "(\"\"\")",
@@ -170,7 +177,8 @@
             }
           },
           "end": "(\"\"\")",
-          "name": "comment.line.graphql.js"
+          "name": "comment.line.graphql.js",
+          "ninjaFirst": "\""
         },
         {
           "begin": "(\")",
@@ -180,18 +188,21 @@
             }
           },
           "end": "(\")",
-          "name": "comment.line.graphql.js"
+          "name": "comment.line.graphql.js",
+          "ninjaFirst": "\""
         }
       ]
     },
     "graphql-description-docstring": {
       "begin": "\"\"\"",
       "end": "\"\"\"",
-      "name": "comment.block.graphql"
+      "name": "comment.block.graphql",
+      "ninjaFirst": "\""
     },
     "graphql-description-singleline": {
       "match": "#(?=([^\"]*\"[^\"]*\")*[^\"]*$).*$",
-      "name": "comment.line.number-sign.graphql"
+      "name": "comment.line.number-sign.graphql",
+      "ninjaFirst": "#"
     },
     "graphql-directive": {
       "applyEndPatternLast": 1,
@@ -221,7 +232,8 @@
         {
           "include": "#graphql-skip-newlines"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r @\u0080"
     },
     "graphql-directive-definition": {
       "applyEndPatternLast": 1,
@@ -273,9 +285,11 @@
                   "name": "support.type.location.graphql"
                 }
               },
-              "match": "\\s*(\\|)\\s*([A-Z_a-z]*)"
+              "match": "\\s*(\\|)\\s*([A-Z_a-z]*)",
+              "ninjaFirst": "\t\n\u000B\f\r |\u0080"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r o\u0080"
         },
         {
           "include": "#graphql-skip-newlines"
@@ -286,7 +300,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r d\u0080"
     },
     "graphql-enum": {
       "begin": "\\s*+\\b(enum)\\b\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
@@ -337,7 +352,8 @@
             {
               "include": "#literal-quasi-embedded"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r {\u0080"
         },
         {
           "include": "#graphql-comment"
@@ -351,11 +367,13 @@
         {
           "include": "#graphql-directive"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r e\u0080"
     },
     "graphql-enum-value": {
       "match": "\\s*(?!=\\b(true|false|null)\\b)([A-Z_a-z][0-9A-Z_a-z]*)",
-      "name": "constant.character.enum.graphql"
+      "name": "constant.character.enum.graphql",
+      "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "graphql-field": {
       "patterns": [
@@ -368,7 +386,8 @@
               "name": "punctuation.colon.graphql"
             }
           },
-          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)\\s*(:)"
+          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)\\s*(:)",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "captures": {
@@ -376,7 +395,8 @@
               "name": "variable.graphql"
             }
           },
-          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#graphql-arguments"
@@ -401,7 +421,8 @@
           "name": "constant.numeric.float.graphql"
         }
       },
-      "match": "\\s*(-?(0|[1-9][0-9]*)(\\.[0-9]+)?(([Ee])([-+])?[0-9]+)?)"
+      "match": "\\s*(-?(0|[1-9][0-9]*)(\\.[0-9]+)?(([Ee])([-+])?[0-9]+)?)",
+      "ninjaFirst": "\t\n\u000B\f\r -0123456789\u0080"
     },
     "graphql-fragment-definition": {
       "begin": "\\s*\\b(fragment)\\b\\s*([A-Z_a-z][0-9A-Z_a-z]*)?\\s*\\b(on)\\b\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
@@ -443,7 +464,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r f\u0080"
     },
     "graphql-fragment-spread": {
       "applyEndPatternLast": 1,
@@ -479,7 +501,8 @@
         {
           "include": "#graphql-skip-newlines"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r .\u0080"
     },
     "graphql-ignore-spaces": {
       "match": "\\s*"
@@ -521,7 +544,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r .\u0080"
     },
     "graphql-input-types": {
       "patterns": [
@@ -537,7 +561,8 @@
               "name": "keyword.operator.nulltype.graphql"
             }
           },
-          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)(?:\\s*(!))?"
+          "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)(?:\\s*(!))?",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "begin": "\\s*(\\[)",
@@ -570,7 +595,8 @@
             {
               "include": "#literal-quasi-embedded"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r [\u0080"
         }
       ]
     },
@@ -594,7 +620,8 @@
             {
               "include": "#graphql-value"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r [\u0080"
         }
       ]
     },
@@ -604,7 +631,8 @@
           "name": "entity.name.function.graphql"
         }
       },
-      "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+      "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+      "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "graphql-null-value": {
       "captures": {
@@ -612,7 +640,8 @@
           "name": "constant.language.null.graphql"
         }
       },
-      "match": "\\s*\\b(null)\\b"
+      "match": "\\s*\\b(null)\\b",
+      "ninjaFirst": "\t\n\u000B\f\r n\u0080"
     },
     "graphql-object-field": {
       "captures": {
@@ -626,7 +655,8 @@
           "name": "punctuation.graphql"
         }
       },
-      "match": "\\s*(([A-Z_a-z][0-9A-Z_a-z]*))\\s*(:)"
+      "match": "\\s*(([A-Z_a-z][0-9A-Z_a-z]*))\\s*(:)",
+      "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "graphql-object-value": {
       "patterns": [
@@ -651,7 +681,8 @@
             {
               "include": "#graphql-value"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r {\u0080"
         }
       ]
     },
@@ -680,7 +711,8 @@
           "name": "keyword.operation.graphql"
         }
       },
-      "match": "\\s*\\b(query|mutation)\\b"
+      "match": "\\s*\\b(query|mutation)\\b",
+      "ninjaFirst": "\t\n\u000B\f\r mq\u0080"
     },
     "graphql-scalar": {
       "captures": {
@@ -691,7 +723,8 @@
           "name": "entity.scalar.graphql"
         }
       },
-      "match": "\\s*\\b(scalar)\\b\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+      "match": "\\s*\\b(scalar)\\b\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+      "ninjaFirst": "\t\n\u000B\f\r s\u0080"
     },
     "graphql-scalar-type": {
       "captures": {
@@ -702,7 +735,8 @@
           "name": "keyword.operator.nulltype.graphql"
         }
       },
-      "match": "\\s*\\b(Int|Float|String|Boolean|ID)\\b(?:\\s*(!))?"
+      "match": "\\s*\\b(Int|Float|String|Boolean|ID)\\b(?:\\s*(!))?",
+      "ninjaFirst": "\t\n\u000B\f\r BFIS\u0080"
     },
     "graphql-schema": {
       "begin": "\\s*\\b(schema)\\b",
@@ -747,7 +781,8 @@
                       "name": "support.type.graphql"
                     }
                   },
-                  "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+                  "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+                  "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
                 },
                 {
                   "include": "#graphql-comment"
@@ -764,7 +799,8 @@
                 {
                   "include": "#graphql-skip-newlines"
                 }
-              ]
+              ],
+              "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
             },
             {
               "include": "#graphql-comment"
@@ -778,7 +814,8 @@
             {
               "include": "#graphql-skip-newlines"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r {\u0080"
         },
         {
           "include": "#graphql-comment"
@@ -795,7 +832,8 @@
         {
           "include": "#graphql-skip-newlines"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r s\u0080"
     },
     "graphql-selection-set": {
       "begin": "\\s*(\\{)",
@@ -839,20 +877,24 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r {\u0080"
     },
     "graphql-skip-newlines": {
-      "match": "\\s*\\n"
+      "match": "\\s*\\n",
+      "ninjaFirst": "\t\n\u000B\f\r \u0080"
     },
     "graphql-string-content": {
       "patterns": [
         {
           "match": "\\\\[\"'/\\\\bfnrt]",
-          "name": "constant.character.escape.graphql"
+          "name": "constant.character.escape.graphql",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\u(\\h{4})",
-          "name": "constant.character.escape.graphql"
+          "name": "constant.character.escape.graphql",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -886,7 +928,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r \"\u0080"
     },
     "graphql-type-definition": {
       "begin": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)(?=\\s*\\(|:)",
@@ -929,7 +972,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "graphql-type-interface": {
       "applyEndPatternLast": 1,
@@ -969,7 +1013,8 @@
                   "name": "support.type.graphql"
                 }
               },
-              "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+              "match": "\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+              "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
             },
             {
               "include": "#graphql-comment"
@@ -989,7 +1034,8 @@
             {
               "include": "#graphql-comma"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r i\u0080"
         },
         {
           "include": "#graphql-comment"
@@ -1012,7 +1058,8 @@
         {
           "include": "#graphql-ignore-spaces"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r eit\u0080"
     },
     "graphql-type-object": {
       "begin": "\\s*(\\{)",
@@ -1047,7 +1094,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r {\u0080"
     },
     "graphql-union": {
       "applyEndPatternLast": 1,
@@ -1099,9 +1147,11 @@
                   "name": "support.type.graphql"
                 }
               },
-              "match": "\\s*(\\|)\\s*([A-Z_a-z][0-9A-Z_a-z]*)"
+              "match": "\\s*(\\|)\\s*([A-Z_a-z][0-9A-Z_a-z]*)",
+              "ninjaFirst": "\t\n\u000B\f\r |\u0080"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r =\u0080"
         },
         {
           "include": "#graphql-comment"
@@ -1118,7 +1168,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r u\u0080"
     },
     "graphql-union-mark": {
       "captures": {
@@ -1126,7 +1177,8 @@
           "name": "punctuation.union.graphql"
         }
       },
-      "match": "\\s*(\\|)"
+      "match": "\\s*(\\|)",
+      "ninjaFirst": "\t\n\u000B\f\r |\u0080"
     },
     "graphql-value": {
       "patterns": [
@@ -1178,7 +1230,8 @@
         {
           "include": "#graphql-value"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r \u0080"
     },
     "graphql-variable-definition": {
       "begin": "\\s*(\\$?[A-Z_a-z][0-9A-Z_a-z]*)(?=\\s*\\(|:)",
@@ -1222,7 +1275,8 @@
         {
           "include": "#graphql-skip-newlines"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r $ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "graphql-variable-definitions": {
       "begin": "\\s*(\\()",
@@ -1248,7 +1302,8 @@
         {
           "include": "#literal-quasi-embedded"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "graphql-variable-name": {
       "captures": {
@@ -1256,7 +1311,8 @@
           "name": "variable.graphql"
         }
       },
-      "match": "\\s*(\\$[A-Z_a-z][0-9A-Z_a-z]*)"
+      "match": "\\s*(\\$[A-Z_a-z][0-9A-Z_a-z]*)",
+      "ninjaFirst": "\t\n\u000B\f\r $\u0080"
     },
     "native-interpolation": {
       "begin": "\\s*(\\$\\{)",
@@ -1285,7 +1341,8 @@
         {
           "include": "source.tsx"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r $\u0080"
     }
   },
   "scopeName": "source.graphql"

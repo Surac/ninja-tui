@@ -36,18 +36,21 @@
         {
           "begin": "/\\*",
           "end": "\\*/",
-          "name": "comment.block.proto"
+          "name": "comment.block.proto",
+          "ninjaFirst": "/"
         },
         {
           "begin": "//",
           "end": "$\\n?",
-          "name": "comment.line.double-slash.proto"
+          "name": "comment.line.double-slash.proto",
+          "ninjaFirst": "/"
         }
       ]
     },
     "constants": {
       "match": "\\b(true|false|max|[A-Z_]+)\\b",
-      "name": "constant.language.proto"
+      "name": "constant.language.proto",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_fmt"
     },
     "enum": {
       "begin": "(enum)(\\s+)([A-Za-z][0-9A-Z_a-z]*)(\\s*)(\\{)?",
@@ -93,9 +96,11 @@
             {
               "include": "#fieldOptions"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
         }
-      ]
+      ],
+      "ninjaFirst": "e"
     },
     "field": {
       "begin": "\\s*(optional|repeated|required)?\\s*(\\.?[.\\w]+)\\s+(\\w+)\\s*(=)\\s*(0[Xx]\\h+|[0-9]+)",
@@ -126,7 +131,8 @@
         {
           "include": "#fieldOptions"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r .0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "fieldOptions": {
       "begin": "\\[",
@@ -147,11 +153,13 @@
         {
           "include": "#optionName"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "ident": {
       "match": "\\.?[A-Za-z][.0-9A-Z_a-z]*",
-      "name": "entity.name.class.proto"
+      "name": "entity.name.class.proto",
+      "ninjaFirst": ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
     },
     "import": {
       "captures": {
@@ -168,7 +176,8 @@
           "name": "punctuation.terminator.proto"
         }
       },
-      "match": "\\s*(import)\\s+(weak|public)?\\s*(\"[^\"]+\")\\s*(;)"
+      "match": "\\s*(import)\\s+(weak|public)?\\s*(\"[^\"]+\")\\s*(;)",
+      "ninjaFirst": "\t\n\u000B\f\r i\u0080"
     },
     "kv": {
       "begin": "(\\w+)\\s*(:)",
@@ -199,7 +208,8 @@
         {
           "include": "#subMsgOption"
         }
-      ]
+      ],
+      "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "mapfield": {
       "begin": "\\s*(map)\\s*(<)\\s*(\\.?[.\\w]+)\\s*,\\s*(\\.?[.\\w]+)\\s*(>)\\s+(\\w+)\\s*(=)\\s*(\\d+)",
@@ -239,7 +249,8 @@
         {
           "include": "#fieldOptions"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r m\u0080"
     },
     "message": {
       "begin": "(message|extend)(\\s+)([A-Z_a-z][.0-9A-Z_a-z]*)(\\s*)(\\{)?",
@@ -277,7 +288,8 @@
         {
           "include": "#mapfield"
         }
-      ]
+      ],
+      "ninjaFirst": "em"
     },
     "method": {
       "begin": "(rpc)\\s+([A-Za-z][0-9A-Z_a-z]*)",
@@ -308,11 +320,13 @@
         {
           "include": "#ident"
         }
-      ]
+      ],
+      "ninjaFirst": "r"
     },
     "number": {
       "match": "\\b((0([Xx])\\h*)|(([0-9]+\\.?[0-9]*)|(\\.[0-9]+))(([Ee])([-+])?[0-9]+)?)\\b",
-      "name": "constant.numeric.proto"
+      "name": "constant.numeric.proto",
+      "ninjaFirst": ".0123456789"
     },
     "oneof": {
       "begin": "(oneof)\\s+([A-Za-z][0-9A-Z_a-z]*)\\s*\\{?",
@@ -335,7 +349,8 @@
         {
           "include": "#field"
         }
-      ]
+      ],
+      "ninjaFirst": "o"
     },
     "optionName": {
       "captures": {
@@ -349,7 +364,8 @@
           "name": "support.other.proto"
         }
       },
-      "match": "(\\w+|\\(\\w+(\\.\\w+)*\\))(\\.\\w+)*"
+      "match": "(\\w+|\\(\\w+(\\.\\w+)*\\))(\\.\\w+)*",
+      "ninjaFirst": "(0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "optionStmt": {
       "begin": "(option)\\s+(\\w+|\\(\\w+(\\.\\w+)*\\))(\\.\\w+)*\\s*(=)",
@@ -389,7 +405,8 @@
         {
           "include": "#subMsgOption"
         }
-      ]
+      ],
+      "ninjaFirst": "o"
     },
     "package": {
       "captures": {
@@ -403,7 +420,8 @@
           "name": "punctuation.terminator.proto"
         }
       },
-      "match": "\\s*(package)\\s+([.\\w]+)\\s*(;)"
+      "match": "\\s*(package)\\s+([.\\w]+)\\s*(;)",
+      "ninjaFirst": "\t\n\u000B\f\r p\u0080"
     },
     "reserved": {
       "begin": "(reserved)\\s+",
@@ -431,16 +449,19 @@
               "name": "constant.numeric.proto"
             }
           },
-          "match": "(\\d+)(\\s+(to)\\s+(\\d+))?"
+          "match": "(\\d+)(\\s+(to)\\s+(\\d+))?",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "include": "#string"
         }
-      ]
+      ],
+      "ninjaFirst": "r"
     },
     "rpcKeywords": {
       "match": "\\b(stream|returns)\\b",
-      "name": "keyword.other.proto"
+      "name": "keyword.other.proto",
+      "ninjaFirst": "rs"
     },
     "service": {
       "begin": "(service)\\s+([A-Za-z][.0-9A-Z_a-z]*)\\s*\\{?",
@@ -463,15 +484,18 @@
         {
           "include": "#method"
         }
-      ]
+      ],
+      "ninjaFirst": "s"
     },
     "storagetypes": {
       "match": "\\b(double|float|int32|int64|uint32|uint64|sint32|sint64|fixed32|fixed64|sfixed32|sfixed64|bool|string|bytes)\\b",
-      "name": "storage.type.proto"
+      "name": "storage.type.proto",
+      "ninjaFirst": "bdfisu"
     },
     "string": {
       "match": "([\"'])(?:\\\\.|[^\\\\])*?\\1",
-      "name": "string.quoted.double.proto"
+      "name": "string.quoted.double.proto",
+      "ninjaFirst": "\"'"
     },
     "subMsgOption": {
       "begin": "\\{",
@@ -483,7 +507,8 @@
         {
           "include": "#comments"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "syntax": {
       "captures": {
@@ -500,7 +525,8 @@
           "name": "punctuation.terminator.proto"
         }
       },
-      "match": "\\s*(syntax)\\s*(=)\\s*(\"proto[23]\")\\s*(;)"
+      "match": "\\s*(syntax)\\s*(=)\\s*(\"proto[23]\")\\s*(;)",
+      "ninjaFirst": "\t\n\u000B\f\r s\u0080"
     }
   },
   "scopeName": "source.proto"

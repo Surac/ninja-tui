@@ -68,17 +68,21 @@
                 }
               },
               "match": "(\\\\)([\"'\\\\bdefnrstv]|(\\^)[@-_a-z]|[0-7]{1,3}|x[A-Fa-f\\d]{2})",
-              "name": "constant.other.symbol.escape.erlang"
+              "name": "constant.other.symbol.escape.erlang",
+              "ninjaFirst": "\\"
             },
             {
               "match": "\\\\\\^?.?",
-              "name": "invalid.illegal.atom.erlang"
+              "name": "invalid.illegal.atom.erlang",
+              "ninjaFirst": "\\"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "match": "[a-z][@-Z_a-z\\d]*+",
-          "name": "constant.other.symbol.unquoted.erlang"
+          "name": "constant.other.symbol.unquoted.erlang",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -104,7 +108,9 @@
         }
       },
       "match": "^\\s*+(-)\\s*+(behaviour)\\s*+(\\()\\s*+([a-z][@-Z_a-z\\d]*+)\\s*+(\\))\\s*+(\\.)",
-      "name": "meta.directive.behaviour.erlang"
+      "name": "meta.directive.behaviour.erlang",
+      "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+      "ninjaBol": true
     },
     "binary": {
       "begin": "(<<)",
@@ -130,7 +136,8 @@
               "name": "punctuation.separator.value-size.erlang"
             }
           },
-          "match": "(,)|(:)"
+          "match": "(,)|(:)",
+          "ninjaFirst": ",:"
         },
         {
           "include": "#internal-type-specifiers"
@@ -138,7 +145,8 @@
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "<"
     },
     "character": {
       "patterns": [
@@ -158,11 +166,13 @@
             }
           },
           "match": "(\\$)((\\\\)([\"'\\\\bdefnrstv]|(\\^)[@-_a-z]|[0-7]{1,3}|x[A-Fa-f\\d]{2}))",
-          "name": "constant.character.erlang"
+          "name": "constant.character.erlang",
+          "ninjaFirst": "$"
         },
         {
           "match": "\\$\\\\\\^?.?",
-          "name": "invalid.illegal.character.erlang"
+          "name": "invalid.illegal.character.erlang",
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -171,11 +181,13 @@
             }
           },
           "match": "(\\$)[ \\S]",
-          "name": "constant.character.erlang"
+          "name": "constant.character.erlang",
+          "ninjaFirst": "$"
         },
         {
           "match": "\\$.?",
-          "name": "invalid.illegal.character.erlang"
+          "name": "invalid.illegal.character.erlang",
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -196,7 +208,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.percentage.erlang"
+          "name": "comment.line.percentage.erlang",
+          "ninjaFirst": "%"
         }
       ]
     },
@@ -232,7 +245,9 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "(?=^\\s*+-\\s*+define\\s*+\\(\\s*+[@-Z_a-z\\d]++\\s*+\\()",
@@ -278,16 +293,20 @@
               "patterns": [
                 {
                   "match": ",",
-                  "name": "punctuation.separator.parameters.erlang"
+                  "name": "punctuation.separator.parameters.erlang",
+                  "ninjaFirst": ","
                 },
                 {
                   "include": "#everything-else"
                 }
-              ]
+              ],
+              "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+              "ninjaBol": true
             },
             {
               "match": "\\|\\||[,.:;|]|->",
-              "name": "punctuation.separator.define.erlang"
+              "name": "punctuation.separator.define.erlang",
+              "ninjaFirst": ",-.:;|"
             },
             {
               "include": "#everything-else"
@@ -325,7 +344,9 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -340,7 +361,9 @@
             }
           },
           "match": "^\\s*+(-)\\s*+([a-z][@-Z_a-z\\d]*+)\\s*+(\\.)",
-          "name": "meta.directive.erlang"
+          "name": "meta.directive.erlang",
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -387,7 +410,9 @@
         {
           "include": "text.html.markdown"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+      "ninjaBol": true
     },
     "docstring": {
       "begin": "(?<!\")((\"{3,})\\s*)(\\S.*)?$",
@@ -416,7 +441,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "everything-else": {
       "patterns": [
@@ -511,7 +537,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         },
         {
           "begin": "\\b(case)\\b",
@@ -534,7 +561,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "c"
         },
         {
           "begin": "\\b(receive)\\b",
@@ -557,7 +585,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "r"
         },
         {
           "captures": {
@@ -584,7 +613,8 @@
             }
           },
           "match": "\\b(fun)\\s+((([a-z][@-Z_a-z\\d]*+)|(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+))\\s*+(:)\\s*+)?(([a-z][@-Z_a-z\\d]*+|'[^']*+')|(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+))\\s*(/)",
-          "name": "meta.expression.fun.implicit.erlang"
+          "name": "meta.expression.fun.implicit.erlang",
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(fun)\\s+(([a-z][@-Z_a-z\\d]*+)|(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+))\\s*+(:)",
@@ -613,7 +643,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(fun)\\s+(?!\\()",
@@ -633,7 +664,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(fun)\\s*+(\\()(?=(\\s*+\\()|(\\)))",
@@ -655,7 +687,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(fun)\\b",
@@ -689,7 +722,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(try)\\b",
@@ -712,7 +746,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "t"
         },
         {
           "begin": "\\b(begin)\\b",
@@ -735,7 +770,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "b"
         },
         {
           "begin": "\\b(maybe)\\b",
@@ -758,7 +794,8 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -783,7 +820,9 @@
               "name": "entity.name.function.erlang"
             }
           },
-          "match": "^\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')\\s*+(?=\\()"
+          "match": "^\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')\\s*+(?=\\()",
+          "ninjaFirst": "\t\n\u000B\f\r 'abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "(?=\\()",
@@ -805,7 +844,9 @@
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r 'abcdefghijklmnopqrstuvwxyz\u0080",
+      "ninjaBol": true
     },
     "function-call": {
       "begin": "(?=([a-z][@-Z_a-z\\d]*+|'[^']*+'|_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+)\\s*+(\\(|:\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+'|_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+)\\s*+\\())",
@@ -837,12 +878,14 @@
           "patterns": [
             {
               "match": ",",
-              "name": "punctuation.separator.parameters.erlang"
+              "name": "punctuation.separator.parameters.erlang",
+              "ninjaFirst": ","
             },
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "aehilnrst"
         },
         {
           "begin": "((([a-z][@-Z_a-z\\d]*+|'[^']*+')|(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+))\\s*+(:)\\s*+)?(([a-z][@-Z_a-z\\d]*+|'[^']*+')|(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+))\\s*+(\\()",
@@ -870,12 +913,14 @@
           "patterns": [
             {
               "match": ",",
-              "name": "punctuation.separator.parameters.erlang"
+              "name": "punctuation.separator.parameters.erlang",
+              "ninjaFirst": ","
             },
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "'ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -914,7 +959,9 @@
             {
               "include": "#internal-function-list"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*+(-)\\s*+(export)\\s*+(\\()",
@@ -943,7 +990,9 @@
             {
               "include": "#internal-function-list"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -959,7 +1008,8 @@
           "name": "punctuation.separator.expressions.erlang"
         }
       },
-      "match": "(->)|(;)|(,)"
+      "match": "(->)|(;)|(,)",
+      "ninjaFirst": ",-;"
     },
     "internal-function-list": {
       "begin": "(\\[)",
@@ -996,12 +1046,14 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "'abcdefghijklmnopqrstuvwxyz"
         },
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "internal-function-parts": {
       "patterns": [
@@ -1030,16 +1082,19 @@
               "patterns": [
                 {
                   "match": ",",
-                  "name": "punctuation.separator.parameters.erlang"
+                  "name": "punctuation.separator.parameters.erlang",
+                  "ninjaFirst": ","
                 },
                 {
                   "include": "#everything-else"
                 }
-              ]
+              ],
+              "ninjaFirst": "("
             },
             {
               "match": "[,;]",
-              "name": "punctuation.separator.guards.erlang"
+              "name": "punctuation.separator.guards.erlang",
+              "ninjaFirst": ",;"
             },
             {
               "include": "#everything-else"
@@ -1048,7 +1103,8 @@
         },
         {
           "match": ",",
-          "name": "punctuation.separator.expressions.erlang"
+          "name": "punctuation.separator.expressions.erlang",
+          "ninjaFirst": ","
         },
         {
           "include": "#everything-else"
@@ -1090,12 +1146,14 @@
             {
               "include": "#everything-else"
             }
-          ]
+          ],
+          "ninjaFirst": "'_abcdefghijklmnopqrstuvwxyz"
         },
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "internal-string-body": {
       "patterns": [
@@ -1109,11 +1167,13 @@
             }
           },
           "match": "(\\\\)([\"'\\\\bdefnrstv]|(\\^)[@-_a-z]|[0-7]{1,3}|x[A-Fa-f\\d]{2})",
-          "name": "constant.character.escape.erlang"
+          "name": "constant.character.escape.erlang",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\\\^?.?",
-          "name": "invalid.illegal.string.erlang"
+          "name": "invalid.illegal.string.erlang",
+          "ninjaFirst": "\\"
         },
         {
           "include": "#internal-string-body-verbatim"
@@ -1135,7 +1195,8 @@
             }
           },
           "match": "(~)((-)?\\d++|(\\*))?((\\.)(\\d++|(\\*))?((\\.)((\\*)|.))?)?[Kklt]*[#+BPWXbcefginpswx~]",
-          "name": "constant.character.format.placeholder.other.erlang"
+          "name": "constant.character.format.placeholder.other.erlang",
+          "ninjaFirst": "~"
         },
         {
           "captures": {
@@ -1144,11 +1205,13 @@
             }
           },
           "match": "(~)(\\*)?(\\d++)?(t)?[-#acdflsu~]",
-          "name": "constant.character.format.placeholder.other.erlang"
+          "name": "constant.character.format.placeholder.other.erlang",
+          "ninjaFirst": "~"
         },
         {
           "match": "~[^\"]?",
-          "name": "invalid.illegal.string.erlang"
+          "name": "invalid.illegal.string.erlang",
+          "ninjaFirst": "~"
         }
       ]
     },
@@ -1185,17 +1248,21 @@
               "name": "punctuation.separator.type-specifiers.erlang"
             }
           },
-          "match": "(integer|float|binary|bytes|bitstring|bits|utf8|utf16|utf32)|((?:|un)signed)|(big|little|native)|(unit)(:)(\\d++)|(-)"
+          "match": "(integer|float|binary|bytes|bitstring|bits|utf8|utf16|utf32)|((?:|un)signed)|(big|little|native)|(unit)(:)(\\d++)|(-)",
+          "ninjaFirst": "-bfilnsu"
         }
-      ]
+      ],
+      "ninjaFirst": "/"
     },
     "keyword": {
       "match": "\\b(after|begin|case|catch|cond|end|fun|if|let|of|try|receive|when|maybe|else)\\b",
-      "name": "keyword.control.erlang"
+      "name": "keyword.control.erlang",
+      "ninjaFirst": "abcefilmortw"
     },
     "language-constant": {
       "match": "\\b(false|true|undefined)\\b",
-      "name": "constant.language"
+      "name": "constant.language",
+      "ninjaFirst": "ftu"
     },
     "list": {
       "begin": "(\\[)",
@@ -1214,12 +1281,14 @@
       "patterns": [
         {
           "match": "\\|\\|??|,",
-          "name": "punctuation.separator.list.erlang"
+          "name": "punctuation.separator.list.erlang",
+          "ninjaFirst": ",|"
         },
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "macro-directive": {
       "patterns": [
@@ -1245,7 +1314,9 @@
             }
           },
           "match": "^\\s*+(-)\\s*+(ifdef)\\s*+(\\()\\s*+([@-z\\d]++)\\s*+(\\))\\s*+(\\.)",
-          "name": "meta.directive.ifdef.erlang"
+          "name": "meta.directive.ifdef.erlang",
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -1269,7 +1340,9 @@
             }
           },
           "match": "^\\s*+(-)\\s*+(ifndef)\\s*+(\\()\\s*+([@-z\\d]++)\\s*+(\\))\\s*+(\\.)",
-          "name": "meta.directive.ifndef.erlang"
+          "name": "meta.directive.ifndef.erlang",
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -1293,7 +1366,9 @@
             }
           },
           "match": "^\\s*+(-)\\s*+(undef)\\s*+(\\()\\s*+([@-z\\d]++)\\s*+(\\))\\s*+(\\.)",
-          "name": "meta.directive.undef.erlang"
+          "name": "meta.directive.undef.erlang",
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -1307,7 +1382,8 @@
         }
       },
       "match": "(\\?\\??)\\s*+([@-Z_a-z\\d]++)",
-      "name": "meta.macro-usage.erlang"
+      "name": "meta.macro-usage.erlang",
+      "ninjaFirst": "?"
     },
     "module-directive": {
       "captures": {
@@ -1331,7 +1407,9 @@
         }
       },
       "match": "^\\s*+(-)\\s*+(module)\\s*+(\\()\\s*+([a-z][@-Z_a-z\\d]*+)\\s*+(\\))\\s*+(\\.)",
-      "name": "meta.directive.module.erlang"
+      "name": "meta.directive.module.erlang",
+      "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+      "ninjaBol": true
     },
     "number": {
       "begin": "(?=\\d)",
@@ -1347,7 +1425,8 @@
             }
           },
           "match": "\\d++(\\.)\\d++([Ee][-+]?\\d++)?",
-          "name": "constant.numeric.float.erlang"
+          "name": "constant.numeric.float.erlang",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "captures": {
@@ -1356,7 +1435,8 @@
             }
           },
           "match": "2(#)([01]++_)*[01]++",
-          "name": "constant.numeric.integer.binary.erlang"
+          "name": "constant.numeric.integer.binary.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1365,7 +1445,8 @@
             }
           },
           "match": "3(#)([012]++_)*[012]++",
-          "name": "constant.numeric.integer.base-3.erlang"
+          "name": "constant.numeric.integer.base-3.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1374,7 +1455,8 @@
             }
           },
           "match": "4(#)([0-3]++_)*[0-3]++",
-          "name": "constant.numeric.integer.base-4.erlang"
+          "name": "constant.numeric.integer.base-4.erlang",
+          "ninjaFirst": "4"
         },
         {
           "captures": {
@@ -1383,7 +1465,8 @@
             }
           },
           "match": "5(#)([0-4]++_)*[0-4]++",
-          "name": "constant.numeric.integer.base-5.erlang"
+          "name": "constant.numeric.integer.base-5.erlang",
+          "ninjaFirst": "5"
         },
         {
           "captures": {
@@ -1392,7 +1475,8 @@
             }
           },
           "match": "6(#)([0-5]++_)*[0-5]++",
-          "name": "constant.numeric.integer.base-6.erlang"
+          "name": "constant.numeric.integer.base-6.erlang",
+          "ninjaFirst": "6"
         },
         {
           "captures": {
@@ -1401,7 +1485,8 @@
             }
           },
           "match": "7(#)([0-6]++_)*[0-6]++",
-          "name": "constant.numeric.integer.base-7.erlang"
+          "name": "constant.numeric.integer.base-7.erlang",
+          "ninjaFirst": "7"
         },
         {
           "captures": {
@@ -1410,7 +1495,8 @@
             }
           },
           "match": "8(#)([0-7]++_)*[0-7]++",
-          "name": "constant.numeric.integer.octal.erlang"
+          "name": "constant.numeric.integer.octal.erlang",
+          "ninjaFirst": "8"
         },
         {
           "captures": {
@@ -1419,7 +1505,8 @@
             }
           },
           "match": "9(#)([0-8]++_)*[0-8]++",
-          "name": "constant.numeric.integer.base-9.erlang"
+          "name": "constant.numeric.integer.base-9.erlang",
+          "ninjaFirst": "9"
         },
         {
           "captures": {
@@ -1428,7 +1515,8 @@
             }
           },
           "match": "10(#)(\\d++_)*\\d++",
-          "name": "constant.numeric.integer.decimal.erlang"
+          "name": "constant.numeric.integer.decimal.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1437,7 +1525,8 @@
             }
           },
           "match": "11(#)([Aa\\d]++_)*[Aa\\d]++",
-          "name": "constant.numeric.integer.base-11.erlang"
+          "name": "constant.numeric.integer.base-11.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1446,7 +1535,8 @@
             }
           },
           "match": "12(#)([ABab\\d]++_)*[ABab\\d]++",
-          "name": "constant.numeric.integer.base-12.erlang"
+          "name": "constant.numeric.integer.base-12.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1455,7 +1545,8 @@
             }
           },
           "match": "13(#)([ABCabc\\d]++_)*[ABCabc\\d]++",
-          "name": "constant.numeric.integer.base-13.erlang"
+          "name": "constant.numeric.integer.base-13.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1464,7 +1555,8 @@
             }
           },
           "match": "14(#)([A-Da-d\\d]++_)*[A-Da-d\\d]++",
-          "name": "constant.numeric.integer.base-14.erlang"
+          "name": "constant.numeric.integer.base-14.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1473,7 +1565,8 @@
             }
           },
           "match": "15(#)([A-Ea-e\\d]++_)*[A-Ea-e\\d]++",
-          "name": "constant.numeric.integer.base-15.erlang"
+          "name": "constant.numeric.integer.base-15.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1482,7 +1575,8 @@
             }
           },
           "match": "16(#)([A-Fa-f\\d]++_)*[A-Fa-f\\d]++",
-          "name": "constant.numeric.integer.hexadecimal.erlang"
+          "name": "constant.numeric.integer.hexadecimal.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1491,7 +1585,8 @@
             }
           },
           "match": "17(#)([A-Ga-g\\d]++_)*[A-Ga-g\\d]++",
-          "name": "constant.numeric.integer.base-17.erlang"
+          "name": "constant.numeric.integer.base-17.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1500,7 +1595,8 @@
             }
           },
           "match": "18(#)([A-Ha-h\\d]++_)*[A-Ha-h\\d]++",
-          "name": "constant.numeric.integer.base-18.erlang"
+          "name": "constant.numeric.integer.base-18.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1509,7 +1605,8 @@
             }
           },
           "match": "19(#)([A-Ia-i\\d]++_)*[A-Ia-i\\d]++",
-          "name": "constant.numeric.integer.base-19.erlang"
+          "name": "constant.numeric.integer.base-19.erlang",
+          "ninjaFirst": "1"
         },
         {
           "captures": {
@@ -1518,7 +1615,8 @@
             }
           },
           "match": "20(#)([A-Ja-j\\d]++_)*[A-Ja-j\\d]++",
-          "name": "constant.numeric.integer.base-20.erlang"
+          "name": "constant.numeric.integer.base-20.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1527,7 +1625,8 @@
             }
           },
           "match": "21(#)([A-Ka-k\\d]++_)*[A-Ka-k\\d]++",
-          "name": "constant.numeric.integer.base-21.erlang"
+          "name": "constant.numeric.integer.base-21.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1536,7 +1635,8 @@
             }
           },
           "match": "22(#)([A-La-l\\d]++_)*[A-La-l\\d]++",
-          "name": "constant.numeric.integer.base-22.erlang"
+          "name": "constant.numeric.integer.base-22.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1545,7 +1645,8 @@
             }
           },
           "match": "23(#)([A-Ma-m\\d]++_)*[A-Ma-m\\d]++",
-          "name": "constant.numeric.integer.base-23.erlang"
+          "name": "constant.numeric.integer.base-23.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1554,7 +1655,8 @@
             }
           },
           "match": "24(#)([A-Na-n\\d]++_)*[A-Na-n\\d]++",
-          "name": "constant.numeric.integer.base-24.erlang"
+          "name": "constant.numeric.integer.base-24.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1563,7 +1665,8 @@
             }
           },
           "match": "25(#)([A-Oa-o\\d]++_)*[A-Oa-o\\d]++",
-          "name": "constant.numeric.integer.base-25.erlang"
+          "name": "constant.numeric.integer.base-25.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1572,7 +1675,8 @@
             }
           },
           "match": "26(#)([A-Pa-p\\d]++_)*[A-Pa-p\\d]++",
-          "name": "constant.numeric.integer.base-26.erlang"
+          "name": "constant.numeric.integer.base-26.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1581,7 +1685,8 @@
             }
           },
           "match": "27(#)([A-Qa-q\\d]++_)*[A-Qa-q\\d]++",
-          "name": "constant.numeric.integer.base-27.erlang"
+          "name": "constant.numeric.integer.base-27.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1590,7 +1695,8 @@
             }
           },
           "match": "28(#)([A-Ra-r\\d]++_)*[A-Ra-r\\d]++",
-          "name": "constant.numeric.integer.base-28.erlang"
+          "name": "constant.numeric.integer.base-28.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1599,7 +1705,8 @@
             }
           },
           "match": "29(#)([A-Sa-s\\d]++_)*[A-Sa-s\\d]++",
-          "name": "constant.numeric.integer.base-29.erlang"
+          "name": "constant.numeric.integer.base-29.erlang",
+          "ninjaFirst": "2"
         },
         {
           "captures": {
@@ -1608,7 +1715,8 @@
             }
           },
           "match": "30(#)([A-Ta-t\\d]++_)*[A-Ta-t\\d]++",
-          "name": "constant.numeric.integer.base-30.erlang"
+          "name": "constant.numeric.integer.base-30.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1617,7 +1725,8 @@
             }
           },
           "match": "31(#)([A-Ua-u\\d]++_)*[A-Ua-u\\d]++",
-          "name": "constant.numeric.integer.base-31.erlang"
+          "name": "constant.numeric.integer.base-31.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1626,7 +1735,8 @@
             }
           },
           "match": "32(#)([A-Va-v\\d]++_)*[A-Va-v\\d]++",
-          "name": "constant.numeric.integer.base-32.erlang"
+          "name": "constant.numeric.integer.base-32.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1635,7 +1745,8 @@
             }
           },
           "match": "33(#)([A-Wa-w\\d]++_)*[A-Wa-w\\d]++",
-          "name": "constant.numeric.integer.base-33.erlang"
+          "name": "constant.numeric.integer.base-33.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1644,7 +1755,8 @@
             }
           },
           "match": "34(#)([A-Xa-x\\d]++_)*[A-Xa-x\\d]++",
-          "name": "constant.numeric.integer.base-34.erlang"
+          "name": "constant.numeric.integer.base-34.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1653,7 +1765,8 @@
             }
           },
           "match": "35(#)([A-Ya-y\\d]++_)*[A-Ya-y\\d]++",
-          "name": "constant.numeric.integer.base-35.erlang"
+          "name": "constant.numeric.integer.base-35.erlang",
+          "ninjaFirst": "3"
         },
         {
           "captures": {
@@ -1662,15 +1775,18 @@
             }
           },
           "match": "36(#)([A-Za-z\\d]++_)*[A-Za-z\\d]++",
-          "name": "constant.numeric.integer.base-36.erlang"
+          "name": "constant.numeric.integer.base-36.erlang",
+          "ninjaFirst": "3"
         },
         {
           "match": "\\d++#([A-Za-z\\d]++_)*[A-Za-z\\d]++",
-          "name": "invalid.illegal.integer.erlang"
+          "name": "invalid.illegal.integer.erlang",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "(\\d++_)*\\d++",
-          "name": "constant.numeric.integer.decimal.erlang"
+          "name": "constant.numeric.integer.decimal.erlang",
+          "ninjaFirst": "0123456789\u0080"
         }
       ]
     },
@@ -1692,7 +1808,8 @@
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "record-directive": {
       "begin": "^\\s*+(-)\\s*+(record)\\s*+(\\()\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')\\s*+(,)",
@@ -1730,7 +1847,9 @@
         {
           "include": "#comment"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+      "ninjaBol": true
     },
     "record-usage": {
       "patterns": [
@@ -1750,7 +1869,8 @@
             }
           },
           "match": "(#)\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')\\s*+(\\.)\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')",
-          "name": "meta.record-usage.erlang"
+          "name": "meta.record-usage.erlang",
+          "ninjaFirst": "#"
         },
         {
           "begin": "(#)\\s*+([a-z][@-Z_a-z\\d]*+|'[^']*+')",
@@ -1768,7 +1888,8 @@
             {
               "include": "#internal-record-body"
             }
-          ]
+          ],
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -1802,7 +1923,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-docstring-verbatim": {
       "begin": "(~[BS]?)((\"{3,})\\s*)(\\S.*)?$",
@@ -1834,7 +1956,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string": {
       "patterns": [
@@ -1903,7 +2026,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-curly-brackets-verbatim": {
       "begin": "(~[BS])(\\{)",
@@ -1926,7 +2050,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-double-quote": {
       "begin": "(~[bs]?)(\")",
@@ -1949,7 +2074,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-double-quote-verbatim": {
       "begin": "(~[BS])(\")",
@@ -1972,7 +2098,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-less-greater": {
       "begin": "(~[bs]?)(<)",
@@ -1995,7 +2122,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-less-greater-verbatim": {
       "begin": "(~[BS])(<)",
@@ -2018,7 +2146,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-parenthesis": {
       "begin": "(~[bs]?)(\\()",
@@ -2041,7 +2170,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-parenthesis-verbatim": {
       "begin": "(~[BS])(\\()",
@@ -2064,7 +2194,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-single-character": {
       "begin": "(~[bs]?)([#/`|])",
@@ -2087,7 +2218,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-single-character-verbatim": {
       "begin": "(~[BS])([#/`|])",
@@ -2110,7 +2242,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-single-quote": {
       "begin": "(~[bs]?)(')",
@@ -2133,7 +2266,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-single-quote-verbatim": {
       "begin": "(~[BS])(')",
@@ -2156,7 +2290,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-square-brackets": {
       "begin": "(~[bs]?)(\\[)",
@@ -2179,7 +2314,8 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "sigil-string-square-brackets-verbatim": {
       "begin": "(~[BS])(\\[)",
@@ -2202,7 +2338,8 @@
         {
           "include": "#internal-string-body-verbatim"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "string": {
       "begin": "(\")",
@@ -2222,15 +2359,18 @@
         {
           "include": "#internal-string-body"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "symbolic-operator": {
       "match": "\\+\\+?|--|[-*]|/=?|=/=|=:=|==|=<?|<-?|>=|[!>]|::|\\?=",
-      "name": "keyword.operator.symbolic.erlang"
+      "name": "keyword.operator.symbolic.erlang",
+      "ninjaFirst": "!*+-/:<=>?"
     },
     "textual-operator": {
       "match": "\\b(andalso|band|and|bxor|xor|bor|orelse|or|bnot|not|bsl|bsr|div|rem)\\b",
-      "name": "keyword.operator.textual.erlang"
+      "name": "keyword.operator.textual.erlang",
+      "ninjaFirst": "abdnorx"
     },
     "tuple": {
       "begin": "(\\{)",
@@ -2249,12 +2389,14 @@
       "patterns": [
         {
           "match": ",",
-          "name": "punctuation.separator.tuple.erlang"
+          "name": "punctuation.separator.tuple.erlang",
+          "ninjaFirst": ","
         },
         {
           "include": "#everything-else"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "variable": {
       "captures": {
@@ -2265,7 +2407,8 @@
           "name": "variable.language.omitted.erlang"
         }
       },
-      "match": "(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+)|(_)"
+      "match": "(_[@-Z_a-z\\d]++|[A-Z][@-Z_a-z\\d]*+)|(_)",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     }
   },
   "scopeName": "source.erlang"

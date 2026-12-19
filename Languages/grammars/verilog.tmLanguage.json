@@ -48,14 +48,16 @@
                 }
               },
               "end": "\\n",
-              "name": "comment.line.double-slash.verilog"
+              "name": "comment.line.double-slash.verilog",
+              "ninjaFirst": "/"
             }
           ]
         },
         {
           "begin": "/\\*",
           "end": "\\*/",
-          "name": "comment.block.c-style.verilog"
+          "name": "comment.block.c-style.verilog",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -63,11 +65,13 @@
       "patterns": [
         {
           "match": "`(?!(celldefine|endcelldefine|default_nettype|define|undef|ifdef|ifndef|else|endif|include|resetall|timescale|unconnected_drive|nounconnected_drive))[A-Z_a-z][$0-9A-Z_a-z]*",
-          "name": "variable.other.constant.verilog"
+          "name": "variable.other.constant.verilog",
+          "ninjaFirst": "`"
         },
         {
           "match": "[0-9]*'[BDHObdho][XZ_xz\\h]+\\b",
-          "name": "constant.numeric.sized_integer.verilog"
+          "name": "constant.numeric.sized_integer.verilog",
+          "ninjaFirst": "'0123456789"
         },
         {
           "captures": {
@@ -82,7 +86,8 @@
             }
           },
           "match": "\\b(\\d+)(:)(\\d+)\\b",
-          "name": "meta.block.numeric.range.verilog"
+          "name": "meta.block.numeric.range.verilog",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "\\b\\d[_\\d]*(?i:e\\d+)?\\b",
@@ -94,11 +99,13 @@
         },
         {
           "match": "#\\d+",
-          "name": "constant.numeric.delay.verilog"
+          "name": "constant.numeric.delay.verilog",
+          "ninjaFirst": "#"
         },
         {
           "match": "\\b[01XZxz]+\\b",
-          "name": "constant.numeric.logic.verilog"
+          "name": "constant.numeric.logic.verilog",
+          "ninjaFirst": "01XZxz"
         }
       ]
     },
@@ -106,7 +113,8 @@
       "patterns": [
         {
           "match": "(?<![$0-9A-Z_a-z])[A-Z_a-z][$0-9A-Z_a-z]*(?![$0-9A-Z_a-z])",
-          "name": "variable.other.identifier.verilog"
+          "name": "variable.other.identifier.verilog",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -145,7 +153,9 @@
             {
               "include": "#identifiers"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*([A-Z_a-z][$0-9A-Z_a-z]*)\\s*(#)(?=\\s*\\()",
@@ -167,9 +177,12 @@
             },
             {
               "match": "[A-Z_a-z][$0-9A-Z_a-z]*",
-              "name": "entity.name.tag.module.identifier.verilog"
+              "name": "entity.name.tag.module.identifier.verilog",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -177,39 +190,49 @@
       "patterns": [
         {
           "match": "\\b(always|and|assign|attribute|begin|buf|bufif0|bufif1|case[xz]?|cmos|deassign|default|defparam|disable|edge|else|end(attribute|case|function|generate|module|primitive|specify|table|task)?|event|for|force|forever|fork|function|generate|genvar|highz(01)|if(none)?|initial|inout|input|integer|join|localparam|medium|module|large|macromodule|nand|negedge|nmos|nor|not|notif(01)|or|output|parameter|pmos|posedge|primitive|pull0|pull1|pulldown|pullup|rcmos|real|realtime|reg|release|repeat|rnmos|rpmos|rtran|rtranif(01)|scalared|signed|small|specify|specparam|strength|strong0|strong1|supply0|supply1|table|task|time|tran|tranif(01)|tri(01)?|tri(and|or|reg)|unsigned|vectored|wait|wand|weak(01)|while|wire|wor|xnor|xor)\\b",
-          "name": "keyword.other.verilog"
+          "name": "keyword.other.verilog",
+          "ninjaFirst": "abcdefghijlmnoprstuvwx"
         },
         {
           "match": "^\\s*`((cell)?define|default_(decay_time|nettype|trireg_strength)|delay_mode_(path|unit|zero)|ifdef|ifndef|include|end(if|celldefine)|else|(no)?unconnected_drive|resetall|timescale|undef)\\b",
-          "name": "keyword.other.compiler.directive.verilog"
+          "name": "keyword.other.compiler.directive.verilog",
+          "ninjaFirst": "\t\n\u000B\f\r `\u0080",
+          "ninjaBol": true
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(f(open|close)|readmem([bh])|timeformat|printtimescale|stop|finish|(s|real)?time|realtobits|bitstoreal|rtoi|itor|(f)?(display|write([bh])))(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.console.tasks.verilog"
+          "name": "support.function.system.console.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(random|dist_(chi_square|erlang|exponential|normal|poisson|t|uniform))(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.random_number.tasks.verilog"
+          "name": "support.function.system.random_number.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$((a)?sync\\$((n)?and|(n)or)\\$(array|plane))(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.pld_modeling.tasks.verilog"
+          "name": "support.function.system.pld_modeling.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(q_(initialize|add|remove|full|exam))(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.stochastic.tasks.verilog"
+          "name": "support.function.system.stochastic.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(hold|nochange|period|recovery|setup(hold)?|skew|width)(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.timing.tasks.verilog"
+          "name": "support.function.system.timing.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(dump(file|vars|off|on|all|limit|flush))(?![$0-9A-Z_a-z])",
-          "name": "support.function.system.vcd.tasks.verilog"
+          "name": "support.function.system.vcd.tasks.verilog",
+          "ninjaFirst": "$"
         },
         {
           "match": "(?<![$0-9A-Z_a-z])\\$(countdrivers|list|input|scope|showscopes|(no)?(key|log)|reset(_(?:count|value))?|(inc)?save|restart|showvars|getpattern|sreadmem([bh])|scale)(?![$0-9A-Z_a-z])",
-          "name": "support.function.non-standard.tasks.verilog"
+          "name": "support.function.non-standard.tasks.verilog",
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -254,7 +277,8 @@
             {
               "include": "#identifiers"
             }
-          ]
+          ],
+          "ninjaFirst": "m"
         }
       ]
     },
@@ -262,7 +286,8 @@
       "patterns": [
         {
           "match": "[-%*+/]|([<>])=?|([!=])?==?|!|&&?|\\|\\|?|\\^?~|~\\^?",
-          "name": "keyword.operator.verilog"
+          "name": "keyword.operator.verilog",
+          "ninjaFirst": "!%&*+-/<=>^|~"
         }
       ]
     },
@@ -301,7 +326,8 @@
             {
               "include": "#identifiers"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
       ]
     },
@@ -314,9 +340,11 @@
           "patterns": [
             {
               "match": "\\\\.",
-              "name": "constant.character.escape.verilog"
+              "name": "constant.character.escape.verilog",
+              "ninjaFirst": "\\"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         }
       ]
     }

@@ -52,7 +52,8 @@
         {
           "include": "#value"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "assignment": {
       "patterns": [
@@ -74,7 +75,9 @@
             {
               "include": "#double_comment_inline"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -85,7 +88,8 @@
         }
       },
       "match": "(@@?[.\\w]+)",
-      "name": "source.prisma.attribute"
+      "name": "source.prisma.attribute",
+      "ninjaFirst": "@"
     },
     "attribute_with_arguments": {
       "begin": "(@@?[.\\w]+)(\\()",
@@ -111,11 +115,13 @@
         {
           "include": "#value"
         }
-      ]
+      ],
+      "ninjaFirst": "@"
     },
     "boolean": {
       "match": "\\b(true|false)\\b",
-      "name": "constant.language.boolean.prisma"
+      "name": "constant.language.boolean.prisma",
+      "ninjaFirst": "ft"
     },
     "config_block_definition": {
       "begin": "^\\s*(generator|datasource)\\s+([A-Za-z]\\w*)\\s+(\\{)",
@@ -150,16 +156,20 @@
         {
           "include": "#assignment"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r dg\u0080",
+      "ninjaBol": true
     },
     "double_comment": {
       "begin": "//",
       "end": "$\\n?",
-      "name": "comment.prisma"
+      "name": "comment.prisma",
+      "ninjaFirst": "/"
     },
     "double_comment_inline": {
       "match": "//[^\\n]*",
-      "name": "comment.prisma"
+      "name": "comment.prisma",
+      "ninjaFirst": "/"
     },
     "double_quoted_string": {
       "begin": "\"",
@@ -181,9 +191,11 @@
         },
         {
           "match": "([-%./:=?@\\\\_\\w]+)",
-          "name": "string.quoted.double.prisma"
+          "name": "string.quoted.double.prisma",
+          "ninjaFirst": "%-./0123456789:=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\_abcdefghijklmnopqrstuvwxyz\u0080"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "enum_block_definition": {
       "begin": "^\\s*(enum)\\s+([A-Za-z]\\w*)\\s+(\\{)",
@@ -218,7 +230,9 @@
         {
           "include": "#enum_value_definition"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r e\u0080",
+      "ninjaBol": true
     },
     "enum_value_definition": {
       "patterns": [
@@ -228,7 +242,9 @@
               "name": "variable.other.assignment.prisma"
             }
           },
-          "match": "^\\s*(\\w+)\\s*"
+          "match": "^\\s*(\\w+)\\s*",
+          "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         },
         {
           "include": "#attribute_with_arguments"
@@ -265,7 +281,9 @@
               "name": "invalid.illegal.required_type.prisma"
             }
           },
-          "match": "^\\s*(\\w+)(\\s*:)?\\s+((?!(?:Int|BigInt|String|DateTime|Bytes|Decimal|Float|Json|Boolean)\\b)\\b\\w+)?(Int|BigInt|String|DateTime|Bytes|Decimal|Float|Json|Boolean)?(\\[])?(\\?)?(!)?"
+          "match": "^\\s*(\\w+)(\\s*:)?\\s+((?!(?:Int|BigInt|String|DateTime|Bytes|Decimal|Float|Json|Boolean)\\b)\\b\\w+)?(Int|BigInt|String|DateTime|Bytes|Decimal|Float|Json|Boolean)?(\\[])?(\\?)?(!)?",
+          "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         },
         {
           "include": "#attribute_with_arguments"
@@ -296,13 +314,15 @@
         {
           "include": "#value"
         }
-      ]
+      ],
+      "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "identifier": {
       "patterns": [
         {
           "match": "\\b(\\w)+\\b",
-          "name": "support.constant.constant.prisma"
+          "name": "support.constant.constant.prisma",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -335,7 +355,8 @@
               "name": "punctuation.definition.separator.key-value.prisma"
             }
           },
-          "match": "(\\w+)\\s*(:)\\s*"
+          "match": "(\\w+)\\s*(:)\\s*",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -372,12 +393,15 @@
         {
           "include": "#field_definition"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r mtv\u0080",
+      "ninjaBol": true
     },
     "multi_line_comment": {
       "begin": "/\\*",
       "end": "\\*/",
-      "name": "comment.prisma"
+      "name": "comment.prisma",
+      "ninjaFirst": "/"
     },
     "named_argument": {
       "name": "source.prisma.named_argument",
@@ -429,11 +453,14 @@
         {
           "include": "#type_definition"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r n\u0080",
+      "ninjaBol": true
     },
     "number": {
       "match": "((0([Xx])\\h*)|([-+])?\\b(([0-9]+\\.?[0-9]*)|(\\.[0-9]+))(([Ee])([-+])?[0-9]+)?)([DFLUdfglu]|UL|ul)?\\b",
-      "name": "constant.numeric.prisma"
+      "name": "constant.numeric.prisma",
+      "ninjaFirst": "+-.0123456789"
     },
     "string_interpolation": {
       "patterns": [
@@ -455,14 +482,16 @@
             {
               "include": "#value"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         }
       ]
     },
     "triple_comment": {
       "begin": "///",
       "end": "$\\n?",
-      "name": "comment.prisma"
+      "name": "comment.prisma",
+      "ninjaFirst": "/"
     },
     "type_alias_definition": {
       "patterns": [
@@ -478,7 +507,9 @@
               "name": "support.type.primitive.prisma"
             }
           },
-          "match": "^\\s*(\\w+)\\s*(=)\\s*(\\w+)"
+          "match": "^\\s*(\\w+)\\s*(=)\\s*(\\w+)",
+          "ninjaFirst": "\t\n\u000B\f\r 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         },
         {
           "include": "#attribute_with_arguments"
@@ -502,7 +533,9 @@
               "name": "support.type.primitive.prisma"
             }
           },
-          "match": "^\\s*(type)\\s+(\\w+)\\s*=\\s*(\\w+)"
+          "match": "^\\s*(type)\\s+(\\w+)\\s*=\\s*(\\w+)",
+          "ninjaFirst": "\t\n\u000B\f\r t\u0080",
+          "ninjaBol": true
         },
         {
           "include": "#attribute_with_arguments"
@@ -542,7 +575,9 @@
         {
           "include": "#type_alias_definition"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r t\u0080",
+      "ninjaBol": true
     },
     "value": {
       "name": "source.prisma.value",

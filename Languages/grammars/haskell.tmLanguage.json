@@ -24,7 +24,8 @@
     },
     {
       "match": "(?<![#@])-}",
-      "name": "invalid"
+      "name": "invalid",
+      "ninjaFirst": "-"
     },
     {
       "captures": {
@@ -36,7 +37,8 @@
         }
       },
       "match": "(\\()\\s*(\\))",
-      "name": "constant.language.unit.haskell"
+      "name": "constant.language.unit.haskell",
+      "ninjaFirst": "("
     },
     {
       "captures": {
@@ -54,7 +56,8 @@
         }
       },
       "match": "(\\()(#)\\s*(#)(\\))",
-      "name": "constant.language.unit.unboxed.haskell"
+      "name": "constant.language.unit.unboxed.haskell",
+      "ninjaFirst": "("
     },
     {
       "captures": {
@@ -66,7 +69,8 @@
         }
       },
       "match": "(\\()\\s*,[,\\s]*(\\))",
-      "name": "support.constant.tuple.haskell"
+      "name": "support.constant.tuple.haskell",
+      "ninjaFirst": "("
     },
     {
       "captures": {
@@ -84,7 +88,8 @@
         }
       },
       "match": "(\\()(#)\\s*,[,\\s]*(#)(\\))",
-      "name": "support.constant.tuple.unboxed.haskell"
+      "name": "support.constant.tuple.unboxed.haskell",
+      "ninjaFirst": "("
     },
     {
       "captures": {
@@ -96,7 +101,8 @@
         }
       },
       "match": "(\\[)\\s*(])",
-      "name": "constant.language.empty-list.haskell"
+      "name": "constant.language.empty-list.haskell",
+      "ninjaFirst": "["
     },
     {
       "begin": "(\\b(?<!')(module)|^(signature))\\b((?!'))",
@@ -122,9 +128,11 @@
         },
         {
           "match": "[a-z]+",
-          "name": "invalid"
+          "name": "invalid",
+          "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
         }
-      ]
+      ],
+      "ninjaFirst": "ms"
     },
     {
       "include": "#ffi"
@@ -148,7 +156,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r c\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(data|newtype)(?:\\s+(instance))?\\s+((?:(?!(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:=|--+)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])|\\b(?<!')(?:where|deriving)\\b(?!')|\\{-).)*)(?=\\b(?<!'')where\\b(?!''))",
@@ -198,13 +208,16 @@
             },
             {
               "match": ";",
-              "name": "punctuation.semicolon.haskell"
+              "name": "punctuation.semicolon.haskell",
+              "ninjaFirst": ";"
             }
-          ]
+          ],
+          "ninjaFirst": "w"
         },
         {
           "match": "\\b(?<!')(where)\\b(?!')",
-          "name": "keyword.other.where.haskell"
+          "name": "keyword.other.where.haskell",
+          "ninjaFirst": "w"
         },
         {
           "include": "#deriving"
@@ -212,7 +225,9 @@
         {
           "include": "#gadt_constructor"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r dn\u0080",
+      "ninjaBol": true
     },
     {
       "include": "#role_annotation"
@@ -243,7 +258,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r p\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^\\s*(pattern)\\b(?!')",
@@ -258,7 +275,9 @@
         {
           "include": "$self"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r p\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(data|newtype)(?:\\s+(family|instance))?\\s+(((?!(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:=|--+)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])|\\b(?<!')(?:where|deriving)\\b(?!')|\\{-).)*)",
@@ -301,7 +320,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r dn\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(type)\\s+(family)\\b(?!')(((?!(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:=|--+)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])|\\b(?<!')where\\b(?!')|\\{-).)*)",
@@ -338,7 +359,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r t\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(type)(?:\\s+(instance))?\\s+(((?!(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:=|--+|::|∷)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])|\\{-).)*)",
@@ -363,7 +386,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r t\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(instance)\\b((?!'))",
@@ -384,7 +409,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r i\u0080",
+      "ninjaBol": true
     },
     {
       "begin": "^(\\s*)(import)\\b((?!'))",
@@ -408,7 +435,8 @@
               "name": "keyword.other.$1.haskell"
             }
           },
-          "match": "(qualified|as|hiding)"
+          "match": "(qualified|as|hiding)",
+          "ninjaFirst": "ahq"
         },
         {
           "include": "#module_name"
@@ -416,7 +444,9 @@
         {
           "include": "#module_exports"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r i\u0080",
+      "ninjaBol": true
     },
     {
       "include": "#deriving"
@@ -447,7 +477,9 @@
         }
       },
       "match": "^\\s*(infix[lr]?)\\s+(.*)",
-      "name": "meta.fixity-declaration.haskell"
+      "name": "meta.fixity-declaration.haskell",
+      "ninjaFirst": "\t\n\u000B\f\r i\u0080",
+      "ninjaBol": true
     },
     {
       "include": "#overloaded_label"
@@ -502,7 +534,8 @@
         {
           "include": "$self"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     {
       "begin": "(\\()",
@@ -524,7 +557,8 @@
         {
           "include": "$self"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     {
       "include": "#quasi_quote"
@@ -549,7 +583,8 @@
         {
           "include": "$self"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     {
       "include": "#record"
@@ -635,7 +670,8 @@
             {
               "include": "#context"
             }
-          ]
+          ],
+          "ninjaFirst": "=|"
         }
       ]
     },
@@ -653,7 +689,8 @@
         {
           "include": "#block_comment"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "char_literal": {
       "captures": {
@@ -677,11 +714,13 @@
         }
       },
       "match": "(?<!['_\\p{Ll}\\p{Lu}\\p{Lt}\\d])(')(?:[ -\\[\\]-~]|(\\\\(?:NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[\"\\&'\\\\abfnrtv]))|(\\\\o[0-7]+)|(\\\\x\\h+)|(\\\\\\^[@-_]))(')",
-      "name": "string.quoted.single.haskell"
+      "name": "string.quoted.single.haskell",
+      "ninjaFirst": "'"
     },
     "comma": {
       "match": ",",
-      "name": "punctuation.separator.comma.haskell"
+      "name": "punctuation.separator.comma.haskell",
+      "ninjaFirst": ","
     },
     "comment_like": {
       "patterns": [
@@ -706,7 +745,9 @@
             }
           },
           "end": "(?=^(?!\\1--+(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])))",
-          "name": "comment.block.documentation.haskell"
+          "name": "comment.block.documentation.haskell",
+          "ninjaFirst": "\t\n\u000B\f\r -\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "(^[\\t ]+)?(--\\s[*^])",
@@ -716,7 +757,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.documentation.haskell"
+          "name": "comment.line.documentation.haskell",
+          "ninjaFirst": "\t -"
         },
         {
           "applyEndPatternLast": 1,
@@ -732,7 +774,8 @@
             {
               "include": "#block_comment"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         },
         {
           "begin": "(^[\\t ]+)?(?=--+(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]))",
@@ -751,7 +794,8 @@
                 }
               },
               "end": "\\n",
-              "name": "comment.line.double-dash.haskell"
+              "name": "comment.line.double-dash.haskell",
+              "ninjaFirst": "-"
             }
           ]
         },
@@ -785,7 +829,9 @@
         }
       },
       "match": "^(#).*$",
-      "name": "meta.preprocessor.c"
+      "name": "meta.preprocessor.c",
+      "ninjaFirst": "#",
+      "ninjaBol": true
     },
     "data_constructor": {
       "match": "\\b(?<!')[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*(?!['.\\w])",
@@ -811,7 +857,8 @@
             },
             {
               "match": "(?<!')\\b(instance)\\b(?!')",
-              "name": "keyword.other.instance.haskell"
+              "name": "keyword.other.instance.haskell",
+              "ninjaFirst": "i"
             },
             {
               "captures": {
@@ -819,12 +866,15 @@
                   "name": "keyword.other.deriving.strategy.$1.haskell"
                 }
               },
-              "match": "(?<!')\\b(via|stock|newtype|anyclass)\\b(?!')"
+              "match": "(?<!')\\b(via|stock|newtype|anyclass)\\b(?!')",
+              "ninjaFirst": "ansv"
             },
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r d\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "(deriving)(?:\\s+(stock|newtype|anyclass))?\\s*(\\()",
@@ -850,7 +900,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "d"
         },
         {
           "captures": {
@@ -879,11 +930,13 @@
             }
           },
           "match": "(deriving)(?:\\s+(stock|newtype|anyclass))?\\s+([\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)(\\s+(via)\\s+(.*)$)?",
-          "name": "meta.deriving.haskell"
+          "name": "meta.deriving.haskell",
+          "ninjaFirst": "d"
         },
         {
           "match": "(?<!')\\b(via)\\b(?!')",
-          "name": "keyword.other.deriving.strategy.via.haskell"
+          "name": "keyword.other.deriving.strategy.via.haskell",
+          "ninjaFirst": "v"
         }
       ]
     },
@@ -893,7 +946,8 @@
           "name": "keyword.operator.double-colon.haskell"
         }
       },
-      "match": "\\s*(::|∷)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])\\s*"
+      "match": "\\s*(::|∷)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])\\s*",
+      "ninjaFirst": "\t\n\u000B\f\r :\u0080"
     },
     "export_constructs": {
       "patterns": [
@@ -926,7 +980,8 @@
             {
               "include": "#comment_like"
             }
-          ]
+          ],
+          "ninjaFirst": "p"
         },
         {
           "begin": "\\b(?<!')(type)\\b(?!')",
@@ -954,7 +1009,8 @@
             {
               "include": "#comment_like"
             }
-          ]
+          ],
+          "ninjaFirst": "t"
         },
         {
           "match": "(?<!')\\b[_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*",
@@ -997,7 +1053,8 @@
               "name": "keyword.other.calling-convention.$1.haskell"
             }
           },
-          "match": "\\b(?<!')(ccall|cplusplus|dotnet|jvm|stdcall|prim|capi)\\s+"
+          "match": "\\b(?<!')(ccall|cplusplus|dotnet|jvm|stdcall|prim|capi)\\s+",
+          "ninjaFirst": "cdjps"
         },
         {
           "begin": "(?=\")|(?=\\b(?<!')([_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)\\b(?!'))",
@@ -1026,7 +1083,8 @@
                   "name": "entity.name.function.infix.haskell"
                 }
               },
-              "match": "\\b(?<!')(safe|unsafe|interruptible)\\b(?!')\\s*(\"(?:\\\\\"|[^\"])*\")?\\s*(?:\\b(?<!'')([_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)\\b(?!')|\\(\\s*(?!--+\\))([[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+)\\s*\\))"
+              "match": "\\b(?<!')(safe|unsafe|interruptible)\\b(?!')\\s*(\"(?:\\\\\"|[^\"])*\")?\\s*(?:\\b(?<!'')([_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)\\b(?!')|\\(\\s*(?!--+\\))([[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+)\\s*\\))",
+              "ninjaFirst": "isu"
             },
             {
               "captures": {
@@ -1042,7 +1100,8 @@
                   ]
                 }
               },
-              "match": "\\b(?<!')(safe|unsafe|interruptible)\\b(?!')\\s*(\"(?:\\\\\"|[^\"])*\")?\\s*$"
+              "match": "\\b(?<!')(safe|unsafe|interruptible)\\b(?!')\\s*(\"(?:\\\\\"|[^\"])*\")?\\s*$",
+              "ninjaFirst": "isu"
             },
             {
               "captures": {
@@ -1055,7 +1114,8 @@
                   ]
                 }
               },
-              "match": "\"(?:\\\\\"|[^\"])*\""
+              "match": "\"(?:\\\\\"|[^\"])*\"",
+              "ninjaFirst": "\""
             },
             {
               "captures": {
@@ -1082,7 +1142,9 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r f\u0080",
+      "ninjaBol": true
     },
     "float_literals": {
       "captures": {
@@ -1093,7 +1155,8 @@
           "name": "constant.numeric.floating.hexadecimal.haskell"
         }
       },
-      "match": "\\b(?<!')(?:([0-9][0-9_]*\\.[0-9][0-9_]*(?:[Ee][-+]?[0-9][0-9_]*)?|[0-9][0-9_]*[Ee][-+]?[0-9][0-9_]*)|(0(?:[Xx]_*\\h[_\\h]*\\.\\h[_\\h]*(?:[Pp][-+]?[0-9][0-9_]*)?|[Xx]_*\\h[_\\h]*[Pp][-+]?[0-9][0-9_]*)))\\b(?!')"
+      "match": "\\b(?<!')(?:([0-9][0-9_]*\\.[0-9][0-9_]*(?:[Ee][-+]?[0-9][0-9_]*)?|[0-9][0-9_]*[Ee][-+]?[0-9][0-9_]*)|(0(?:[Xx]_*\\h[_\\h]*\\.\\h[_\\h]*(?:[Pp][-+]?[0-9][0-9_]*)?|[Xx]_*\\h[_\\h]*[Pp][-+]?[0-9][0-9_]*)))\\b(?!')",
+      "ninjaFirst": "0123456789"
     },
     "forall": {
       "begin": "\\b(?<!')(forall|∀)\\b(?!')",
@@ -1121,7 +1184,8 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaFirst": "f\u0080"
     },
     "fun_decl": {
       "begin": "^(\\s*)(?<fn>(?:[_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*#*|\\(\\s*(?!--+\\))[[\\p{S}\\p{P}]&&[^]\"'(),:;\\[_`{}]][[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]*\\s*\\))(?:\\s*,\\s*\\g<fn>)?)\\s*(?<![[\\p{S}\\p{P}]&&[^]\"'),;_`}]])(::|∷)(?![[\\p{S}\\p{P}]&&[^\"'(,;\\[_`{]])",
@@ -1147,7 +1211,8 @@
         {
           "include": "#type_signature"
         }
-      ]
+      ],
+      "ninjaBol": true
     },
     "gadt_constructor": {
       "patterns": [
@@ -1184,7 +1249,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaBol": true
         },
         {
           "begin": "\\b((?<!')[\\p{Lu}\\p{Lt}][_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)|(\\()\\s*(:[[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]*)\\s*(\\))",
@@ -1259,7 +1325,8 @@
             }
           },
           "match": "(`)((?:[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*\\.)*)([_\\p{Ll}\\p{Lu}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)(`)",
-          "name": "keyword.operator.function.infix.haskell"
+          "name": "keyword.operator.function.infix.haskell",
+          "ninjaFirst": "`"
         }
       ]
     },
@@ -1280,7 +1347,8 @@
       "patterns": [
         {
           "match": "~",
-          "name": "punctuation.tilde.haskell"
+          "name": "punctuation.tilde.haskell",
+          "ninjaFirst": "~"
         },
         {
           "include": "#integer_literals"
@@ -1289,7 +1357,8 @@
           "match": "\\w*",
           "name": "invalid"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "integer_literals": {
       "captures": {
@@ -1306,7 +1375,8 @@
           "name": "constant.numeric.integral.binary.haskell"
         }
       },
-      "match": "\\b(?<!')(?:([0-9][0-9_]*)|(0[Xx]_*\\h[_\\h]*)|(0[Oo]_*[0-7][0-7_]*)|(0[Bb]_*[01][01_]*))\\b(?!')"
+      "match": "\\b(?<!')(?:([0-9][0-9_]*)|(0[Xx]_*\\h[_\\h]*)|(0[Oo]_*[0-7][0-7_]*)|(0[Bb]_*[01][01_]*))\\b(?!')",
+      "ninjaFirst": "0123456789"
     },
     "keyword": {
       "captures": {
@@ -1317,7 +1387,8 @@
           "name": "keyword.control.$2.haskell"
         }
       },
-      "match": "\\b(?<!')(?:(where|let|in|default)|(m?do|if|then|else|case|of|proc|rec))\\b(?!')"
+      "match": "\\b(?<!')(?:(where|let|in|default)|(m?do|if|then|else|case|of|proc|rec))\\b(?!')",
+      "ninjaFirst": "cdeilmoprtw"
     },
     "layout_herald": {
       "begin": "(?<!')\\b(?:(where|let|m?do)|(of))\\s*(\\{)(?!-)",
@@ -1344,9 +1415,11 @@
         },
         {
           "match": ";",
-          "name": "punctuation.semicolon.haskell"
+          "name": "punctuation.semicolon.haskell",
+          "ninjaFirst": ";"
         }
-      ]
+      ],
+      "ninjaFirst": "dlmow"
     },
     "liquid_haskell": {
       "begin": "\\{-@",
@@ -1356,7 +1429,8 @@
         {
           "include": "$self"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "module_exports": {
       "applyEndPatternLast": 1,
@@ -1383,7 +1457,8 @@
               "name": "keyword.other.module.haskell"
             }
           },
-          "match": "\\b(?<!')(module)\\b(?!')"
+          "match": "\\b(?<!')(module)\\b(?!')",
+          "ninjaFirst": "m"
         },
         {
           "include": "#comma"
@@ -1417,9 +1492,11 @@
             {
               "include": "#comma"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "module_name": {
       "match": "(?<conid>[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*(\\.\\g<conid>)?)",
@@ -1451,7 +1528,8 @@
             }
           },
           "match": "(?<![[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^(,;\\[`{]])(#)(?:(\"(?:\\\\\"|[^\"])*\")|['._\\p{Ll}\\p{Lu}\\p{Lt}\\d]+)",
-          "name": "entity.name.label.haskell"
+          "name": "entity.name.label.haskell",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -1471,7 +1549,8 @@
           "patterns": [
             {
               "match": "(?:No)?(?:AutoDeriveTypeable|DatatypeContexts|DoRec|IncoherentInstances|MonadFailDesugaring|MonoPatBinds|NullaryTypeClasses|OverlappingInstances|PatternSignatures|RecordPuns|RelaxedPolyRec)",
-              "name": "invalid.deprecated"
+              "name": "invalid.deprecated",
+              "ninjaFirst": "ADIMNOPR"
             },
             {
               "captures": {
@@ -1479,7 +1558,8 @@
                   "name": "keyword.other.preprocessor.extension.haskell"
                 }
               },
-              "match": "((?:No)?(?:AllowAmbiguousTypes|AlternativeLayoutRule|AlternativeLayoutRuleTransitional|Arrows|BangPatterns|BinaryLiterals|CApiFFI|CPP|CUSKs|ConstrainedClassMethods|ConstraintKinds|DataKinds|DefaultSignatures|DeriveAnyClass|DeriveDataTypeable|DeriveFoldable|DeriveFunctor|DeriveGeneric|DeriveLift|DeriveTraversable|DerivingStrategies|DerivingVia|DisambiguateRecordFields|DoAndIfThenElse|BlockArguments|DuplicateRecordFields|EmptyCase|EmptyDataDecls|EmptyDataDeriving|ExistentialQuantification|ExplicitForAll|ExplicitNamespaces|ExtendedDefaultRules|FlexibleContexts|FlexibleInstances|ForeignFunctionInterface|FunctionalDependencies|GADTSyntax|GADTs|GHCForeignImportPrim|Generali[sz]edNewtypeDeriving|ImplicitParams|ImplicitPrelude|ImportQualifiedPost|ImpredicativeTypes|TypeFamilyDependencies|InstanceSigs|ApplicativeDo|InterruptibleFFI|JavaScriptFFI|KindSignatures|LambdaCase|LiberalTypeSynonyms|MagicHash|MonadComprehensions|MonoLocalBinds|MonomorphismRestriction|MultiParamTypeClasses|MultiWayIf|NumericUnderscores|NPlusKPatterns|NamedFieldPuns|NamedWildCards|NegativeLiterals|HexFloatLiterals|NondecreasingIndentation|NumDecimals|OverloadedLabels|OverloadedLists|OverloadedStrings|PackageImports|ParallelArrays|ParallelListComp|PartialTypeSignatures|PatternGuards|PatternSynonyms|PolyKinds|PolymorphicComponents|QuantifiedConstraints|PostfixOperators|QuasiQuotes|Rank2Types|RankNTypes|RebindableSyntax|RecordWildCards|RecursiveDo|RelaxedLayout|RoleAnnotations|ScopedTypeVariables|StandaloneDeriving|StarIsType|StaticPointers|Strict|StrictData|TemplateHaskell|TemplateHaskellQuotes|StandaloneKindSignatures|TraditionalRecordSyntax|TransformListComp|TupleSections|TypeApplications|TypeInType|TypeFamilies|TypeOperators|TypeSynonymInstances|UnboxedTuples|UnboxedSums|UndecidableInstances|UndecidableSuperClasses|UnicodeSyntax|UnliftedFFITypes|UnliftedNewtypes|ViewPatterns))"
+              "match": "((?:No)?(?:AllowAmbiguousTypes|AlternativeLayoutRule|AlternativeLayoutRuleTransitional|Arrows|BangPatterns|BinaryLiterals|CApiFFI|CPP|CUSKs|ConstrainedClassMethods|ConstraintKinds|DataKinds|DefaultSignatures|DeriveAnyClass|DeriveDataTypeable|DeriveFoldable|DeriveFunctor|DeriveGeneric|DeriveLift|DeriveTraversable|DerivingStrategies|DerivingVia|DisambiguateRecordFields|DoAndIfThenElse|BlockArguments|DuplicateRecordFields|EmptyCase|EmptyDataDecls|EmptyDataDeriving|ExistentialQuantification|ExplicitForAll|ExplicitNamespaces|ExtendedDefaultRules|FlexibleContexts|FlexibleInstances|ForeignFunctionInterface|FunctionalDependencies|GADTSyntax|GADTs|GHCForeignImportPrim|Generali[sz]edNewtypeDeriving|ImplicitParams|ImplicitPrelude|ImportQualifiedPost|ImpredicativeTypes|TypeFamilyDependencies|InstanceSigs|ApplicativeDo|InterruptibleFFI|JavaScriptFFI|KindSignatures|LambdaCase|LiberalTypeSynonyms|MagicHash|MonadComprehensions|MonoLocalBinds|MonomorphismRestriction|MultiParamTypeClasses|MultiWayIf|NumericUnderscores|NPlusKPatterns|NamedFieldPuns|NamedWildCards|NegativeLiterals|HexFloatLiterals|NondecreasingIndentation|NumDecimals|OverloadedLabels|OverloadedLists|OverloadedStrings|PackageImports|ParallelArrays|ParallelListComp|PartialTypeSignatures|PatternGuards|PatternSynonyms|PolyKinds|PolymorphicComponents|QuantifiedConstraints|PostfixOperators|QuasiQuotes|Rank2Types|RankNTypes|RebindableSyntax|RecordWildCards|RecursiveDo|RelaxedLayout|RoleAnnotations|ScopedTypeVariables|StandaloneDeriving|StarIsType|StaticPointers|Strict|StrictData|TemplateHaskell|TemplateHaskellQuotes|StandaloneKindSignatures|TraditionalRecordSyntax|TransformListComp|TupleSections|TypeApplications|TypeInType|TypeFamilies|TypeOperators|TypeSynonymInstances|UnboxedTuples|UnboxedSums|UndecidableInstances|UndecidableSuperClasses|UnicodeSyntax|UnliftedFFITypes|UnliftedNewtypes|ViewPatterns))",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUV"
             },
             {
               "include": "#comma"
@@ -1552,7 +1632,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "prefix_op": {
       "patterns": [
@@ -1568,7 +1649,8 @@
               "name": "punctuation.paren.haskell"
             }
           },
-          "match": "(\\()\\s*(?!(?:--+|\\.\\.)\\))(#+|[[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+(?<!#))\\s*(\\))"
+          "match": "(\\()\\s*(?!(?:--+|\\.\\.)\\))(#+|[[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+(?<!#))\\s*(\\))",
+          "ninjaFirst": "("
         }
       ]
     },
@@ -1602,7 +1684,8 @@
             {
               "include": "$self"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(t)(\\|\\|?)",
@@ -1628,7 +1711,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(?:(\\$\\$)|(\\$))?(['._[^\\s\\p{S}\\p{P}]]*)(\\|\\|?)",
@@ -1660,7 +1744,8 @@
               "name": "keyword.operator.quasi-quotation.end.haskell"
             }
           },
-          "name": "meta.quasi-quotation.haskell"
+          "name": "meta.quasi-quotation.haskell",
+          "ninjaFirst": "["
         }
       ]
     },
@@ -1685,7 +1770,8 @@
         {
           "include": "#record_field"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "record_decl": {
       "begin": "(\\{)(?!-)",
@@ -1708,7 +1794,8 @@
         {
           "include": "#record_decl_field"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "record_decl_field": {
       "begin": "([_\\p{Ll}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)|(\\()\\s*([[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+)\\s*(\\))",
@@ -1802,7 +1889,8 @@
           "name": "variable.other.member.wildcard.haskell"
         }
       },
-      "match": "(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(\\.\\.)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])"
+      "match": "(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(\\.\\.)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])",
+      "ninjaFirst": "."
     },
     "reserved_symbol": {
       "patterns": [
@@ -1845,7 +1933,8 @@
               "name": "keyword.operator.arrow.left.tail.double.haskell"
             }
           },
-          "match": "(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:(\\.\\.)|(:)|(=)|(\\\\)|(\\|)|(<-|←)|(->|→)|(-<|↢)|(-<<|⤛)|(>-|⤚)|(>>-|⤜)|(∀))(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])"
+          "match": "(?<![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])(?:(\\.\\.)|(:)|(=)|(\\\\)|(\\|)|(<-|←)|(->|→)|(-<|↢)|(-<<|⤛)|(>-|⤚)|(>>-|⤜)|(∀))(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])",
+          "ninjaFirst": "-.:<=>\\|\u0080"
         },
         {
           "captures": {
@@ -1853,7 +1942,8 @@
               "name": "keyword.operator.postfix.hash.haskell"
             }
           },
-          "match": "(?<=[[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^#,;\\[`{]])(#+)(?![[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^]),;`}]])"
+          "match": "(?<=[[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^#,;\\[`{]])(#+)(?![[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^]),;`}]])",
+          "ninjaFirst": "#"
         },
         {
           "captures": {
@@ -1861,7 +1951,8 @@
               "name": "keyword.operator.infix.tight.at.haskell"
             }
           },
-          "match": "(?<=[])_}\\p{Ll}\\p{Lu}\\p{Lt}\\d])(@)(?=[(\\[_{\\p{Ll}\\p{Lu}\\p{Lt}\\d])"
+          "match": "(?<=[])_}\\p{Ll}\\p{Lu}\\p{Lt}\\d])(@)(?=[(\\[_{\\p{Ll}\\p{Lu}\\p{Lt}\\d])",
+          "ninjaFirst": "@"
         },
         {
           "captures": {
@@ -1881,7 +1972,8 @@
               "name": "keyword.operator.prefix.double-dollar.haskell"
             }
           },
-          "match": "(?<![[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^(,;\\[`{]])(?:(~)|(!)|(-)|(\\$)|(\\$\\$))(?=[(\\[_{\\p{Ll}\\p{Lu}\\p{Lt}\\d])"
+          "match": "(?<![[_\\p{Ll}\\p{Lu}\\p{Lt}\\d\\p{S}\\p{P}]&&[^(,;\\[`{]])(?:(~)|(!)|(-)|(\\$)|(\\$\\$))(?=[(\\[_{\\p{Ll}\\p{Lu}\\p{Lt}\\d])",
+          "ninjaFirst": "!$-~"
         }
       ]
     },
@@ -1912,9 +2004,12 @@
                   "name": "keyword.other.role.$1.haskell"
                 }
               },
-              "match": "\\b(?<!')(nominal|representational|phantom)\\b(?!')"
+              "match": "\\b(?<!')(nominal|representational|phantom)\\b(?!')",
+              "ninjaFirst": "npr"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r t\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -1933,7 +2028,9 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r :\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "(?<![[\\p{S}\\p{P}]&&[^\"'(,;\\[_`{]])(::|∷)(?![[\\p{S}\\p{P}]&&[^\"'(,;\\[_`{]])",
@@ -1947,7 +2044,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": ":\u0080"
         }
       ]
     },
@@ -1968,15 +2066,18 @@
       "patterns": [
         {
           "match": "\\\\(NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[\"\\&'\\\\abfnrtv])",
-          "name": "constant.character.escape.haskell"
+          "name": "constant.character.escape.haskell",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\(?:o[0-7]+|x\\h+|[0-9]+)",
-          "name": "constant.character.escape.octal.haskell"
+          "name": "constant.character.escape.octal.haskell",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\\\^[@-_]",
-          "name": "constant.character.escape.control.haskell"
+          "name": "constant.character.escape.control.haskell",
+          "ninjaFirst": "\\"
         },
         {
           "begin": "\\\\\\s",
@@ -1996,9 +2097,11 @@
               "match": "\\S+",
               "name": "invalid.illegal.character-not-allowed-here.haskell"
             }
-          ]
+          ],
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "type_application": {
       "patterns": [
@@ -2026,7 +2129,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "begin": "(?<=[]\",;\\[{}\\s])(@)(')?(\\[)",
@@ -2052,7 +2156,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "begin": "(?<=[]\",;\\[{}\\s])(@)(?=\")",
@@ -2067,7 +2172,8 @@
             {
               "include": "#string_literal"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "begin": "(?<=[]\",;\\[{}\\s])(@)(?=['_\\p{Ll}\\p{Lu}\\p{Lt}\\d])",
@@ -2082,7 +2188,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -2120,7 +2227,8 @@
               "name": "punctuation.paren.haskell"
             }
           },
-          "match": "(')?(\\()\\s*((?:[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*\\.)*)([[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+)\\s*(\\))"
+          "match": "(')?(\\()\\s*((?:[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*\\.)*)([[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]]+)\\s*(\\))",
+          "ninjaFirst": "'("
         }
       ]
     },
@@ -2158,7 +2266,8 @@
               "name": "punctuation.backtick.haskell"
             }
           },
-          "match": "(')?(`)((?:[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*\\.)*)([\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)(`)"
+          "match": "(')?(`)((?:[\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*\\.)*)([\\p{Lu}\\p{Lt}]['_\\p{Ll}\\p{Lu}\\p{Lt}\\d]*)(`)",
+          "ninjaFirst": "'`"
         }
       ]
     },
@@ -2180,7 +2289,8 @@
             }
           },
           "match": "(')?(\\()\\s*(\\))",
-          "name": "support.constant.unit.haskell"
+          "name": "support.constant.unit.haskell",
+          "ninjaFirst": "'("
         },
         {
           "captures": {
@@ -2198,7 +2308,8 @@
             }
           },
           "match": "(\\()(#)\\s*(#)(\\))",
-          "name": "support.constant.unit.unboxed.haskell"
+          "name": "support.constant.unit.unboxed.haskell",
+          "ninjaFirst": "("
         },
         {
           "captures": {
@@ -2213,7 +2324,8 @@
             }
           },
           "match": "(')?(\\()\\s*,[,\\s]*(\\))",
-          "name": "support.constant.tuple.haskell"
+          "name": "support.constant.tuple.haskell",
+          "ninjaFirst": "'("
         },
         {
           "captures": {
@@ -2231,7 +2343,8 @@
             }
           },
           "match": "(\\()(#)\\s*(#)(\\))",
-          "name": "support.constant.unit.unboxed.haskell"
+          "name": "support.constant.unit.unboxed.haskell",
+          "ninjaFirst": "("
         },
         {
           "captures": {
@@ -2249,7 +2362,8 @@
             }
           },
           "match": "(\\()(#)\\s*,[,\\s]*(#)(\\))",
-          "name": "support.constant.tuple.unboxed.haskell"
+          "name": "support.constant.tuple.unboxed.haskell",
+          "ninjaFirst": "("
         },
         {
           "captures": {
@@ -2264,28 +2378,32 @@
             }
           },
           "match": "(')?(\\[)\\s*(])",
-          "name": "support.constant.empty-list.haskell"
+          "name": "support.constant.empty-list.haskell",
+          "ninjaFirst": "'["
         },
         {
           "include": "#integer_literals"
         },
         {
           "match": "(::|∷)(?![[\\p{S}\\p{P}]&&[^]\"'(),;\\[_`{}]])",
-          "name": "keyword.operator.double-colon.haskell"
+          "name": "keyword.operator.double-colon.haskell",
+          "ninjaFirst": ":\u0080"
         },
         {
           "include": "#forall"
         },
         {
           "match": "=>|⇒",
-          "name": "keyword.operator.big-arrow.haskell"
+          "name": "keyword.operator.big-arrow.haskell",
+          "ninjaFirst": "=\u0080"
         },
         {
           "include": "#string_literal"
         },
         {
           "match": "'[^']'",
-          "name": "invalid"
+          "name": "invalid",
+          "ninjaFirst": "'"
         },
         {
           "include": "#type_application"
@@ -2325,7 +2443,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "begin": "(')?(\\()",
@@ -2350,7 +2469,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "'("
         },
         {
           "begin": "(')?(\\[)",
@@ -2375,7 +2495,8 @@
             {
               "include": "#type_signature"
             }
-          ]
+          ],
+          "ninjaFirst": "'["
         },
         {
           "include": "#type_variable"
@@ -2410,13 +2531,16 @@
             },
             {
               "match": ";",
-              "name": "punctuation.semicolon.haskell"
+              "name": "punctuation.semicolon.haskell",
+              "ninjaFirst": ";"
             }
-          ]
+          ],
+          "ninjaFirst": "w"
         },
         {
           "match": "\\b(?<!')(where)\\b(?!')",
-          "name": "keyword.other.where.haskell"
+          "name": "keyword.other.where.haskell",
+          "ninjaFirst": "w"
         }
       ]
     }

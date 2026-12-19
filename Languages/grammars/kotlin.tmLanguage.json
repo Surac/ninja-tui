@@ -19,7 +19,8 @@
   "repository": {
     "annotation-simple": {
       "match": "(?<!\\w)@[.\\w]+\\b(?!:)",
-      "name": "entity.name.type.annotation.kotlin"
+      "name": "entity.name.type.annotation.kotlin",
+      "ninjaFirst": "@"
     },
     "annotation-site": {
       "begin": "(?<!\\w)(@\\w+):\\s*(?!\\[)",
@@ -33,7 +34,8 @@
         {
           "include": "#unescaped-annotation"
         }
-      ]
+      ],
+      "ninjaFirst": "@"
     },
     "annotation-site-list": {
       "begin": "(?<!\\w)(@\\w+):\\s*\\[",
@@ -47,15 +49,18 @@
         {
           "include": "#unescaped-annotation"
         }
-      ]
+      ],
+      "ninjaFirst": "@"
     },
     "binary-literal": {
       "match": "0([Bb])[01][01_]*",
-      "name": "constant.numeric.binary.kotlin"
+      "name": "constant.numeric.binary.kotlin",
+      "ninjaFirst": "0"
     },
     "boolean-literal": {
       "match": "\\b(true|false)\\b",
-      "name": "constant.language.boolean.kotlin"
+      "name": "constant.language.boolean.kotlin",
+      "ninjaFirst": "ft"
     },
     "character": {
       "begin": "'",
@@ -64,9 +69,11 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.kotlin"
+          "name": "constant.character.escape.kotlin",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "'"
     },
     "class-declaration": {
       "captures": {
@@ -84,7 +91,8 @@
           ]
         }
       },
-      "match": "\\b(class|(?:fun\\s+)?interface)\\s+(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?"
+      "match": "\\b(class|(?:fun\\s+)?interface)\\s+(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?",
+      "ninjaFirst": "cfi"
     },
     "code": {
       "patterns": [
@@ -174,7 +182,8 @@
     "comment-block": {
       "begin": "/\\*(?!\\*)",
       "end": "\\*/",
-      "name": "comment.block.kotlin"
+      "name": "comment.block.kotlin",
+      "ninjaFirst": "/"
     },
     "comment-javadoc": {
       "patterns": [
@@ -185,7 +194,8 @@
           "patterns": [
             {
               "match": "@(return|constructor|receiver|sample|see|author|since|suppress)\\b",
-              "name": "keyword.other.documentation.javadoc.kotlin"
+              "name": "keyword.other.documentation.javadoc.kotlin",
+              "ninjaFirst": "@"
             },
             {
               "captures": {
@@ -196,7 +206,8 @@
                   "name": "variable.parameter.kotlin"
                 }
               },
-              "match": "(@p(?:aram|roperty))\\s+(\\S+)"
+              "match": "(@p(?:aram|roperty))\\s+(\\S+)",
+              "ninjaFirst": "@"
             },
             {
               "captures": {
@@ -207,7 +218,8 @@
                   "name": "variable.parameter.kotlin"
                 }
               },
-              "match": "(@param)\\[(\\S+)]"
+              "match": "(@param)\\[(\\S+)]",
+              "ninjaFirst": "@"
             },
             {
               "captures": {
@@ -218,7 +230,8 @@
                   "name": "entity.name.type.class.kotlin"
                 }
               },
-              "match": "(@(?:exception|throws))\\s+(\\S+)"
+              "match": "(@(?:exception|throws))\\s+(\\S+)",
+              "ninjaFirst": "@"
             },
             {
               "captures": {
@@ -232,16 +245,19 @@
                   "name": "variable.parameter.kotlin"
                 }
               },
-              "match": "\\{(@link)\\s+(\\S+)?#([$\\w]+\\s*\\([^()]*\\)).*}"
+              "match": "\\{(@link)\\s+(\\S+)?#([$\\w]+\\s*\\([^()]*\\)).*}",
+              "ninjaFirst": "{"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         }
       ]
     },
     "comment-line": {
       "begin": "//",
       "end": "$",
-      "name": "comment.line.double-slash.kotlin"
+      "name": "comment.line.double-slash.kotlin",
+      "ninjaFirst": "/"
     },
     "comments": {
       "patterns": [
@@ -258,11 +274,13 @@
     },
     "control-keywords": {
       "match": "\\b(if|else|while|do|when|try|throw|break|continue|return|for)\\b",
-      "name": "keyword.control.kotlin"
+      "name": "keyword.control.kotlin",
+      "ninjaFirst": "bcdefirtw"
     },
     "decimal-literal": {
       "match": "\\b\\d[_\\d]*(\\.[_\\d]+)?(([Ee])\\d+)?([Uu])?([FLf])?\\b",
-      "name": "constant.numeric.decimal.kotlin"
+      "name": "constant.numeric.decimal.kotlin",
+      "ninjaFirst": "0123456789\u0080"
     },
     "function": {
       "captures": {
@@ -283,7 +301,8 @@
           "name": "entity.name.function.declaration.kotlin"
         }
       },
-      "match": "\\b(fun)\\b\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?\\s*(?:(?:(\\w+)\\.)?(\\b\\w+\\b|`[^`]+`))?"
+      "match": "\\b(fun)\\b\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?\\s*(?:(?:(\\w+)\\.)?(\\b\\w+\\b|`[^`]+`))?",
+      "ninjaFirst": "f"
     },
     "function-call": {
       "captures": {
@@ -298,15 +317,18 @@
           ]
         }
       },
-      "match": "\\??\\.?(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?\\s*(?=[({])"
+      "match": "\\??\\.?(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?\\s*(?=[({])",
+      "ninjaFirst": ".0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ_`abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "hard-keywords": {
       "match": "\\b(as|typeof|is|in)\\b",
-      "name": "keyword.hard.kotlin"
+      "name": "keyword.hard.kotlin",
+      "ninjaFirst": "ait"
     },
     "hex-literal": {
       "match": "0([Xx])\\h[_\\h]*([Uu])?",
-      "name": "constant.numeric.hex.kotlin"
+      "name": "constant.numeric.hex.kotlin",
+      "ninjaFirst": "0"
     },
     "import": {
       "begin": "\\b(import)\\b\\s*",
@@ -327,9 +349,11 @@
         },
         {
           "match": "\\*",
-          "name": "variable.language.wildcard.kotlin"
+          "name": "variable.language.wildcard.kotlin",
+          "ninjaFirst": "*"
         }
-      ]
+      ],
+      "ninjaFirst": "i"
     },
     "key": {
       "captures": {
@@ -340,7 +364,8 @@
           "name": "keyword.operator.assignment.kotlin"
         }
       },
-      "match": "\\b(\\w=)\\s*(=)"
+      "match": "\\b(\\w=)\\s*(=)",
+      "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "keywords": {
       "patterns": [
@@ -363,7 +388,8 @@
     },
     "lambda-arrow": {
       "match": "->",
-      "name": "storage.type.function.arrow.kotlin"
+      "name": "storage.type.function.arrow.kotlin",
+      "ninjaFirst": "-"
     },
     "method-reference": {
       "captures": {
@@ -371,11 +397,13 @@
           "name": "entity.name.function.reference.kotlin"
         }
       },
-      "match": "\\??::(\\b\\w+\\b|`[^`]+`)"
+      "match": "\\??::(\\b\\w+\\b|`[^`]+`)",
+      "ninjaFirst": ":?"
     },
     "null-literal": {
       "match": "\\bnull\\b",
-      "name": "constant.language.null.kotlin"
+      "name": "constant.language.null.kotlin",
+      "ninjaFirst": "n"
     },
     "object": {
       "captures": {
@@ -386,37 +414,45 @@
           "name": "entity.name.type.object.kotlin"
         }
       },
-      "match": "\\b(object)(?:\\s+(\\b\\w+\\b|`[^`]+`))?"
+      "match": "\\b(object)(?:\\s+(\\b\\w+\\b|`[^`]+`))?",
+      "ninjaFirst": "o"
     },
     "operators": {
       "patterns": [
         {
           "match": "(===?|!==?|<=|>=|[<>])",
-          "name": "keyword.operator.comparison.kotlin"
+          "name": "keyword.operator.comparison.kotlin",
+          "ninjaFirst": "!<=>"
         },
         {
           "match": "([-%*+/]=)",
-          "name": "keyword.operator.assignment.arithmetic.kotlin"
+          "name": "keyword.operator.assignment.arithmetic.kotlin",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "(=)",
-          "name": "keyword.operator.assignment.kotlin"
+          "name": "keyword.operator.assignment.kotlin",
+          "ninjaFirst": "="
         },
         {
           "match": "([-%*+/])",
-          "name": "keyword.operator.arithmetic.kotlin"
+          "name": "keyword.operator.arithmetic.kotlin",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "(!|&&|\\|\\|)",
-          "name": "keyword.operator.logical.kotlin"
+          "name": "keyword.operator.logical.kotlin",
+          "ninjaFirst": "!&|"
         },
         {
           "match": "(--|\\+\\+)",
-          "name": "keyword.operator.increment-decrement.kotlin"
+          "name": "keyword.operator.increment-decrement.kotlin",
+          "ninjaFirst": "+-"
         },
         {
           "match": "(\\.\\.)",
-          "name": "keyword.operator.range.kotlin"
+          "name": "keyword.operator.range.kotlin",
+          "ninjaFirst": "."
         }
       ]
     },
@@ -434,23 +470,28 @@
         {
           "include": "#comments"
         }
-      ]
+      ],
+      "ninjaFirst": "p"
     },
     "postfix-modifiers": {
       "match": "\\b(where|by|get|set)\\b",
-      "name": "storage.modifier.other.kotlin"
+      "name": "storage.modifier.other.kotlin",
+      "ninjaFirst": "bgsw"
     },
     "prefix-modifiers": {
       "match": "\\b(abstract|final|enum|open|annotation|sealed|data|override|final|lateinit|private|protected|public|internal|inner|companion|noinline|crossinline|vararg|reified|tailrec|operator|infix|inline|external|const|suspend|value)\\b",
-      "name": "storage.modifier.other.kotlin"
+      "name": "storage.modifier.other.kotlin",
+      "ninjaFirst": "acdefilnoprstv"
     },
     "self-reference": {
       "match": "\\b(this|super)(@\\w+)?\\b",
-      "name": "variable.language.this.kotlin"
+      "name": "variable.language.this.kotlin",
+      "ninjaFirst": "st"
     },
     "soft-keywords": {
       "match": "\\b(init|catch|finally|field)\\b",
-      "name": "keyword.soft.kotlin"
+      "name": "keyword.soft.kotlin",
+      "ninjaFirst": "cfi"
     },
     "string": {
       "begin": "(?<!\")\"(?!\")",
@@ -459,7 +500,8 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.kotlin"
+          "name": "constant.character.escape.kotlin",
+          "ninjaFirst": "\\"
         },
         {
           "include": "#string-escape-simple"
@@ -467,11 +509,13 @@
         {
           "include": "#string-escape-bracketed"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "string-empty": {
       "match": "(?<!\")\"\"(?!\")",
-      "name": "string.quoted.double.kotlin"
+      "name": "string.quoted.double.kotlin",
+      "ninjaFirst": "\""
     },
     "string-escape-bracketed": {
       "begin": "(?<!\\\\)(\\$\\{)",
@@ -491,11 +535,13 @@
         {
           "include": "#code"
         }
-      ]
+      ],
+      "ninjaFirst": "$"
     },
     "string-escape-simple": {
       "match": "(?<!\\\\)\\$\\w+\\b",
-      "name": "variable.string-escape.kotlin"
+      "name": "variable.string-escape.kotlin",
+      "ninjaFirst": "$"
     },
     "string-multiline": {
       "begin": "\"\"\"",
@@ -504,7 +550,8 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.kotlin"
+          "name": "constant.character.escape.kotlin",
+          "ninjaFirst": "\\"
         },
         {
           "include": "#string-escape-simple"
@@ -512,7 +559,8 @@
         {
           "include": "#string-escape-bracketed"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "type-alias": {
       "captures": {
@@ -530,7 +578,8 @@
           ]
         }
       },
-      "match": "\\b(typealias)\\s+(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?"
+      "match": "\\b(typealias)\\s+(\\b\\w+\\b|`[^`]+`)\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?",
+      "ninjaFirst": "t"
     },
     "type-annotation": {
       "captures": {
@@ -542,23 +591,27 @@
           ]
         }
       },
-      "match": "(?<![:?]):\\s*([?\\w\\s]|->|(?<GROUP>[(<]([^\"'()<>]|\\g<GROUP>)+[)>]))+"
+      "match": "(?<![:?]):\\s*([?\\w\\s]|->|(?<GROUP>[(<]([^\"'()<>]|\\g<GROUP>)+[)>]))+",
+      "ninjaFirst": ":"
     },
     "type-parameter": {
       "patterns": [
         {
           "match": "\\b\\w+\\b",
-          "name": "entity.name.type.kotlin"
+          "name": "entity.name.type.kotlin",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "match": "\\b(in|out)\\b",
-          "name": "storage.modifier.kotlin"
+          "name": "storage.modifier.kotlin",
+          "ninjaFirst": "io"
         }
       ]
     },
     "unescaped-annotation": {
       "match": "\\b[.\\w]+\\b",
-      "name": "entity.name.type.annotation.kotlin"
+      "name": "entity.name.type.annotation.kotlin",
+      "ninjaFirst": ".0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "variable-declaration": {
       "captures": {
@@ -573,7 +626,8 @@
           ]
         }
       },
-      "match": "\\b(va[lr])\\b\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?"
+      "match": "\\b(va[lr])\\b\\s*(?<GROUP><([^<>]|\\g<GROUP>)+>)?",
+      "ninjaFirst": "v"
     }
   },
   "scopeName": "source.kotlin"

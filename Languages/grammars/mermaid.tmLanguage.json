@@ -1,7 +1,6 @@
 {
   "displayName": "Mermaid",
-  "fileTypes": [
-  ],
+  "fileTypes": [],
   "injectionSelector": "L:text.html.markdown",
   "name": "mermaid",
   "patterns": [
@@ -32,7 +31,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -136,7 +136,9 @@
               },
               "match": "(?i)\\s*(junction)\\s+([-\\w]+)\\s*(in)?\\s*([-\\w]+)?"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r a\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(C4Component)",
@@ -149,7 +151,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -446,7 +449,9 @@
               },
               "match": "(?i)^\\s*(Deployment_Node|Node|Node_L|Node_R)\\b"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r C\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(C4Container)",
@@ -459,7 +464,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -722,7 +728,9 @@
               },
               "match": "(?i)^\\s*(Deployment_Node|Node|Node_L|Node_R)\\b"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r C\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(C4Deployment)",
@@ -735,7 +743,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -952,7 +961,9 @@
               },
               "match": "(?i)^\\s*(Add(?:Element|Rel|Boundary|Person|System)Tag)\\b"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r C\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(C4Dynamic)",
@@ -965,7 +976,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -1234,7 +1246,9 @@
               },
               "match": "(?i)^\\s*(Add(?:Element|Rel|Boundary|Person|System)Tag)\\b"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r C\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(classDiagram)",
@@ -1247,7 +1261,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -1297,7 +1312,8 @@
               "patterns": [
                 {
                   "match": "%%.*",
-                  "name": "comment"
+                  "name": "comment",
+                  "ninjaFirst": "%"
                 },
                 {
                   "begin": "(?i)(class)\\s+(?:(`)([^`]+)(`)|([-.\\w]+)(~)?([-.\\w]+)?(~)?)\\s*(\\{)",
@@ -1339,7 +1355,8 @@
                   "patterns": [
                     {
                       "match": "%%.*",
-                      "name": "comment"
+                      "name": "comment",
+                      "ninjaFirst": "%"
                     },
                     {
                       "begin": "(?i)\\s([-#+~])?([-.\\w]+)(\\()",
@@ -1689,7 +1706,8 @@
               "patterns": [
                 {
                   "match": "%%.*",
-                  "name": "comment"
+                  "name": "comment",
+                  "ninjaFirst": "%"
                 },
                 {
                   "begin": "(?i)\\s([-#+~])?([-.\\w]+)(\\()",
@@ -1856,7 +1874,9 @@
               },
               "match": "(?i)(class)\\s+(?:(`)([^`]+)(`)|([-.\\w]+))(~)?([-.\\w]+)?(~)?"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r c\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(erDiagram)",
@@ -1869,7 +1889,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -1933,7 +1954,8 @@
                 },
                 {
                   "match": "%%.*",
-                  "name": "comment"
+                  "name": "comment",
+                  "ninjaFirst": "%"
                 }
               ]
             },
@@ -1957,7 +1979,9 @@
               },
               "match": "(?i)\\s*([-\\w]+)\\s*((?:\\|o|\\|\\||}o|}\\||one or (?:zero|more|many)|zero or (?:one|more|many)|many\\([01]\\)|only one|0\\+|1\\+?)(?:..|--)(?:o\\||\\|\\||o\\{|\\|\\{|one or (?:zero|more|many)|zero or (?:one|more|many)|many\\([01]\\)|only one|0\\+|1\\+?))\\s*([-\\w]+)\\s*(:)\\s*(\"[\\w\\s]*\"|[-\\w]+)"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r e\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(gantt)",
@@ -1970,7 +1994,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -2063,15 +2088,19 @@
               "patterns": [
                 {
                   "match": "(crit|done|active|after)",
-                  "name": "entity.name.function.mermaid"
+                  "name": "entity.name.function.mermaid",
+                  "ninjaFirst": "acd"
                 },
                 {
                   "match": "%%.*",
-                  "name": "comment"
+                  "name": "comment",
+                  "ninjaFirst": "%"
                 }
               ]
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r g\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(gitGraph)",
@@ -2084,7 +2113,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "begin": "(?i)^\\s*(commit)",
@@ -2207,7 +2237,9 @@
               },
               "match": "(?i)^\\s*(cherry-pick)\\s+(id)(:)\\s*(\"[^\\n\"]*\")"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r g\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(graph|flowchart)\\s+([ 0-9\\p{L}]+)?",
@@ -2223,7 +2255,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -2254,7 +2287,9 @@
                   "name": "entity.name.function.mermaid"
                 }
               },
-              "match": "^\\s*(subgraph)\\s+([ 0-9<>\\p{L}]+)"
+              "match": "^\\s*(subgraph)\\s+([ 0-9<>\\p{L}]+)",
+              "ninjaFirst": "\t\n\u000B\f\r s\u0080",
+              "ninjaBol": true
             },
             {
               "captures": {
@@ -2269,7 +2304,8 @@
             },
             {
               "match": "\\b(end)\\b",
-              "name": "keyword.control.mermaid"
+              "name": "keyword.control.mermaid",
+              "ninjaFirst": "e"
             },
             {
               "begin": "(?i)\\b((?:(?!--|==)[-\\w])+\\b\\s*)(\\(\\[|\\[\\[|\\[\\(?|\\(+|[>{]|\\(\\()",
@@ -2324,7 +2360,8 @@
                         }
                       ]
                     }
-                  ]
+                  ],
+                  "ninjaFirst": "\t\n\u000B\f\r \"\u0080"
                 },
                 {
                   "captures": {
@@ -2383,7 +2420,8 @@
                         }
                       ]
                     }
-                  ]
+                  ],
+                  "ninjaFirst": "\t\n\u000B\f\r \"\u0080"
                 },
                 {
                   "captures": {
@@ -2419,7 +2457,8 @@
             },
             {
               "match": "\\b((?:(?!--|==)[-\\w])+\\b\\s*)",
-              "name": "variable"
+              "name": "variable",
+              "ninjaFirst": "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
             },
             {
               "captures": {
@@ -2508,9 +2547,12 @@
                   },
                   "match": "(?i)\\s*(label\\s*:)([^,}]*)(,)?"
                 }
-              ]
+              ],
+              "ninjaFirst": "\t\n\u000B\f\r @\u0080"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r fg\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(mindmap)",
@@ -2523,7 +2565,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -2572,9 +2615,12 @@
             },
             {
               "match": "^(\\s*[!-$\\&'*-/:-?\\\\^\\w\\s]*)",
-              "name": "string"
+              "name": "string",
+              "ninjaBol": true
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r m\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(pie)",
@@ -2587,7 +2633,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -2614,11 +2661,14 @@
               "patterns": [
                 {
                   "match": "%%.*",
-                  "name": "comment"
+                  "name": "comment",
+                  "ninjaFirst": "%"
                 }
               ]
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r p\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(quadrantChart)",
@@ -2631,7 +2681,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -2706,7 +2757,9 @@
               },
               "match": "(?i)\\s*([!#-'*-/=?\\\\\\w\\s]*)\\s*(:)\\s*(\\[)\\s*(\\d\\.\\d+)\\s*(,)\\s*(\\d\\.\\d+)\\s*(])"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r q\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(requirementDiagram)",
@@ -2719,7 +2772,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "begin": "(?i)^\\s*((?:functional|interface|performance|physical)?requirement|designConstraint)\\s*([!-/:-?\\\\^\\w\\s]*)\\s*(\\{)",
@@ -2871,7 +2925,9 @@
               },
               "match": "(?i)^\\s*(\\w+)\\s*(<-)\\s*((?:contain|copie|derive|satisfie|verifie|refine|trace)s)\\s*(-)\\s*(\\w+)\\s*$"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r r\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(sequenceDiagram)",
@@ -2884,7 +2940,8 @@
           "patterns": [
             {
               "match": "(%%|#).*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "#%"
             },
             {
               "captures": {
@@ -2971,7 +3028,8 @@
                   "name": "keyword.control.mermaid"
                 }
               },
-              "match": "\\s*(end)"
+              "match": "\\s*(end)",
+              "ninjaFirst": "\t\n\u000B\f\r e\u0080"
             },
             {
               "captures": {
@@ -3029,7 +3087,9 @@
               },
               "match": "(?i)\\s*(box)(?:\\s+([^#;]*))?"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r s\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(stateDiagram(?:-v2)?)",
@@ -3042,7 +3102,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -3061,7 +3122,8 @@
                   "name": "keyword.control.mermaid"
                 }
               },
-              "match": "\\s+(})\\s+"
+              "match": "\\s+(})\\s+",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             },
             {
               "captures": {
@@ -3069,11 +3131,14 @@
                   "name": "keyword.control.mermaid"
                 }
               },
-              "match": "\\s+(--)\\s+"
+              "match": "\\s+(--)\\s+",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             },
             {
               "match": "^\\s*([-\\w]+)$",
-              "name": "variable"
+              "name": "variable",
+              "ninjaFirst": "\t\n\u000B\f\r -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+              "ninjaBol": true
             },
             {
               "captures": {
@@ -3236,7 +3301,9 @@
                 }
               }
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r s\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(journey)",
@@ -3249,7 +3316,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -3290,7 +3358,9 @@
                 }
               ]
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r j\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*(xychart(?:-beta)?(?:\\s+horizontal)?)",
@@ -3303,7 +3373,8 @@
           "patterns": [
             {
               "match": "%%.*",
-              "name": "comment"
+              "name": "comment",
+              "ninjaFirst": "%"
             },
             {
               "captures": {
@@ -3401,7 +3472,8 @@
                       },
                       "match": "(?i)\\s*(,)"
                     }
-                  ]
+                  ],
+                  "ninjaFirst": "\t\n\u000B\f\r [\u0080"
                 }
               ]
             },
@@ -3481,7 +3553,9 @@
                 }
               ]
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r x\u0080",
+          "ninjaBol": true
         }
       ]
     },

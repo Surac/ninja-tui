@@ -19,7 +19,8 @@
         {
           "include": "source.shell"
         }
-      ]
+      ],
+      "ninjaBol": true
     },
     {
       "begin": "\\s*(?=(\\[|\\{[^{]))",
@@ -49,7 +50,8 @@
         {
           "include": "text.xml"
         }
-      ]
+      ],
+      "ninjaBol": true
     },
     {
       "begin": "\\s*(?=(query|mutation))",
@@ -95,7 +97,9 @@
         }
       },
       "match": "^\\s*(@)([^=\\s]+)\\s*=\\s*(.*?)\\s*$",
-      "name": "http.filevariable"
+      "name": "http.filevariable",
+      "ninjaFirst": "\t\n\u000B\f\r @\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -110,7 +114,9 @@
         }
       },
       "match": "^\\s*([\\&?])([^=\\s]+)=(.*)$",
-      "name": "http.query"
+      "name": "http.query",
+      "ninjaFirst": "\t\n\u000B\f\r &?\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -125,7 +131,9 @@
         }
       },
       "match": "^([-\\w]+)\\s*(:)\\s*([^/].*?)\\s*$",
-      "name": "http.headers"
+      "name": "http.headers",
+      "ninjaFirst": "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080",
+      "ninjaBol": true
     },
     {
       "include": "#request-line"
@@ -139,11 +147,15 @@
       "patterns": [
         {
           "match": "^\\s*#+.*$",
-          "name": "comment.line.sharp.http"
+          "name": "comment.line.sharp.http",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+          "ninjaBol": true
         },
         {
           "match": "^\\s*/{2,}.*$",
-          "name": "comment.line.double-slash.http"
+          "name": "comment.line.double-slash.http",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -162,7 +174,9 @@
             }
           },
           "match": "^\\s*#+\\s+((@)name)\\s+([^.\\s]+)$",
-          "name": "comment.line.sharp.http"
+          "name": "comment.line.sharp.http",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -177,7 +191,9 @@
             }
           },
           "match": "^\\s*/{2,}\\s+((@)name)\\s+([^.\\s]+)$",
-          "name": "comment.line.double-slash.http"
+          "name": "comment.line.double-slash.http",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -189,7 +205,9 @@
             }
           },
           "match": "^\\s*#+\\s+((@)note)\\s*$",
-          "name": "comment.line.sharp.http"
+          "name": "comment.line.sharp.http",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -201,7 +219,9 @@
             }
           },
           "match": "^\\s*/{2,}\\s+((@)note)\\s*$",
-          "name": "comment.line.double-slash.http"
+          "name": "comment.line.double-slash.http",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -219,7 +239,9 @@
             }
           },
           "match": "^\\s*#+\\s+((@)prompt)\\s+(\\S+)(?:\\s+(.*))?\\s*$",
-          "name": "comment.line.sharp.http"
+          "name": "comment.line.sharp.http",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -237,7 +259,9 @@
             }
           },
           "match": "^\\s*/{2,}\\s+((@)prompt)\\s+(\\S+)(?:\\s+(.*))?\\s*$",
-          "name": "comment.line.double-slash.http"
+          "name": "comment.line.double-slash.http",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -253,7 +277,8 @@
             }
           },
           "match": "(HTTP)/(\\d+.\\d+)",
-          "name": "http.version"
+          "name": "http.version",
+          "ninjaFirst": "H"
         }
       ]
     },

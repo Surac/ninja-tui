@@ -28,14 +28,15 @@
     "binary_number": {
       "match": "\\b0[Bb][01_]*\\b",
       "name": "constant.numeric.binary.gleam",
-      "patterns": [
-      ]
+      "patterns": [],
+      "ninjaFirst": "0"
     },
     "comments": {
       "patterns": [
         {
           "match": "//.*",
-          "name": "comment.line.gleam"
+          "name": "comment.line.gleam",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -62,12 +63,13 @@
     "decimal_number": {
       "match": "\\b([0-9][0-9_]*)(\\.([0-9_]*)?(e-?[0-9]+)?)?\\b",
       "name": "constant.numeric.decimal.gleam",
-      "patterns": [
-      ]
+      "patterns": [],
+      "ninjaFirst": "0123456789"
     },
     "discards": {
       "match": "\\b_\\p{word}+{0,1}\\b",
-      "name": "comment.unused.gleam"
+      "name": "comment.unused.gleam",
+      "ninjaFirst": "_"
     },
     "entity": {
       "patterns": [
@@ -98,70 +100,83 @@
     "hexadecimal_number": {
       "match": "\\b0[Xx][_\\h]+\\b",
       "name": "constant.numeric.hexadecimal.gleam",
-      "patterns": [
-      ]
+      "patterns": [],
+      "ninjaFirst": "0"
     },
     "keywords": {
       "patterns": [
         {
           "match": "\\b(as|use|case|if|fn|import|let|assert|pub|type|opaque|const|todo|panic|else|echo)\\b",
-          "name": "keyword.control.gleam"
+          "name": "keyword.control.gleam",
+          "ninjaFirst": "acefiloptu"
         },
         {
           "match": "(<-|->)",
-          "name": "keyword.operator.arrow.gleam"
+          "name": "keyword.operator.arrow.gleam",
+          "ninjaFirst": "-<"
         },
         {
           "match": "\\|>",
-          "name": "keyword.operator.pipe.gleam"
+          "name": "keyword.operator.pipe.gleam",
+          "ninjaFirst": "|"
         },
         {
           "match": "\\.\\.",
-          "name": "keyword.operator.splat.gleam"
+          "name": "keyword.operator.splat.gleam",
+          "ninjaFirst": "."
         },
         {
           "match": "([!=]=)",
-          "name": "keyword.operator.comparison.gleam"
+          "name": "keyword.operator.comparison.gleam",
+          "ninjaFirst": "!="
         },
         {
           "match": "([<>]=?\\.)",
-          "name": "keyword.operator.comparison.float.gleam"
+          "name": "keyword.operator.comparison.float.gleam",
+          "ninjaFirst": "<>"
         },
         {
           "match": "(<=|>=|[<>])",
-          "name": "keyword.operator.comparison.int.gleam"
+          "name": "keyword.operator.comparison.int.gleam",
+          "ninjaFirst": "<>"
         },
         {
           "match": "(&&|\\|\\|)",
-          "name": "keyword.operator.logical.gleam"
+          "name": "keyword.operator.logical.gleam",
+          "ninjaFirst": "&|"
         },
         {
           "match": "<>",
-          "name": "keyword.operator.string.gleam"
+          "name": "keyword.operator.string.gleam",
+          "ninjaFirst": "<"
         },
         {
           "match": "\\|",
-          "name": "keyword.operator.other.gleam"
+          "name": "keyword.operator.other.gleam",
+          "ninjaFirst": "|"
         },
         {
           "match": "([-*+/]\\.)",
-          "name": "keyword.operator.arithmetic.float.gleam"
+          "name": "keyword.operator.arithmetic.float.gleam",
+          "ninjaFirst": "*+-/"
         },
         {
           "match": "([-%*+/])",
-          "name": "keyword.operator.arithmetic.int.gleam"
+          "name": "keyword.operator.arithmetic.int.gleam",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "=",
-          "name": "keyword.operator.assignment.gleam"
+          "name": "keyword.operator.assignment.gleam",
+          "ninjaFirst": "="
         }
       ]
     },
     "octal_number": {
       "match": "\\b0[Oo][0-7_]*\\b",
       "name": "constant.numeric.octal.gleam",
-      "patterns": [
-      ]
+      "patterns": [],
+      "ninjaFirst": "0"
     },
     "strings": {
       "begin": "\"",
@@ -170,9 +185,11 @@
       "patterns": [
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.gleam"
+          "name": "constant.character.escape.gleam",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     }
   },
   "scopeName": "source.gleam"

@@ -4,7 +4,8 @@
   "patterns": [
     {
       "match": "\\bpragma\\s+Singleton\\b",
-      "name": "constant.language.qml"
+      "name": "constant.language.qml",
+      "ninjaFirst": "p"
     },
     {
       "include": "#import-statements"
@@ -46,7 +47,8 @@
             {
               "include": "#object"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r :\u0080"
         },
         {
           "begin": "(?<=\\w)\\s*:\\s*\\[",
@@ -68,7 +70,8 @@
             {
               "include": "source.js"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r :\u0080"
         },
         {
           "begin": "(?<=\\w)\\s*:(?=\\s*\\{?\\s*$)",
@@ -83,9 +86,11 @@
                 {
                   "include": "source.js"
                 }
-              ]
+              ],
+              "ninjaFirst": "{"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r :\u0080"
         },
         {
           "begin": "(?<=\\w)\\s*:",
@@ -96,7 +101,8 @@
             {
               "include": "source.js"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r :\u0080"
         }
       ]
     },
@@ -114,7 +120,8 @@
             {
               "include": "#comment-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "begin": "(//[=|~])\\s*([$A-Z_a-z][]$.\\[\\w]*)",
@@ -131,7 +138,8 @@
             {
               "include": "#comment-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "begin": "(//)",
@@ -145,7 +153,8 @@
             {
               "include": "#comment-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "begin": "(/\\*)",
@@ -164,7 +173,8 @@
             {
               "include": "#comment-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -172,11 +182,13 @@
       "patterns": [
         {
           "match": "\\b(TODO|DEBUG|XXX)\\b",
-          "name": "constant.language.qml"
+          "name": "constant.language.qml",
+          "ninjaFirst": "DTX"
         },
         {
           "match": "\\b(BUG|FIXME)\\b",
-          "name": "invalid"
+          "name": "invalid",
+          "ninjaFirst": "BF"
         },
         {
           "match": ".",
@@ -189,12 +201,14 @@
         {
           "description": "QML basic data types.",
           "match": "\\b(bool|double|enum|int|list|real|string|url|variant|var)\\b",
-          "name": "storage.type.qml"
+          "name": "storage.type.qml",
+          "ninjaFirst": "bdeilrsuv"
         },
         {
           "description": "QML modules basic data types.",
           "match": "\\b(date|point|rect|size)\\b",
-          "name": "support.type.qml"
+          "name": "support.type.qml",
+          "ninjaFirst": "dprs"
         }
       ]
     },
@@ -218,7 +232,8 @@
             {
               "include": "#attributes-dictionary"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -227,7 +242,8 @@
       "patterns": [
         {
           "match": "\\b[A-Z_a-z]\\w*\\b",
-          "name": "variable.parameter.qml"
+          "name": "variable.parameter.qml",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
@@ -244,7 +260,8 @@
           "patterns": [
             {
               "match": "\\bas\\b",
-              "name": "keyword.control.as.qml"
+              "name": "keyword.control.as.qml",
+              "ninjaFirst": "a"
             },
             {
               "include": "#string"
@@ -252,12 +269,14 @@
             {
               "description": "<Version.Number>",
               "match": "\\b\\d+\\.\\d+\\b",
-              "name": "constant.numeric.qml"
+              "name": "constant.numeric.qml",
+              "ninjaFirst": "0123456789\u0080"
             },
             {
               "description": "as <Namespace>",
               "match": "(?<=as)\\s+[A-Z]\\w*\\b",
-              "name": "entity.name.type.qml"
+              "name": "entity.name.type.qml",
+              "ninjaFirst": "\t\n\u000B\f\r \u0080"
             },
             {
               "include": "#identifier"
@@ -265,7 +284,8 @@
             {
               "include": "#comment"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -302,7 +322,8 @@
                 {
                   "include": "#identifier"
                 }
-              ]
+              ],
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             },
             {
               "begin": "\\{",
@@ -312,9 +333,11 @@
                 {
                   "include": "source.js"
                 }
-              ]
+              ],
+              "ninjaFirst": "{"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         }
       ]
     },
@@ -347,7 +370,8 @@
             {
               "include": "#attributes-dictionary"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         }
       ]
     },
@@ -356,16 +380,19 @@
         {
           "description": "Attribute modifier.",
           "match": "\\b(default|alias|readonly|required)\\b",
-          "name": "storage.modifier.qml"
+          "name": "storage.modifier.qml",
+          "ninjaFirst": "adr"
         },
         {
           "match": "\\b(property|id|on)\\b",
-          "name": "keyword.other.qml"
+          "name": "keyword.other.qml",
+          "ninjaFirst": "iop"
         },
         {
           "description": "Special words for signal handlers including property change.",
           "match": "\\b(on[A-Z]\\w*(Changed)?)\\b",
-          "name": "keyword.control.qml"
+          "name": "keyword.control.qml",
+          "ninjaFirst": "o"
         }
       ]
     },
@@ -395,7 +422,8 @@
                 {
                   "include": "#identifier"
                 }
-              ]
+              ],
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             },
             {
               "include": "#identifier"
@@ -403,7 +431,8 @@
             {
               "include": "#comment"
             }
-          ]
+          ],
+          "ninjaFirst": "s"
         }
       ]
     },
@@ -413,12 +442,14 @@
         {
           "begin": "'",
           "end": "'",
-          "name": "string.quoted.single.qml"
+          "name": "string.quoted.single.qml",
+          "ninjaFirst": "'"
         },
         {
           "begin": "\"",
           "end": "\"",
-          "name": "string.quoted.double.qml"
+          "name": "string.quoted.double.qml",
+          "ninjaFirst": "\""
         }
       ]
     },
@@ -427,7 +458,8 @@
       "patterns": [
         {
           "match": "\\b[A-Z]\\w*\\b",
-          "name": "entity.name.type.qml"
+          "name": "entity.name.type.qml",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         }
       ]
     }

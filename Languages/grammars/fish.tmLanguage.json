@@ -52,7 +52,8 @@
           "name": "support.function.command.fish"
         }
       },
-      "match": "(^\\s*|&&\\s*|(\\|)\\s*|\\(\\s*|;\\s*|\\b(if|while)\\b\\s+)(?!(?<!\\.)\\b(function|while|if|else|switch|case|for|in|begin|end|continue|break|return|source|exit|wait|and|or|not)\\b(?![!?]))([-\\].0-9A-\\[_a-z]+)"
+      "match": "(^\\s*|&&\\s*|(\\|)\\s*|\\(\\s*|;\\s*|\\b(if|while)\\b\\s+)(?!(?<!\\.)\\b(function|while|if|else|switch|case|for|in|begin|end|continue|break|return|source|exit|wait|and|or|not)\\b(?![!?]))([-\\].0-9A-\\[_a-z]+)",
+      "ninjaFirst": "\t\n\u000B\f\r &(-.0123456789;ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz|\u0080"
     },
     "command-subshell": {
       "captures": {
@@ -66,7 +67,8 @@
           "name": "support.function.command.fish"
         }
       },
-      "match": "(\\G\\s*|&&\\s*|(\\|)\\s*|\\(\\s*|;\\s*|\\b(if|while)\\b\\s+)(?!(?<!\\.)\\b(function|while|if|else|switch|case|for|in|begin|end|continue|break|return|source|exit|wait|and|or|not)\\b(?![!?]))([-\\].0-9A-\\[_a-z]+)"
+      "match": "(\\G\\s*|&&\\s*|(\\|)\\s*|\\(\\s*|;\\s*|\\b(if|while)\\b\\s+)(?!(?<!\\.)\\b(function|while|if|else|switch|case|for|in|begin|end|continue|break|return|source|exit|wait|and|or|not)\\b(?![!?]))([-\\].0-9A-\\[_a-z]+)",
+      "ninjaFirst": "\t\n\u000B\f\r &(-.0123456789;ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz|\u0080"
     },
     "comment": {
       "captures": {
@@ -75,37 +77,45 @@
         }
       },
       "match": "(?<!\\$)(#)(?!\\{).*$\\n?",
-      "name": "comment.line.number-sign.fish"
+      "name": "comment.line.number-sign.fish",
+      "ninjaFirst": "#"
     },
     "escape": {
       "patterns": [
         {
           "match": "\\\\[] \"#$\\&-*;<>?\\[^abefnrtv{-~]",
-          "name": "constant.character.escape.string.fish"
+          "name": "constant.character.escape.string.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\x\\h{1,2}",
-          "name": "constant.character.escape.hex-ascii.fish"
+          "name": "constant.character.escape.hex-ascii.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\X\\h{1,2}",
-          "name": "constant.character.escape.hex-byte.fish"
+          "name": "constant.character.escape.hex-byte.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\[0-7]{1,3}",
-          "name": "constant.character.escape.octal.fish"
+          "name": "constant.character.escape.octal.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\u\\h{1,4}",
-          "name": "constant.character.escape.unicode-16-bit.fish"
+          "name": "constant.character.escape.unicode-16-bit.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\U\\h{1,8}",
-          "name": "constant.character.escape.unicode-32-bit.fish"
+          "name": "constant.character.escape.unicode-32-bit.fish",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\c[A-Za-z]",
-          "name": "constant.character.escape.control.fish"
+          "name": "constant.character.escape.control.fish",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -120,11 +130,13 @@
               "name": "keyword.operator.redirect.target.fish"
             }
           },
-          "match": "(<|(?:[>^]|>>|\\^\\^)(?:&[-012])?|[012](?:[<>]|>>)(?:&[-012])?)\\s*(?!\\()([\\--9A-Z_a-z]+)"
+          "match": "(<|(?:[>^]|>>|\\^\\^)(?:&[-012])?|[012](?:[<>]|>>)(?:&[-012])?)\\s*(?!\\()([\\--9A-Z_a-z]+)",
+          "ninjaFirst": "012<>^"
         },
         {
           "match": "<|([>^]|>>|\\^\\^)(&[-012])?|[012]([<>]|>>)(&[-012])?",
-          "name": "keyword.operator.redirect.fish"
+          "name": "keyword.operator.redirect.fish",
+          "ninjaFirst": "012<>^"
         }
       ]
     },
@@ -136,7 +148,8 @@
               "name": "keyword.control.fish"
             }
           },
-          "match": "(^\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*|(?<=\\bwhile\\b)\\s+|(?<=\\bif\\b)\\s+|(?<=\\band\\b)\\s+|(?<=\\bor\\b)\\s+|(?<=\\bnot\\b)\\s+)(?<!\\.)\\b(while|if|and|or|not)\\b(?![!?])"
+          "match": "(^\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*|(?<=\\bwhile\\b)\\s+|(?<=\\bif\\b)\\s+|(?<=\\band\\b)\\s+|(?<=\\bor\\b)\\s+|(?<=\\bnot\\b)\\s+)(?<!\\.)\\b(while|if|and|or|not)\\b(?![!?])",
+          "ninjaFirst": "\t\n\u000B\f\r &(;ainow\u0080"
         },
         {
           "captures": {
@@ -144,11 +157,13 @@
               "name": "keyword.control.fish"
             }
           },
-          "match": "(^\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*)(?<!\\.)\\b(function|else|switch|case|for|begin|end|continue|break|return|source|exit|wait)\\b(?![!?])"
+          "match": "(^\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*)(?<!\\.)\\b(function|else|switch|case|for|begin|end|continue|break|return|source|exit|wait)\\b(?![!?])",
+          "ninjaFirst": "\t\n\u000B\f\r &(;bcefrsw\u0080"
         },
         {
           "match": "\\b(in)\\b(?![!?])",
-          "name": "keyword.control.fish"
+          "name": "keyword.control.fish",
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -160,7 +175,8 @@
               "name": "keyword.control.fish"
             }
           },
-          "match": "(\\G\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*|(?<=\\bwhile\\b)\\s+|(?<=\\bif\\b)\\s+|(?<=\\band\\b)\\s+|(?<=\\bor\\b)\\s+|(?<=\\bnot\\b)\\s+)(?<!\\.)\\b(while|if|and|or|not)\\b(?![!?])"
+          "match": "(\\G\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*|(?<=\\bwhile\\b)\\s+|(?<=\\bif\\b)\\s+|(?<=\\band\\b)\\s+|(?<=\\bor\\b)\\s+|(?<=\\bnot\\b)\\s+)(?<!\\.)\\b(while|if|and|or|not)\\b(?![!?])",
+          "ninjaFirst": "\t\n\u000B\f\r &(;ainow\u0080"
         },
         {
           "captures": {
@@ -168,11 +184,13 @@
               "name": "keyword.control.fish"
             }
           },
-          "match": "(\\G\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*)(?<!\\.)\\b(function|else|switch|case|for|begin|end|continue|break|return|source|exit|wait)\\b(?![!?])"
+          "match": "(\\G\\s*|&&\\s*|(?<=\\|)\\s*|\\(\\s*|;\\s*)(?<!\\.)\\b(function|else|switch|case|for|begin|end|continue|break|return|source|exit|wait)\\b(?![!?])",
+          "ninjaFirst": "\t\n\u000B\f\r &(;bcefrsw\u0080"
         },
         {
           "match": "\\b(in)\\b(?![!?])",
-          "name": "keyword.control.fish"
+          "name": "keyword.control.fish",
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -180,11 +198,13 @@
       "patterns": [
         {
           "match": "&",
-          "name": "keyword.operator.background.fish"
+          "name": "keyword.operator.background.fish",
+          "ninjaFirst": "&"
         },
         {
           "match": "\\*\\*|[*?]",
-          "name": "keyword.operator.glob.fish"
+          "name": "keyword.operator.glob.fish",
+          "ninjaFirst": "*?"
         }
       ]
     },
@@ -194,7 +214,8 @@
           "name": "source.option.fish"
         }
       },
-      "match": "\\s(-{1,2}[-0-9A-Z_a-z]+|-\\w)\\b"
+      "match": "\\s(-{1,2}[-0-9A-Z_a-z]+|-\\w)\\b",
+      "ninjaFirst": "\t\n\u000B\f\r \u0080"
     },
     "slice": {
       "begin": "\\[",
@@ -232,7 +253,8 @@
         {
           "include": "#escape"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "slice-string-double": {
       "begin": "\\[",
@@ -260,9 +282,11 @@
         },
         {
           "match": "\\\\([\"$]|$|\\\\)",
-          "name": "constant.character.escape.fish"
+          "name": "constant.character.escape.fish",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "string-double": {
       "begin": "\"",
@@ -287,9 +311,11 @@
         },
         {
           "match": "\\\\([\"$]|$|\\\\)",
-          "name": "constant.character.escape.fish"
+          "name": "constant.character.escape.fish",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "string-single": {
       "begin": "'",
@@ -308,9 +334,11 @@
       "patterns": [
         {
           "match": "\\\\(['\\\\`])",
-          "name": "constant.character.escape.fish"
+          "name": "constant.character.escape.fish",
+          "ninjaFirst": "\\"
         }
-      ]
+      ],
+      "ninjaFirst": "'"
     },
     "subshell": {
       "begin": "\\$\\(",
@@ -363,7 +391,8 @@
         {
           "include": "#escape"
         }
-      ]
+      ],
+      "ninjaFirst": "$"
     },
     "subshell-bare": {
       "begin": "\\(",
@@ -419,7 +448,8 @@
         {
           "include": "#escape"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "variable": {
       "patterns": [
@@ -439,7 +469,8 @@
             {
               "include": "#slice"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -448,7 +479,8 @@
             }
           },
           "match": "(\\$)(argv|CMD_DURATION|COLUMNS|fish_bind_mode|fish_color_autosuggestion|fish_color_cancel|fish_color_command|fish_color_comment|fish_color_cwd|fish_color_cwd_root|fish_color_end|fish_color_error|fish_color_escape|fish_color_hg_added|fish_color_hg_clean|fish_color_hg_copied|fish_color_hg_deleted|fish_color_hg_dirty|fish_color_hg_modified|fish_color_hg_renamed|fish_color_hg_unmerged|fish_color_hg_untracked|fish_color_history_current|fish_color_host|fish_color_host_remote|fish_color_match|fish_color_normal|fish_color_operator|fish_color_param|fish_color_quote|fish_color_redirection|fish_color_search_match|fish_color_selection|fish_color_status|fish_color_user|fish_color_valid_path|fish_complete_path|fish_function_path|fish_greeting|fish_key_bindings|fish_pager_color_completion|fish_pager_color_description|fish_pager_color_prefix|fish_pager_color_progress|fish_pid|fish_prompt_hg_status_added|fish_prompt_hg_status_copied|fish_prompt_hg_status_deleted|fish_prompt_hg_status_modified|fish_prompt_hg_status_order|fish_prompt_hg_status_unmerged|fish_prompt_hg_status_untracked|FISH_VERSION|history|hostname|IFS|LINES|pipestatus|status|umask|version)\\b",
-          "name": "variable.language.fish"
+          "name": "variable.language.fish",
+          "ninjaFirst": "$"
         },
         {
           "begin": "(\\$)([A-Z_a-z][0-9A-Z_a-z]*)(?=\\[)",
@@ -466,7 +498,8 @@
             {
               "include": "#slice"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -475,7 +508,8 @@
             }
           },
           "match": "(\\$)[A-Z_a-z][0-9A-Z_a-z]*",
-          "name": "variable.other.normal.fish"
+          "name": "variable.other.normal.fish",
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -497,7 +531,8 @@
             {
               "include": "#slice-string-double"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -506,7 +541,8 @@
             }
           },
           "match": "(\\$)(argv|CMD_DURATION|COLUMNS|fish_bind_mode|fish_color_autosuggestion|fish_color_cancel|fish_color_command|fish_color_comment|fish_color_cwd|fish_color_cwd_root|fish_color_end|fish_color_error|fish_color_escape|fish_color_hg_added|fish_color_hg_clean|fish_color_hg_copied|fish_color_hg_deleted|fish_color_hg_dirty|fish_color_hg_modified|fish_color_hg_renamed|fish_color_hg_unmerged|fish_color_hg_untracked|fish_color_history_current|fish_color_host|fish_color_host_remote|fish_color_match|fish_color_normal|fish_color_operator|fish_color_param|fish_color_quote|fish_color_redirection|fish_color_search_match|fish_color_selection|fish_color_status|fish_color_user|fish_color_valid_path|fish_complete_path|fish_function_path|fish_greeting|fish_key_bindings|fish_pager_color_completion|fish_pager_color_description|fish_pager_color_prefix|fish_pager_color_progress|fish_pid|fish_prompt_hg_status_added|fish_prompt_hg_status_copied|fish_prompt_hg_status_deleted|fish_prompt_hg_status_modified|fish_prompt_hg_status_order|fish_prompt_hg_status_unmerged|fish_prompt_hg_status_untracked|FISH_VERSION|history|hostname|IFS|LINES|pipestatus|status|umask|version)\\b",
-          "name": "variable.language.fish"
+          "name": "variable.language.fish",
+          "ninjaFirst": "$"
         },
         {
           "begin": "(\\$)([A-Z_a-z][0-9A-Z_a-z]*)(?=\\[)",
@@ -524,7 +560,8 @@
             {
               "include": "#slice-string-double"
             }
-          ]
+          ],
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -533,7 +570,8 @@
             }
           },
           "match": "(\\$)[A-Z_a-z][0-9A-Z_a-z]*",
-          "name": "variable.other.normal.fish"
+          "name": "variable.other.normal.fish",
+          "ninjaFirst": "$"
         }
       ]
     }

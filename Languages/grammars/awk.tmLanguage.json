@@ -18,27 +18,32 @@
   "repository": {
     "builtin-pattern": {
       "match": "\\b(BEGINFILE|BEGIN|ENDFILE|END)\\b",
-      "name": "constant.language.awk"
+      "name": "constant.language.awk",
+      "ninjaFirst": "BE"
     },
     "command": {
       "patterns": [
         {
           "match": "\\b(?:next|printf??)\\b",
-          "name": "keyword.other.command.awk"
+          "name": "keyword.other.command.awk",
+          "ninjaFirst": "np"
         },
         {
           "match": "\\b(?:close|getline|delete|system)\\b",
-          "name": "keyword.other.command.nawk"
+          "name": "keyword.other.command.nawk",
+          "ninjaFirst": "cdgs"
         },
         {
           "match": "\\b(?:fflush|nextfile)\\b",
-          "name": "keyword.other.command.bell-awk"
+          "name": "keyword.other.command.bell-awk",
+          "ninjaFirst": "fn"
         }
       ]
     },
     "comment": {
       "match": "#.*",
-      "name": "comment.line.number-sign.awk"
+      "name": "comment.line.number-sign.awk",
+      "ninjaFirst": "#"
     },
     "constant": {
       "patterns": [
@@ -52,7 +57,8 @@
     },
     "escaped-char": {
       "match": "\\\\(?:[\"/\\\\abfnrtv]|x\\h{2}|[0-7]{3})",
-      "name": "constant.character.escape.awk"
+      "name": "constant.character.escape.awk",
+      "ninjaFirst": "\\"
     },
     "expression": {
       "patterns": [
@@ -83,15 +89,18 @@
       "patterns": [
         {
           "match": "\\b(?:exp|int|log|sqrt|index|length|split|sprintf|substr)\\b",
-          "name": "support.function.awk"
+          "name": "support.function.awk",
+          "ninjaFirst": "eils"
         },
         {
           "match": "\\b(?:atan2|cos|rand|sin|srand|gsub|match|sub|tolower|toupper)\\b",
-          "name": "support.function.nawk"
+          "name": "support.function.nawk",
+          "ninjaFirst": "acgmrst"
         },
         {
           "match": "\\b(?:gensub|strftime|systime)\\b",
-          "name": "support.function.gawk"
+          "name": "support.function.gawk",
+          "ninjaFirst": "gs"
         }
       ]
     },
@@ -117,67 +126,82 @@
       "patterns": [
         {
           "match": "\\b(\\w+)\\b",
-          "name": "variable.parameter.function.awk"
+          "name": "variable.parameter.function.awk",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "match": "\\b(,)\\b",
-          "name": "punctuation.separator.parameters.awk"
+          "name": "punctuation.separator.parameters.awk",
+          "ninjaFirst": ","
         }
-      ]
+      ],
+      "ninjaFirst": "f"
     },
     "groupings": {
       "patterns": [
         {
           "match": "\\(",
-          "name": "meta.brace.round.awk"
+          "name": "meta.brace.round.awk",
+          "ninjaFirst": "("
         },
         {
           "match": "\\)",
-          "name": "meta.brace.round.awk"
+          "name": "meta.brace.round.awk",
+          "ninjaFirst": ")"
         },
         {
           "match": ",",
-          "name": "punctuation.separator.parameters.awk"
+          "name": "punctuation.separator.parameters.awk",
+          "ninjaFirst": ","
         }
       ]
     },
     "keyword": {
       "match": "\\b(?:break|continue|do|while|exit|for|if|else|return)\\b",
-      "name": "keyword.control.awk"
+      "name": "keyword.control.awk",
+      "ninjaFirst": "bcdefirw"
     },
     "numeric-constant": {
       "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:e[-+][0-9]+)?\\b",
-      "name": "constant.numeric.awk"
+      "name": "constant.numeric.awk",
+      "ninjaFirst": "0123456789"
     },
     "operator": {
       "patterns": [
         {
           "match": "(!?~|[!<=>]=|[<>])",
-          "name": "keyword.operator.comparison.awk"
+          "name": "keyword.operator.comparison.awk",
+          "ninjaFirst": "!<=>~"
         },
         {
           "match": "\\b(in)\\b",
-          "name": "keyword.operator.comparison.awk"
+          "name": "keyword.operator.comparison.awk",
+          "ninjaFirst": "i"
         },
         {
           "match": "([-%*+/^]=|\\+\\+|--|>>|=)",
-          "name": "keyword.operator.assignment.awk"
+          "name": "keyword.operator.assignment.awk",
+          "ninjaFirst": "%*+-/=>^"
         },
         {
           "match": "(\\|\\||&&|!)",
-          "name": "keyword.operator.boolean.awk"
+          "name": "keyword.operator.boolean.awk",
+          "ninjaFirst": "!&|"
         },
         {
           "match": "([-%*+/^])",
-          "name": "keyword.operator.arithmetic.awk"
+          "name": "keyword.operator.arithmetic.awk",
+          "ninjaFirst": "%*+-/^"
         },
         {
           "match": "([:?])",
-          "name": "keyword.operator.trinary.awk"
+          "name": "keyword.operator.trinary.awk",
+          "ninjaFirst": ":?"
         },
         {
           "match": "([]\\[])",
-          "name": "keyword.operator.index.awk"
+          "name": "keyword.operator.index.awk",
+          "ninjaFirst": "[]"
         }
       ]
     },
@@ -213,7 +237,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "regex-as-assignment": {
       "begin": "([^-!%*+/<=>^]=)\\s*(/)",
@@ -259,7 +284,8 @@
         {
           "include": "source.regexp"
         }
-      ]
+      ],
+      "ninjaFirst": "!~"
     },
     "regex-as-first-argument": {
       "begin": "(\\()\\s*(/)",
@@ -282,7 +308,8 @@
         {
           "include": "source.regexp"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "regex-as-nth-argument": {
       "begin": "(,)\\s*(/)",
@@ -305,7 +332,8 @@
         {
           "include": "source.regexp"
         }
-      ]
+      ],
+      "ninjaFirst": ","
     },
     "regexp-as-pattern": {
       "begin": "/",
@@ -325,7 +353,8 @@
         {
           "include": "source.regexp"
         }
-      ]
+      ],
+      "ninjaFirst": "/"
     },
     "regexp-in-expression": {
       "patterns": [
@@ -361,25 +390,30 @@
         {
           "include": "#escaped-char"
         }
-      ]
+      ],
+      "ninjaFirst": "\""
     },
     "variable": {
       "patterns": [
         {
           "match": "\\$[0-9]+",
-          "name": "variable.language.awk"
+          "name": "variable.language.awk",
+          "ninjaFirst": "$"
         },
         {
           "match": "\\b(?:FILENAME|FS|NF|NR|OFMT|OFS|ORS|RS)\\b",
-          "name": "variable.language.awk"
+          "name": "variable.language.awk",
+          "ninjaFirst": "FNOR"
         },
         {
           "match": "\\b(?:ARGC|ARGV|CONVFMT|ENVIRON|FNR|RLENGTH|RSTART|SUBSEP)\\b",
-          "name": "variable.language.nawk"
+          "name": "variable.language.nawk",
+          "ninjaFirst": "ACEFRS"
         },
         {
           "match": "\\b(?:ARGIND|ERRNO|FIELDWIDTHS|IGNORECASE|RT)\\b",
-          "name": "variable.language.gawk"
+          "name": "variable.language.gawk",
+          "ninjaFirst": "AEFIR"
         }
       ]
     }

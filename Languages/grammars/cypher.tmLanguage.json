@@ -43,7 +43,8 @@
       "patterns": [
         {
           "match": "//.*$\\n?",
-          "name": "comment.line.double-slash.cypher"
+          "name": "comment.line.double-slash.cypher",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -95,7 +96,8 @@
       "patterns": [
         {
           "match": "`.+?`",
-          "name": "variable.other.quoted-identifier.cypher"
+          "name": "variable.other.quoted-identifier.cypher",
+          "ninjaFirst": "`"
         },
         {
           "match": "[_\\p{L}][0-9_\\p{L}]*",
@@ -154,7 +156,8 @@
             },
             {
               "match": "(\\*)",
-              "name": "keyword.control.starting-function-params.cypher"
+              "name": "keyword.control.starting-function-params.cypher",
+              "ninjaFirst": "*"
             },
             {
               "include": "#comments"
@@ -173,7 +176,8 @@
       "patterns": [
         {
           "match": "\\b\\d+(\\.\\d+)?\\b",
-          "name": "constant.numeric.cypher"
+          "name": "constant.numeric.cypher",
+          "ninjaFirst": "0123456789\u0080"
         }
       ]
     },
@@ -181,11 +185,13 @@
       "patterns": [
         {
           "match": "([-!%*+/?])",
-          "name": "keyword.operator.math.cypher"
+          "name": "keyword.operator.math.cypher",
+          "ninjaFirst": "!%*+-/?"
         },
         {
           "match": "(<=|=>|<>|[<>]|=~?)",
-          "name": "keyword.operator.compare.cypher"
+          "name": "keyword.operator.compare.cypher",
+          "ninjaFirst": "<=>"
         },
         {
           "match": "(?i)\\b(OR|AND|XOR|IS)\\b",
@@ -201,7 +207,8 @@
       "patterns": [
         {
           "match": "(<--|-->?)",
-          "name": "support.function.relationship-pattern.cypher"
+          "name": "support.function.relationship-pattern.cypher",
+          "ninjaFirst": "-<"
         },
         {
           "begin": "(<?-)(\\[)",
@@ -237,7 +244,8 @@
                 }
               },
               "match": "(:)(`.+?`|[_\\p{L}][0-9_\\p{L}]*)",
-              "name": "entity.name.class.relationship-type.cypher"
+              "name": "entity.name.class.relationship-type.cypher",
+              "ninjaFirst": ":"
             },
             {
               "captures": {
@@ -249,16 +257,19 @@
                 }
               },
               "match": "(\\|)(\\s*)(`.+?`|[_\\p{L}][0-9_\\p{L}]*)",
-              "name": "entity.name.class.relationship-type-ored.cypher"
+              "name": "entity.name.class.relationship-type-ored.cypher",
+              "ninjaFirst": "|"
             },
             {
               "match": "(?:\\?\\*|[*?])\\s*(?:\\d+\\s*(?:\\.\\.\\s*\\d+)?)?",
-              "name": "support.function.relationship-pattern.quant.cypher"
+              "name": "support.function.relationship-pattern.quant.cypher",
+              "ninjaFirst": "*?"
             },
             {
               "include": "#properties_literal"
             }
-          ]
+          ],
+          "ninjaFirst": "-<"
         }
       ]
     },
@@ -281,7 +292,8 @@
           "patterns": [
             {
               "match": "[,:]",
-              "name": "keyword.control.properties_literal.seperator.cypher"
+              "name": "keyword.control.properties_literal.seperator.cypher",
+              "ninjaFirst": ",:"
             },
             {
               "include": "#comments"
@@ -304,7 +316,8 @@
             {
               "include": "#strings"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         }
       ]
     },
@@ -315,7 +328,8 @@
         }
       },
       "match": "(\\\\[\\\\bfnrt])|(\\\\[\"'])",
-      "name": "constant.character.escape.cypher"
+      "name": "constant.character.escape.cypher",
+      "ninjaFirst": "\\"
     },
     "strings": {
       "patterns": [
@@ -327,7 +341,8 @@
             {
               "include": "#string_escape"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "begin": "\"",
@@ -337,7 +352,8 @@
             {
               "include": "#string_escape"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         }
       ]
     }

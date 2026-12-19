@@ -18,7 +18,8 @@
         }
       },
       "end": "(\\{%)\\s*(endraw)\\s*(%})",
-      "name": "comment.block.jinja.raw"
+      "name": "comment.block.jinja.raw",
+      "ninjaFirst": "{"
     },
     {
       "include": "#comments"
@@ -36,7 +37,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     {
       "begin": "\\{%-?",
@@ -51,7 +53,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     }
   ],
   "repository": {
@@ -68,11 +71,13 @@
         {
           "include": "#comments"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "escaped_char": {
       "match": "\\\\x[0-9A-F]{2}",
-      "name": "constant.character.escape.hex.jinja"
+      "name": "constant.character.escape.hex.jinja",
+      "ninjaFirst": "\\"
     },
     "escaped_unicode_char": {
       "captures": {
@@ -86,7 +91,8 @@
           "name": "constant.character.escape.unicode.name.jinja"
         }
       },
-      "match": "(\\\\U\\h{8})|(\\\\u\\h{4})|(\\\\N\\{[ A-Za-z]+})"
+      "match": "(\\\\U\\h{8})|(\\\\u\\h{4})|(\\\\N\\{[ A-Za-z]+})",
+      "ninjaFirst": "\\"
     },
     "expression": {
       "patterns": [
@@ -99,7 +105,8 @@
               "name": "variable.other.jinja.block"
             }
           },
-          "match": "\\s*\\b(block)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b"
+          "match": "\\s*\\b(block)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b",
+          "ninjaFirst": "\t\n\u000B\f\r b\u0080"
         },
         {
           "captures": {
@@ -110,7 +117,8 @@
               "name": "variable.other.jinja.filter"
             }
           },
-          "match": "\\s*\\b(filter)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b"
+          "match": "\\s*\\b(filter)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b",
+          "ninjaFirst": "\t\n\u000B\f\r f\u0080"
         },
         {
           "captures": {
@@ -121,7 +129,8 @@
               "name": "variable.other.jinja.test"
             }
           },
-          "match": "\\s*\\b(is)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b"
+          "match": "\\s*\\b(is)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b",
+          "ninjaFirst": "\t\n\u000B\f\r i\u0080"
         },
         {
           "captures": {
@@ -129,27 +138,33 @@
               "name": "keyword.control.jinja"
             }
           },
-          "match": "(?<=\\{%-?)\\s*\\b([A-Z_a-z][0-9A-Z_a-z]*)\\b(?!\\s*[,=])"
+          "match": "(?<=\\{%-?)\\s*\\b([A-Z_a-z][0-9A-Z_a-z]*)\\b(?!\\s*[,=])",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "match": "\\b(and|else|if|in|import|not|or|recursive|with(out)?\\s+context)\\b",
-          "name": "keyword.control.jinja"
+          "name": "keyword.control.jinja",
+          "ninjaFirst": "aeinorw"
         },
         {
           "match": "\\b(true|false|none)\\b",
-          "name": "constant.language.jinja"
+          "name": "constant.language.jinja",
+          "ninjaFirst": "fnt"
         },
         {
           "match": "\\b(loop|super|self|varargs|kwargs)\\b",
-          "name": "variable.language.jinja"
+          "name": "variable.language.jinja",
+          "ninjaFirst": "klsv"
         },
         {
           "match": "[A-Z_a-z][0-9A-Z_a-z]*",
-          "name": "variable.other.jinja"
+          "name": "variable.other.jinja",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         },
         {
           "match": "([-+]|\\*\\*?|//|[%/])",
-          "name": "keyword.operator.arithmetic.jinja"
+          "name": "keyword.operator.arithmetic.jinja",
+          "ninjaFirst": "%*+-/"
         },
         {
           "captures": {
@@ -160,7 +175,8 @@
               "name": "variable.other.jinja.filter"
             }
           },
-          "match": "(\\|)([A-Z_a-z][0-9A-Z_a-z]*)"
+          "match": "(\\|)([A-Z_a-z][0-9A-Z_a-z]*)",
+          "ninjaFirst": "|"
         },
         {
           "captures": {
@@ -171,7 +187,8 @@
               "name": "variable.other.jinja.attribute"
             }
           },
-          "match": "(\\.)([A-Z_a-z][0-9A-Z_a-z]*)"
+          "match": "(\\.)([A-Z_a-z][0-9A-Z_a-z]*)",
+          "ninjaFirst": "."
         },
         {
           "begin": "\\[",
@@ -185,7 +202,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         },
         {
           "begin": "\\(",
@@ -199,7 +217,8 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "begin": "\\{",
@@ -213,19 +232,23 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         },
         {
           "match": "([,.:|])",
-          "name": "punctuation.other.jinja"
+          "name": "punctuation.other.jinja",
+          "ninjaFirst": ",.:|"
         },
         {
           "match": "(==|<=|=>|[<>]|!=)",
-          "name": "keyword.operator.comparison.jinja"
+          "name": "keyword.operator.comparison.jinja",
+          "ninjaFirst": "!<=>"
         },
         {
           "match": "=",
-          "name": "keyword.operator.assignment.jinja"
+          "name": "keyword.operator.assignment.jinja",
+          "ninjaFirst": "="
         },
         {
           "begin": "\"",
@@ -245,7 +268,8 @@
             {
               "include": "#string"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -265,7 +289,8 @@
             {
               "include": "#string"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "begin": "@/",
@@ -285,7 +310,8 @@
             {
               "include": "#simple_escapes"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -325,7 +351,8 @@
           "name": "constant.character.escape.return.jinja"
         }
       },
-      "match": "(\\\\\\n)|(\\\\\\\\)|(\\\\\")|(\\\\')|(\\\\a)|(\\\\b)|(\\\\f)|(\\\\n)|(\\\\r)|(\\\\t)|(\\\\v)"
+      "match": "(\\\\\\n)|(\\\\\\\\)|(\\\\\")|(\\\\')|(\\\\a)|(\\\\b)|(\\\\f)|(\\\\n)|(\\\\r)|(\\\\t)|(\\\\v)",
+      "ninjaFirst": "\\"
     },
     "string": {
       "patterns": [

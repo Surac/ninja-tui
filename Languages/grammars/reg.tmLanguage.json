@@ -8,7 +8,8 @@
   "patterns": [
     {
       "match": "Windows Registry Editor Version 5\\.00|REGEDIT4",
-      "name": "keyword.control.import.reg"
+      "name": "keyword.control.import.reg",
+      "ninjaFirst": "RW"
     },
     {
       "captures": {
@@ -17,7 +18,8 @@
         }
       },
       "match": "(;).*$",
-      "name": "comment.line.semicolon.reg"
+      "name": "comment.line.semicolon.reg",
+      "ninjaFirst": ";"
     },
     {
       "captures": {
@@ -32,7 +34,9 @@
         }
       },
       "match": "^\\s*(\\[(?!-))(.*?)(])",
-      "name": "entity.name.function.section.add.reg"
+      "name": "entity.name.function.section.add.reg",
+      "ninjaFirst": "\t\n\u000B\f\r [\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -47,7 +51,9 @@
         }
       },
       "match": "^\\s*(\\[-)(.*?)(])",
-      "name": "entity.name.function.section.delete.reg"
+      "name": "entity.name.function.section.delete.reg",
+      "ninjaFirst": "\t\n\u000B\f\r [\u0080",
+      "ninjaBol": true
     },
     {
       "captures": {
@@ -117,19 +123,23 @@
     },
     {
       "match": "[0-9]+",
-      "name": "constant.numeric.reg"
+      "name": "constant.numeric.reg",
+      "ninjaFirst": "0123456789"
     },
     {
       "match": "[A-Fa-f]+",
-      "name": "constant.numeric.hex.reg"
+      "name": "constant.numeric.hex.reg",
+      "ninjaFirst": "ABCDEFabcdef"
     },
     {
       "match": ",+",
-      "name": "constant.numeric.hex.comma.reg"
+      "name": "constant.numeric.hex.comma.reg",
+      "ninjaFirst": ","
     },
     {
       "match": "\\\\",
-      "name": "keyword.operator.arithmetic.linecontinuation.reg"
+      "name": "keyword.operator.arithmetic.linecontinuation.reg",
+      "ninjaFirst": "\\"
     }
   ],
   "scopeName": "source.reg"

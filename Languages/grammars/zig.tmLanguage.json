@@ -36,7 +36,8 @@
       "patterns": [
         {
           "match": "\\b(TODO|FIXME|XXX|NOTE)\\b:?",
-          "name": "keyword.todo.zig"
+          "name": "keyword.todo.zig",
+          "ninjaFirst": "FNTX"
         }
       ]
     },
@@ -50,7 +51,8 @@
             {
               "include": "#commentContents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "begin": "//",
@@ -60,7 +62,8 @@
             {
               "include": "#commentContents"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -68,63 +71,78 @@
       "patterns": [
         {
           "match": "\\binline\\b(?!\\s*\\bfn\\b)",
-          "name": "keyword.control.repeat.zig"
+          "name": "keyword.control.repeat.zig",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\b(while|for)\\b",
-          "name": "keyword.control.repeat.zig"
+          "name": "keyword.control.repeat.zig",
+          "ninjaFirst": "fw"
         },
         {
           "match": "\\b(extern|packed|export|pub|noalias|inline|comptime|volatile|align|linksection|threadlocal|allowzero|noinline|callconv)\\b",
-          "name": "keyword.storage.zig"
+          "name": "keyword.storage.zig",
+          "ninjaFirst": "aceilnptv"
         },
         {
           "match": "\\b(struct|enum|union|opaque)\\b",
-          "name": "keyword.structure.zig"
+          "name": "keyword.structure.zig",
+          "ninjaFirst": "eosu"
         },
         {
           "match": "\\b(asm|unreachable)\\b",
-          "name": "keyword.statement.zig"
+          "name": "keyword.statement.zig",
+          "ninjaFirst": "au"
         },
         {
           "match": "\\b(break|return|continue|defer|errdefer)\\b",
-          "name": "keyword.control.flow.zig"
+          "name": "keyword.control.flow.zig",
+          "ninjaFirst": "bcder"
         },
         {
           "match": "\\b(resume|suspend|nosuspend)\\b",
-          "name": "keyword.control.async.zig"
+          "name": "keyword.control.async.zig",
+          "ninjaFirst": "nrs"
         },
         {
           "match": "\\b(try|catch)\\b",
-          "name": "keyword.control.trycatch.zig"
+          "name": "keyword.control.trycatch.zig",
+          "ninjaFirst": "ct"
         },
         {
           "match": "\\b(if|else|switch|orelse)\\b",
-          "name": "keyword.control.conditional.zig"
+          "name": "keyword.control.conditional.zig",
+          "ninjaFirst": "eios"
         },
         {
           "match": "\\b(null|undefined)\\b",
-          "name": "keyword.constant.default.zig"
+          "name": "keyword.constant.default.zig",
+          "ninjaFirst": "nu"
         },
         {
           "match": "\\b(true|false)\\b",
-          "name": "keyword.constant.bool.zig"
+          "name": "keyword.constant.bool.zig",
+          "ninjaFirst": "ft"
         },
         {
           "match": "\\b(test|and|or)\\b",
-          "name": "keyword.default.zig"
+          "name": "keyword.default.zig",
+          "ninjaFirst": "aot"
         },
         {
           "match": "\\b(bool|void|noreturn|type|error|anyerror|anyframe|anytype|anyopaque)\\b",
-          "name": "keyword.type.zig"
+          "name": "keyword.type.zig",
+          "ninjaFirst": "abentv"
         },
         {
           "match": "\\b(f16|f32|f64|f80|f128|u\\d+|i\\d+|isize|usize|comptime_int|comptime_float)\\b",
-          "name": "keyword.type.integer.zig"
+          "name": "keyword.type.integer.zig",
+          "ninjaFirst": "cfiu"
         },
         {
           "match": "\\b(c_(?:char|short|ushort|int|uint|long|ulong|longlong|ulonglong|longdouble))\\b",
-          "name": "keyword.type.c.zig"
+          "name": "keyword.type.c.zig",
+          "ninjaFirst": "c"
         }
       ]
     },
@@ -132,31 +150,38 @@
       "patterns": [
         {
           "match": "\\b0x\\h[_\\h]*(\\.\\h[_\\h]*)?([Pp][-+]?[_\\h]+)?\\b",
-          "name": "constant.numeric.hexfloat.zig"
+          "name": "constant.numeric.hexfloat.zig",
+          "ninjaFirst": "0"
         },
         {
           "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?([Ee][-+]?[0-9_]+)?\\b",
-          "name": "constant.numeric.float.zig"
+          "name": "constant.numeric.float.zig",
+          "ninjaFirst": "0123456789"
         },
         {
           "match": "\\b[0-9][0-9_]*\\b",
-          "name": "constant.numeric.decimal.zig"
+          "name": "constant.numeric.decimal.zig",
+          "ninjaFirst": "0123456789"
         },
         {
           "match": "\\b0x[_\\h]+\\b",
-          "name": "constant.numeric.hexadecimal.zig"
+          "name": "constant.numeric.hexadecimal.zig",
+          "ninjaFirst": "0"
         },
         {
           "match": "\\b0o[0-7_]+\\b",
-          "name": "constant.numeric.octal.zig"
+          "name": "constant.numeric.octal.zig",
+          "ninjaFirst": "0"
         },
         {
           "match": "\\b0b[01_]+\\b",
-          "name": "constant.numeric.binary.zig"
+          "name": "constant.numeric.binary.zig",
+          "ninjaFirst": "0"
         },
         {
           "match": "\\b[0-9](([EPep][-+])|[0-9A-Z_a-z])*(\\.(([EPep][-+])|[0-9A-Z_a-z])*)?([EPep][-+])?[0-9A-Z_a-z]*\\b",
-          "name": "constant.numeric.invalid.zig"
+          "name": "constant.numeric.invalid.zig",
+          "ninjaFirst": "0123456789"
         }
       ]
     },
@@ -164,31 +189,38 @@
       "patterns": [
         {
           "match": "(?<=\\[)\\*c(?=])",
-          "name": "keyword.operator.c-pointer.zig"
+          "name": "keyword.operator.c-pointer.zig",
+          "ninjaFirst": "*"
         },
         {
           "match": "\\b((and|or))\\b|(==|!=|<=|>=|[<>])",
-          "name": "keyword.operator.comparison.zig"
+          "name": "keyword.operator.comparison.zig",
+          "ninjaFirst": "!<=>ao"
         },
         {
           "match": "(-%?|\\+%?|\\*%?|[%/])=?",
-          "name": "keyword.operator.arithmetic.zig"
+          "name": "keyword.operator.arithmetic.zig",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "(<<%?|>>|[!\\&^|~])=?",
-          "name": "keyword.operator.bitwise.zig"
+          "name": "keyword.operator.bitwise.zig",
+          "ninjaFirst": "!&<>^|~"
         },
         {
           "match": "(==|\\+\\+|\\*\\*|->)",
-          "name": "keyword.operator.special.zig"
+          "name": "keyword.operator.special.zig",
+          "ninjaFirst": "*+-="
         },
         {
           "match": "=",
-          "name": "keyword.operator.assignment.zig"
+          "name": "keyword.operator.assignment.zig",
+          "ninjaFirst": "="
         },
         {
           "match": "\\?",
-          "name": "keyword.operator.question.zig"
+          "name": "keyword.operator.question.zig",
+          "ninjaFirst": "?"
         }
       ]
     },
@@ -196,19 +228,23 @@
       "patterns": [
         {
           "match": "\\.",
-          "name": "punctuation.accessor.zig"
+          "name": "punctuation.accessor.zig",
+          "ninjaFirst": "."
         },
         {
           "match": ",",
-          "name": "punctuation.comma.zig"
+          "name": "punctuation.comma.zig",
+          "ninjaFirst": ","
         },
         {
           "match": ":",
-          "name": "punctuation.separator.key-value.zig"
+          "name": "punctuation.separator.key-value.zig",
+          "ninjaFirst": ":"
         },
         {
           "match": ";",
-          "name": "punctuation.terminator.statement.zig"
+          "name": "punctuation.terminator.statement.zig",
+          "ninjaFirst": ";"
         }
       ]
     },
@@ -216,11 +252,13 @@
       "patterns": [
         {
           "match": "\\\\([\"'\\\\nrt]|(x\\h{2})|(u\\{\\h+}))",
-          "name": "constant.character.escape.zig"
+          "name": "constant.character.escape.zig",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\.",
-          "name": "invalid.illegal.unrecognized-string-escape.zig"
+          "name": "invalid.illegal.unrecognized-string-escape.zig",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -234,16 +272,19 @@
             {
               "include": "#stringcontent"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "\\\\\\\\",
           "end": "$",
-          "name": "string.multiline.zig"
+          "name": "string.multiline.zig",
+          "ninjaFirst": "\\"
         },
         {
           "match": "'([^'\\\\]|\\\\(x\\h{2}|[012][0-7]{0,2}|3[0-6][0-7]?|37[0-7]?|[4-7][0-7]?|.))'",
-          "name": "string.quoted.single.zig"
+          "name": "string.quoted.single.zig",
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -251,7 +292,8 @@
       "patterns": [
         {
           "match": "@[A-Z_a-z][0-9A-Z_a-z]*",
-          "name": "support.function.builtin.zig"
+          "name": "support.function.builtin.zig",
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -269,7 +311,8 @@
                   "name": "entity.name.type.zig"
                 }
               },
-              "match": "\\b(fn)\\s+([A-Z][0-9A-Za-z]*)\\b"
+              "match": "\\b(fn)\\s+([A-Z][0-9A-Za-z]*)\\b",
+              "ninjaFirst": "f"
             },
             {
               "captures": {
@@ -280,7 +323,8 @@
                   "name": "entity.name.function.zig"
                 }
               },
-              "match": "\\b(fn)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b"
+              "match": "\\b(fn)\\s+([A-Z_a-z][0-9A-Z_a-z]*)\\b",
+              "ninjaFirst": "f"
             },
             {
               "begin": "\\b(fn)\\s+@\"",
@@ -295,11 +339,13 @@
                 {
                   "include": "#stringcontent"
                 }
-              ]
+              ],
+              "ninjaFirst": "f"
             },
             {
               "match": "\\b(const|var|fn)\\b",
-              "name": "keyword.default.zig"
+              "name": "keyword.default.zig",
+              "ninjaFirst": "cfv"
             }
           ]
         },
@@ -308,11 +354,13 @@
           "patterns": [
             {
               "match": "([A-Z][0-9A-Za-z]*)(?=\\s*\\()",
-              "name": "entity.name.type.zig"
+              "name": "entity.name.type.zig",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
             },
             {
               "match": "([A-Z_a-z][0-9A-Z_a-z]*)(?=\\s*\\()",
-              "name": "entity.name.function.zig"
+              "name": "entity.name.function.zig",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             }
           ]
         },
@@ -321,7 +369,8 @@
           "patterns": [
             {
               "match": "\\b[A-Z_a-z][0-9A-Z_a-z]*\\b",
-              "name": "variable.zig"
+              "name": "variable.zig",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
             },
             {
               "begin": "@\"",
@@ -331,7 +380,8 @@
                 {
                   "include": "#stringcontent"
                 }
-              ]
+              ],
+              "ninjaFirst": "@"
             }
           ]
         }

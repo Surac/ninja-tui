@@ -40,7 +40,8 @@
         {
           "include": "#arrayContent"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "arrayArray": {
       "begin": "\\[",
@@ -63,7 +64,8 @@
         {
           "include": "#arrayContent"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "arrayConstant": {
       "captures": {
@@ -74,7 +76,8 @@
           "name": "punctuation.separator.array.after-const.hjson"
         }
       },
-      "match": "\\b(true|false|null)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|]))"
+      "match": "\\b(true|false|null)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|]))",
+      "ninjaFirst": "fnt"
     },
     "arrayContent": {
       "name": "meta.structure.array.hjson",
@@ -99,13 +102,15 @@
             },
             {
               "match": ",",
-              "name": "invalid.illegal.extra-comma.hjson"
+              "name": "invalid.illegal.extra-comma.hjson",
+              "ninjaFirst": ","
             }
           ]
         },
         {
           "match": ",",
-          "name": "punctuation.separator.array.hjson"
+          "name": "punctuation.separator.array.hjson",
+          "ninjaFirst": ","
         },
         {
           "match": "[^]\\s]",
@@ -136,7 +141,8 @@
             {
               "include": "#jstringDoubleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -159,7 +165,8 @@
             {
               "include": "#jstringSingleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -179,7 +186,8 @@
           "name": "invalid.illegal.value.hjson"
         }
       },
-      "name": "string.quoted.multiline.hjson"
+      "name": "string.quoted.multiline.hjson",
+      "ninjaFirst": "'"
     },
     "arrayNumber": {
       "captures": {
@@ -190,7 +198,8 @@
           "name": "punctuation.separator.array.after-num.hjson"
         }
       },
-      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|]))"
+      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|]))",
+      "ninjaFirst": "-0123456789"
     },
     "arrayObject": {
       "begin": "\\{",
@@ -213,7 +222,8 @@
         {
           "include": "#objectContent"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "arrayString": {
       "patterns": [
@@ -256,7 +266,9 @@
             }
           },
           "match": "^\\s*(#).*\\n?",
-          "name": "comment.line.hash"
+          "name": "comment.line.hash",
+          "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -265,7 +277,9 @@
             }
           },
           "match": "^\\s*(//).*\\n?",
-          "name": "comment.line.double-slash"
+          "name": "comment.line.double-slash",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         },
         {
           "begin": "^\\s*/\\*",
@@ -280,7 +294,9 @@
               "name": "punctuation.definition.comment.hjson"
             }
           },
-          "name": "comment.block.double-slash"
+          "name": "comment.block.double-slash",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -289,7 +305,8 @@
             }
           },
           "match": "(#)[^\\n]*",
-          "name": "comment.line.hash"
+          "name": "comment.line.hash",
+          "ninjaFirst": "#"
         },
         {
           "captures": {
@@ -298,7 +315,8 @@
             }
           },
           "match": "(//)[^\\n]*",
-          "name": "comment.line.double-slash"
+          "name": "comment.line.double-slash",
+          "ninjaFirst": "/"
         },
         {
           "begin": "/\\*",
@@ -313,7 +331,8 @@
               "name": "punctuation.definition.comment.hjson"
             }
           },
-          "name": "comment.block.double-slash"
+          "name": "comment.block.double-slash",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -326,7 +345,8 @@
             }
           },
           "match": "(#).*\\n",
-          "name": "comment.line.hash"
+          "name": "comment.line.hash",
+          "ninjaFirst": "#"
         },
         {
           "captures": {
@@ -335,7 +355,8 @@
             }
           },
           "match": "(//).*\\n",
-          "name": "comment.line.double-slash"
+          "name": "comment.line.double-slash",
+          "ninjaFirst": "/"
         },
         {
           "begin": "/\\*",
@@ -350,7 +371,8 @@
               "name": "punctuation.definition.comment.hjson"
             }
           },
-          "name": "comment.block.double-slash"
+          "name": "comment.block.double-slash",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -360,7 +382,8 @@
           "name": "constant.language.hjson"
         }
       },
-      "match": "\\b(true|false|null)[\\t ]*(?=$|#|/\\*|//|])"
+      "match": "\\b(true|false|null)[\\t ]*(?=$|#|/\\*|//|])",
+      "ninjaFirst": "fnt"
     },
     "jstring": {
       "patterns": [
@@ -385,7 +408,8 @@
             {
               "include": "#jstringDoubleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -408,7 +432,8 @@
             {
               "include": "#jstringSingleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -416,11 +441,13 @@
       "patterns": [
         {
           "match": "\\\\(?:[\"'/\\\\bfnrt]|u\\h{4})",
-          "name": "constant.character.escape.hjson"
+          "name": "constant.character.escape.hjson",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\.",
-          "name": "invalid.illegal.unrecognized-string-escape.hjson"
+          "name": "invalid.illegal.unrecognized-string-escape.hjson",
+          "ninjaFirst": "\\"
         },
         {
           "match": "[^\"]*[^\\n\\r\"\\\\]$",
@@ -432,11 +459,13 @@
       "patterns": [
         {
           "match": "\\\\(?:[\"'/\\\\bfnrt]|u\\h{4})",
-          "name": "constant.character.escape.hjson"
+          "name": "constant.character.escape.hjson",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\.",
-          "name": "invalid.illegal.unrecognized-string-escape.hjson"
+          "name": "invalid.illegal.unrecognized-string-escape.hjson",
+          "ninjaFirst": "\\"
         },
         {
           "match": "[^']*[^\\n\\r'\\\\]$",
@@ -508,7 +537,9 @@
           "include": "#comments"
         },
         {
-          "match": "^\\s+"
+          "match": "^\\s+",
+          "ninjaFirst": "\t\n\u000B\f\r \u0080",
+          "ninjaBol": true
         },
         {
           "include": "#objectValue"
@@ -519,13 +550,16 @@
               "name": "invalid.illegal.object-property.closing-bracket.hjson"
             }
           },
-          "match": "^\\s*(})"
+          "match": "^\\s*(})",
+          "ninjaFirst": "\t\n\u000B\f\r }\u0080",
+          "ninjaBol": true
         },
         {
           "match": "\\S",
           "name": "invalid.illegal.object-property.hjson"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r :\u0080"
     },
     "mstring": {
       "begin": "'''",
@@ -543,7 +577,8 @@
           "name": "invalid.illegal.value.hjson"
         }
       },
-      "name": "string.quoted.multiline.hjson"
+      "name": "string.quoted.multiline.hjson",
+      "ninjaFirst": "'"
     },
     "number": {
       "captures": {
@@ -551,7 +586,8 @@
           "name": "constant.numeric.hjson"
         }
       },
-      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)[\\t ]*(?=$|#|/\\*|//|])"
+      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)[\\t ]*(?=$|#|/\\*|//|])",
+      "ninjaFirst": "-0123456789"
     },
     "object": {
       "begin": "\\{",
@@ -574,7 +610,8 @@
         {
           "include": "#objectContent"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "objectArray": {
       "begin": "\\[",
@@ -597,7 +634,8 @@
         {
           "include": "#arrayContent"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "objectConstant": {
       "captures": {
@@ -608,7 +646,8 @@
           "name": "punctuation.separator.dictionary.pair.after-const.hjson"
         }
       },
-      "match": "\\b(true|false|null)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|}))"
+      "match": "\\b(true|false|null)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|}))",
+      "ninjaFirst": "fnt"
     },
     "objectContent": {
       "patterns": [
@@ -620,7 +659,8 @@
         },
         {
           "match": ":[.|\\s]",
-          "name": "invalid.illegal.object-property.hjson"
+          "name": "invalid.illegal.object-property.hjson",
+          "ninjaFirst": ":"
         },
         {
           "begin": "(?<=[,{])|,",
@@ -636,7 +676,8 @@
             },
             {
               "match": ",",
-              "name": "invalid.illegal.extra-comma.hjson"
+              "name": "invalid.illegal.extra-comma.hjson",
+              "ninjaFirst": ","
             }
           ]
         },
@@ -669,7 +710,8 @@
             {
               "include": "#jstringDoubleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -692,7 +734,8 @@
             {
               "include": "#jstringSingleContent"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -712,7 +755,8 @@
           "name": "invalid.illegal.value.hjson"
         }
       },
-      "name": "string.quoted.multiline.hjson"
+      "name": "string.quoted.multiline.hjson",
+      "ninjaFirst": "'"
     },
     "objectNumber": {
       "captures": {
@@ -723,7 +767,8 @@
           "name": "punctuation.separator.dictionary.pair.after-num.hjson"
         }
       },
-      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|}))"
+      "match": "(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[Ee][-+]?\\d+)?)(?:[\\t ]*(?=,)|[\\t ]*(?:(,)[\\t ]*)?(?=$|#|/\\*|//|}))",
+      "ninjaFirst": "-0123456789"
     },
     "objectObject": {
       "begin": "\\{",
@@ -746,7 +791,8 @@
         {
           "include": "#objectContent"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "objectString": {
       "patterns": [

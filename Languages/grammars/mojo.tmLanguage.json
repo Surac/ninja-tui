@@ -32,18 +32,22 @@
         },
         {
           "match": "=(?!=)",
-          "name": "keyword.operator.assignment.python"
+          "name": "keyword.operator.assignment.python",
+          "ninjaFirst": "="
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "assignment-operator": {
       "match": "<<=|>>=|//=|\\*\\*=|\\+=|-=|/=|@=|\\*=|%=|~=|\\^=|&=|\\|=|=(?!=)",
-      "name": "keyword.operator.assignment.python"
+      "name": "keyword.operator.assignment.python",
+      "ninjaFirst": "%&*+-/<=>@^|~"
     },
     "backticks": {
       "begin": "`",
       "end": "`|(?<!\\\\)(\\n)",
-      "name": "string.quoted.single.python"
+      "name": "string.quoted.single.python",
+      "ninjaFirst": "`"
     },
     "builtin-callables": {
       "patterns": [
@@ -66,17 +70,20 @@
     },
     "builtin-exceptions": {
       "match": "(?<!\\.)\\b((Arithmetic|Assertion|Attribute|Buffer|BlockingIO|BrokenPipe|ChildProcess|(Connection(Aborted|Refused|Reset)?)|EOF|Environment|FileExists|FileNotFound|FloatingPoint|IO|Import|Indentation|Index|Interrupted|IsADirectory|NotADirectory|Permission|ProcessLookup|Timeout|Key|Lookup|Memory|Name|NotImplemented|OS|Overflow|Reference|Runtime|Recursion|Syntax|System|Tab|Type|UnboundLocal|Unicode(Encode|Decode|Translate)?|Value|Windows|ZeroDivision|ModuleNotFound)Error|((Pending)?Deprecation|Runtime|Syntax|User|Future|Import|Unicode|Bytes|Resource)?Warning|SystemExit|Stop(Async)?Iteration|KeyboardInterrupt|GeneratorExit|(Base)?Exception)\\b",
-      "name": "support.type.exception.python"
+      "name": "support.type.exception.python",
+      "ninjaFirst": "ABCDEFGIKLMNOPRSTUVWZ"
     },
     "builtin-functions": {
       "patterns": [
         {
           "match": "(?<!\\.)\\b(__import__|abs|aiter|all|any|anext|ascii|bin|breakpoint|callable|chr|compile|copyright|credits|delattr|dir|divmod|enumerate|eval|exec|exit|filter|format|getattr|globals|hasattr|hash|help|hex|id|input|isinstance|issubclass|iter|len|license|locals|map|max|memoryview|min|next|oct|open|ord|pow|print|quit|range|reload|repr|reversed|round|setattr|sorted|sum|vars|zip)\\b",
-          "name": "support.function.builtin.python"
+          "name": "support.function.builtin.python",
+          "ninjaFirst": "_abcdefghilmnopqrsvz"
         },
         {
           "match": "(?<!\\.)\\b(file|reduce|intern|raw_input|unicode|cmp|basestring|execfile|long|xrange)\\b",
-          "name": "variable.legacy.builtin.python"
+          "name": "variable.legacy.builtin.python",
+          "ninjaFirst": "bcefilrux"
         }
       ]
     },
@@ -92,7 +99,8 @@
     },
     "builtin-types": {
       "match": "(?<!\\.)\\b(__mlir_attr|__mlir_op|__mlir_type|bool|bytearray|bytes|classmethod|complex|dict|float|frozenset|int|SIMD|list|object|property|set|slice|staticmethod|always_inline|capturing|parameter|throws|escaping|str|tuple|type|super)\\b",
-      "name": "support.type.python"
+      "name": "support.type.python",
+      "ninjaFirst": "S_abcdefilopst"
     },
     "call-wrapper-inheritance": {
       "begin": "\\b(?=([_[:alpha:]]\\w*)\\s*(\\())",
@@ -135,7 +143,8 @@
             {
               "include": "#class-inheritance"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r cst\u0080"
         }
       ]
     },
@@ -156,19 +165,23 @@
       "patterns": [
         {
           "match": "(\\*\\*?)",
-          "name": "keyword.operator.unpacking.arguments.python"
+          "name": "keyword.operator.unpacking.arguments.python",
+          "ninjaFirst": "*"
         },
         {
           "match": ",",
-          "name": "punctuation.separator.inheritance.python"
+          "name": "punctuation.separator.inheritance.python",
+          "ninjaFirst": ","
         },
         {
           "match": "=(?!=)",
-          "name": "keyword.operator.assignment.python"
+          "name": "keyword.operator.assignment.python",
+          "ninjaFirst": "="
         },
         {
           "match": "\\bmetaclass\\b",
-          "name": "support.type.metaclass.python"
+          "name": "support.type.metaclass.python",
+          "ninjaFirst": "m"
         },
         {
           "include": "#illegal-names"
@@ -188,7 +201,8 @@
         {
           "include": "#inheritance-identifier"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "class-kwarg": {
       "captures": {
@@ -199,7 +213,8 @@
           "name": "keyword.operator.assignment.python"
         }
       },
-      "match": "\\b([_[:alpha:]]\\w*)\\s*(=)(?!=)"
+      "match": "\\b([_[:alpha:]]\\w*)\\s*(=)(?!=)",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "class-name": {
       "patterns": [
@@ -211,7 +226,8 @@
         },
         {
           "match": "\\b([_[:alpha:]]\\w*)\\b",
-          "name": "entity.name.type.class.python"
+          "name": "entity.name.type.class.python",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -221,7 +237,8 @@
           "name": "keyword.codetag.notation.python"
         }
       },
-      "match": "\\b(NOTE|XXX|HACK|FIXME|BUG|TODO)\\b"
+      "match": "\\b(NOTE|XXX|HACK|FIXME|BUG|TODO)\\b",
+      "ninjaFirst": "BFHNTX"
     },
     "comments": {
       "patterns": [
@@ -241,21 +258,26 @@
           "patterns": [
             {
               "match": "\\Gignore(?=\\s*(?:$|#))",
-              "name": "comment.typehint.ignore.notation.python"
+              "name": "comment.typehint.ignore.notation.python",
+              "ninjaFirst": "i"
             },
             {
               "match": "(?<!\\.)\\b(bool|bytes|float|int|object|str|List|Dict|Iterable|Sequence|Set|FrozenSet|Callable|Union|Tuple|Any|None)\\b",
-              "name": "comment.typehint.type.notation.python"
+              "name": "comment.typehint.type.notation.python",
+              "ninjaFirst": "ACDFILNSTUbfios"
             },
             {
               "match": "([]()*,.=\\[]|(->))",
-              "name": "comment.typehint.punctuation.notation.python"
+              "name": "comment.typehint.punctuation.notation.python",
+              "ninjaFirst": "()*,-.=[]"
             },
             {
               "match": "([_[:alpha:]]\\w*)",
-              "name": "comment.typehint.variable.notation.python"
+              "name": "comment.typehint.variable.notation.python",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
             }
-          ]
+          ],
+          "ninjaFirst": "#"
         },
         {
           "include": "#comments-base"
@@ -275,7 +297,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "comments-string-double-three": {
       "begin": "(#)",
@@ -290,7 +313,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "comments-string-single-three": {
       "begin": "(#)",
@@ -305,7 +329,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "#"
     },
     "curly-braces": {
       "begin": "\\{",
@@ -323,12 +348,14 @@
       "patterns": [
         {
           "match": ":",
-          "name": "punctuation.separator.dict.python"
+          "name": "punctuation.separator.dict.python",
+          "ninjaFirst": ":"
         },
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "decorator": {
       "begin": "^\\s*((@))\\s*(?=[_[:alpha:]]\\w*)",
@@ -357,7 +384,9 @@
         {
           "include": "#function-arguments"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r @\u0080",
+      "ninjaBol": true
     },
     "decorator-name": {
       "patterns": [
@@ -374,7 +403,8 @@
             }
           },
           "match": "([_[:alpha:]]\\w*)|(\\.)",
-          "name": "entity.name.function.decorator.python"
+          "name": "entity.name.function.decorator.python",
+          "ninjaFirst": ".ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#line-continuation"
@@ -393,7 +423,8 @@
     "double-one-regexp-character-set": {
       "patterns": [
         {
-          "match": "\\[\\^?](?!.*?])"
+          "match": "\\[\\^?](?!.*?])",
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(\\^)?(])?",
@@ -426,7 +457,8 @@
               "match": "\\N",
               "name": "constant.character.set.regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -451,7 +483,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-conditional": {
       "begin": "(\\()\\?\\((\\w+(?:\\s+\\p{alnum}+)?|\\d+)\\)",
@@ -476,7 +509,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-expression": {
       "patterns": [
@@ -544,7 +578,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-lookahead-negative": {
       "begin": "(\\()\\?!",
@@ -569,7 +604,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-lookbehind": {
       "begin": "(\\()\\?<=",
@@ -594,7 +630,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-lookbehind-negative": {
       "begin": "(\\()\\?<!",
@@ -619,7 +656,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-named-group": {
       "begin": "(\\()(\\?P<\\w+(?:\\s+\\p{alnum}+)?>)",
@@ -645,7 +683,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-parentheses": {
       "begin": "\\(",
@@ -667,7 +706,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-one-regexp-parentheses-non-capturing": {
       "begin": "\\(\\?:",
@@ -689,12 +729,14 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-character-set": {
       "patterns": [
         {
-          "match": "\\[\\^?](?!.*?])"
+          "match": "\\[\\^?](?!.*?])",
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(\\^)?(])?",
@@ -727,7 +769,8 @@
               "match": "\\N",
               "name": "constant.character.set.regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -752,7 +795,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-conditional": {
       "begin": "(\\()\\?\\((\\w+(?:\\s+\\p{alnum}+)?|\\d+)\\)",
@@ -780,7 +824,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-expression": {
       "patterns": [
@@ -854,7 +899,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-lookahead-negative": {
       "begin": "(\\()\\?!",
@@ -882,7 +928,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-lookbehind": {
       "begin": "(\\()\\?<=",
@@ -910,7 +957,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-lookbehind-negative": {
       "begin": "(\\()\\?<!",
@@ -938,7 +986,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-named-group": {
       "begin": "(\\()(\\?P<\\w+(?:\\s+\\p{alnum}+)?>)",
@@ -967,7 +1016,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-parentheses": {
       "begin": "\\(",
@@ -992,7 +1042,8 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "double-three-regexp-parentheses-non-capturing": {
       "begin": "\\(\\?:",
@@ -1017,21 +1068,25 @@
         {
           "include": "#comments-string-double-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "ellipsis": {
       "match": "\\.\\.\\.",
-      "name": "constant.other.ellipsis.python"
+      "name": "constant.other.ellipsis.python",
+      "ninjaFirst": "."
     },
     "escape-sequence": {
       "match": "\\\\(x\\h{2}|[0-7]{1,3}|[\"'\\\\abfnrtv])",
-      "name": "constant.character.escape.python"
+      "name": "constant.character.escape.python",
+      "ninjaFirst": "\\"
     },
     "escape-sequence-unicode": {
       "patterns": [
         {
           "match": "\\\\(u\\h{4}|U\\h{8}|N\\{[\\w\\s]+?})",
-          "name": "constant.character.escape.python"
+          "name": "constant.character.escape.python",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -1044,7 +1099,8 @@
           "include": "#member-access"
         },
         {
-          "match": "\\b([_[:alpha:]]\\w*)\\b"
+          "match": "\\b([_[:alpha:]]\\w*)\\b",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -1146,7 +1202,8 @@
           "include": "#member-access"
         },
         {
-          "match": "\\b([_[:alpha:]]\\w*)\\b"
+          "match": "\\b([_[:alpha:]]\\w*)\\b",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -1159,7 +1216,8 @@
           "include": "#fstring-formatting-braces"
         },
         {
-          "match": "\\{.*?}"
+          "match": "\\{.*?}",
+          "ninjaFirst": "{"
         },
         {
           "include": "#regexp-base-common"
@@ -1168,7 +1226,8 @@
     },
     "fregexp-quantifier": {
       "match": "\\{\\{(\\d+|\\d+,(\\d+)?|,\\d+)}}",
-      "name": "keyword.operator.quantifier.regexp"
+      "name": "keyword.operator.quantifier.regexp",
+      "ninjaFirst": "{"
     },
     "fstring-fnorm-quoted-multi-line": {
       "begin": "\\b([Ff])([BUbu])?('''|\"\"\")",
@@ -1206,7 +1265,8 @@
         {
           "include": "#fstring-multi-core"
         }
-      ]
+      ],
+      "ninjaFirst": "Ff"
     },
     "fstring-fnorm-quoted-single-line": {
       "begin": "\\b([Ff])([BUbu])?(([\"']))",
@@ -1244,7 +1304,8 @@
         {
           "include": "#fstring-single-core"
         }
-      ]
+      ],
+      "ninjaFirst": "Ff"
     },
     "fstring-formatting": {
       "patterns": [
@@ -1270,17 +1331,20 @@
               "name": "constant.character.format.placeholder.other.python"
             }
           },
-          "match": "(\\{)(\\s*?)(})"
+          "match": "(\\{)(\\s*?)(})",
+          "ninjaFirst": "{"
         },
         {
           "match": "(\\{\\{|}})",
-          "name": "constant.character.escape.python"
+          "name": "constant.character.escape.python",
+          "ninjaFirst": "{}"
         }
       ]
     },
     "fstring-formatting-singe-brace": {
       "match": "(}(?!}))",
-      "name": "invalid.illegal.brace.python"
+      "name": "invalid.illegal.brace.python",
+      "ninjaFirst": "}"
     },
     "fstring-guts": {
       "patterns": [
@@ -1325,7 +1389,8 @@
         {
           "include": "#f-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "fstring-multi-brace": {
       "begin": "(\\{)",
@@ -1347,7 +1412,8 @@
         {
           "include": "#f-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "fstring-multi-core": {
       "match": "(.+?)($(\\n?)|(?=[\\\\{}]|'''|\"\"\"))|\\n",
@@ -1389,7 +1455,8 @@
         {
           "include": "#fstring-multi-core"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbu"
     },
     "fstring-normf-quoted-single-line": {
       "begin": "\\b([BUbu])([Ff])(([\"']))",
@@ -1427,7 +1494,8 @@
         {
           "include": "#fstring-single-core"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbu"
     },
     "fstring-raw-guts": {
       "patterns": [
@@ -1476,7 +1544,8 @@
         {
           "include": "#fstring-raw-multi-core"
         }
-      ]
+      ],
+      "ninjaFirst": "FRfr"
     },
     "fstring-raw-quoted-single-line": {
       "begin": "\\b([Rr][Ff]|[Ff][Rr])(([\"']))",
@@ -1511,7 +1580,8 @@
         {
           "include": "#fstring-raw-single-core"
         }
-      ]
+      ],
+      "ninjaFirst": "FRfr"
     },
     "fstring-raw-single-core": {
       "match": "(.+?)($(\\n?)|(?=[\\\\{}]|([\"'])|((?<!\\\\)\\n)))|\\n",
@@ -1537,7 +1607,8 @@
         {
           "include": "#f-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "fstring-single-core": {
       "match": "(.+?)($(\\n?)|(?=[\\\\{}]|([\"'])|((?<!\\\\)\\n)))|\\n",
@@ -1547,11 +1618,13 @@
       "patterns": [
         {
           "match": "(=(![ars])?)(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "="
         },
         {
           "match": "(=?![ars])(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "!="
         },
         {
           "captures": {
@@ -1562,7 +1635,8 @@
               "name": "storage.type.format.python"
             }
           },
-          "match": "(=?(?:![ars])?)(:\\w?[<=>^]?[- +]?#?\\d*,?(\\.\\d+)?[%EFGXb-gnosx]?)(?=})"
+          "match": "(=?(?:![ars])?)(:\\w?[<=>^]?[- +]?#?\\d*,?(\\.\\d+)?[%EFGXb-gnosx]?)(?=})",
+          "ninjaFirst": "!:="
         },
         {
           "include": "#fstring-terminator-multi-tail"
@@ -1589,47 +1663,58 @@
         },
         {
           "match": "([%EFGXb-gnosx])(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "%EFGXbcdefgnosx"
         },
         {
           "match": "(\\.\\d+)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "."
         },
         {
           "match": "(,)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": ","
         },
         {
           "match": "(\\d+)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "(#)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "#"
         },
         {
           "match": "([- +])",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": " +-"
         },
         {
           "match": "([<=>^])",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "<=>^"
         },
         {
           "match": "(\\w)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
-      ]
+      ],
+      "ninjaFirst": "!:="
     },
     "fstring-terminator-single": {
       "patterns": [
         {
           "match": "(=(![ars])?)(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "="
         },
         {
           "match": "(=?![ars])(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "!="
         },
         {
           "captures": {
@@ -1640,7 +1725,8 @@
               "name": "storage.type.format.python"
             }
           },
-          "match": "(=?(?:![ars])?)(:\\w?[<=>^]?[- +]?#?\\d*,?(\\.\\d+)?[%EFGXb-gnosx]?)(?=})"
+          "match": "(=?(?:![ars])?)(:\\w?[<=>^]?[- +]?#?\\d*,?(\\.\\d+)?[%EFGXb-gnosx]?)(?=})",
+          "ninjaFirst": "!:="
         },
         {
           "include": "#fstring-terminator-single-tail"
@@ -1667,37 +1753,46 @@
         },
         {
           "match": "([%EFGXb-gnosx])(?=})",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "%EFGXbcdefgnosx"
         },
         {
           "match": "(\\.\\d+)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "."
         },
         {
           "match": "(,)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": ","
         },
         {
           "match": "(\\d+)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "(#)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "#"
         },
         {
           "match": "([- +])",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": " +-"
         },
         {
           "match": "([<=>^])",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "<=>^"
         },
         {
           "match": "(\\w)",
-          "name": "storage.type.format.python"
+          "name": "storage.type.format.python",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
-      ]
+      ],
+      "ninjaFirst": "!:="
     },
     "function-arguments": {
       "begin": "(\\()",
@@ -1711,7 +1806,8 @@
       "patterns": [
         {
           "match": "(,)",
-          "name": "punctuation.separator.arguments.python"
+          "name": "punctuation.separator.arguments.python",
+          "ninjaFirst": ","
         },
         {
           "captures": {
@@ -1719,7 +1815,8 @@
               "name": "keyword.operator.unpacking.arguments.python"
             }
           },
-          "match": "(?:(?<=[(,])|^)\\s*(\\*{1,2})"
+          "match": "(?:(?<=[(,])|^)\\s*(\\*{1,2})",
+          "ninjaFirst": "\t\n\u000B\f\r *\u0080"
         },
         {
           "include": "#lambda-incomplete"
@@ -1736,11 +1833,13 @@
               "name": "keyword.operator.assignment.python"
             }
           },
-          "match": "\\b([_[:alpha:]]\\w*)\\s*(=)(?!=)"
+          "match": "\\b([_[:alpha:]]\\w*)\\s*(=)(?!=)",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "match": "=(?!=)",
-          "name": "keyword.operator.assignment.python"
+          "name": "keyword.operator.assignment.python",
+          "ninjaFirst": "="
         },
         {
           "include": "#expression"
@@ -1754,9 +1853,11 @@
               "name": "punctuation.definition.arguments.begin.python"
             }
           },
-          "match": "\\s*(\\))\\s*(\\()"
+          "match": "\\s*(\\))\\s*(\\()",
+          "ninjaFirst": "\t\n\u000B\f\r )\u0080"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "function-call": {
       "begin": "\\b(?=([_[:alpha:]]\\w*)\\s*(\\())",
@@ -1815,7 +1916,8 @@
         {
           "include": "#return-annotation"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r adf\u0080"
     },
     "function-def-name": {
       "patterns": [
@@ -1827,13 +1929,15 @@
         },
         {
           "match": "\\b([_[:alpha:]]\\w*)\\b",
-          "name": "entity.name.function.python"
+          "name": "entity.name.function.python",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
     "function-modifier": {
       "match": "\\b(raises|capturing)\\b",
-      "name": "storage.modifier"
+      "name": "storage.modifier",
+      "ninjaFirst": "cr"
     },
     "function-name": {
       "patterns": [
@@ -1842,7 +1946,8 @@
         },
         {
           "match": "\\b([_[:alpha:]]\\w*)\\b",
-          "name": "meta.function-call.generic.python"
+          "name": "meta.function-call.generic.python",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -1863,7 +1968,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "f"
     },
     "illegal-names": {
       "captures": {
@@ -1877,25 +1983,30 @@
           "name": "keyword.control.import.python"
         }
       },
-      "match": "\\b(?:(and|assert|async|await|break|class|struct|trait|continue|del|__disable_del|elif|else|except|finally|for|from|global|if|in|is|(?<=\\.)lambda|lambda(?=\\s*[.=])|nonlocal|not|or|pass|raise|return|try|while|with|yield)|(def|fn|capturing|raises)|(as|import))\\b"
+      "match": "\\b(?:(and|assert|async|await|break|class|struct|trait|continue|del|__disable_del|elif|else|except|finally|for|from|global|if|in|is|(?<=\\.)lambda|lambda(?=\\s*[.=])|nonlocal|not|or|pass|raise|return|try|while|with|yield)|(def|fn|capturing|raises)|(as|import))\\b",
+      "ninjaFirst": "_abcdefgilnoprstwy"
     },
     "illegal-object-name": {
       "match": "\\b(True|False|None)\\b",
-      "name": "keyword.illegal.name.python"
+      "name": "keyword.illegal.name.python",
+      "ninjaFirst": "FNT"
     },
     "illegal-operator": {
       "patterns": [
         {
           "match": "&&|\\|\\||--|\\+\\+",
-          "name": "invalid.illegal.operator.python"
+          "name": "invalid.illegal.operator.python",
+          "ninjaFirst": "&+-|"
         },
         {
           "match": "[$?]",
-          "name": "invalid.illegal.operator.python"
+          "name": "invalid.illegal.operator.python",
+          "ninjaFirst": "$?"
         },
         {
           "match": "!\\b",
-          "name": "invalid.illegal.operator.python"
+          "name": "invalid.illegal.operator.python",
+          "ninjaFirst": "!"
         }
       ]
     },
@@ -1912,12 +2023,14 @@
           "patterns": [
             {
               "match": "\\.+",
-              "name": "punctuation.separator.period.python"
+              "name": "punctuation.separator.period.python",
+              "ninjaFirst": "."
             },
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "f"
         },
         {
           "begin": "\\b(?<!\\.)(import)\\b",
@@ -1930,12 +2043,14 @@
           "patterns": [
             {
               "match": "\\b(?<!\\.)as\\b",
-              "name": "keyword.control.import.python"
+              "name": "keyword.control.import.python",
+              "ninjaFirst": "a"
             },
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "i"
         }
       ]
     },
@@ -1948,7 +2063,8 @@
           "name": "entity.other.inherited-class.python"
         }
       },
-      "match": "\\b([_[:alpha:]]\\w*)\\b"
+      "match": "\\b([_[:alpha:]]\\w*)\\b",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "inheritance-name": {
       "patterns": [
@@ -2000,12 +2116,14 @@
       "patterns": [
         {
           "match": ":",
-          "name": "punctuation.separator.slice.python"
+          "name": "punctuation.separator.slice.python",
+          "ninjaFirst": ":"
         },
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "item-name": {
       "patterns": [
@@ -2020,7 +2138,8 @@
         },
         {
           "match": "\\b([_[:alpha:]]\\w*)\\b",
-          "name": "meta.indexed-name.python"
+          "name": "meta.indexed-name.python",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -2032,7 +2151,8 @@
               "name": "keyword.control.flow.python"
             }
           },
-          "match": "((?<=\\.)lambda|lambda(?=\\s*[.=]))"
+          "match": "((?<=\\.)lambda|lambda(?=\\s*[.=]))",
+          "ninjaFirst": "l"
         },
         {
           "captures": {
@@ -2040,7 +2160,8 @@
               "name": "storage.type.function.lambda.python"
             }
           },
-          "match": "\\b(lambda)\\s*?(?=[\\n,]|$)"
+          "match": "\\b(lambda)\\s*?(?=[\\n,]|$)",
+          "ninjaFirst": "l"
         },
         {
           "begin": "\\b(lambda)\\b",
@@ -2060,15 +2181,18 @@
           "patterns": [
             {
               "match": "\\b(var|imm|mut|out|ref)\\b",
-              "name": "storage.modifier"
+              "name": "storage.modifier",
+              "ninjaFirst": "imorv"
             },
             {
               "match": "/",
-              "name": "keyword.operator.positional.parameter.python"
+              "name": "keyword.operator.positional.parameter.python",
+              "ninjaFirst": "/"
             },
             {
               "match": "(\\*\\*?)",
-              "name": "keyword.operator.unpacking.parameter.python"
+              "name": "keyword.operator.unpacking.parameter.python",
+              "ninjaFirst": "*"
             },
             {
               "include": "#lambda-nested-incomplete"
@@ -2085,7 +2209,8 @@
                   "name": "punctuation.separator.parameters.python"
                 }
               },
-              "match": "([_[:alpha:]]\\w*)\\s*(?:(,)|(?=:|$))"
+              "match": "([_[:alpha:]]\\w*)\\s*(?:(,)|(?=:|$))",
+              "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
             },
             {
               "include": "#comments"
@@ -2102,17 +2227,20 @@
             {
               "include": "#illegal-operator"
             }
-          ]
+          ],
+          "ninjaFirst": "l"
         }
       ]
     },
     "lambda-incomplete": {
       "match": "\\blambda(?=\\s*[),])",
-      "name": "storage.type.function.lambda.python"
+      "name": "storage.type.function.lambda.python",
+      "ninjaFirst": "l"
     },
     "lambda-nested-incomplete": {
       "match": "\\blambda(?=\\s*[),:])",
-      "name": "storage.type.function.lambda.python"
+      "name": "storage.type.function.lambda.python",
+      "ninjaFirst": "l"
     },
     "lambda-parameter-with-default": {
       "begin": "\\b([_[:alpha:]]\\w*)\\s*(=)",
@@ -2134,7 +2262,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "line-continuation": {
       "patterns": [
@@ -2147,7 +2276,8 @@
               "name": "invalid.illegal.line.continuation.python"
             }
           },
-          "match": "(\\\\)\\s*(\\S.*$\\n?)"
+          "match": "(\\\\)\\s*(\\S.*$\\n?)",
+          "ninjaFirst": "\\"
         },
         {
           "begin": "(\\\\)\\s*$\\n?",
@@ -2164,7 +2294,8 @@
             {
               "include": "#string"
             }
-          ]
+          ],
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -2185,13 +2316,15 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "literal": {
       "patterns": [
         {
           "match": "\\b(True|False|None|NotImplemented|Ellipsis)\\b",
-          "name": "constant.language.python"
+          "name": "constant.language.python",
+          "ninjaFirst": "EFNT"
         },
         {
           "include": "#number"
@@ -2215,7 +2348,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "="
     },
     "magic-function-names": {
       "captures": {
@@ -2223,7 +2357,8 @@
           "name": "support.function.magic.python"
         }
       },
-      "match": "\\b(__(?:abs|add|aenter|aexit|aiter|and|anext|await|bool|call|ceil|class_getitem|cmp|coerce|complex|contains|copy|deepcopy|deinit|delattr|delete|delitem|delslice|dir|div|divmod|enter|eq|exit|float|floor|floordiv|format|get??|getattr|getattribute|getinitargs|getitem|getnewargs|getslice|getstate|gt|hash|hex|iadd|iand|idiv|ifloordiv||ilshift|imod|imul|index|init|instancecheck|int|invert|ior|ipow|irshift|isub|iter|itruediv|ixor|len??|long|lshift|lt|missing|mod|mul|neg??|new|next|nonzero|oct|or|pos|pow|radd|rand|rdiv|rdivmod|reduce|reduce_ex|repr|reversed|rfloordiv||rlshift|rmod|rmul|ror|round|rpow|rrshift|rshift|rsub|rtruediv|rxor|set|setattr|setitem|set_name|setslice|setstate|sizeof|str|sub|subclasscheck|truediv|trunc|unicode|xor|matmul|rmatmul|imatmul|init_subclass|set_name|fspath|bytes|prepare|length_hint)__)\\b"
+      "match": "\\b(__(?:abs|add|aenter|aexit|aiter|and|anext|await|bool|call|ceil|class_getitem|cmp|coerce|complex|contains|copy|deepcopy|deinit|delattr|delete|delitem|delslice|dir|div|divmod|enter|eq|exit|float|floor|floordiv|format|get??|getattr|getattribute|getinitargs|getitem|getnewargs|getslice|getstate|gt|hash|hex|iadd|iand|idiv|ifloordiv||ilshift|imod|imul|index|init|instancecheck|int|invert|ior|ipow|irshift|isub|iter|itruediv|ixor|len??|long|lshift|lt|missing|mod|mul|neg??|new|next|nonzero|oct|or|pos|pow|radd|rand|rdiv|rdivmod|reduce|reduce_ex|repr|reversed|rfloordiv||rlshift|rmod|rmul|ror|round|rpow|rrshift|rshift|rsub|rtruediv|rxor|set|setattr|setitem|set_name|setslice|setstate|sizeof|str|sub|subclasscheck|truediv|trunc|unicode|xor|matmul|rmatmul|imatmul|init_subclass|set_name|fspath|bytes|prepare|length_hint)__)\\b",
+      "ninjaFirst": "_"
     },
     "magic-names": {
       "patterns": [
@@ -2241,7 +2376,8 @@
           "name": "support.variable.magic.python"
         }
       },
-      "match": "\\b(__(?:all|annotations|bases|builtins|class|struct|trait|closure|code|debug|defaults|dict|doc|file|func|globals|kwdefaults|match_args|members|metaclass|methods|module|mro|mro_entries|name|qualname|post_init|self|signature|slots|subclasses|version|weakref|wrapped|classcell|spec|path|package|future|traceback)__)\\b"
+      "match": "\\b(__(?:all|annotations|bases|builtins|class|struct|trait|closure|code|debug|defaults|dict|doc|file|func|globals|kwdefaults|match_args|members|metaclass|methods|module|mro|mro_entries|name|qualname|post_init|self|signature|slots|subclasses|version|weakref|wrapped|classcell|spec|path|package|future|traceback)__)\\b",
+      "ninjaFirst": "_"
     },
     "member-access": {
       "begin": "(\\.)\\s*(?!\\.)",
@@ -2262,11 +2398,13 @@
         {
           "include": "#member-access-attribute"
         }
-      ]
+      ],
+      "ninjaFirst": "."
     },
     "member-access-attribute": {
       "match": "\\b([_[:alpha:]]\\w*)\\b",
-      "name": "meta.attribute.python"
+      "name": "meta.attribute.python",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
     },
     "member-access-base": {
       "patterns": [
@@ -2309,7 +2447,8 @@
         {
           "include": "#inheritance-identifier"
         }
-      ]
+      ],
+      "ninjaFirst": "."
     },
     "meta_parameters": {
       "begin": "(\\[)",
@@ -2346,12 +2485,14 @@
             {
               "include": "#expression"
             }
-          ]
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#comments"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "number": {
       "name": "constant.numeric.python",
@@ -2376,7 +2517,8 @@
         },
         {
           "match": "\\b[0-9]+\\w+",
-          "name": "invalid.illegal.name.python"
+          "name": "invalid.illegal.name.python",
+          "ninjaFirst": "0123456789"
         }
       ]
     },
@@ -2387,7 +2529,8 @@
         }
       },
       "match": "(?<![.\\w])(0[Bb])(_?[01])+\\b",
-      "name": "constant.numeric.bin.python"
+      "name": "constant.numeric.bin.python",
+      "ninjaFirst": "0"
     },
     "number-dec": {
       "captures": {
@@ -2399,7 +2542,8 @@
         }
       },
       "match": "(?<![.\\w])(?:[1-9](?:_?[0-9])*|0+|[0-9](?:_?[0-9])*([Jj])|0([0-9]+)(?![.Ee]))\\b",
-      "name": "constant.numeric.dec.python"
+      "name": "constant.numeric.dec.python",
+      "ninjaFirst": "0123456789"
     },
     "number-float": {
       "captures": {
@@ -2408,7 +2552,8 @@
         }
       },
       "match": "(?<!\\w)(?:(?:\\.[0-9](?:_?[0-9])*|[0-9](?:_?[0-9])*\\.[0-9](?:_?[0-9])*|[0-9](?:_?[0-9])*\\.)(?:[Ee][-+]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[Ee][-+]?[0-9](?:_?[0-9])*)([Jj])?\\b",
-      "name": "constant.numeric.float.python"
+      "name": "constant.numeric.float.python",
+      "ninjaFirst": ".0123456789"
     },
     "number-hex": {
       "captures": {
@@ -2417,7 +2562,8 @@
         }
       },
       "match": "(?<![.\\w])(0[Xx])(_?\\h)+\\b",
-      "name": "constant.numeric.hex.python"
+      "name": "constant.numeric.hex.python",
+      "ninjaFirst": "0"
     },
     "number-long": {
       "captures": {
@@ -2426,7 +2572,8 @@
         }
       },
       "match": "(?<![.\\w])([1-9][0-9]*|0)([Ll])\\b",
-      "name": "constant.numeric.bin.python"
+      "name": "constant.numeric.bin.python",
+      "ninjaFirst": "0123456789"
     },
     "number-oct": {
       "captures": {
@@ -2435,7 +2582,8 @@
         }
       },
       "match": "(?<![.\\w])(0[Oo])(_?[0-7])+\\b",
-      "name": "constant.numeric.oct.python"
+      "name": "constant.numeric.oct.python",
+      "ninjaFirst": "0"
     },
     "odd-function-call": {
       "begin": "(?<=[])])\\s*(?=\\()",
@@ -2472,7 +2620,8 @@
           "name": "keyword.operator.assignment.python"
         }
       },
-      "match": "\\b(?<!\\.)(?:(and|or|not|in|is)|(for|if|else|await|yield(?:\\s+from)?))(?!\\s*:)\\b|(<<|>>|[\\&^|~])|(\\*\\*|[-%*+]|//|[/@])|(!=|==|>=|<=|[<>])|(:=)"
+      "match": "\\b(?<!\\.)(?:(and|or|not|in|is)|(for|if|else|await|yield(?:\\s+from)?))(?!\\s*:)\\b|(<<|>>|[\\&^|~])|(\\*\\*|[-%*+]|//|[/@])|(!=|==|>=|<=|[<>])|(:=)",
+      "ninjaFirst": "!%&*+-/:<=>@^aefinoy|~"
     },
     "parameter-special": {
       "captures": {
@@ -2489,7 +2638,8 @@
           "name": "punctuation.separator.parameters.python"
         }
       },
-      "match": "\\b((self)|(cls))\\b\\s*(?:(,)|(?=\\)))"
+      "match": "\\b((self)|(cls))\\b\\s*(?:(,)|(?=\\)))",
+      "ninjaFirst": "cs"
     },
     "parameters": {
       "begin": "(\\()",
@@ -2508,15 +2658,18 @@
       "patterns": [
         {
           "match": "\\b(var|imm|mut|out|ref)\\b",
-          "name": "storage.modifier"
+          "name": "storage.modifier",
+          "ninjaFirst": "imorv"
         },
         {
           "match": "/",
-          "name": "keyword.operator.positional.parameter.python"
+          "name": "keyword.operator.positional.parameter.python",
+          "ninjaFirst": "/"
         },
         {
           "match": "(\\*\\*?)",
-          "name": "keyword.operator.unpacking.parameter.python"
+          "name": "keyword.operator.unpacking.parameter.python",
+          "ninjaFirst": "*"
         },
         {
           "include": "#lambda-incomplete"
@@ -2539,7 +2692,8 @@
               "name": "punctuation.separator.parameters.python"
             }
           },
-          "match": "([_[:alpha:]]\\w*)\\s*(?:(,)|(?=[\\n#)=]))"
+          "match": "([_[:alpha:]]\\w*)\\s*(?:(,)|(?=[\\n#)=]))",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#comments"
@@ -2550,17 +2704,20 @@
         {
           "include": "#annotated-parameter"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "punctuation": {
       "patterns": [
         {
           "match": ":",
-          "name": "punctuation.separator.colon.python"
+          "name": "punctuation.separator.colon.python",
+          "ninjaFirst": ":"
         },
         {
           "match": ",",
-          "name": "punctuation.separator.element.python"
+          "name": "punctuation.separator.element.python",
+          "ninjaFirst": ","
         }
       ]
     },
@@ -2593,7 +2750,8 @@
         }
       },
       "match": "(\\()(\\?P=\\w+(?:\\s+\\p{alnum}+)?)(\\))",
-      "name": "meta.backreference.named.regexp"
+      "name": "meta.backreference.named.regexp",
+      "ninjaFirst": "("
     },
     "regexp-backreference-number": {
       "captures": {
@@ -2602,29 +2760,35 @@
         }
       },
       "match": "(\\\\[1-9]\\d?)",
-      "name": "meta.backreference.regexp"
+      "name": "meta.backreference.regexp",
+      "ninjaFirst": "\\"
     },
     "regexp-base-common": {
       "patterns": [
         {
           "match": "\\.",
-          "name": "support.other.match.any.regexp"
+          "name": "support.other.match.any.regexp",
+          "ninjaFirst": "."
         },
         {
           "match": "\\^",
-          "name": "support.other.match.begin.regexp"
+          "name": "support.other.match.begin.regexp",
+          "ninjaFirst": "^"
         },
         {
           "match": "\\$",
-          "name": "support.other.match.end.regexp"
+          "name": "support.other.match.end.regexp",
+          "ninjaFirst": "$"
         },
         {
           "match": "[*+?]\\??",
-          "name": "keyword.operator.quantifier.regexp"
+          "name": "keyword.operator.quantifier.regexp",
+          "ninjaFirst": "*+?"
         },
         {
           "match": "\\|",
-          "name": "keyword.operator.disjunction.regexp"
+          "name": "keyword.operator.disjunction.regexp",
+          "ninjaFirst": "|"
         },
         {
           "include": "#regexp-escape-sequence"
@@ -2645,14 +2809,16 @@
       "patterns": [
         {
           "match": "\\\\[\\\\abfnrtv]",
-          "name": "constant.character.escape.regexp"
+          "name": "constant.character.escape.regexp",
+          "ninjaFirst": "\\"
         },
         {
           "include": "#regexp-escape-special"
         },
         {
           "match": "\\\\([0-7]{1,3})",
-          "name": "constant.character.escape.regexp"
+          "name": "constant.character.escape.regexp",
+          "ninjaFirst": "\\"
         },
         {
           "include": "#regexp-escape-character"
@@ -2695,7 +2861,8 @@
         {
           "include": "#double-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbru"
     },
     "regexp-double-three-line": {
       "begin": "\\b(([Uu]r)|([Bb]r)|(r[Bb]?))(\"\"\")",
@@ -2727,15 +2894,18 @@
         {
           "include": "#double-three-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbru"
     },
     "regexp-escape-catchall": {
       "match": "\\\\(.|\\n)",
-      "name": "constant.character.escape.regexp"
+      "name": "constant.character.escape.regexp",
+      "ninjaFirst": "\\"
     },
     "regexp-escape-character": {
       "match": "\\\\(x\\h{2}|0[0-7]{1,2}|[0-7]{3})",
-      "name": "constant.character.escape.regexp"
+      "name": "constant.character.escape.regexp",
+      "ninjaFirst": "\\"
     },
     "regexp-escape-sequence": {
       "patterns": [
@@ -2758,19 +2928,23 @@
     },
     "regexp-escape-special": {
       "match": "\\\\([ABDSWZbdsw])",
-      "name": "support.other.escape.special.regexp"
+      "name": "support.other.escape.special.regexp",
+      "ninjaFirst": "\\"
     },
     "regexp-escape-unicode": {
       "match": "\\\\(u\\h{4}|U\\h{8})",
-      "name": "constant.character.unicode.regexp"
+      "name": "constant.character.unicode.regexp",
+      "ninjaFirst": "\\"
     },
     "regexp-flags": {
       "match": "\\(\\?[Laimsux]+\\)",
-      "name": "storage.modifier.flag.regexp"
+      "name": "storage.modifier.flag.regexp",
+      "ninjaFirst": "("
     },
     "regexp-quantifier": {
       "match": "\\{(\\d+|\\d+,(\\d+)?|,\\d+)}",
-      "name": "keyword.operator.quantifier.regexp"
+      "name": "keyword.operator.quantifier.regexp",
+      "ninjaFirst": "{"
     },
     "regexp-single-one-line": {
       "begin": "\\b(([Uu]r)|([Bb]r)|(r[Bb]?))(')",
@@ -2802,7 +2976,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbru"
     },
     "regexp-single-three-line": {
       "begin": "\\b(([Uu]r)|([Bb]r)|(r[Bb]?))(''')",
@@ -2834,7 +3009,8 @@
         {
           "include": "#single-three-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "BUbru"
     },
     "return-annotation": {
       "begin": "(->)",
@@ -2848,7 +3024,8 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "-"
     },
     "round-braces": {
       "begin": "\\(",
@@ -2867,20 +3044,23 @@
         {
           "include": "#expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "semicolon": {
       "patterns": [
         {
           "match": ";$",
-          "name": "invalid.deprecated.semicolon.python"
+          "name": "invalid.deprecated.semicolon.python",
+          "ninjaFirst": ";"
         }
       ]
     },
     "single-one-regexp-character-set": {
       "patterns": [
         {
-          "match": "\\[\\^?](?!.*?])"
+          "match": "\\[\\^?](?!.*?])",
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(\\^)?(])?",
@@ -2913,7 +3093,8 @@
               "match": "\\N",
               "name": "constant.character.set.regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -2938,7 +3119,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-conditional": {
       "begin": "(\\()\\?\\((\\w+(?:\\s+\\p{alnum}+)?|\\d+)\\)",
@@ -2963,7 +3145,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-expression": {
       "patterns": [
@@ -3031,7 +3214,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-lookahead-negative": {
       "begin": "(\\()\\?!",
@@ -3056,7 +3240,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-lookbehind": {
       "begin": "(\\()\\?<=",
@@ -3081,7 +3266,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-lookbehind-negative": {
       "begin": "(\\()\\?<!",
@@ -3106,7 +3292,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-named-group": {
       "begin": "(\\()(\\?P<\\w+(?:\\s+\\p{alnum}+)?>)",
@@ -3132,7 +3319,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-parentheses": {
       "begin": "\\(",
@@ -3154,7 +3342,8 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-one-regexp-parentheses-non-capturing": {
       "begin": "\\(\\?:",
@@ -3176,12 +3365,14 @@
         {
           "include": "#single-one-regexp-expression"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-character-set": {
       "patterns": [
         {
-          "match": "\\[\\^?](?!.*?])"
+          "match": "\\[\\^?](?!.*?])",
+          "ninjaFirst": "["
         },
         {
           "begin": "(\\[)(\\^)?(])?",
@@ -3214,7 +3405,8 @@
               "match": "\\N",
               "name": "constant.character.set.regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         }
       ]
     },
@@ -3239,7 +3431,8 @@
         {
           "include": "#codetags"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-conditional": {
       "begin": "(\\()\\?\\((\\w+(?:\\s+\\p{alnum}+)?|\\d+)\\)",
@@ -3267,7 +3460,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-expression": {
       "patterns": [
@@ -3341,7 +3535,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-lookahead-negative": {
       "begin": "(\\()\\?!",
@@ -3369,7 +3564,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-lookbehind": {
       "begin": "(\\()\\?<=",
@@ -3397,7 +3593,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-lookbehind-negative": {
       "begin": "(\\()\\?<!",
@@ -3425,7 +3622,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-named-group": {
       "begin": "(\\()(\\?P<\\w+(?:\\s+\\p{alnum}+)?>)",
@@ -3454,7 +3652,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-parentheses": {
       "begin": "\\(",
@@ -3479,7 +3678,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "single-three-regexp-parentheses-non-capturing": {
       "begin": "\\(\\?:",
@@ -3504,7 +3704,8 @@
         {
           "include": "#comments-string-single-three"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "special-names": {
       "match": "\\b(_*\\p{upper}[_\\d]*\\p{upper})[[:upper:]\\d]*(_\\w*)?\\b",
@@ -3519,17 +3720,22 @@
           "name": "variable.language.special.cls.python"
         }
       },
-      "match": "\\b(?<!\\.)(?:(self)|(cls))\\b"
+      "match": "\\b(?<!\\.)(?:(self)|(cls))\\b",
+      "ninjaFirst": "cs"
     },
     "statement": {
       "patterns": [
         {
           "match": "^\\s*%#",
-          "name": "comment.line.mojo"
+          "name": "comment.line.mojo",
+          "ninjaFirst": "\t\n\u000B\f\r %\u0080",
+          "ninjaBol": true
         },
         {
           "match": "^%[0-9A-Z_a-z]+",
-          "name": "entity.name.function.decorator.python"
+          "name": "entity.name.function.decorator.python",
+          "ninjaFirst": "%",
+          "ninjaBol": true
         },
         {
           "include": "#import"
@@ -3561,27 +3767,33 @@
       "patterns": [
         {
           "match": "\\b((async\\s+)?\\s*(def|fn))\\b",
-          "name": "storage.type.function.python"
+          "name": "storage.type.function.python",
+          "ninjaFirst": "\t\n\u000B\f\r adf\u0080"
         },
         {
           "match": "\\b(?<!\\.)as\\b(?=.*[:\\\\])",
-          "name": "keyword.control.flow.python"
+          "name": "keyword.control.flow.python",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\b(?<!\\.)as\\b",
-          "name": "keyword.control.import.python"
+          "name": "keyword.control.import.python",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\b(?<!\\.)(async|continue|del|__disable_del|assert|break|finally|for|from|elif|else|if|except|pass|raise|return|try|while|with)\\b",
-          "name": "keyword.control.flow.python"
+          "name": "keyword.control.flow.python",
+          "ninjaFirst": "_abcdefiprtw"
         },
         {
           "match": "\\b(?<!\\.)(global|nonlocal)\\b",
-          "name": "storage.modifier.declaration.python"
+          "name": "storage.modifier.declaration.python",
+          "ninjaFirst": "gn"
         },
         {
           "match": "\\b(?<!\\.)(class|struct|trait)\\b",
-          "name": "storage.type.class.python"
+          "name": "storage.type.class.python",
+          "ninjaFirst": "cst"
         },
         {
           "captures": {
@@ -3589,7 +3801,9 @@
               "name": "keyword.control.flow.python"
             }
           },
-          "match": "^\\s*(case|match)(?=\\s*([-\"#'(+:\\[{\\w\\d]|$))\\b"
+          "match": "^\\s*(case|match)(?=\\s*([-\"#'(+:\\[{\\w\\d]|$))\\b",
+          "ninjaFirst": "\t\n\u000B\f\r cm\u0080",
+          "ninjaBol": true
         },
         {
           "captures": {
@@ -3600,7 +3814,8 @@
               "name": "variable.other.python"
             }
           },
-          "match": "\\b(var|let|alias|comptime) \\s*([_[:alpha:]]\\w*)\\b"
+          "match": "\\b(var|let|alias|comptime) \\s*([_[:alpha:]]\\w*)\\b",
+          "ninjaFirst": "aclv"
         }
       ]
     },
@@ -3674,7 +3889,8 @@
         {
           "include": "#string-entity"
         }
-      ]
+      ],
+      "ninjaFirst": "Bb"
     },
     "string-bin-quoted-single-line": {
       "begin": "\\b([Bb])(([\"']))",
@@ -3700,7 +3916,8 @@
         {
           "include": "#string-entity"
         }
-      ]
+      ],
+      "ninjaFirst": "Bb"
     },
     "string-brace-formatting": {
       "patterns": [
@@ -3717,7 +3934,8 @@
             }
           },
           "match": "(\\{\\{|}}|\\{\\w*(\\.[_[:alpha:]]\\w*|\\[[^]\"']+])*(![ars])?(:\\w?[<=>^]?[- +]?#?\\d*,?(\\.\\d+)?[%EFGXb-gnosx]?)?})",
-          "name": "meta.format.brace.python"
+          "name": "meta.format.brace.python",
+          "ninjaFirst": "{}"
         },
         {
           "captures": {
@@ -3732,12 +3950,14 @@
             }
           },
           "match": "(\\{\\w*(\\.[_[:alpha:]]\\w*|\\[[^]\"']+])*(![ars])?(:)[^\\n\"'{}]*(?:\\{[^\\n\"'}]*?}[^\\n\"'{}]*)*})",
-          "name": "meta.format.brace.python"
+          "name": "meta.format.brace.python",
+          "ninjaFirst": "{"
         }
       ]
     },
     "string-consume-escape": {
-      "match": "\\\\[\\n\"'\\\\]"
+      "match": "\\\\[\\n\"'\\\\]",
+      "ninjaFirst": "\\"
     },
     "string-entity": {
       "patterns": [
@@ -3759,11 +3979,13 @@
         }
       },
       "match": "(%(\\([\\w\\s]*\\))?[- #+0]*(\\d+|\\*)?(\\.(\\d+|\\*))?([Lhl])?[%EFGXa-giorsux])",
-      "name": "meta.format.percent.python"
+      "name": "meta.format.percent.python",
+      "ninjaFirst": "%"
     },
     "string-line-continuation": {
       "match": "\\\\$",
-      "name": "constant.language.python"
+      "name": "constant.language.python",
+      "ninjaFirst": "\\"
     },
     "string-mojo-code-block": {
       "begin": "^(\\s*`{3,})(mojo)$",
@@ -3787,7 +4009,9 @@
         {
           "include": "source.mojo"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r `\u0080",
+      "ninjaBol": true
     },
     "string-multi-bad-brace1-formatting-raw": {
       "begin": "(?=\\{%(.*?(?!'''|\"\"\"))%})",
@@ -3870,7 +4094,8 @@
         {
           "include": "#string-unicode-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "\"'RUru"
     },
     "string-quoted-single-line": {
       "begin": "(?:\\b([Rr])(?=[Uu]))?([Uu])?(([\"']))",
@@ -3905,7 +4130,8 @@
         {
           "include": "#string-unicode-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "\"'RUru"
     },
     "string-raw-bin-guts": {
       "patterns": [
@@ -3941,7 +4167,8 @@
         {
           "include": "#string-raw-bin-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "BRb"
     },
     "string-raw-bin-quoted-single-line": {
       "begin": "\\b(R[Bb]|[Bb]R)(([\"']))",
@@ -3967,7 +4194,8 @@
         {
           "include": "#string-raw-bin-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "BRb"
     },
     "string-raw-guts": {
       "patterns": [
@@ -4015,7 +4243,8 @@
         {
           "include": "#string-raw-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "RUu"
     },
     "string-raw-quoted-single-line": {
       "begin": "\\b(([Uu]R)|(R))(([\"']))",
@@ -4050,7 +4279,8 @@
         {
           "include": "#string-raw-guts"
         }
-      ]
+      ],
+      "ninjaFirst": "RUu"
     },
     "string-single-bad-brace1-formatting-raw": {
       "begin": "(?=\\{%(.*?(?!([\"'])|((?<!\\\\)\\n)))%})",

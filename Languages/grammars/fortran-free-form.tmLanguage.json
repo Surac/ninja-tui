@@ -413,7 +413,8 @@
           "name": "keyword.operator.multiplication.fortran"
         }
       },
-      "match": "(-)|(\\+)|/(?![/=\\\\])|(\\*\\*)|(\\*)"
+      "match": "(-)|(\\+)|/(?![/=\\\\])|(\\*\\*)|(\\*)",
+      "ninjaFirst": "*+-/"
     },
     "array-constructor": {
       "begin": "(?<!\\n)(?=\\s*(\\[|\\(/))",
@@ -458,7 +459,8 @@
             {
               "include": "#variable"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r (\u0080"
         }
       ]
     },
@@ -516,7 +518,8 @@
     },
     "assignment-operator": {
       "match": "(?<![/<=>])(=)(?![=>])",
-      "name": "keyword.operator.assignment.fortran"
+      "name": "keyword.operator.assignment.fortran",
+      "ninjaFirst": "="
     },
     "associate-construct": {
       "begin": "(?i)\\b(associate)\\b(?=\\s*\\()",
@@ -712,7 +715,8 @@
         {
           "include": "#variable"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r [\u0080"
     },
     "call-statement": {
       "patterns": [
@@ -859,7 +863,8 @@
     "comments": {
       "begin": "!",
       "end": "(?=\\n)",
-      "name": "comment.line.fortran"
+      "name": "comment.line.fortran",
+      "ninjaFirst": "!"
     },
     "common-statement": {
       "begin": "(?i)\\b(common)\\b",
@@ -991,11 +996,9 @@
           "patterns": [
             {
               "begin": "(?=.)",
-              "beginCaptures": {
-              },
+              "beginCaptures": {},
               "end": "$",
-              "endCaptures": {
-              },
+              "endCaptures": {},
               "patterns": [
                 {
                   "captures": {
@@ -1007,7 +1010,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1022,7 +1026,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1037,7 +1042,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1054,7 +1060,8 @@
                       "name": "keyword.operator.minus.exponent.hexadecimal.cpp"
                     }
                   },
-                  "match": "\\G(0[Xx])(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)?((?<=\\h)\\.|\\.(?=\\h))(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)?(?:(?<!')([Pp])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?([FLfl](?!\\w))?((?:\\w(?<![Pp\\h])\\w*)?)$"
+                  "match": "\\G(0[Xx])(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)?((?<=\\h)\\.|\\.(?=\\h))(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)?(?:(?<!')([Pp])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?([FLfl](?!\\w))?((?:\\w(?<![Pp\\h])\\w*)?)$",
+                  "ninjaFirst": "0"
                 },
                 {
                   "captures": {
@@ -1063,7 +1070,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1084,7 +1092,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1105,12 +1114,14 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     }
                   },
-                  "match": "\\G(?=[.0-9])(?!0[BXbx])([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)?((?<=[0-9])\\.|\\.(?=[0-9]))([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)?(?:(?<!')([Ee])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?([FLfl](?!\\w))?((?:\\w(?<![0-9Ee])\\w*)?)$"
+                  "match": "\\G(?=[.0-9])(?!0[BXbx])([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)?((?<=[0-9])\\.|\\.(?=[0-9]))([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)?(?:(?<!')([Ee])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?([FLfl](?!\\w))?((?:\\w(?<![0-9Ee])\\w*)?)$",
+                  "ninjaFirst": ".0123456789"
                 },
                 {
                   "captures": {
@@ -1122,7 +1133,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1136,7 +1148,8 @@
                       "name": "keyword.other.unit.user-defined.cpp"
                     }
                   },
-                  "match": "\\G(0[Bb])([01](?:[01]|((?<=\\h)'(?=\\h)))*)((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9])\\w*)?)$"
+                  "match": "\\G(0[Bb])([01](?:[01]|((?<=\\h)'(?=\\h)))*)((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9])\\w*)?)$",
+                  "ninjaFirst": "0"
                 },
                 {
                   "captures": {
@@ -1148,7 +1161,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1162,7 +1176,8 @@
                       "name": "keyword.other.unit.user-defined.cpp"
                     }
                   },
-                  "match": "\\G(0)((?:[0-7]|((?<=\\h)'(?=\\h)))+)((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9])\\w*)?)$"
+                  "match": "\\G(0)((?:[0-7]|((?<=\\h)'(?=\\h)))+)((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9])\\w*)?)$",
+                  "ninjaFirst": "0"
                 },
                 {
                   "captures": {
@@ -1174,7 +1189,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1195,7 +1211,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1206,7 +1223,8 @@
                       "name": "keyword.other.unit.user-defined.cpp"
                     }
                   },
-                  "match": "\\G(0[Xx])(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)(?:(?<!')([Pp])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![Pp\\h])\\w*)?)$"
+                  "match": "\\G(0[Xx])(\\h(?:\\h|((?<=\\h)'(?=\\h)))*)(?:(?<!')([Pp])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![Pp\\h])\\w*)?)$",
+                  "ninjaFirst": "0"
                 },
                 {
                   "captures": {
@@ -1215,7 +1233,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1236,7 +1255,8 @@
                       "patterns": [
                         {
                           "match": "(?<=\\h)'(?=\\h)",
-                          "name": "punctuation.separator.constant.numeric.cpp"
+                          "name": "punctuation.separator.constant.numeric.cpp",
+                          "ninjaFirst": "'"
                         }
                       ]
                     },
@@ -1247,18 +1267,21 @@
                       "name": "keyword.other.unit.user-defined.cpp"
                     }
                   },
-                  "match": "\\G(?=[.0-9])(?!0[BXbx])([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)(?:(?<!')([Ee])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9Ee])\\w*)?)$"
+                  "match": "\\G(?=[.0-9])(?!0[BXbx])([0-9](?:[0-9]|((?<=\\h)'(?=\\h)))*)(?:(?<!')([Ee])(\\+?)(-?)([0-9](?:[0-9]|(?<=\\h)'(?=\\h))*))?((?:[Uu]|[Uu]ll?|[Uu]LL?|ll?[Uu]?|LL?[Uu]?|[Ff])(?!\\w))?((?:\\w(?<![0-9Ee])\\w*)?)$",
+                  "ninjaFirst": "0123456789"
                 },
                 {
                   "match": "(?:['.0-9A-Z_a-z]|(?<=[EPep])[-+])+",
-                  "name": "invalid.illegal.constant.numeric.cpp"
+                  "name": "invalid.illegal.constant.numeric.cpp",
+                  "ninjaFirst": "'+-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
                 }
               ]
             }
           ]
         }
       },
-      "match": "(?<!\\w)\\.?\\d(?:['.0-9A-Z_a-z]|(?<=[EPep])[-+])*"
+      "match": "(?<!\\w)\\.?\\d(?:['.0-9A-Z_a-z]|(?<=[EPep])[-+])*",
+      "ninjaFirst": ".0123456789\u0080"
     },
     "critical-construct": {
       "begin": "(?i)\\b(critical)\\b",
@@ -1291,8 +1314,7 @@
           },
           "end": "(?=[\\n!;])",
           "name": "meta.statement.control.fortran",
-          "patterns": [
-          ]
+          "patterns": []
         }
       ]
     },
@@ -1449,7 +1471,8 @@
                 {
                   "include": "#pointer-attribute"
                 }
-              ]
+              ],
+              "ninjaFirst": ","
             }
           ]
         },
@@ -1509,7 +1532,8 @@
                 {
                   "include": "#invalid-word"
                 }
-              ]
+              ],
+              "ninjaFirst": ","
             }
           ]
         },
@@ -1723,7 +1747,8 @@
                 {
                   "include": "#invalid-word"
                 }
-              ]
+              ],
+              "ninjaFirst": ","
             }
           ]
         },
@@ -1812,7 +1837,8 @@
           "name": "keyword.other.selector.fortran"
         }
       },
-      "match": "\\s*(%)"
+      "match": "\\s*(%)",
+      "ninjaFirst": "\t\n\u000B\f\r %\u0080"
     },
     "dimension-attribute": {
       "begin": "(?i)\\s*\\b(dimension)(?=\\s*\\()",
@@ -1954,7 +1980,8 @@
         {
           "include": "#dummy-variable"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "elemental-attribute": {
       "captures": {
@@ -2030,7 +2057,8 @@
             {
               "include": "#invalid-word"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ,\u0080"
         },
         {
           "begin": "(?i)(?!\\s*\\b(end\\s*enum)\\b)",
@@ -2174,8 +2202,7 @@
       },
       "end": "(?=[\\n!;])",
       "name": "meta.statement.control.exit.fortran",
-      "patterns": [
-      ]
+      "patterns": []
     },
     "explicit-interface-block-construct": {
       "begin": "(?i)\\b(interface)\\b(?=\\s*[\\n!;])",
@@ -2227,7 +2254,8 @@
         }
       },
       "match": "\\b(fail image)\\b",
-      "name": "meta.statement.fail-image.fortran"
+      "name": "meta.statement.fail-image.fortran",
+      "ninjaFirst": "f"
     },
     "forall-construct": {
       "applyEndPatternLast": 1,
@@ -2335,7 +2363,8 @@
         {
           "include": "#variable"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "format-descriptors": {
       "patterns": [
@@ -2349,15 +2378,18 @@
         },
         {
           "match": "/",
-          "name": "keyword.operator.format.newline.fortran"
+          "name": "keyword.operator.format.newline.fortran",
+          "ninjaFirst": "/"
         },
         {
           "match": ":",
-          "name": "keyword.operator.format.separator.fortran"
+          "name": "keyword.operator.format.separator.fortran",
+          "ninjaFirst": ":"
         },
         {
           "match": "[$\\\\]",
-          "name": "keyword.other.format-descriptor.nonstandard.fortran"
+          "name": "keyword.other.format-descriptor.nonstandard.fortran",
+          "ninjaFirst": "$\\"
         },
         {
           "match": "(?i)(?:\\b|(?<=\\d))\\d+H",
@@ -2387,7 +2419,8 @@
         },
         {
           "match": "(?:\\b|[-+])\\d+(?=[A-Za-z])",
-          "name": "constant.numeric.fortran"
+          "name": "constant.numeric.fortran",
+          "ninjaFirst": "+-0123456789\u0080"
         },
         {
           "include": "#format-descriptors"
@@ -2398,7 +2431,8 @@
         {
           "include": "#parentheses-common"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "function-definition": {
       "begin": "(?i)(?=([^\\n!\"':;](?!\\bend)(?!\\bsubroutine\\b))*\\bfunction\\b)",
@@ -2947,7 +2981,8 @@
             {
               "include": "#invalid-word"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ,\u0080"
         }
       ]
     },
@@ -3051,7 +3086,8 @@
                   "name": "keyword.operator.double-colon.fortran"
                 }
               },
-              "match": "\\G\\s*(::)"
+              "match": "\\G\\s*(::)",
+              "ninjaFirst": "\t\n\u000B\f\r :\u0080"
             },
             {
               "include": "#procedure-name-list"
@@ -3462,7 +3498,8 @@
               "name": "keyword.operator.line-continuation.fortran"
             }
           },
-          "match": "(?:^|(?<=;))\\s*(&)"
+          "match": "(?:^|(?<=;))\\s*(&)",
+          "ninjaFirst": "\t\n\u000B\f\r &\u0080"
         },
         {
           "begin": "\\s*(&)",
@@ -3486,7 +3523,8 @@
               "match": "\\S[^!]*",
               "name": "invalid.error.line-cont.fortran"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r &\u0080"
         }
       ]
     },
@@ -3519,7 +3557,8 @@
         },
         {
           "match": "(==|/=|>=|(?<!=)>|<=?)",
-          "name": "keyword.logical.fortran.modern"
+          "name": "keyword.logical.fortran.modern",
+          "ninjaFirst": "/<=>"
         }
       ]
     },
@@ -3919,7 +3958,8 @@
         {
           "include": "#parentheses-common"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "parentheses-common": {
       "patterns": [
@@ -3966,7 +4006,8 @@
         {
           "include": "#parentheses-common"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r (\u0080"
     },
     "pass-attribute": {
       "patterns": [
@@ -3978,8 +4019,7 @@
             }
           },
           "end": "\\)|(?=\\n)",
-          "patterns": [
-          ]
+          "patterns": []
         },
         {
           "captures": {
@@ -4019,7 +4059,8 @@
     },
     "pointer-operators": {
       "match": "(=>)",
-      "name": "keyword.other.point.fortran"
+      "name": "keyword.other.point.fortran",
+      "ninjaFirst": "="
     },
     "preprocessor": {
       "begin": "^\\s*(#:?)",
@@ -4037,7 +4078,9 @@
         {
           "include": "#preprocessor-statements"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r #\u0080",
+      "ninjaBol": true
     },
     "preprocessor-arithmetic-operators": {
       "captures": {
@@ -4054,16 +4097,19 @@
           "name": "keyword.operator.multiplication.fortran"
         }
       },
-      "match": "(-)|(\\+)|(/)|(\\*)"
+      "match": "(-)|(\\+)|(/)|(\\*)",
+      "ninjaFirst": "*+-/"
     },
     "preprocessor-assignment-operator": {
       "match": "(?<!=)(=)(?!=)",
-      "name": "keyword.operator.assignment.preprocessor.fortran"
+      "name": "keyword.operator.assignment.preprocessor.fortran",
+      "ninjaFirst": "="
     },
     "preprocessor-comments": {
       "begin": "/\\*",
       "end": "\\*/",
-      "name": "comment.preprocessor"
+      "name": "comment.preprocessor",
+      "ninjaFirst": "/"
     },
     "preprocessor-constants": {
       "patterns": [
@@ -4300,7 +4346,8 @@
               "name": "punctuation.definition.string.end.preprocessor.fortran"
             }
           },
-          "name": "string.quoted.other.lt-gt.include.preprocessor.fortran"
+          "name": "string.quoted.other.lt-gt.include.preprocessor.fortran",
+          "ninjaFirst": "<"
         },
         {
           "include": "#line-continuation-operator"
@@ -4314,7 +4361,8 @@
           "name": "constant.character.escape.line-continuation.preprocessor.fortran"
         }
       },
-      "end": "(?i)^"
+      "end": "(?i)^",
+      "ninjaFirst": "\t\n\u000B\f\r \\\u0080"
     },
     "preprocessor-logical-operators": {
       "captures": {
@@ -4359,7 +4407,8 @@
         }
       },
       "match": "(&&)|(==)|(!=)|(\\|\\|)|(<=)|(>=)|(<)|(>)|(~)|(\\^)|(&)|(!)|(\\|)",
-      "name": "keyword.operator.logical.preprocessor.fortran"
+      "name": "keyword.operator.logical.preprocessor.fortran",
+      "ninjaFirst": "!&<=>^|~"
     },
     "preprocessor-operators": {
       "patterns": [
@@ -4426,7 +4475,8 @@
               "name": "punctuation.definition.string.end.preprocessor.fortran"
             }
           },
-          "name": "string.quoted.double.include.preprocessor.fortran"
+          "name": "string.quoted.double.include.preprocessor.fortran",
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -4441,7 +4491,8 @@
               "name": "punctuation.definition.string.end.preprocessor.fortran"
             }
           },
-          "name": "string.quoted.single.include.preprocessor.fortran"
+          "name": "string.quoted.single.include.preprocessor.fortran",
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -5061,9 +5112,11 @@
           "patterns": [
             {
               "match": "''",
-              "name": "constant.character.escape.apostrophe.fortran"
+              "name": "constant.character.escape.apostrophe.fortran",
+              "ninjaFirst": "'"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "applyEndPatternLast": 1,
@@ -5083,9 +5136,11 @@
           "patterns": [
             {
               "match": "\"\"",
-              "name": "constant.character.escape.quote.fortran"
+              "name": "constant.character.escape.quote.fortran",
+              "ninjaFirst": "\""
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         }
       ]
     },
@@ -5110,11 +5165,13 @@
           "match": "\\S.*",
           "name": "invalid.error.string-line-cont.fortran"
         }
-      ]
+      ],
+      "ninjaFirst": "&"
     },
     "string-operators": {
       "match": "(//)",
-      "name": "keyword.other.concatination.fortran"
+      "name": "keyword.other.concatination.fortran",
+      "ninjaFirst": "/"
     },
     "submodule-definition": {
       "begin": "(?i)(?=\\b(submodule)\\s*\\()",
@@ -5140,8 +5197,7 @@
               "name": "punctuation.parentheses.left.fortran"
             }
           },
-          "patterns": [
-          ]
+          "patterns": []
         },
         {
           "applyEndPatternLast": 1,
@@ -5534,7 +5590,8 @@
                 {
                   "include": "#invalid-word"
                 }
-              ]
+              ],
+              "ninjaFirst": ","
             }
           ]
         },
@@ -5586,7 +5643,8 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "ninjaFirst": ","
             }
           ]
         }

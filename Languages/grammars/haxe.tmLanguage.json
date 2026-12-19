@@ -76,7 +76,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": "a"
     },
     "abstract-name-post": {
       "begin": "(?<=\\w)",
@@ -102,18 +103,21 @@
             {
               "include": "#type"
             }
-          ]
+          ],
+          "ninjaFirst": "ft"
         },
         {
           "match": "\\b(from|to)\\b",
-          "name": "keyword.other.hx"
+          "name": "keyword.other.hx",
+          "ninjaFirst": "ft"
         },
         {
           "include": "#type"
         },
         {
           "match": "[()]",
-          "name": "punctuation.definition.other.hx"
+          "name": "punctuation.definition.other.hx",
+          "ninjaFirst": "()"
         }
       ]
     },
@@ -121,7 +125,8 @@
       "patterns": [
         {
           "match": "\\b([gs]et)_[A-Z_a-z]\\w*\\b",
-          "name": "entity.name.function.hx"
+          "name": "entity.name.function.hx",
+          "ninjaFirst": "gs"
         }
       ]
     },
@@ -141,7 +146,8 @@
         },
         {
           "match": "\\b(final)\\b(?=\\s+(class|interface|extern|private)\\b)",
-          "name": "storage.modifier.hx"
+          "name": "storage.modifier.hx",
+          "ninjaFirst": "f"
         },
         {
           "include": "#abstract"
@@ -187,7 +193,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "["
     },
     "arrow-function": {
       "begin": "(\\()(?=[^(]*?\\)\\s*->)",
@@ -210,7 +217,8 @@
         {
           "include": "#arrow-function-parameter"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "arrow-function-parameter": {
       "begin": "(?<=[(,])",
@@ -245,7 +253,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     },
     "block": {
       "begin": "\\{",
@@ -267,7 +276,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "block-contents": {
       "patterns": [
@@ -383,7 +393,8 @@
         {
           "include": "#identifiers"
         }
-      ]
+      ],
+      "ninjaFirst": "{"
     },
     "class": {
       "begin": "(?=class)",
@@ -451,7 +462,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": "c"
     },
     "class-name-post": {
       "begin": "(?<=\\w)",
@@ -490,7 +502,8 @@
             {
               "include": "#javadoc-tags"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "begin": "/\\*",
@@ -510,7 +523,8 @@
             {
               "include": "#javadoc-tags"
             }
-          ]
+          ],
+          "ninjaFirst": "/"
         },
         {
           "captures": {
@@ -519,7 +533,8 @@
             }
           },
           "match": "(//).*$\\n?",
-          "name": "comment.line.double-slash.hx"
+          "name": "comment.line.double-slash.hx",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -531,7 +546,8 @@
               "name": "punctuation.definition.tag"
             }
           },
-          "match": "((#(if|elseif))[!\\s]+([A-Z_a-z][0-9A-Z_a-z]*(\\.[A-Z_a-z][0-9A-Z_a-z]*)*)(?=\\s|/\\*|//))"
+          "match": "((#(if|elseif))[!\\s]+([A-Z_a-z][0-9A-Z_a-z]*(\\.[A-Z_a-z][0-9A-Z_a-z]*)*)(?=\\s|/\\*|//))",
+          "ninjaFirst": "#"
         },
         {
           "begin": "((#(if|elseif))[!\\s]*)(?=\\()",
@@ -551,15 +567,18 @@
             {
               "include": "#conditional-compilation-parens"
             }
-          ]
+          ],
+          "ninjaFirst": "#"
         },
         {
           "match": "(#(end|else|error|line))",
-          "name": "punctuation.definition.tag"
+          "name": "punctuation.definition.tag",
+          "ninjaFirst": "#"
         },
         {
           "match": "(#([0-9A-Z_a-z]*))\\s",
-          "name": "punctuation.definition.tag"
+          "name": "punctuation.definition.tag",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -570,17 +589,20 @@
         {
           "include": "#conditional-compilation-parens"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "constant-name": {
       "match": "\\b([A-Z_][0-9A-Z_]*)\\b",
-      "name": "variable.other.hx"
+      "name": "variable.other.hx",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     },
     "constants": {
       "patterns": [
         {
           "match": "\\b(true|false|null)\\b",
-          "name": "constant.language.hx"
+          "name": "constant.language.hx",
+          "ninjaFirst": "fnt"
         },
         {
           "captures": {
@@ -591,7 +613,8 @@
               "name": "constant.numeric.suffix.hx"
             }
           },
-          "match": "\\b0[Xx]\\h[_\\h]*([iu][0-9][0-9_]*)?\\b"
+          "match": "\\b0[Xx]\\h[_\\h]*([iu][0-9][0-9_]*)?\\b",
+          "ninjaFirst": "0"
         },
         {
           "captures": {
@@ -602,7 +625,8 @@
               "name": "constant.numeric.suffix.hx"
             }
           },
-          "match": "\\b0[Bb][01][01_]*([iu][0-9][0-9_]*)?\\b"
+          "match": "\\b0[Bb][01][01_]*([iu][0-9][0-9_]*)?\\b",
+          "ninjaFirst": "0"
         },
         {
           "captures": {
@@ -652,7 +676,8 @@
               "name": "constant.numeric.suffix.hx"
             }
           },
-          "match": "(?<!\\$)(?:\\b[0-9][0-9_]*(\\.)[0-9_]+[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\B(\\.)[0-9][0-9_]*[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*[Ee][-+]?[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)(?!\\.)(?:\\B|([fiu][0-9][0-9_]*)\\b)|\\B(\\.)[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b)(?!\\$)"
+          "match": "(?<!\\$)(?:\\b[0-9][0-9_]*(\\.)[0-9_]+[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\B(\\.)[0-9][0-9_]*[Ee][-+]?[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*[Ee][-+]?[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)[0-9_]+([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*(\\.)(?!\\.)(?:\\B|([fiu][0-9][0-9_]*)\\b)|\\B(\\.)[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b|\\b[0-9][0-9_]*([fiu][0-9][0-9_]*)?\\b)(?!\\$)",
+          "ninjaFirst": ".0123456789"
         }
       ]
     },
@@ -733,7 +758,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "enum-name": {
       "begin": "\\b(enum)\\b",
@@ -752,7 +778,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": "e"
     },
     "enum-name-post": {
       "begin": "(?<=\\w)",
@@ -787,7 +814,8 @@
       "patterns": [
         {
           "match": "\\b(in)\\b",
-          "name": "keyword.other.in.hx"
+          "name": "keyword.other.in.hx",
+          "ninjaFirst": "i"
         },
         {
           "include": "#block"
@@ -795,7 +823,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "f"
     },
     "function-type": {
       "begin": "\\(",
@@ -814,7 +843,8 @@
         {
           "include": "#function-type-parameter"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "function-type-parameter": {
       "begin": "(?<=[(,])",
@@ -855,7 +885,8 @@
           "name": "variable.parameter.hx"
         }
       },
-      "match": "([A-Z_a-z]\\w*)(?=\\s*:)"
+      "match": "([A-Z_a-z]\\w*)(?=\\s*:)",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "function-type-parameter-type-hint": {
       "begin": ":",
@@ -869,7 +900,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     },
     "global": {
       "patterns": [
@@ -883,7 +915,8 @@
     },
     "identifier-name": {
       "match": "\\b([A-Z_a-z]\\w*)\\b",
-      "name": "variable.other.hx"
+      "name": "variable.other.hx",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "identifiers": {
       "patterns": [
@@ -917,24 +950,29 @@
         },
         {
           "match": "\\b(as)\\b",
-          "name": "keyword.control.as.hx"
+          "name": "keyword.control.as.hx",
+          "ninjaFirst": "a"
         },
         {
           "match": "\\b(in)\\b",
-          "name": "keyword.control.in.hx"
+          "name": "keyword.control.in.hx",
+          "ninjaFirst": "i"
         },
         {
           "match": "\\*",
-          "name": "constant.language.import-all.hx"
+          "name": "constant.language.import-all.hx",
+          "ninjaFirst": "*"
         },
         {
           "match": "\\b([A-Z_a-z]\\w*)\\b(?=\\s*(as|in|$|(;)))",
-          "name": "variable.other.hxt"
+          "name": "variable.other.hxt",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         },
         {
           "include": "#type-path-package-name"
         }
-      ]
+      ],
+      "ninjaFirst": "i"
     },
     "interface": {
       "begin": "(?=interface)",
@@ -998,7 +1036,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": "i"
     },
     "interface-name-post": {
       "begin": "(?<=\\w)",
@@ -1031,7 +1070,8 @@
               "name": "variable.other.javadoc"
             }
           },
-          "match": "(@(?:param|exception|throws|event))\\s+([A-Z_a-z]\\w*)\\s+"
+          "match": "(@(?:param|exception|throws|event))\\s+([A-Z_a-z]\\w*)\\s+",
+          "ninjaFirst": "@"
         },
         {
           "captures": {
@@ -1042,7 +1082,8 @@
               "name": "constant.numeric.javadoc"
             }
           },
-          "match": "(@since)\\s+([-.\\w]+)\\s+"
+          "match": "(@since)\\s+([-.\\w]+)\\s+",
+          "ninjaFirst": "@"
         },
         {
           "captures": {
@@ -1050,7 +1091,8 @@
               "name": "storage.type.class.javadoc"
             }
           },
-          "match": "@(param|exception|throws|deprecated|returns?|since|default|see|event)"
+          "match": "@(param|exception|throws|deprecated|returns?|since|default|see|event)",
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -1073,7 +1115,8 @@
             {
               "include": "#block-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r (\u0080"
         },
         {
           "begin": "(?<=catch)\\s*(\\()",
@@ -1095,7 +1138,8 @@
             {
               "include": "#type-check"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r (\u0080"
         },
         {
           "begin": "(?<=cast)\\s*(\\()",
@@ -1123,11 +1167,13 @@
             {
               "include": "#block-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r (\u0080"
         },
         {
           "match": "\\b(try|catch|throw)\\b",
-          "name": "keyword.control.catch-exception.hx"
+          "name": "keyword.control.catch-exception.hx",
+          "ninjaFirst": "ct"
         },
         {
           "begin": "\\b(case|default)\\b",
@@ -1156,7 +1202,8 @@
                   "name": "variable.other.hx"
                 }
               },
-              "match": "\\b(var|final)\\b\\s*([A-Z_a-z]\\w*)\\b"
+              "match": "\\b(var|final)\\b\\s*([A-Z_a-z]\\w*)\\b",
+              "ninjaFirst": "fv"
             },
             {
               "include": "#array"
@@ -1169,18 +1216,21 @@
             },
             {
               "match": "\\(",
-              "name": "meta.brace.round.hx"
+              "name": "meta.brace.round.hx",
+              "ninjaFirst": "("
             },
             {
               "match": "\\)",
-              "name": "meta.brace.round.hx"
+              "name": "meta.brace.round.hx",
+              "ninjaFirst": ")"
             },
             {
               "include": "#macro-reification"
             },
             {
               "match": "=>",
-              "name": "keyword.operator.extractor.hx"
+              "name": "keyword.operator.extractor.hx",
+              "ninjaFirst": "="
             },
             {
               "include": "#operator-assignment"
@@ -1197,43 +1247,53 @@
             {
               "include": "#identifiers"
             }
-          ]
+          ],
+          "ninjaFirst": "cd"
         },
         {
           "match": "\\b(if|else|return|do|while|for|break|continue|switch|case|default)\\b",
-          "name": "keyword.control.flow-control.hx"
+          "name": "keyword.control.flow-control.hx",
+          "ninjaFirst": "bcdefirsw"
         },
         {
           "match": "\\b(cast|untyped)\\b",
-          "name": "keyword.other.untyped.hx"
+          "name": "keyword.other.untyped.hx",
+          "ninjaFirst": "cu"
         },
         {
           "match": "\\btrace\\b",
-          "name": "keyword.other.trace.hx"
+          "name": "keyword.other.trace.hx",
+          "ninjaFirst": "t"
         },
         {
           "match": "\\$type\\b",
-          "name": "keyword.other.type.hx"
+          "name": "keyword.other.type.hx",
+          "ninjaFirst": "$"
         },
         {
           "match": "__(global|this)__\\b",
-          "name": "keyword.other.untyped-property.hx"
+          "name": "keyword.other.untyped-property.hx",
+          "ninjaFirst": "_"
         },
         {
           "match": "\\b(this|super)\\b",
-          "name": "variable.language.hx"
+          "name": "variable.language.hx",
+          "ninjaFirst": "st"
         },
         {
           "match": "\\bnew\\b",
-          "name": "keyword.operator.new.hx"
+          "name": "keyword.operator.new.hx",
+          "ninjaFirst": "n"
         },
         {
           "match": "\\b(abstract|class|enum|interface|typedef)\\b",
-          "name": "storage.type.hx"
+          "name": "storage.type.hx",
+          "ninjaFirst": "aceit"
         },
         {
           "match": "->",
-          "name": "storage.type.function.arrow.hx"
+          "name": "storage.type.function.arrow.hx",
+          "ninjaFirst": "-"
         },
         {
           "include": "#modifiers"
@@ -1245,7 +1305,8 @@
     },
     "keywords-accessor": {
       "match": "\\b(private|default|get|set|dynamic|never|null)\\b",
-      "name": "storage.type.property.hx"
+      "name": "storage.type.property.hx",
+      "ninjaFirst": "dgnps"
     },
     "macro-reification": {
       "patterns": [
@@ -1258,7 +1319,8 @@
               "name": "keyword.reification.hx"
             }
           },
-          "match": "(\\$)([abeipv])\\{"
+          "match": "(\\$)([abeipv])\\{",
+          "ninjaFirst": "$"
         },
         {
           "captures": {
@@ -1269,7 +1331,8 @@
               "name": "variable.reification.hx"
             }
           },
-          "match": "((\\$)([A-Za-z]*))"
+          "match": "((\\$)([A-Za-z]*))",
+          "ninjaFirst": "$"
         }
       ]
     },
@@ -1298,7 +1361,8 @@
             {
               "include": "#block-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "captures": {
@@ -1309,7 +1373,8 @@
               "name": "storage.modifier.metadata.hx"
             }
           },
-          "match": "((@)(:(abi|abstract|access|allow|analyzer|annotation|arrayAccess|astSource|autoBuild|bind|bitmap|bridgeProperties|build|buildXml|bypassAccessor|callable|classCode|commutative|compilerGenerated|const|coreApi|coreType|cppFileCode|cppInclude|cppNamespaceCode|cs.assemblyMeta|cs.assemblyStrict|cs.using|dce|debug|decl|delegate|depend|deprecated|eager|enum|event|expose|extern|file|fileXml|final|fixed|flash.property|font|forward.new|forward.variance|forward|forwardStatics|from|functionCode|functionTailCode|generic|genericBuild|genericClassPerMethod|getter|hack|headerClassCode|headerCode|headerInclude|headerNamespaceCode|hlNative|hxGen|ifFeature|include|inheritDoc|inline|internal|isVar|java.native|javaCanonical|jsRequire|jvm.synthetic|keep|keepInit|keepSub|luaDotMethod|luaRequire|macro|markup|mergeBlock|multiReturn|multiType|native|nativeChildren|nativeGen|nativeProperty|nativeStaticExtension|noClosure|noCompletion|noDebug|noDoc|noImportGlobal|noPrivateAccess|noStack|noUsing|nonVirtual|notNull|nullSafety|objc|objcProtocol|op|optional|overload|persistent|phpClassConst|phpGlobal|phpMagic|phpNoConstructor|pos|private|privateAccess|property|protected|publicFields|pure|pythonImport|readOnly|remove|require|resolve|rtti|runtimeValue|scalar|selfCall|semantics|setter|sound|sourceFile|stackOnly|strict|struct|structAccess|structInit|suppressWarnings|templatedCall|throws|to|transient|transitive|unifyMinDynamic|unreflective|unsafe|using|void|volatile)))\\b"
+          "match": "((@)(:(abi|abstract|access|allow|analyzer|annotation|arrayAccess|astSource|autoBuild|bind|bitmap|bridgeProperties|build|buildXml|bypassAccessor|callable|classCode|commutative|compilerGenerated|const|coreApi|coreType|cppFileCode|cppInclude|cppNamespaceCode|cs.assemblyMeta|cs.assemblyStrict|cs.using|dce|debug|decl|delegate|depend|deprecated|eager|enum|event|expose|extern|file|fileXml|final|fixed|flash.property|font|forward.new|forward.variance|forward|forwardStatics|from|functionCode|functionTailCode|generic|genericBuild|genericClassPerMethod|getter|hack|headerClassCode|headerCode|headerInclude|headerNamespaceCode|hlNative|hxGen|ifFeature|include|inheritDoc|inline|internal|isVar|java.native|javaCanonical|jsRequire|jvm.synthetic|keep|keepInit|keepSub|luaDotMethod|luaRequire|macro|markup|mergeBlock|multiReturn|multiType|native|nativeChildren|nativeGen|nativeProperty|nativeStaticExtension|noClosure|noCompletion|noDebug|noDoc|noImportGlobal|noPrivateAccess|noStack|noUsing|nonVirtual|notNull|nullSafety|objc|objcProtocol|op|optional|overload|persistent|phpClassConst|phpGlobal|phpMagic|phpNoConstructor|pos|private|privateAccess|property|protected|publicFields|pure|pythonImport|readOnly|remove|require|resolve|rtti|runtimeValue|scalar|selfCall|semantics|setter|sound|sourceFile|stackOnly|strict|struct|structAccess|structInit|suppressWarnings|templatedCall|throws|to|transient|transitive|unifyMinDynamic|unreflective|unsafe|using|void|volatile)))\\b",
+          "ninjaFirst": "@"
         },
         {
           "begin": "(@)(:?[A-Z_a-z]*)\\s*(\\()",
@@ -1334,7 +1399,8 @@
             {
               "include": "#block-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "captures": {
@@ -1354,7 +1420,8 @@
               "name": "variable.metadata.hx"
             }
           },
-          "match": "(@)(:?)([A-Z_a-z]*(\\.))*([A-Z_a-z]*)?"
+          "match": "(@)(:?)([A-Z_a-z]*(\\.))*([A-Z_a-z]*)?",
+          "ninjaFirst": "@"
         }
       ]
     },
@@ -1382,7 +1449,8 @@
               "name": "punctuation.definition.block.begin.hx"
             }
           },
-          "match": "(\\{)"
+          "match": "(\\{)",
+          "ninjaFirst": "{"
         },
         {
           "include": "#method-block"
@@ -1438,7 +1506,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "_abcdefghijklmnopqrstuvwxyz"
     },
     "method-name": {
       "begin": "\\b(function)\\b\\s*\\b(?:(new)|([A-Z_a-z]\\w*))?\\b",
@@ -1461,7 +1530,8 @@
         {
           "include": "#type-parameters"
         }
-      ]
+      ],
+      "ninjaFirst": "f"
     },
     "method-return": {
       "begin": "(?<=\\))\\s*(:)",
@@ -1475,7 +1545,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r :\u0080"
     },
     "method-return-type-hint": {
       "begin": "(?<=\\bfunction\\b.+\\))\\s*(:)",
@@ -1489,27 +1560,32 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": "\t\n\u000B\f\r :\u0080"
     },
     "modifiers": {
       "patterns": [
         {
           "match": "\\b(enum)\\b",
-          "name": "storage.type.class"
+          "name": "storage.type.class",
+          "ninjaFirst": "e"
         },
         {
           "match": "\\b(public|private|static|dynamic|inline|macro|extern|override|overload|abstract)\\b",
-          "name": "storage.modifier.hx"
+          "name": "storage.modifier.hx",
+          "ninjaFirst": "adeimops"
         },
         {
           "match": "\\b(final)\\b(?=\\s+(public|private|static|dynamic|inline|macro|extern|override|overload|abstract|function))",
-          "name": "storage.modifier.hx"
+          "name": "storage.modifier.hx",
+          "ninjaFirst": "f"
         }
       ]
     },
     "modifiers-inheritance": {
       "match": "\\b(implements|extends)\\b",
-      "name": "storage.modifier.hx"
+      "name": "storage.modifier.hx",
+      "ninjaFirst": "ei"
     },
     "new-expr": {
       "begin": "(?<!\\.)\\b(new)\\b",
@@ -1524,69 +1600,85 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": "n"
     },
     "operator-assignment": {
       "match": "(=)",
-      "name": "keyword.operator.assignment.hx"
+      "name": "keyword.operator.assignment.hx",
+      "ninjaFirst": "="
     },
     "operator-optional": {
       "match": "(\\?)(?!\\s)",
-      "name": "keyword.operator.optional.hx"
+      "name": "keyword.operator.optional.hx",
+      "ninjaFirst": "?"
     },
     "operator-rest": {
       "match": "\\.\\.\\.",
-      "name": "keyword.operator.rest.hx"
+      "name": "keyword.operator.rest.hx",
+      "ninjaFirst": "."
     },
     "operator-type-hint": {
       "match": "(:)",
-      "name": "keyword.operator.type.annotation.hx"
+      "name": "keyword.operator.type.annotation.hx",
+      "ninjaFirst": ":"
     },
     "operators": {
       "patterns": [
         {
           "match": "(&&|\\|\\|)",
-          "name": "keyword.operator.logical.hx"
+          "name": "keyword.operator.logical.hx",
+          "ninjaFirst": "&|"
         },
         {
           "match": "([\\&^|~]|>>>|<<|>>)",
-          "name": "keyword.operator.bitwise.hx"
+          "name": "keyword.operator.bitwise.hx",
+          "ninjaFirst": "&<>^|~"
         },
         {
           "match": "(==|!=|<=|>=|[<>])",
-          "name": "keyword.operator.comparison.hx"
+          "name": "keyword.operator.comparison.hx",
+          "ninjaFirst": "!<=>"
         },
         {
           "match": "(!)",
-          "name": "keyword.operator.logical.hx"
+          "name": "keyword.operator.logical.hx",
+          "ninjaFirst": "!"
         },
         {
           "match": "(--|\\+\\+)",
-          "name": "keyword.operator.increment-decrement.hx"
+          "name": "keyword.operator.increment-decrement.hx",
+          "ninjaFirst": "+-"
         },
         {
           "match": "([-%*+/])",
-          "name": "keyword.operator.arithmetic.hx"
+          "name": "keyword.operator.arithmetic.hx",
+          "ninjaFirst": "%*+-/"
         },
         {
           "match": "\\.\\.\\.",
-          "name": "keyword.operator.intiterator.hx"
+          "name": "keyword.operator.intiterator.hx",
+          "ninjaFirst": "."
         },
         {
           "match": "=>",
-          "name": "keyword.operator.arrow.hx"
+          "name": "keyword.operator.arrow.hx",
+          "ninjaFirst": "="
         },
         {
           "match": "\\?\\?",
-          "name": "keyword.operator.nullcoalescing.hx"
+          "name": "keyword.operator.nullcoalescing.hx",
+          "ninjaFirst": "?"
         },
         {
           "match": "\\?\\.",
-          "name": "keyword.operator.safenavigation.hx"
+          "name": "keyword.operator.safenavigation.hx",
+          "ninjaFirst": "?"
         },
         {
           "match": "\\bis\\b(?!\\()",
-          "name": "keyword.other.hx"
+          "name": "keyword.other.hx",
+          "ninjaFirst": "i"
         },
         {
           "begin": "\\?",
@@ -1608,7 +1700,8 @@
             {
               "include": "#block-contents"
             }
-          ]
+          ],
+          "ninjaFirst": "?"
         }
       ]
     },
@@ -1632,7 +1725,8 @@
         {
           "include": "#type-path-package-name"
         }
-      ]
+      ],
+      "ninjaFirst": "p"
     },
     "parameter": {
       "begin": "(?<=[(,])",
@@ -1667,7 +1761,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "="
     },
     "parameter-name": {
       "patterns": [
@@ -1677,7 +1772,8 @@
               "name": "variable.parameter.hx"
             }
           },
-          "match": "\\s*([A-Z_a-z]\\w*)"
+          "match": "\\s*([A-Z_a-z]\\w*)",
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         },
         {
           "include": "#global"
@@ -1705,7 +1801,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     },
     "parameters": {
       "begin": "\\(",
@@ -1728,11 +1825,13 @@
         {
           "include": "#punctuation-comma"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "punctuation-accessor": {
       "match": "\\.",
-      "name": "punctuation.accessor.hx"
+      "name": "punctuation.accessor.hx",
+      "ninjaFirst": "."
     },
     "punctuation-braces": {
       "begin": "\\(",
@@ -1760,15 +1859,18 @@
         {
           "include": "#type-check"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "punctuation-comma": {
       "match": ",",
-      "name": "punctuation.separator.comma.hx"
+      "name": "punctuation.separator.comma.hx",
+      "ninjaFirst": ","
     },
     "punctuation-terminator": {
       "match": ";",
-      "name": "punctuation.terminator.hx"
+      "name": "punctuation.terminator.hx",
+      "ninjaFirst": ";"
     },
     "regex": {
       "begin": "(~/)",
@@ -1791,25 +1893,30 @@
         {
           "include": "#regexp"
         }
-      ]
+      ],
+      "ninjaFirst": "~"
     },
     "regex-character-class": {
       "patterns": [
         {
           "match": "\\\\[DSWdfnrstvw]|\\.",
-          "name": "constant.other.character-class.regexp"
+          "name": "constant.other.character-class.regexp",
+          "ninjaFirst": ".\\"
         },
         {
           "match": "\\\\([0-7]{3}|x\\h\\h|u\\h\\h\\h\\h)",
-          "name": "constant.character.numeric.regexp"
+          "name": "constant.character.numeric.regexp",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\c[A-Z]",
-          "name": "constant.character.control.regexp"
+          "name": "constant.character.control.regexp",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\.",
-          "name": "constant.character.escape.backslash.regexp"
+          "name": "constant.character.escape.backslash.regexp",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -1817,19 +1924,23 @@
       "patterns": [
         {
           "match": "\\\\[Bb]|[$^]",
-          "name": "keyword.control.anchor.regexp"
+          "name": "keyword.control.anchor.regexp",
+          "ninjaFirst": "$\\^"
         },
         {
           "match": "\\\\[1-9]\\d*",
-          "name": "keyword.other.back-reference.regexp"
+          "name": "keyword.other.back-reference.regexp",
+          "ninjaFirst": "\\"
         },
         {
           "match": "[*+?]|\\{(\\d+,\\d+|\\d+,|,\\d+|\\d+)}\\??",
-          "name": "keyword.operator.quantifier.regexp"
+          "name": "keyword.operator.quantifier.regexp",
+          "ninjaFirst": "*+?{"
         },
         {
           "match": "\\|",
-          "name": "keyword.operator.or.regexp"
+          "name": "keyword.operator.or.regexp",
+          "ninjaFirst": "|"
         },
         {
           "begin": "(\\()((\\?=)|(\\?!))",
@@ -1858,7 +1969,8 @@
             {
               "include": "#regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "begin": "\\((\\?:)?",
@@ -1881,7 +1993,8 @@
             {
               "include": "#regexp"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         },
         {
           "begin": "(\\[)(\\^)?",
@@ -1928,7 +2041,8 @@
             {
               "include": "#regex-character-class"
             }
-          ]
+          ],
+          "ninjaFirst": "["
         },
         {
           "include": "#regex-character-class"
@@ -1939,27 +2053,33 @@
       "patterns": [
         {
           "match": "\\\\[0-3][0-9]{2}",
-          "name": "constant.character.escape.hx"
+          "name": "constant.character.escape.hx",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\x\\h{2}",
-          "name": "constant.character.escape.hx"
+          "name": "constant.character.escape.hx",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\u[0-9]{4}",
-          "name": "constant.character.escape.hx"
+          "name": "constant.character.escape.hx",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\u\\{\\h+}",
-          "name": "constant.character.escape.hx"
+          "name": "constant.character.escape.hx",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\[\"'\\\\nrt]",
-          "name": "constant.character.escape.hx"
+          "name": "constant.character.escape.hx",
+          "ninjaFirst": "\\"
         },
         {
           "match": "\\\\.",
-          "name": "invalid.escape.sequence.hx"
+          "name": "invalid.escape.sequence.hx",
+          "ninjaFirst": "\\"
         }
       ]
     },
@@ -1983,7 +2103,8 @@
             {
               "include": "#string-escape-sequences"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "(')",
@@ -2018,7 +2139,8 @@
                   "name": "constant.character.escape.hx"
                 }
               },
-              "name": "string.quoted.single.hx"
+              "name": "string.quoted.single.hx",
+              "ninjaFirst": "$"
             },
             {
               "include": "#string-escape-sequences"
@@ -2043,7 +2165,8 @@
                 {
                   "include": "#block-contents"
                 }
-              ]
+              ],
+              "ninjaFirst": "$"
             },
             {
               "captures": {
@@ -2054,7 +2177,8 @@
                   "name": "variable.other.hx"
                 }
               },
-              "match": "(\\$)([A-Z_a-z]\\w*)"
+              "match": "(\\$)([A-Z_a-z]\\w*)",
+              "ninjaFirst": "$"
             },
             {
               "match": "",
@@ -2064,7 +2188,8 @@
               "match": ".",
               "name": "string.quoted.single.hx"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -2084,19 +2209,23 @@
         },
         {
           "match": "->",
-          "name": "keyword.operator.type.function.hx"
+          "name": "keyword.operator.type.function.hx",
+          "ninjaFirst": "-"
         },
         {
           "match": "&",
-          "name": "keyword.operator.type.intersection.hx"
+          "name": "keyword.operator.type.intersection.hx",
+          "ninjaFirst": "&"
         },
         {
           "match": "\\?(?=\\s*[A-Z_])",
-          "name": "keyword.operator.optional"
+          "name": "keyword.operator.optional",
+          "ninjaFirst": "?"
         },
         {
           "match": "\\?(?!\\s*[A-Z_])",
-          "name": "punctuation.definition.tag"
+          "name": "punctuation.definition.tag",
+          "ninjaFirst": "?"
         },
         {
           "begin": "(\\{)",
@@ -2110,7 +2239,8 @@
             {
               "include": "#typedef-block"
             }
-          ]
+          ],
+          "ninjaFirst": "{"
         },
         {
           "include": "#function-type"
@@ -2143,7 +2273,8 @@
               "name": "entity.name.type.hx"
             }
           },
-          "match": "\\b(Any|Array|ArrayAccess|Bool|Class|Date|DateTools|Dynamic|Enum|EnumValue|EReg|Float|IMap|Int|IntIterator|Iterable|Iterator|KeyValueIterator|KeyValueIterable|Lambda|List|ListIterator|ListNode|Map|Math|Null|Reflect|Single|Std|String|StringBuf|StringTools|Sys|Type|UInt|UnicodeString|ValueType|Void|Xml|XmlType)(?:(\\.)(_*[A-Z]\\w*[a-z]\\w*))*\\b"
+          "match": "\\b(Any|Array|ArrayAccess|Bool|Class|Date|DateTools|Dynamic|Enum|EnumValue|EReg|Float|IMap|Int|IntIterator|Iterable|Iterator|KeyValueIterator|KeyValueIterable|Lambda|List|ListIterator|ListNode|Map|Math|Null|Reflect|Single|Std|String|StringBuf|StringTools|Sys|Type|UInt|UnicodeString|ValueType|Void|Xml|XmlType)(?:(\\.)(_*[A-Z]\\w*[a-z]\\w*))*\\b",
+          "ninjaFirst": "ABCDEFIKLMNRSTUVX"
         },
         {
           "captures": {
@@ -2160,13 +2291,15 @@
               "name": "entity.name.type.hx"
             }
           },
-          "match": "\\b(?<![^.]\\.)((_*[a-z]\\w*\\.)*)(_*[A-Z]\\w*)(?:(\\.)(_*[A-Z]\\w*[a-z]\\w*))*\\b"
+          "match": "\\b(?<![^.]\\.)((_*[a-z]\\w*\\.)*)(_*[A-Z]\\w*)(?:(\\.)(_*[A-Z]\\w*[a-z]\\w*))*\\b",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     },
     "type-parameter-constraint-new": {
       "match": ":",
-      "name": "keyword.operator.type.annotation.hxt"
+      "name": "keyword.operator.type.annotation.hxt",
+      "ninjaFirst": ":"
     },
     "type-parameter-constraint-old": {
       "begin": "(:)\\s*(\\()",
@@ -2191,7 +2324,8 @@
         {
           "include": "#punctuation-comma"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     },
     "type-parameters": {
       "begin": "(<)",
@@ -2238,7 +2372,8 @@
         {
           "include": "#punctuation-comma"
         }
-      ]
+      ],
+      "ninjaFirst": "<"
     },
     "type-path": {
       "patterns": [
@@ -2255,11 +2390,13 @@
     },
     "type-path-package-name": {
       "match": "\\b([A-Z_a-z]\\w*)\\b",
-      "name": "support.package.hx"
+      "name": "support.package.hx",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
     },
     "type-path-type-name": {
       "match": "\\b(_*[A-Z]\\w*)\\b",
-      "name": "entity.name.type.hx"
+      "name": "entity.name.type.hx",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     },
     "typedef": {
       "begin": "(?=typedef)",
@@ -2337,7 +2474,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ">"
     },
     "typedef-name": {
       "begin": "\\b(typedef)\\b",
@@ -2356,7 +2494,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": "t"
     },
     "typedef-name-post": {
       "begin": "(?<=\\w)",
@@ -2396,7 +2535,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     },
     "using": {
       "begin": "using\\b",
@@ -2418,7 +2558,8 @@
         {
           "include": "#type-path-package-name"
         }
-      ]
+      ],
+      "ninjaFirst": "u"
     },
     "variable": {
       "begin": "(?=\\b(var|final)\\b)",
@@ -2470,7 +2611,8 @@
         {
           "include": "#punctuation-comma"
         }
-      ]
+      ],
+      "ninjaFirst": "("
     },
     "variable-assign": {
       "begin": "=",
@@ -2487,7 +2629,8 @@
         {
           "include": "#block-contents"
         }
-      ]
+      ],
+      "ninjaFirst": "="
     },
     "variable-name": {
       "begin": "\\b(var|final)\\b",
@@ -2506,7 +2649,8 @@
         {
           "include": "#operator-optional"
         }
-      ]
+      ],
+      "ninjaFirst": "fv"
     },
     "variable-name-next": {
       "begin": ",",
@@ -2525,7 +2669,8 @@
         {
           "include": "#global"
         }
-      ]
+      ],
+      "ninjaFirst": ","
     },
     "variable-name-post": {
       "begin": "(?<=\\w)",
@@ -2554,7 +2699,8 @@
         {
           "include": "#type"
         }
-      ]
+      ],
+      "ninjaFirst": ":"
     }
   },
   "scopeName": "source.hx"

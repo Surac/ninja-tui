@@ -46,7 +46,8 @@
             }
           },
           "match": "/\\*\\*/",
-          "name": "comment.block.empty.vala"
+          "name": "comment.block.empty.vala",
+          "ninjaFirst": "/"
         },
         {
           "include": "text.html.javadoc"
@@ -66,7 +67,8 @@
             }
           },
           "end": "\\*/",
-          "name": "comment.block.vala"
+          "name": "comment.block.vala",
+          "ninjaFirst": "/"
         },
         {
           "captures": {
@@ -77,7 +79,8 @@
               "name": "punctuation.definition.comment.vala"
             }
           },
-          "match": "\\s*((//).*$\\n?)"
+          "match": "\\s*((//).*$\\n?)",
+          "ninjaFirst": "\t\n\u000B\f\r /\u0080"
         }
       ]
     },
@@ -85,11 +88,13 @@
       "patterns": [
         {
           "match": "\\b((0([Xx])\\h*)|(([0-9]+\\.?[0-9]*)|(\\.[0-9]+))(([Ee])([-+])?[0-9]+)?)([DFLUdflu]|UL|ul)?\\b",
-          "name": "constant.numeric.vala"
+          "name": "constant.numeric.vala",
+          "ninjaFirst": ".0123456789"
         },
         {
           "match": "\\b([A-Z][0-9A-Z_]+)\\b",
-          "name": "variable.other.constant.vala"
+          "name": "variable.other.constant.vala",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         }
       ]
     },
@@ -97,7 +102,8 @@
       "patterns": [
         {
           "match": "(\\w+)(?=\\s*(<[.\\s\\w]+>\\s*)?\\()",
-          "name": "entity.name.function.vala"
+          "name": "entity.name.function.vala",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
         }
       ]
     },
@@ -105,15 +111,18 @@
       "patterns": [
         {
           "match": "(?<=^|[^.@\\w])(as|do|if|in|is|not|or|and|for|get|new|out|ref|set|try|var|base|case|else|enum|lock|null|this|true|void|weak|async|break|catch|class|const|false|owned|throw|using|while|with|yield|delete|extern|inline|params|public|return|sealed|signal|sizeof|static|struct|switch|throws|typeof|unlock|default|dynamic|ensures|finally|foreach|private|unowned|virtual|abstract|continue|delegate|internal|override|requires|volatile|construct|interface|namespace|protected|errordomain)\\b",
-          "name": "keyword.vala"
+          "name": "keyword.vala",
+          "ninjaFirst": "abcdefgilnoprstuvwy"
         },
         {
           "match": "(?<=^|[^.@\\w])(bool|double|float|unichar2??|char|uchar|int|uint|long|ulong|short|ushort|size_t|ssize_t|string|string16|string32|void|signal|int8|int16|int32|int64|uint8|uint16|uint32|uint64|va_list|time_t)\\b",
-          "name": "keyword.vala"
+          "name": "keyword.vala",
+          "ninjaFirst": "bcdfilstuv"
         },
         {
           "match": "(#(?:if|elif|else|endif))",
-          "name": "keyword.vala"
+          "name": "keyword.vala",
+          "ninjaFirst": "#"
         }
       ]
     },
@@ -122,7 +131,8 @@
         {
           "begin": "\"\"\"",
           "end": "\"\"\"",
-          "name": "string.quoted.triple.vala"
+          "name": "string.quoted.triple.vala",
+          "ninjaFirst": "\""
         },
         {
           "begin": "@\"",
@@ -131,17 +141,21 @@
           "patterns": [
             {
               "match": "\\\\.",
-              "name": "constant.character.escape.vala"
+              "name": "constant.character.escape.vala",
+              "ninjaFirst": "\\"
             },
             {
               "match": "\\$\\w+",
-              "name": "constant.character.escape.vala"
+              "name": "constant.character.escape.vala",
+              "ninjaFirst": "$"
             },
             {
               "match": "\\$\\(([^()]|\\(([^()]|\\([^)]*\\))*\\))*\\)",
-              "name": "constant.character.escape.vala"
+              "name": "constant.character.escape.vala",
+              "ninjaFirst": "$"
             }
-          ]
+          ],
+          "ninjaFirst": "@"
         },
         {
           "begin": "\"",
@@ -150,9 +164,11 @@
           "patterns": [
             {
               "match": "\\\\.",
-              "name": "constant.character.escape.vala"
+              "name": "constant.character.escape.vala",
+              "ninjaFirst": "\\"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "'",
@@ -161,13 +177,16 @@
           "patterns": [
             {
               "match": "\\\\.",
-              "name": "constant.character.escape.vala"
+              "name": "constant.character.escape.vala",
+              "ninjaFirst": "\\"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         },
         {
           "match": "/((\\\\/)|([^/]))*/(?=\\s*[\\n),.;])",
-          "name": "string.regexp.vala"
+          "name": "string.regexp.vala",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -175,11 +194,13 @@
       "patterns": [
         {
           "match": "(?<=^|[^.@\\w])(bool|double|float|unichar2??|char|uchar|int|uint|long|ulong|short|ushort|size_t|ssize_t|string|string16|string32|void|signal|int8|int16|int32|int64|uint8|uint16|uint32|uint64|va_list|time_t)\\b",
-          "name": "storage.type.primitive.vala"
+          "name": "storage.type.primitive.vala",
+          "ninjaFirst": "bcdfilstuv"
         },
         {
           "match": "\\b([A-Z]+\\w*)\\b",
-          "name": "entity.name.type.vala"
+          "name": "entity.name.type.vala",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         }
       ]
     },
@@ -187,7 +208,8 @@
       "patterns": [
         {
           "match": "\\b([_a-z]+\\w*)\\b",
-          "name": "variable.other.vala"
+          "name": "variable.other.vala",
+          "ninjaFirst": "_abcdefghijklmnopqrstuvwxyz"
         }
       ]
     }

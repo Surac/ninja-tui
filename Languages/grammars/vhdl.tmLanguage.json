@@ -119,7 +119,8 @@
             {
               "include": "#cleanup"
             }
-          ]
+          ],
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -245,7 +246,8 @@
       "patterns": [
         {
           "match": "--.*$\\n?",
-          "name": "comment.line.double-dash.vhdl"
+          "name": "comment.line.double-dash.vhdl",
+          "ninjaFirst": "-"
         }
       ]
     },
@@ -277,7 +279,9 @@
             {
               "include": "#cleanup"
             }
-          ]
+          ],
+          "ninjaFirst": "\t\n\u000B\f\r ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u0080",
+          "ninjaBol": true
         }
       ]
     },
@@ -335,27 +339,33 @@
       "patterns": [
         {
           "match": "\\b([-+]?[_\\d]+\\.[_\\d]+([Ee][-+]?[_\\d]+)?)\\b",
-          "name": "constant.numeric.floating_point.vhdl"
+          "name": "constant.numeric.floating_point.vhdl",
+          "ninjaFirst": "+-0123456789_\u0080"
         },
         {
           "match": "\\b\\d+#[_\\h]+#\\b",
-          "name": "constant.numeric.base_pound_number_pound.vhdl"
+          "name": "constant.numeric.base_pound_number_pound.vhdl",
+          "ninjaFirst": "0123456789\u0080"
         },
         {
           "match": "\\b[_\\d]+([Ee][_\\d]+)?\\b",
-          "name": "constant.numeric.integer.vhdl"
+          "name": "constant.numeric.integer.vhdl",
+          "ninjaFirst": "0123456789_\u0080"
         },
         {
           "match": "[Xx]\"[-HLUWXZ_hluwxz\\h]+\"",
-          "name": "constant.numeric.quoted.double.string.hex.vhdl"
+          "name": "constant.numeric.quoted.double.string.hex.vhdl",
+          "ninjaFirst": "Xx"
         },
         {
           "match": "[Oo]\"[-0-7HLUWXZ_hluwxz]+\"",
-          "name": "constant.numeric.quoted.double.string.octal.vhdl"
+          "name": "constant.numeric.quoted.double.string.octal.vhdl",
+          "ninjaFirst": "Oo"
         },
         {
           "match": "[Bb]?\"[-01HLUWXZ_hluwxz]+\"",
-          "name": "constant.numeric.quoted.double.string.binary.vhdl"
+          "name": "constant.numeric.quoted.double.string.binary.vhdl",
+          "ninjaFirst": "\"Bb"
         },
         {
           "captures": {
@@ -364,11 +374,13 @@
             }
           },
           "match": "([BOXbox]\".+?\")",
-          "name": "constant.numeric.quoted.double.string.illegal.vhdl"
+          "name": "constant.numeric.quoted.double.string.illegal.vhdl",
+          "ninjaFirst": "BOXbox"
         },
         {
           "match": "'[-01HLUWXZhluwxz]'",
-          "name": "constant.numeric.quoted.single.std_logic"
+          "name": "constant.numeric.quoted.single.std_logic",
+          "ninjaFirst": "'"
         }
       ]
     },
@@ -762,7 +774,8 @@
         },
         {
           "match": "([-+]|<=|=>??|:=|>=|[\\&/<>|]|(\\*{1,2}))",
-          "name": "keyword.operator.vhdl"
+          "name": "keyword.operator.vhdl",
+          "ninjaFirst": "&*+-/:<=>|"
         }
       ]
     },
@@ -971,12 +984,14 @@
             },
             {
               "match": "\\)",
-              "name": "invalid.illegal.unexpected.parenthesis.vhdl"
+              "name": "invalid.illegal.unexpected.parenthesis.vhdl",
+              "ninjaFirst": ")"
             },
             {
               "include": "#cleanup"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
       ]
     },
@@ -1002,7 +1017,8 @@
             {
               "include": "#cleanup"
             }
-          ]
+          ],
+          "ninjaFirst": "("
         }
       ]
     },
@@ -1265,7 +1281,8 @@
       "patterns": [
         {
           "match": "([(),.:;])",
-          "name": "punctuation.vhdl"
+          "name": "punctuation.vhdl",
+          "ninjaFirst": "(),.:;"
         }
       ]
     },
@@ -1308,7 +1325,8 @@
       "patterns": [
         {
           "match": "'.'",
-          "name": "string.quoted.single.vhdl"
+          "name": "string.quoted.single.vhdl",
+          "ninjaFirst": "'"
         },
         {
           "begin": "\"",
@@ -1317,14 +1335,17 @@
           "patterns": [
             {
               "match": "\\\\.",
-              "name": "constant.character.escape.vhdl"
+              "name": "constant.character.escape.vhdl",
+              "ninjaFirst": "\\"
             }
-          ]
+          ],
+          "ninjaFirst": "\""
         },
         {
           "begin": "\\\\",
           "end": "\\\\",
-          "name": "string.other.backslash.vhdl"
+          "name": "string.other.backslash.vhdl",
+          "ninjaFirst": "\\"
         }
       ]
     },

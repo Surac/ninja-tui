@@ -62,7 +62,8 @@
         }
       },
       "end": "}",
-      "name": "string.regexp"
+      "name": "string.regexp",
+      "ninjaFirst": "{"
     },
     {
       "match": "\\b(?i:(ansichar|ansistring|boolean|byte|cardinal|char|comp|currency|double|dword|extended|file|integer|int8|int16|int32|int64|longint|longword|nativeint|nativeuint|olevariant|pansichar|pchar|pwidechar|pointer|real|shortint|shortstring|single|smallint|string|uint8|uint16|uint32|uint64|variant|widechar|widestring|word|wordbool|uintptr|intptr))\\b",
@@ -70,11 +71,13 @@
     },
     {
       "match": "\\b(\\d+)|(\\d*\\.\\d+([Ee][-+]?\\d+)?)\\b",
-      "name": "constant.numeric.pascal"
+      "name": "constant.numeric.pascal",
+      "ninjaFirst": ".0123456789\u0080"
     },
     {
       "match": "\\$\\h{1,16}\\b",
-      "name": "constant.numeric.hex.pascal"
+      "name": "constant.numeric.hex.pascal",
+      "ninjaFirst": "$"
     },
     {
       "match": "\\b(?i:(true|false|nil))\\b",
@@ -101,7 +104,8 @@
             }
           },
           "end": "\\n",
-          "name": "comment.line.double-slash.pascal.two"
+          "name": "comment.line.double-slash.pascal.two",
+          "ninjaFirst": "/"
         }
       ]
     },
@@ -113,7 +117,8 @@
         }
       },
       "end": "\\*\\)",
-      "name": "comment.block.pascal.one"
+      "name": "comment.block.pascal.one",
+      "ninjaFirst": "("
     },
     {
       "begin": "\\{(?!\\$)",
@@ -123,7 +128,8 @@
         }
       },
       "end": "}",
-      "name": "comment.block.pascal.two"
+      "name": "comment.block.pascal.two",
+      "ninjaFirst": "{"
     },
     {
       "begin": "'",
@@ -142,13 +148,16 @@
       "patterns": [
         {
           "match": "''",
-          "name": "constant.character.escape.apostrophe.pascal"
+          "name": "constant.character.escape.apostrophe.pascal",
+          "ninjaFirst": "'"
         }
-      ]
+      ],
+      "ninjaFirst": "'"
     },
     {
       "match": "#\\d+",
-      "name": "string.other.pascal"
+      "name": "string.other.pascal",
+      "ninjaFirst": "#"
     }
   ],
   "scopeName": "source.pascal"
