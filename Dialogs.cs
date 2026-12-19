@@ -262,6 +262,13 @@ namespace NjTui {
         public bool GrowWide = true;
         /// <summary>set by DialogBuilder: sizes and arranges the dialog again for the terminal</summary>
         public Action<Dialog> Relayout;
+        /// <summary>
+        /// Name of a text icon (TextIcons.Names) shown at the left under the title; the dialog grows by its width and
+        /// the controls move right (a dialog that gets too wide narrows as usual, its controls stay right of the icon).
+        /// Null: no icon. Not shown on a screen too narrow for it, and not in dialogs built by DialogBuilder.
+        /// </summary>
+        public string Icon;
+        bool _iconPlaced;               // PlaceIcon ran (once, at the first Flow)
 
         /// <summary>Dialog with a title and size (use Center to place it).</summary>
         public Dialog(string title, int w, int h) {
@@ -331,6 +338,24 @@ namespace NjTui {
         int _baseW = -1;                // the width the program gave the dialog (Fit)
         int _flowW = -1;                // the width Fit set last
 
+        /// <summary>Makes room for the Icon at the left (once): the dialog grows by the icon's width, the controls move right.</summary>
+        void PlaceIcon() {
+            _iconPlaced = true;
+            if (Icon == null || TextIcons.IndexOf(Icon) < 0 || App == null || App.Screen == null) {
+                return;
+            }
+            int extra = TextIcons.Width + 2;
+            if (MaxWidth(App.Screen) - extra < 30) {
+                return;                         // no room: the dialog stays as it is
+            }
+            for (int i = 0; i < Controls.Count; i++) {
+                Controls[i].RX += extra;
+            }
+            Add(new IconControl(2, 1, Icon));
+            int h = Math.Max(Bounds.H, TextIcons.Height + 2);
+            Bounds = new Rect(Math.Max(0, (App.Screen.Width - Bounds.W - extra) / 2), Bounds.Y, Bounds.W + extra, h);
+        }
+
         /// <summary>
         /// Fits the dialog's width to the screen: narrower than the program made it when the screen is narrower (back
         /// to that width when it is wide again). Columns and the widths of wide controls (lists, input lines, longer
@@ -371,9 +396,15 @@ namespace NjTui {
                 }
                 w = Math.Min(w, Math.Max(least, MaxWidth(App.Screen)));     // at most 75 % of the screen
             }
+            int left = 1;                                       // the first column the controls may scale into: right of an icon
+            for (int i = 0; i < Controls.Count; i++) {
+                if (Controls[i] is IconControl) {
+                    left = Math.Max(left, Controls[i].RX + Controls[i].W + 1);
+                }
+            }
             for (int i = 0; i < Controls.Count; i++) {
                 Control c = Controls[i];
-                if (c is Button || (c is GroupBox && ((GroupBox)c).Follows)) {
+                if (c is Button || c is IconControl || (c is GroupBox && ((GroupBox)c).Follows)) {
                     c.FlowRX = c.RX;
                     c.FlowW = c.W;
                     continue;
@@ -382,9 +413,10 @@ namespace NjTui {
                     c.RX = c.BaseRX;
                     c.W = c.BaseW;
                 } else {
-                    int inner = Math.Max(1, _baseW - 2);                // the columns inside the frame, scaled
-                    int nInner = Math.Max(1, w - 2);
-                    c.RX = Math.Max(1, 1 + (c.BaseRX - 1) * nInner / inner);
+                    int inner = Math.Max(1, _baseW - 1 - left);         // the columns inside the frame (right of an icon), scaled
+                    int nInner = Math.Max(1, w - 1 - left);
+                    int from = c.BaseRX >= left ? left : 1;
+                    c.RX = Math.Max(from, from + (c.BaseRX - from) * nInner / inner);
                     int nw = c.BaseW >= 8 ? c.BaseW * nInner / inner : c.BaseW;     // short controls keep their width
                     c.W = Math.Max(1, Math.Min(nw, w - 1 - c.RX));
                 }
@@ -414,6 +446,9 @@ namespace NjTui {
             if (Relayout != null) {             // a dialog built by the layouter arranges itself
                 Relayout(this);
                 return;
+            }
+            if (!_iconPlaced) {
+                PlaceIcon();
             }
             Fit();
             if (_baseH < 0 || Bounds.H != _flowH) {

@@ -98,6 +98,8 @@ namespace NjTui {
         readonly string _keyLog = Environment.GetEnvironmentVariable("NINJA_KEYLOG");
         /// <summary>called when no input arrives for a while</summary>
         public Action Idle;
+        /// <summary>Picks the text icon of a dialog that has none when it opens (Dialog.Icon; null: no icon). Null: dialogs show only their own icons.</summary>
+        public Func<Dialog, string> DialogIcon;
         /// <summary>workbench: where a newly added window goes</summary>
         public Func<Window, DockSite> DefaultDock;
         /// <summary>sees every key first (recorder, macros)</summary>
@@ -329,6 +331,9 @@ namespace NjTui {
         /// when the program quits meanwhile, the dialog ends as cancelled (Result 0).
         /// </summary>
         public void Exec(Dialog d) {
+            if (d.Icon == null && DialogIcon != null) {
+                d.Icon = DialogIcon(d);
+            }
             d.Done = false;
             Modal.Add(d);
             d.App = this;
