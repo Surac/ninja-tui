@@ -233,11 +233,16 @@ namespace NjTui {
 
         /// <summary>Draws a vertical lane of h rows at x, y over a background colour (0-15).</summary>
         public static void DrawV(Screen s, Theme t, bool modern, int x, int y, int h, int body, int total, int top, int visible) {
+            DrawV(s, t, modern, x, y, h, body, total, top, visible, false);
+        }
+
+        /// <summary>Draws a vertical lane; always: also in the modern look when everything fits.</summary>
+        public static void DrawV(Screen s, Theme t, bool modern, int x, int y, int h, int body, int total, int top, int visible, bool always) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
             bool thin = modern && !s.Ascii;
             bool block = thin && s.Color256 && t.ScrollThumbRgb >= 0 && t.ScrollLaneRgb >= 0;
-            if (thin && total <= visible && top <= 0) {
+            if (thin && !always && total <= visible && top <= 0) {
                 return;                         // everything fits: no lane (the modern look shows bars only when needed)
             }
             int track = h - 2;
@@ -270,11 +275,16 @@ namespace NjTui {
 
         /// <summary>Draws a horizontal lane of w columns at x, y (arrows ◄ ►, track, thumb).</summary>
         public static void DrawH(Screen s, Theme t, bool modern, int x, int y, int w, int body, int total, int left, int visible) {
+            DrawH(s, t, modern, x, y, w, body, total, left, visible, false);
+        }
+
+        /// <summary>Draws a horizontal lane; always: also in the modern look when everything fits.</summary>
+        public static void DrawH(Screen s, Theme t, bool modern, int x, int y, int w, int body, int total, int left, int visible, bool always) {
             byte a = Color.Attr(t.ScrollThumb & 15, body);
             byte tr = Color.Attr(t.ScrollTrack & 15, body);
             bool thin = modern && !s.Ascii;
             bool block = thin && s.Color256 && t.ScrollThumbRgb >= 0 && t.ScrollLaneRgb >= 0;
-            if (thin && total <= visible && left <= 0) {
+            if (thin && !always && total <= visible && left <= 0) {
                 return;
             }
             int start, len;

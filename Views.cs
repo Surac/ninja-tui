@@ -681,6 +681,8 @@ namespace NjTui {
         public bool VBar;
         /// <summary>a horizontal scroll bar below the content</summary>
         public bool HBar;
+        /// <summary>Shows the scroll bars also when everything fits (the workbench look hides them then).</summary>
+        public bool BarsAlways;
         int _barDrag;                   // 1 vertical, 2 horizontal thumb dragged
         int _barGrab;                   // thumb offset where it was grabbed
 
@@ -722,13 +724,13 @@ namespace NjTui {
             if (VBar && Bounds.W > 6) {
                 int total, top, visible;
                 VScroll(out total, out top, out visible);
-                ScrollLane.DrawV(s, App.Theme, App.Workbench, r.X + r.W, r.Y, r.H, body, total, top, visible);
+                ScrollLane.DrawV(s, App.Theme, App.Workbench, r.X + r.W, r.Y, r.H, body, total, top, visible, BarsAlways);
             }
             if (HBar && Bounds.H > 5) {
                 int total, left, visible;
                 HScroll(out total, out left, out visible);
-                ScrollLane.DrawH(s, App.Theme, App.Workbench, r.X, r.Y + r.H, r.W, body, total, left, visible);
-                if (VBar && Bounds.W > 6 && !(thin && total <= visible && left <= 0)) {
+                ScrollLane.DrawH(s, App.Theme, App.Workbench, r.X, r.Y + r.H, r.W, body, total, left, visible, BarsAlways);
+                if (VBar && Bounds.W > 6 && !(thin && !BarsAlways && total <= visible && left <= 0)) {
                     s.Put(r.X + r.W, r.Y + r.H, ' ', thin ? tr : a);
                     if (thin && App.Theme.ScrollLaneRgb >= 0) {
                         s.SetBgRgb(r.X + r.W, r.Y + r.H, App.Theme.ScrollLaneRgb);
