@@ -70,7 +70,7 @@ namespace NjTui {
         public bool LineNumbers = true;
         /// <summary>long lines continue on the next screen rows</summary>
         public bool WordWrap = false;
-        /// <summary>spaces as a middle dot, tabs as an arrow</summary>
+        /// <summary>spaces as a middle dot, tabs as an arrow, line ends as ↵ (also inside a selection)</summary>
         public bool ShowWhitespace = false;
         /// <summary>typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
         public bool AutoPairs = true;
@@ -3127,10 +3127,14 @@ namespace NjTui {
                     for (int i = from; i <= to; i++) {
                         bool inSel = sl1 >= 0 && (l > sl1 || (l == sl1 && i >= sc1)) && (l < sl2 || (l == sl2 && i < sc2));
                         if (i == to) {
-                            if (i == text.Length && inSel && l < sl2) {
+                            // the line end: selected (a blank in the selection colour) and, with ShowWhitespace, a mark
+                            bool eolSel = i == text.Length && inSel && l < sl2;
+                            bool eolMark = Options.ShowWhitespace && lastRow && l < Lines.Count - 1;
+                            if (eolSel || eolMark) {
                                 int x0 = col - left;
                                 if (x0 >= 0 && x0 < r.W) {
-                                    s.Put(r.X + x0, r.Y + y, ' ', t.EditSel);
+                                    char m = eolMark ? (s.Ascii ? '$' : '↵') : ' ';
+                                    s.Put(r.X + x0, r.Y + y, m, eolSel ? t.EditSel : marked ? lineAttr : t.EditComment);
                                 }
                             }
                             break;
@@ -3159,12 +3163,15 @@ namespace NjTui {
                         }
                         col += w;
                     }
-                    if (Options.IndentGuides && k == 0 && !marked && (sl1 < 0 || l < sl1 || l > sl2)) {
+                    if (Options.IndentGuides && k == 0) {
+                        // in a selection or a marked line the guide keeps the colours of the cell under it
                         int depth = GuideDepth(l);
                         for (int c = 0; c < depth; c += Math.Max(1, Options.IndentSize)) {
                             int x = c - left;
-                            if (x >= 0 && x < r.W) {
-                                s.Put(r.X + x, r.Y + y, s.Ascii ? '|' : '│', t.EditComment);
+                            char under = x >= 0 && x < r.W ? s.CharAt(r.X + x, r.Y + y) : ' ';
+                            if (x >= 0 && x < r.W && under != '↵' && !(s.Ascii && under == '$')) {
+                                byte ca = s.AttrAt(r.X + x, r.Y + y);
+                                s.Put(r.X + x, r.Y + y, s.Ascii ? '|' : '│', ca == t.EditText ? t.EditComment : ca);
                             }
                         }
                     }
