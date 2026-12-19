@@ -73,6 +73,7 @@ namespace NjTui {
             App.Command("edit.unfoldall", delegate() { With(delegate(EditorWindow e) { e.UnfoldAll(); }); });
             App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(1); }); });
             App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(-1); }); });
+            AddLanguageCommands();
             App.Command("search.find", delegate() { Find(false); });
             App.Command("search.replace", delegate() { Find(true); });
             App.Command("search.next", delegate() { FindAgain(false); });
@@ -154,6 +155,10 @@ namespace NjTui {
             App.Bind("F3", "search.next");
             App.Bind("Shift+F3", "search.prev");
             App.Bind("Ctrl+G", "search.goto");
+            App.Bind("Alt+/", "edit.complete");
+            App.Bind("Ctrl+Space", "edit.completelist");
+            App.Bind("F12", "search.definition");
+            App.Bind("Shift+F12", "search.references");
             App.Bind("F7", "edit.fold");
             App.Bind("Shift+F7", "edit.foldall");
             App.Bind("Ctrl+F7", "edit.unfoldall");
@@ -183,7 +188,11 @@ namespace NjTui {
                 .Separator()
                 .Add("~I~ndent lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
                 .Add("~O~utdent lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
-                .Add("Toggle co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open");
+                .Add("Toggle co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
+                .Separator()
+                .Add("Complete ~w~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
+                .Add("Completion li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
+                .Add("Insert snipp~e~t...", "", "edit.snippets", "The snippets of the text's language; Tab after a prefix expands one too").When(HasEditor, "No file is open");
         }
 
         /// <summary>The Search menu: find, find next and previous, replace, go to line, bookmarks.</summary>
@@ -195,6 +204,8 @@ namespace NjTui {
                 .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("~G~o to line...", "Ctrl+G", "search.goto", "Jump to a line number").When(HasEditor, "No file is open")
+                .Add("Go to ~d~efinition", "F12", "search.definition", "Jump to the definition of the name at the cursor in the open texts").When(HasEditor, "No file is open")
+                .Add("Find re~f~erences", "Shift+F12", "search.references", "List every use of the name at the cursor in the open texts").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("Toggle ~b~ookmark", "Ctrl+F2", "search.bookmark", "Set or remove a bookmark on the cursor line").When(HasEditor, "No file is open")
                 .Add("Next bookmar~k~", "F2", "search.nextmark", "Go to the next bookmark of the text").When(HasEditor, "No file is open")
@@ -546,7 +557,7 @@ namespace NjTui {
             guide.Value = o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
             d.Add(new GroupBox("Wrap guide", guide));
             d.Add(guide);
-            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine numbers", "~W~ord wrap", "W~h~itespace", "~R~uler", "Indent ~g~uides", "~A~uto indent", "Auto ~p~airs" }, false);
+            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine numbers", "~W~ord wrap", "W~h~itespace", "~R~uler", "Indent ~g~uides", "~A~uto indent", "Auto ~p~airs", "Tab ~c~ompletes" }, false);
             view.Checked[0] = o.LineNumbers;
             view.Checked[1] = o.WordWrap;
             view.Checked[2] = o.ShowWhitespace;
@@ -554,6 +565,7 @@ namespace NjTui {
             view.Checked[4] = o.IndentGuides;
             view.Checked[5] = o.AutoIndent;
             view.Checked[6] = o.AutoPairs;
+            view.Checked[7] = o.TabComplete;
             d.Add(new GroupBox("View", view));
             d.Add(view);
             Button ok = new Button(10, h - 3, "OK", 1);
@@ -582,6 +594,7 @@ namespace NjTui {
             o.IndentGuides = view.Checked[4];
             o.AutoIndent = view.Checked[5];
             o.AutoPairs = view.Checked[6];
+            o.TabComplete = view.Checked[7];
             return d.Result;
         }
     }

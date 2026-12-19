@@ -71,6 +71,7 @@ namespace NjTui {
             };
             SourceKind k = new SourceKind(id, Lang.Plain, ext, paint, true, null);
             k.Title = Text(l, "name") ?? id;
+            k.Scope = scope;
             k.Stateful = true;
             k.LineComment = Text(l, "lineComment");
             if (k.LineComment != null) {

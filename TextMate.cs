@@ -219,6 +219,101 @@ namespace NjTui {
             return found;
         }
 
+        /// <summary>
+        /// The keywords of a grammar: the plain words of the match patterns whose scope is a keyword, storage type or
+        /// modifier, language constant or variable, or support type, and of short match, begin and end patterns whose captures
+        /// have such a scope (a pattern "\b(if|else|while)\b" gives if, else, while), sorted.
+        /// </summary>
+        public static List<string> Keywords(TmGrammar g) {
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            List<string> words = new List<string>();
+            HashSet<TmRule> done = new HashSet<TmRule>();
+            List<TmRule> todo = new List<TmRule>();
+            todo.Add(g.Root);
+            foreach (KeyValuePair<string, TmRule> kv in g.Repository) {
+                todo.Add(kv.Value);
+            }
+            while (todo.Count > 0) {
+                TmRule r = todo[todo.Count - 1];
+                todo.RemoveAt(todo.Count - 1);
+                if (r == null || !done.Add(r)) {
+                    continue;
+                }
+                todo.AddRange(r.Patterns);
+                string pat = r.MatchSrc ?? r.BeginSrc;
+                if (pat != null && (KeywordScope(r.Name) && r.MatchSrc != null || pat.Length <= 100 && (KeywordCapture(r.Captures) || KeywordCapture(r.BeginCaptures)))) {
+                    PlainWords(pat, words, seen);
+                }
+                if (r.EndSrc != null && r.EndSrc.Length <= 100 && KeywordCapture(r.EndCaptures)) {
+                    PlainWords(r.EndSrc, words, seen);
+                }
+            }
+            words.Sort(StringComparer.Ordinal);
+            return words;
+        }
+
+        /// <summary>True when one of the captures has a keyword scope (a short pattern then holds the keyword: "\b(if)\b\s*(?=\()").</summary>
+        static bool KeywordCapture(Dictionary<int, TmCap> caps) {
+            foreach (KeyValuePair<int, TmCap> c in caps) {
+                if (KeywordScope(c.Value.Name)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True for a scope whose matches are words of the language (keyword, storage, constant.language ...).</summary>
+        static bool KeywordScope(string scope) {
+            if (scope == null || scope.Contains("doc", StringComparison.Ordinal) || scope.Contains("doxygen", StringComparison.Ordinal) || scope.Contains("comment", StringComparison.Ordinal)) {
+                return false;                           // tags of documentation comments (@param, \brief) are no words of the language
+            }
+            string[] p = { "keyword.control", "keyword.other", "keyword.operator.new", "keyword.operator.expression", "keyword.operator.word",
+                           "keyword.operator.logical.python", "storage.type", "storage.modifier", "constant.language", "variable.language", "support.type.primitive",
+                           "support.type.builtin", "support.function.builtin", "keyword.declaration", "keyword.function", "keyword.type" };
+            for (int i = 0; i < p.Length; i++) {
+                if (scope.StartsWith(p[i], StringComparison.Ordinal) || scope.Contains(" " + p[i], StringComparison.Ordinal)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Adds the words of the plain alternatives of a pattern ("if|else|while" in a group) to words.</summary>
+        static void PlainWords(string pat, List<string> words, HashSet<string> seen) {
+            // every run of letters between |, ( and ) that is a whole alternative: no regex characters next to it
+            int i = 0;
+            while (i < pat.Length) {
+                char c = pat[i];
+                if (!(char.IsLetter(c) || c == '_')) {
+                    i++;
+                    continue;
+                }
+                int j = i;
+                while (j < pat.Length && (char.IsLetterOrDigit(pat[j]) || pat[j] == '_' || pat[j] == '-' && j + 1 < pat.Length && char.IsLetter(pat[j + 1]))) {
+                    j++;
+                }
+                bool before = i == 0 || pat[i - 1] == '|' || pat[i - 1] == '(' || (i >= 2 && pat[i - 2] == '\\' && pat[i - 1] == 'b') || (i >= 3 && pat[i - 3] == '(' && pat[i - 2] == '?' && pat[i - 1] == ':');
+                bool after = j == pat.Length || pat[j] == '|' || pat[j] == ')' || (j + 1 < pat.Length && pat[j] == '\\' && pat[j + 1] == 'b');
+                if (!before && i >= 1 && pat[i - 1] == ')') {
+                    int open = pat.LastIndexOf("(?<", i - 1, StringComparison.Ordinal);   // a lookbehind right before: (?<!\w)if
+                    before = open >= 0 && pat.IndexOf(')', open) == i - 1 && (pat[open + 3] == '!' || pat[open + 3] == '=');
+                }
+                if (!after && j + 2 < pat.Length && pat[j] == '(' && pat[j + 1] == '?' && (pat[j + 2] == '!' || pat[j + 2] == '=')) {
+                    after = true;                       // a lookahead right after: if(?!\w)
+                }
+                if (i >= 1 && pat[i - 1] == '\\') {
+                    before = false;                     // \s, \w, \b ... are no words
+                }
+                if (before && after && j - i >= 2 && j - i <= 30) {
+                    string w = pat.Substring(i, j - i);
+                    if (seen.Add(w)) {
+                        words.Add(w);
+                    }
+                }
+                i = j;
+            }
+        }
+
         /// <summary>Records a token of a scope entity.name.* while Symbols scans.</summary>
         static void NoteSymbol(string scope, string text, int from, int to) {
             if (_symbols == null || scope == null || to <= from || to > text.Length) {

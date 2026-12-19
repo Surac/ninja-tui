@@ -1,0 +1,12 @@
+# PHP tag
+php=<?php\n\n$0
+# function
+function=function ${1:name}(${2}) {\n\t$0\n}
+# class
+class=class ${1:Name} {\n\tpublic function __construct(${2}) {\n\t\t$0\n\t}\n}
+# if / else
+ife=if (${1:condition}) {\n\t${2}\n} else {\n\t$0\n}
+# foreach loop
+foreach=foreach ($${1:items} as $${2:item}) {\n\t$0\n}
+# echo
+echo=echo ${1};$0

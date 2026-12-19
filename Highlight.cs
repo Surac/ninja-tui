@@ -40,6 +40,18 @@ namespace NjTui {
             "register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while " +
             "_Bool bool true false NULL uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t size_t");
 
+        /// <summary>The words of a hand-written language (C, Forth, assembler directives) for completion; null: none.</summary>
+        public static string[] KeywordList(Lang l) {
+            HashSet<string> h = l == Lang.C ? CWords : l == Lang.Forth ? ForthWords : l == Lang.Asm ? AsmDirectives : null;
+            if (h == null) {
+                return null;
+            }
+            string[] a = new string[h.Count];
+            h.CopyTo(a);
+            Array.Sort(a, StringComparer.Ordinal);
+            return a;
+        }
+
         /// <summary>A set of lower-case words.</summary>
         static HashSet<string> Words(string s) {
             HashSet<string> h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -83,10 +83,12 @@ namespace NjTui {
         public int WrapGuide = 0;
         /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
         public bool WrapAtGuide = true;
+        /// <summary>Tab after a word part completes it from the language service (snippets, keywords, symbols, words)</summary>
+        public bool TabComplete = true;
 
         /// <summary>
         /// The options a user sets, as key=value lines for a settings file: tab_size, indent_size, use_tabs, wrap_guide,
-        /// line_numbers, word_wrap, whitespace, ruler, indent_guides, auto_indent, auto_pairs.
+        /// line_numbers, word_wrap, whitespace, ruler, indent_guides, auto_indent, auto_pairs, tab_complete.
         /// </summary>
         public void ToSettings(List<string> into) {
             into.Add("tab_size=" + TabSize.ToString(CultureInfo.InvariantCulture));
@@ -100,6 +102,7 @@ namespace NjTui {
             into.Add("indent_guides=" + (IndentGuides ? "true" : "false"));
             into.Add("auto_indent=" + (AutoIndent ? "true" : "false"));
             into.Add("auto_pairs=" + (AutoPairs ? "true" : "false"));
+            into.Add("tab_complete=" + (TabComplete ? "true" : "false"));
         }
 
         /// <summary>Takes one setting written by ToSettings; false for an unknown key (a bad number is skipped).</summary>
@@ -119,6 +122,7 @@ namespace NjTui {
                 case "indent_guides": IndentGuides = on; return true;
                 case "auto_indent": AutoIndent = on; return true;
                 case "auto_pairs": AutoPairs = on; return true;
+                case "tab_complete": TabComplete = on; return true;
             }
             return false;
         }
@@ -2080,7 +2084,7 @@ namespace NjTui {
                         }
                         return true;
                     }
-                    if (SnippetTab()) {
+                    if (SnippetTab() || TabComplete()) {
                         return true;
                     }
                     TabKey();
@@ -2228,7 +2232,7 @@ namespace NjTui {
         int _compL, _compC;                 // where the completion ends
 
         /// <summary>True for a character of a word (letters, digits, _ and $).</summary>
-        static bool IdChar(char c) {
+        public static bool IsWordChar(char c) {
             return char.IsLetterOrDigit(c) || c == '_' || c == '$';
         }
 
@@ -2244,14 +2248,14 @@ namespace NjTui {
             bool again = _compList != null && _compL == CurL && _compC == CurC;
             if (!again) {
                 int st = CurC;
-                while (st > 0 && IdChar(line[st - 1])) {
+                while (st > 0 && IsWordChar(line[st - 1])) {
                     st--;
                 }
                 if (st == CurC) {
                     return;
                 }
                 _compPrefix = line.Substring(st, CurC - st);
-                _compList = Candidates(_compPrefix, st);
+                _compList = CompletionWords(_compPrefix, st);
                 _compIdx = -1;
                 _compStart = st;
             }
@@ -2274,52 +2278,133 @@ namespace NjTui {
         int _compStart;
 
         /// <summary>
-        /// Ctrl+Space: a list of the words that complete the word before the cursor (this text first, then the other open
-        /// texts) below the cursor; the chosen one replaces the typed part.
+        /// Ctrl+Space: a list of what completes the word before the cursor (snippets, keywords, symbols and words, from the
+        /// language service) below the cursor; the chosen one replaces the typed part, a snippet is expanded.
         /// </summary>
         public void CompleteList() {
             if (ReadOnly) {
                 return;
             }
-            string line = Lines[CurL];
-            int st = CurC;
-            while (st > 0 && IdChar(line[st - 1])) {
-                st--;
-            }
-            if (st == CurC) {
-                App.Message = "Type the start of a word, then Ctrl+Space lists the words that complete it";
+            int st;
+            string prefix = PrefixAtCursor(out st);
+            if (prefix.Length == 0) {
+                App.Message = "Type the start of a word, then Ctrl+Space lists what completes it";
                 return;
             }
-            string prefix = line.Substring(st, CurC - st);
-            List<string> words = Candidates(prefix, st);
-            if (words.Count == 0) {
+            List<CompletionItem> items = LanguageServices.For(Kind).Complete(this, prefix, CurL, st);
+            if (items.Count == 0) {
                 App.Message = "No completion for " + prefix;
                 return;
             }
+            ShowCompletions(items, st);
+        }
+
+        /// <summary>The word part left of the cursor and the column it starts at ("" when the cursor is not after a word character).</summary>
+        public string PrefixAtCursor(out int start) {
+            string line = Lines[CurL];
+            int st = Math.Min(CurC, line.Length);
+            int end = st;
+            while (st > 0 && IsWordChar(line[st - 1])) {
+                st--;
+            }
+            start = st;
+            return line.Substring(st, end - st);
+        }
+
+        /// <summary>The identifier (letters, digits, _ and $) under or left of the cursor ("" when there is none), for Go to definition and Find references.</summary>
+        public string NameAtCursor() {
+            string line = Lines[CurL];
+            int st = Math.Min(CurC, line.Length);
+            int end = st;
+            while (st > 0 && IsWordChar(line[st - 1])) {
+                st--;
+            }
+            while (end < line.Length && IsWordChar(line[end])) {
+                end++;
+            }
+            return line.Substring(st, end - st);
+        }
+
+        /// <summary>A popup below the cursor with the nearest 15 items (label, what it is); Enter takes one.</summary>
+        void ShowCompletions(List<CompletionItem> items, int st) {
             Menu m = new Menu("Complete");
             int l = CurL;
             int c = CurC;
-            for (int i = 0; i < words.Count && i < 15; i++) {     // the nearest 15: more would not fit below the cursor
-                string w = words[i];
-                MenuItem it = new MenuItem(w, "", null, "Complete " + prefix + " to " + w);
+            string prefix = Lines[l].Substring(st, c - st);
+            for (int i = 0; i < items.Count && i < 15; i++) {      // more would not fit below the cursor
+                CompletionItem item = items[i];
+                MenuItem it = new MenuItem(item.Label.Replace("~", "~~"), item.Detail ?? "", null, item.Info ?? "Complete " + prefix + " to " + item.Label);
                 it.Run = delegate() {
                     if (CurL != l || CurC != c || ReadOnly) {
                         return;                                 // the text changed meanwhile
                     }
-                    _lastKind = "";
-                    Delete(l, st, l, c, "complete");
-                    Insert(w, "complete");
+                    TakeCompletion(item, st);
                 };
                 m.Items.Add(it);
             }
             App.OpenPopup(m, Math.Max(0, App.Screen.CursorX - prefix.Length), App.Screen.CursorY, true);
         }
 
+        /// <summary>Replaces the word part from column st to the cursor with an item (a snippet is expanded).</summary>
+        public void TakeCompletion(CompletionItem item, int st) {
+            if (ReadOnly || st > CurC) {
+                return;
+            }
+            _lastKind = "";
+            if (item.Snippet != null) {
+                ExpandSnippet(st, item.Snippet);
+                return;
+            }
+            Delete(CurL, st, CurL, CurC, "complete");
+            Insert(item.Label, "complete");
+        }
+
+        /// <summary>
+        /// Tab after a word part (two characters or more, Options.TabComplete): one proposal is taken at once; with more,
+        /// the part they all share is added and the list opens. False: nothing completes it (Tab then indents).
+        /// </summary>
+        bool TabComplete() {
+            if (!Options.TabComplete || ReadOnly || HasSelection) {
+                return false;
+            }
+            string line = Lines[CurL];
+            if (CurC < line.Length && IsWordChar(line[CurC])) {
+                return false;                                   // inside a word
+            }
+            int st;
+            string prefix = PrefixAtCursor(out st);
+            if (prefix.Length < 2 || char.IsDigit(prefix[0])) {
+                return false;
+            }
+            List<CompletionItem> items = LanguageServices.For(Kind).Complete(this, prefix, CurL, st);
+            if (items.Count == 0) {
+                return false;
+            }
+            if (items.Count == 1) {
+                TakeCompletion(items[0], st);
+                return true;
+            }
+            string common = items[0].Label;
+            for (int i = 1; i < items.Count && common.Length > prefix.Length; i++) {
+                int n = 0;
+                while (n < common.Length && n < items[i].Label.Length && common[n] == items[i].Label[n]) {
+                    n++;
+                }
+                common = common.Substring(0, n);
+            }
+            if (common.Length > prefix.Length) {
+                _lastKind = "";
+                Insert(common.Substring(prefix.Length), "complete");
+            }
+            ShowCompletions(items, st);
+            return true;
+        }
+
         /// <summary>
         /// The words that complete prefix (typed in the cursor line from column st): this text from the cursor line
         /// outwards, then the other open texts.
         /// </summary>
-        List<string> Candidates(string prefix, int st) {
+        public List<string> CompletionWords(string prefix, int st) {
             List<string> found = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             seen.Add(prefix);
@@ -2355,12 +2440,12 @@ namespace NjTui {
         void CollectWords(List<string> into, string line, string prefix, HashSet<string> seen, int skipFrom) {
             int i = 0;
             while (i < line.Length) {
-                if (!IdChar(line[i])) {
+                if (!IsWordChar(line[i])) {
                     i++;
                     continue;
                 }
                 int j = i;
-                while (j < line.Length && IdChar(line[j])) {
+                while (j < line.Length && IsWordChar(line[j])) {
                     j++;
                 }
                 if (i != skipFrom && j - i > prefix.Length && string.CompareOrdinal(line, i, prefix, 0, prefix.Length) == 0) {
@@ -2580,7 +2665,7 @@ namespace NjTui {
             }
             string line = Lines[CurL];
             int st = CurC;
-            while (st > 0 && IdChar(line[st - 1])) {
+            while (st > 0 && IsWordChar(line[st - 1])) {
                 st--;
             }
             if (st == CurC || HasSelection) {
@@ -2590,9 +2675,16 @@ namespace NjTui {
             if (body == null) {
                 return false;
             }
+            ExpandSnippet(st, body);
+            return true;
+        }
+
+        /// <summary>Replaces the text from column st to the cursor with a snippet body and puts the cursor on its first place.</summary>
+        public void ExpandSnippet(int st, string body) {
+            string line = Lines[CurL];
             string indent = line.Substring(0, line.Length - line.TrimStart().Length);
             List<SnipStop> stops = new List<SnipStop>();
-            string text = Snippets.Expand(body, indent, stops);
+            string text = Snippets.Expand(body, indent, Options.UseTabs ? "\t" : new string(' ', Options.IndentSize), stops);
             int l0 = CurL;
             Delete(CurL, st, CurL, CurC, "snippet");
             Insert(text, "snippet");
@@ -2610,13 +2702,12 @@ namespace NjTui {
                 }
             }
             if (stops.Count == 0) {
-                return true;
+                return;
             }
             _snip = stops;
             _snipAt = 0;
             _snipLines = Lines.Count;
             SnipGo();
-            return true;
         }
 
         /// <summary>The repeated places of a number get the text now in its first place.</summary>

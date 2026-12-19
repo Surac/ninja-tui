@@ -34,13 +34,11 @@ namespace NjTui {
                 roots.Add(new TreeNode("(more than " + MaxLines + " lines: no outline)"));
                 return roots;
             }
-            List<SourceSymbol> syms = new List<SourceSymbol>();
-            if (e.Kind.Symbols != null) {
-                try {
-                    syms = e.Kind.Symbols(e.Lines);
-                } catch (Exception) {
-                    syms = new List<SourceSymbol>();
-                }
+            List<SourceSymbol> syms;
+            try {
+                syms = LanguageServices.For(e.Kind).Symbols(e.Lines);
+            } catch (Exception) {
+                syms = new List<SourceSymbol>();
             }
             FindTests(e.Lines, syms);
             syms.Sort(delegate(SourceSymbol a, SourceSymbol b) { return a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Col.CompareTo(b.Col); });
@@ -50,7 +48,7 @@ namespace NjTui {
             Stopwatch watch = Stopwatch.StartNew();
             for (int i = 0; i < syms.Count; i++) {
                 SourceSymbol s = syms[i];
-                if (!Listed(s.Kind) || !Declares(e.Lines, s) || s.Line == lastLine) {
+                if (s.Line == lastLine) {
                     continue;               // one entry per line: the first named thing on it
                 }
                 lastLine = s.Line;
@@ -121,7 +119,7 @@ namespace NjTui {
         /// type or a keyword) stands before it, or it starts a line that opens a block; a type when a declaring
         /// keyword stands before it.
         /// </summary>
-        static bool Declares(List<string> lines, SourceSymbol s) {
+        public static bool Declares(List<string> lines, SourceSymbol s) {
             if (s.Kind == "test" || s.Kind == "suite" || s.Kind == "section" || s.Kind == "label") {
                 return true;
             }
@@ -152,7 +150,7 @@ namespace NjTui {
         }
 
         /// <summary>The kinds of named things the outline lists (not every tag or type use).</summary>
-        static bool Listed(string kind) {
+        public static bool Listed(string kind) {
             switch (kind) {
                 case "function": case "method": case "class": case "struct": case "interface": case "enum": case "namespace":
                 case "module": case "package": case "section": case "trait": case "impl": case "test": case "suite":

@@ -21,5 +21,7 @@
     <EmbeddedResource Include="Languages/**/*.json" LogicalName="nj-tui/lang/%(Filename)%(Extension)" />
     <!-- the text icons (TextIcons.cs) from tools/import-text-icons.cs -->
     <EmbeddedResource Include="Icons/*" LogicalName="nj-tui/icons/%(Filename)%(Extension)" />
+    <!-- the built-in snippets (Snippets.cs), one file per language id, written by hand -->
+    <EmbeddedResource Include="Snippets/*.snippets" LogicalName="nj-tui/snippets/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

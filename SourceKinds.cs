@@ -52,6 +52,10 @@ namespace NjTui {
         public string[] FileNames = new string[0];
         /// <summary>regular expression the first line of a file matches for this module (a #! line); null: none</summary>
         public string FirstLine;
+        /// <summary>root scope of the module's TextMate grammar ("source.cs"); null: a hand-written module</summary>
+        public string Scope;
+        /// <summary>words of the language that completion offers besides those LanguageService reads from the grammar; null: none</summary>
+        public string[] Keywords;
 
         /// <summary>A module.</summary>
         public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code, string board) {
@@ -64,6 +68,7 @@ namespace NjTui {
             Board = board;
             LineComment = lang == Lang.Asm ? ";" : lang == Lang.Forth ? "\\" : lang == Lang.C ? "//" : null;
             Stateful = lang == Lang.C || lang == Lang.Asm;
+            Keywords = Highlight.KeywordList(lang);
         }
     }
 
