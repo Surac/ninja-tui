@@ -820,6 +820,12 @@ namespace NjTui {
             }
         }
 
+        /// <summary>
+        /// Most regions open at once; more (text that opens but never closes them) would make every line a new, longer
+        /// interned stack and the memory grow with the square of the lines.
+        /// </summary>
+        const int MaxOpenRegions = 32;
+
         /// <summary>Interns the stack of open regions as a number for the line state.</summary>
         static int StackId(TmGrammar g, List<TmFrame> st) {
             StringBuilder k = new StringBuilder();
@@ -963,6 +969,9 @@ namespace NjTui {
                     f.Key = RuleKey(g, bestRule) + "|" + (bestRule.EndSrc ?? bestRule.WhileSrc ?? "") + "|" + FillBackrefs(bestRule.EndSrc ?? bestRule.WhileSrc ?? "", best);
                     Paint(attrs, ms, Math.Min(me, len), f.NameAttr >= 0 ? f.NameAttr : parentAttr, len);
                     PaintCaptures(g, text, attrs, best, bestRule.BeginCaptures, t, len, depth);
+                    if (st.Count >= MaxOpenRegions) {
+                        st.RemoveAt(0);         // text that never closes its regions: the outermost one is forgotten
+                    }
                     st.Add(f);
                 } else {
                     int a = AttrOf(bestRule.Name, t);

@@ -149,7 +149,7 @@ namespace NjTui {
         /// <summary>Sees every command before it runs; true when it ran the command itself (a script language, macros).</summary>
         public Func<string, bool> CommandHook;
 
-        /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command.</summary>
+        /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command; a key bound again takes the new command.</summary>
         public void Bind(string key, string command) {
             KeyBinding b = new KeyBinding();
             b.Command = command;
@@ -173,6 +173,13 @@ namespace NjTui {
                 b.Ch = ' ';
             } else {
                 b.Code = (KeyCode)Enum.Parse(typeof(KeyCode), k);
+            }
+            // a key bound again takes the new command (programs rebind the standard keys of the workbench)
+            for (int i = _keys.Count - 1; i >= 0; i--) {
+                KeyBinding o = _keys[i];
+                if (o.Ctrl == b.Ctrl && o.Alt == b.Alt && o.Shift == b.Shift && o.Code == b.Code && o.Ch == b.Ch) {
+                    _keys.RemoveAt(i);
+                }
             }
             _keys.Add(b);
         }

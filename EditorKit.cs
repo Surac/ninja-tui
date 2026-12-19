@@ -53,7 +53,8 @@ namespace NjTui {
 
         /// <summary>
         /// Registers the commands: edit.* (undo, clipboard, fold, indent, comment), search.* (find, replace, go to line,
-        /// bookmarks), view.* (outline, bookmarks, stacked, split, line numbers, wrap, whitespace, ruler, guides),
+        /// bookmarks), view.* (outline, bookmarks, stacked, indent guides, wrap guides; split, line numbers, word wrap,
+        /// whitespace and ruler are standard commands of UiApp),
         /// format.* (line ends, encodings, language), options.editor and the status line fields edit.lineend,
         /// edit.encoding, edit.language.
         /// </summary>
@@ -86,12 +87,6 @@ namespace NjTui {
                 App.ArrangeSidePanels(Outline, Marks, Stacked);
                 App.Message = Stacked ? "Side panels: stacked" : "Side panels: tabs";
             });
-            App.Command("view.splitright", delegate() { Split(false); });
-            App.Command("view.splitdown", delegate() { Split(true); });
-            App.Command("view.lines", delegate() { Options.LineNumbers = !Options.LineNumbers; });
-            App.Command("view.wrap", delegate() { Options.WordWrap = !Options.WordWrap; });
-            App.Command("view.space", delegate() { Options.ShowWhitespace = !Options.ShowWhitespace; });
-            App.Command("view.ruler", delegate() { Options.Ruler = !Options.Ruler; });
             App.Command("view.indentguides", delegate() { Options.IndentGuides = !Options.IndentGuides; });
             App.Command("view.guide0", delegate() { Options.WrapGuide = 0; });
             App.Command("view.guide80", delegate() { Options.WrapGuide = 80; });
@@ -158,7 +153,7 @@ namespace NjTui {
             App.Bind("Ctrl+F2", "search.bookmark");
             App.Bind("F2", "search.nextmark");
             App.Bind("Shift+F2", "search.prevmark");
-            App.Bind("Ctrl+\\", "view.splitright");
+            App.Bind("Ctrl+\\", "view.split");
             App.Bind("Ctrl+]", "view.splitdown");
         }
 
@@ -204,12 +199,12 @@ namespace NjTui {
                 .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
                 .Add("Side panels ~s~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
                 .Separator()
-                .Add("Split ~v~ertically", "Ctrl+\\", "view.splitright", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
+                .Add("Split ~v~ertically", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
                 .Add("Split ~h~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("~L~ine numbers", "", "view.lines", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
-                .Add("~W~ord wrap", "", "view.wrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
-                .Add("White~s~pace", "", "view.space", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
+                .Add("~L~ine numbers", "", "view.linenumbers", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
+                .Add("~W~ord wrap", "", "view.wordwrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
+                .Add("White~s~pace", "", "view.whitespace", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
                 .Add("R~u~ler", "", "view.ruler", "A column ruler above the text").Check(delegate() { return Options.Ruler; })
                 .Add("Indent ~g~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
                 .Add("Wrap guide ~o~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
@@ -363,26 +358,6 @@ namespace NjTui {
             if (App.PanelShown(Marks)) {
                 Marks.Follow();
             }
-        }
-
-        /// <summary>View &gt; Split: a second view of the active text (own cursor, same lines and undo) in a new group right of it or below it.</summary>
-        public void Split(bool below) {
-            EditorWindow e = App.ActiveEditor();
-            if (e == null) {
-                return;
-            }
-            int g = App.EditorGroupOf(e);
-            int target = below ? App.InsertGroupBelow(g) : (App.EditorGroups < App.MaxEditorGroups ? App.EditorGroups : -1);
-            if (target < 0) {
-                App.Message = "At most " + App.MaxEditorGroups + " editor groups";
-                return;
-            }
-            EditorWindow view = new EditorWindow(App, e.Options);
-            view.BarsAlways = e.BarsAlways;
-            e.ShareWith(view);
-            view.MoveTo(e.CurL, e.CurC, false);
-            App.AddWindow(view);
-            App.DockWindow(view, DockSite.Editor, target);
         }
 
         /// <summary>Search &gt; Find or Replace: the dialog, then the first match (Replace: replaces as the options say).</summary>
