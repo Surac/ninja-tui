@@ -11,7 +11,9 @@
     <Authors>Markus Fischhaber</Authors>
     <Description>Text UI library for .NET terminal programs: windows, menus, dialogs, controls, a docked workbench, a text editor, a help viewer, mouse and paste input, and an input fuzzer for programs built on it.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: public members without /// comments; the sources use plain // comments today. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
