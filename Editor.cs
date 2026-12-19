@@ -949,6 +949,10 @@ namespace NjTui {
             int rowCol = 0;
             int lastBreak = -1;
             int col = 0;
+            int lead = 0;                       // the blanks of the indent are no break points: a row of only indent helps nobody
+            while (lead < s.Length && (s[lead] == ' ' || s[lead] == '\t')) {
+                lead++;
+            }
             for (int i = 0; i < s.Length; i++) {
                 int next = s[i] == '\t' ? (col / Options.TabSize + 1) * Options.TabSize : col + 1;
                 if (next - rowCol > width) {
@@ -960,7 +964,7 @@ namespace NjTui {
                     }
                     lastBreak = -1;
                 }
-                if (s[i] == ' ' || s[i] == '\t') {
+                if ((s[i] == ' ' || s[i] == '\t') && i >= lead) {
                     lastBreak = i + 1;
                 }
                 col = next;
@@ -2945,6 +2949,11 @@ namespace NjTui {
             s.Clip = new Rect(r.X - gw, y, r.W + gw, 1);     // the ruler row lies above the content's clip
             s.Fill(new Rect(r.X - gw, y, r.W + gw, 1), ' ', t.EditComment);
             int cur = ColOf(Lines[CurL], CurC);
+            if (Options.WordWrap) {
+                // a wrapped row starts at screen column 0: mark the cursor's place within its row
+                List<int> starts = RowStarts(Lines[CurL], r.W);
+                cur -= ColOf(Lines[CurL], starts[RowOf(starts, CurC)]);
+            }
             for (int x = 0; x < r.W; x++) {
                 int col = left + x + 1;             // 1-based column
                 char c;
