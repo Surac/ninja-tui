@@ -67,8 +67,6 @@ namespace NjTui {
         Mouse,
         /// <summary>Pasted text (bracketed paste): see KeyEvent.Text.</summary>
         Paste,
-        /// <summary>A terminal size change (the decoder does not send it today; the main loop checks the size itself).</summary>
-        Resize,
         /// <summary>Nothing arrived within the wait time of Read.</summary>
         Timeout,
         /// <summary>The input ended (the terminal is gone).</summary>
