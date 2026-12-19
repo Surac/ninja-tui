@@ -200,7 +200,7 @@ namespace NjTui {
             }
             string[] parts = scope.Split(' ');
             for (int i = 0; i < parts.Length; i++) {
-                if (parts[i].StartsWith("entity.name.")) {
+                if (parts[i].StartsWith("entity.name.", StringComparison.Ordinal)) {
                     string[] seg = parts[i].Split('.');
                     SourceSymbol s = new SourceSymbol();
                     s.Line = _symbolLine;
@@ -720,16 +720,30 @@ namespace NjTui {
         /// </summary>
         static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
 
-        /// <summary>Runs a pattern from pos; a pattern that runs out of time gives no match.</summary>
-        static Match Find(Regex rx, string text, int pos) {
+        /// <summary>
+        /// Runs a pattern from pos; a pattern that runs out of time gives no match. found remembers, per pattern, the
+        /// position of its last search on this text and what it found: a search from there that found nothing, or
+        /// found a match at or after pos, is the answer from pos too (the first match from an earlier position that
+        /// lies at or after pos is the first one from pos), so most patterns run once per line instead of once per token. found is null for a pattern with \G.
+        /// </summary>
+        static Match Find(Regex rx, string text, int pos, Dictionary<Regex, (int From, Match Hit)> found) {
+            (int From, Match Hit) last;
+            if (found != null && found.TryGetValue(rx, out last) && last.From <= pos && (!last.Hit.Success || last.Hit.Index >= pos)) {
+                return last.Hit;
+            }
+            Match m;
             try {
-                return rx.Match(text, pos);
+                m = rx.Match(text, pos);
             } catch (RegexMatchTimeoutException) {
                 if (Failures.Count < 1000) {
                     Failures.Add("timeout: " + rx.ToString().Substring(0, Math.Min(rx.ToString().Length, 300)));
                 }
-                return Match.Empty;
+                m = Match.Empty;
             }
+            if (found != null) {
+                found[rx] = (pos, m);
+            }
+            return m;
         }
 
         /// <summary>Compiles a pattern; null when .NET cannot read it.</summary>
@@ -857,31 +871,59 @@ namespace NjTui {
             if (scope == null) {
                 return -1;
             }
+            int kind;
+            if (!ScopeKinds.TryGetValue(scope, out kind)) {
+                kind = KindOf(scope);
+                ScopeKinds[scope] = kind;
+            }
+            switch (kind) {
+                case 1: return t.EditComment;
+                case 2: return t.EditString;
+                case 3: return t.EditNumber;
+                case 4: return t.EditKeyword;
+                case 5: return t.EditDirective;
+                case 6: return t.EditRegister;
+                case 7: return t.EditError;
+                default: return -1;
+            }
+        }
+
+        /// <summary>The colour kind of each scope name seen (AttrOf); scope names come from the grammars, so the table stays small.</summary>
+        static readonly Dictionary<string, int> ScopeKinds = new Dictionary<string, int>();
+
+        /// <summary>
+        /// The colour kind of a scope name (0 none, 1 comment, 2 string, 3 number or constant, 4 keyword, 5 name or
+        /// directive, 6 register, 7 error); of several space-separated scopes the last one with a kind wins.
+        /// </summary>
+        static int KindOf(string scope) {
             string[] parts = scope.Split(' ');
-            int res = -1;
+            int res = 0;
             for (int i = 0; i < parts.Length; i++) {
                 string s = parts[i];
-                if (s.StartsWith("comment")) {
-                    res = t.EditComment;
-                } else if (s.StartsWith("string") || s.StartsWith("constant.character")) {
-                    res = t.EditString;
-                } else if (s.StartsWith("constant.numeric")) {
-                    res = t.EditNumber;
-                } else if (s.StartsWith("constant.language") || s.StartsWith("keyword.other.unit")) {
-                    res = t.EditNumber;
-                } else if (s.StartsWith("keyword") || s.StartsWith("storage")) {
-                    res = t.EditKeyword;
-                } else if (s.StartsWith("entity.name") || s.StartsWith("support") || s.StartsWith("meta.preprocessor") || s.StartsWith("punctuation.definition.directive")) {
-                    res = t.EditDirective;
-                } else if (s.StartsWith("variable.language") || s.StartsWith("variable.parameter")) {
-                    res = t.EditRegister;
-                } else if (s.StartsWith("invalid")) {
-                    res = t.EditError;
-                } else if (s.StartsWith("constant")) {
-                    res = t.EditNumber;
+                if (Starts(s, "comment")) {
+                    res = 1;
+                } else if (Starts(s, "string") || Starts(s, "constant.character")) {
+                    res = 2;
+                } else if (Starts(s, "constant.numeric") || Starts(s, "constant.language") || Starts(s, "keyword.other.unit")) {
+                    res = 3;
+                } else if (Starts(s, "keyword") || Starts(s, "storage")) {
+                    res = 4;
+                } else if (Starts(s, "entity.name") || Starts(s, "support") || Starts(s, "meta.preprocessor") || Starts(s, "punctuation.definition.directive")) {
+                    res = 5;
+                } else if (Starts(s, "variable.language") || Starts(s, "variable.parameter")) {
+                    res = 6;
+                } else if (Starts(s, "invalid")) {
+                    res = 7;
+                } else if (Starts(s, "constant")) {
+                    res = 3;
                 }
             }
             return res;
+        }
+
+        /// <summary>Ordinal StartsWith (the culture-aware one is slow and wrong for scope names).</summary>
+        static bool Starts(string s, string head) {
+            return s.StartsWith(head, StringComparison.Ordinal);
         }
 
         /// <summary>Fills a range of attrs with a colour when it has one.</summary>
@@ -956,12 +998,13 @@ namespace NjTui {
                 st.AddRange(g.Stacks[state]);
             }
             int pos = 0;
+            Dictionary<Regex, (int From, Match Hit)> found = new Dictionary<Regex, (int From, Match Hit)>();
             int anchor = st.Count > 0 && st[st.Count - 1].CapturedEol ? 0 : -1;
             // begin/while regions that no longer hold end here; each while match moves the position and the anchor on
             for (int i = 0; i < st.Count; i++) {
                 if (st[i].IsWhile) {
                     Regex w = anchor == pos ? st[i].End : st[i].EndNoG;
-                    Match wm = w == null ? null : Find(w, text, pos);
+                    Match wm = w == null ? null : Find(w, text, pos, null);
                     if (wm == null || !wm.Success) {
                         st.RemoveRange(i, st.Count - i);
                         break;
@@ -971,12 +1014,12 @@ namespace NjTui {
                     anchor = pos;
                 }
             }
-            Tokenize(g, text, pos, len, st, attrs, t, 0, anchor);
+            Tokenize(g, text, pos, len, st, attrs, t, 0, anchor, found);
             state = st.Count == 0 ? 0 : StackId(g, st);
         }
 
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
-        static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth, int anchor) {
+        static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth, int anchor, Dictionary<Regex, (int From, Match Hit)> found) {
             int guard = 0;
             while (pos <= len && guard++ < 4 * (len + 8)) {
                 TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
@@ -987,22 +1030,26 @@ namespace NjTui {
                 TmRule bestRule = null;
                 bool bestIsEnd = false;
                 Regex end = top == null || top.IsWhile ? null : (anchor == pos ? top.End : top.EndNoG);
+                // a pattern with \G depends on where its search starts: it cannot take an earlier search's answer
+                Dictionary<Regex, (int From, Match Hit)> endFound = end != null && top.End == top.EndNoG ? found : null;
                 if (end != null && !top.Rule.ApplyEndLast) {
-                    Match em = Find(end, text, pos);
+                    Match em = Find(end, text, pos, endFound);
                     if (em.Success) {
                         best = em;
                         bestIsEnd = true;
                     }
                 }
                 List<TmRule> flat = Flat(g, scopeRule);
-                for (int i = 0; i < flat.Count; i++) {
+                // a match right at pos cannot be beaten (a later rule needs an earlier match): the rest need not run
+                for (int i = 0; i < flat.Count && (best == null || best.Index > pos); i++) {
                     TmRule r = flat[i];
                     Prepare(r);
                     Regex rx = r.IsRegion ? (anchor == pos ? r.Begin : r.BeginNoG) : (anchor == pos ? r.Match : r.MatchNoG);
                     if (rx == null) {
                         continue;
                     }
-                    Match m = Find(rx, text, pos);
+                    bool withG = r.IsRegion ? r.Begin != r.BeginNoG : r.Match != r.MatchNoG;
+                    Match m = Find(rx, text, pos, withG ? null : found);
                     if (m.Success && (best == null || m.Index < best.Index)) {
                         best = m;
                         bestRule = r;
@@ -1010,7 +1057,7 @@ namespace NjTui {
                     }
                 }
                 if (end != null && top.Rule.ApplyEndLast) {
-                    Match em = Find(end, text, pos);
+                    Match em = Find(end, text, pos, endFound);
                     if (em.Success && (best == null || em.Index < best.Index)) {
                         best = em;
                         bestRule = null;
@@ -1097,7 +1144,7 @@ namespace NjTui {
                     f.ContentAttr = a;
                     sub.Add(f);
                     int limit = gr.Index + gr.Length;
-                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1, -1);
+                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1, -1, new Dictionary<Regex, (int From, Match Hit)>());
                 }
             }
         }

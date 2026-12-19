@@ -3272,6 +3272,11 @@ namespace NjTui {
         public const int LargeScanWindow = 3000;
         readonly Dictionary<LineStateKey, int> _stateCache = new Dictionary<LineStateKey, int>();
         SourceKind _stateKind;
+        // colours of the lines drawn lately, per line text and state before it, with the state after it: drawing again
+        // (the cursor moved, the screen was redrawn) takes them instead of running the highlighter
+        readonly Dictionary<LineStateKey, (byte[] Attrs, int Out)> _paintCache = new Dictionary<LineStateKey, (byte[] Attrs, int Out)>();
+        SourceKind _paintKind;
+        Theme _paintTheme;
 
         /// <summary>Draws the visible lines with colors, selection and markers; with word wrap a line takes several rows.</summary>
         public override void DrawContent(Screen s) {
@@ -3351,7 +3356,22 @@ namespace NjTui {
                     attrs = new byte[text.Length * 2 + 1];
                 }
                 if (Options.Highlight && Kind.Paint != null) {
-                    Kind.Paint(text, attrs, t, ref state);
+                    if (_paintKind != Kind || _paintTheme != t || _paintCache.Count > 4 * r.H + 1000) {
+                        _paintCache.Clear();
+                        _paintKind = Kind;
+                        _paintTheme = t;
+                    }
+                    LineStateKey pk = new LineStateKey(text, state);
+                    (byte[] Attrs, int Out) done;
+                    if (_paintCache.TryGetValue(pk, out done)) {
+                        Array.Copy(done.Attrs, attrs, text.Length);
+                        state = done.Out;
+                    } else {
+                        Kind.Paint(text, attrs, t, ref state);
+                        byte[] keep = new byte[text.Length];
+                        Array.Copy(attrs, keep, text.Length);
+                        _paintCache[pk] = (keep, state);
+                    }
                 } else {
                     for (int i = 0; i < text.Length; i++) {
                         attrs[i] = t.EditText;
