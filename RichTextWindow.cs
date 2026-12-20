@@ -15,10 +15,10 @@ namespace NjTui {
         /// <summary>The text changed since it was loaded or saved.</summary>
         public bool Modified;
 
-        /// <summary>A rich text editor with a title; level says how much Markdown it knows.</summary>
-        public RichTextWindow(UiApp app, string title, RichLevel level) : base(app, title, 1, 1) {
+        /// <summary>A rich text editor with a title; features says what it knows.</summary>
+        public RichTextWindow(UiApp app, string title, RichFeatures features) : base(app, title, 1, 1) {
             Site = DockSite.Editor;
-            Memo.Level = level;
+            Memo.Features = features;
             Memo.Bar = RichBar.Bottom;
             Memo.Anchors = Anchor.All;
             Memo.Changed = delegate() { Modified = true; };

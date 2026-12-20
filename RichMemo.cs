@@ -1,7 +1,7 @@
 // A small rich text control for the text of a picture (art's text layers) or a note: paragraphs of characters with
-// bold, italic, underline, a colour and links, bullet and numbered lists, and tables. Level says how much Markdown
-// the control knows (Text: styled text; Links: and links; Lists: and lists; Tables: and tables; Images is reserved for inline
-// images later); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
+// bold, italic, underline, a colour and links, bullet and numbered lists, and tables. Features say how much Markdown
+// the control knows (Features is a bit pattern the program sets: Bold, Italic, Underline, Color, Background, Link, Bullet, Number, Table, Image;
+// presets Text, Links, Lists, Tables and All); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
 // keys Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way.
@@ -38,18 +38,41 @@ namespace NjTui {
         }
     }
 
-    /// <summary>How much Markdown a RichMemo knows.</summary>
-    public enum RichLevel {
-        /// <summary>styled text: bold, italic, underline, colour</summary>
-        Text,
-        /// <summary>and links</summary>
-        Links,
-        /// <summary>and bullet and numbered lists</summary>
-        Lists,
-        /// <summary>and tables (rows written as | cell | cell |, aligned on request)</summary>
-        Tables,
-        /// <summary>and inline images: reserved, behaves like Tables for now</summary>
-        Images
+    /// <summary>The features of a RichMemo and of its Markdown, one bit each; the program switches on what it wants (the user cannot).</summary>
+    [Flags]
+    public enum RichFeatures {
+        /// <summary>plain text only</summary>
+        None = 0,
+        /// <summary>bold (**text**)</summary>
+        Bold = 1,
+        /// <summary>italic (*text*)</summary>
+        Italic = 2,
+        /// <summary>underline (&lt;u&gt;text&lt;/u&gt;)</summary>
+        Underline = 4,
+        /// <summary>a text colour, an entry of the 256 colour table ([text]{c=196})</summary>
+        Color = 8,
+        /// <summary>a background colour ([text]{bg=17})</summary>
+        Background = 16,
+        /// <summary>links ([text](address))</summary>
+        Link = 32,
+        /// <summary>bullet lists ("- ")</summary>
+        Bullet = 64,
+        /// <summary>numbered lists ("1. ")</summary>
+        Number = 128,
+        /// <summary>tables (rows written as | cell | cell |, aligned on request)</summary>
+        Table = 256,
+        /// <summary>inline images: reserved</summary>
+        Image = 512,
+        /// <summary>bold, italic, underline and text colour</summary>
+        Text = Bold | Italic | Underline | Color,
+        /// <summary>Text and links</summary>
+        Links = Text | Link,
+        /// <summary>Links and bullet and numbered lists</summary>
+        Lists = Links | Bullet | Number,
+        /// <summary>Lists and tables</summary>
+        Tables = Lists | Table,
+        /// <summary>every feature</summary>
+        All = Tables | Background | Image
     }
 
     /// <summary>Where a RichMemo shows its own formatting buttons.</summary>
@@ -78,7 +101,7 @@ namespace NjTui {
 
         readonly List<Par> _pars = new List<Par>();
         readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the three style bits
-        RichLevel _level = RichLevel.Lists;
+        RichFeatures _features = RichFeatures.Lists;
         int _row, _col;                 // the caret: paragraph and character
         int _ar = -1, _ac;              // the other end of the selection (-1: none)
         int _pendStyle, _pendColor = -1;    // what the next typed character gets
@@ -117,7 +140,7 @@ namespace NjTui {
             List<string> n = new List<string>();
             string[] all = { "B", "I", "U", "A", "•", "1.", "Link", "Table", "Align" };
             for (int i = 0; i < all.Length; i++) {
-                if (i == 6 && _level < RichLevel.Links || i >= 4 && i <= 5 && _level < RichLevel.Lists || i >= 7 && _level < RichLevel.Tables) {
+                if (!Has(i < 3 ? (RichFeatures)(1 << i) : i == 3 ? RichFeatures.Color : i == 4 ? RichFeatures.Bullet : i == 5 ? RichFeatures.Number : i == 6 ? RichFeatures.Link : RichFeatures.Table)) {
                     continue;
                 }
                 n.Add(all[i]);
@@ -214,27 +237,40 @@ namespace NjTui {
         /// <summary>The address Alt+K asks for is checked by this (null: any text); a program can open the link on a click with Ctrl.</summary>
         public Action<string> LinkClicked;
 
-        /// <summary>How much Markdown the control knows; a lower level shows lists and table rows as plain text.</summary>
-        public RichLevel Level {
-            get { return _level; }
+        /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
+        public RichFeatures Features {
+            get { return _features; }
             set {
-                _level = value;
+                _features = value;
+                int keep = 0xFFF & ~((Has(RichFeatures.Bold) ? 0 : Bold) | (Has(RichFeatures.Italic) ? 0 : Italic) | (Has(RichFeatures.Underline) ? 0 : Underline));
                 for (int i = 0; i < _pars.Count; i++) {
-                    if (value < RichLevel.Links) {
-                        for (int c = 0; c < _pars[i].Style.Count; c++) {
-                            _pars[i].Style[c] &= (1 << LinkShift) - 1;
+                    Par q = _pars[i];
+                    for (int c = 0; c < q.Style.Count; c++) {
+                        int st = q.Style[c];
+                        st = (st & keep) | (st & ~0xFFF);
+                        if (!Has(RichFeatures.Background)) {
+                            st &= ~BgMask;
+                        }
+                        if (!Has(RichFeatures.Link)) {
+                            st &= (1 << LinkShift) - 1;
+                        }
+                        q.Style[c] = st;
+                        if (!Has(RichFeatures.Color)) {
+                            q.Color[c] = -1;
                         }
                     }
-                    if (value < RichLevel.Lists) {
-                        _pars[i].Bullet = false;
-                        _pars[i].Number = false;
-                    }
-                    if (value < RichLevel.Tables) {
-                        _pars[i].Table = false;
-                    }
+                    q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
+                    q.Number = q.Number && Has(RichFeatures.Number);
+                    q.Table = q.Table && Has(RichFeatures.Table);
                 }
+                _pendStyle &= keep;
                 _version++;
             }
+        }
+
+        /// <summary>True when all the bits of f are on.</summary>
+        bool Has(RichFeatures f) {
+            return (_features & f) == f;
         }
 
         /// <summary>The number of an address in the table of links (from 1; 0 for none).</summary>
@@ -298,13 +334,13 @@ namespace NjTui {
                 if (i > 0) {
                     sb.Append('\n');
                 }
-                if (q.Table && _level >= RichLevel.Tables) {
+                if (q.Table && Has(RichFeatures.Table)) {
                     sb.Append(q.Text.ToString());
                     continue;
                 }
-                if (q.Bullet && _level >= RichLevel.Lists) {
+                if (q.Bullet && Has(RichFeatures.Bullet)) {
                     sb.Append("- ");
-                } else if (q.Number && _level >= RichLevel.Lists) {
+                } else if (q.Number && Has(RichFeatures.Number)) {
                     sb.Append(NumberOf(i)).Append(". ");
                 }
                 List<RichRun> runs = Runs(i);
@@ -343,16 +379,16 @@ namespace NjTui {
             }
             int lead = x.IndexOf(core, StringComparison.Ordinal);
             string trail = x.Substring(lead + core.Length);
-            if (run.Bold) {
+            if (run.Bold && Has(RichFeatures.Bold)) {
                 core = "**" + core + "**";
             }
-            if (run.Italic) {
+            if (run.Italic && Has(RichFeatures.Italic)) {
                 core = "*" + core + "*";
             }
-            if (run.Underline) {
+            if (run.Underline && Has(RichFeatures.Underline)) {
                 core = "<u>" + core + "</u>";
             }
-            if (run.Link != null && _level >= RichLevel.Links) {
+            if (run.Link != null && Has(RichFeatures.Link)) {
                 core = "[" + core + "](" + run.Link + ")";
             }
             return x.Substring(0, lead) + core + trail;
@@ -365,14 +401,14 @@ namespace NjTui {
             for (int i = 0; i < lines.Length; i++) {
                 string line = lines[i];
                 Par q = new Par();
-                if (_level >= RichLevel.Tables && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                if (Has(RichFeatures.Table) && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
                     q.Table = true;
                     AppendPlain(q, line.Trim());
                     _pars.Add(q);
                     continue;
                 }
-                if (_level >= RichLevel.Lists) {
-                    if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal)) {
+                {
+                    if (Has(RichFeatures.Bullet) && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))) {
                         q.Bullet = true;
                         line = line.Substring(2);
                     } else {
@@ -380,7 +416,7 @@ namespace NjTui {
                         while (d < line.Length && char.IsDigit(line[d])) {
                             d++;
                         }
-                        if (d > 0 && d + 1 < line.Length && line[d] == '.' && line[d + 1] == ' ') {
+                        if (Has(RichFeatures.Number) && d > 0 && d + 1 < line.Length && line[d] == '.' && line[d + 1] == ' ') {
                             q.Number = true;
                             line = line.Substring(d + 2);
                         }
@@ -454,15 +490,15 @@ namespace NjTui {
                 int close;
                 if (s[i] == '[') {
                     int end = MatchBracket(s, i);
-                    if (end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
+                    if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
                         int fg, bg, brace = s.IndexOf('}', end + 2);
                         if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
-                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 ? ColorModels.Xterm(fg) : color);
+                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 && Has(RichFeatures.Background) ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 && Has(RichFeatures.Color) ? ColorModels.Xterm(fg) : color);
                             i = brace + 1;
                             continue;
                         }
                     }
-                    if (_level >= RichLevel.Links && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
+                    if (Has(RichFeatures.Link) && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
                         int close2 = s.IndexOf(')', end + 2);
                         if (close2 > 0) {
                             Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(end + 2, close2 - end - 2), color);
@@ -471,17 +507,17 @@ namespace NjTui {
                         }
                     }
                 }
-                if (s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
+                if (Has(RichFeatures.Bold) && s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
                     Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link, color);
                     i = close + 2;
                     continue;
                 }
-                if ((s[i] == '*' || s[i] == '_') && i + 1 < s.Length && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
+                if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
                     Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
                     i = close + 1;
                     continue;
                 }
-                if (string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
+                if (Has(RichFeatures.Underline) && string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
                     Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link, color);
                     i = close + 4;
                     continue;
@@ -659,6 +695,9 @@ namespace NjTui {
 
         /// <summary>Sets or clears a style bit on the selection; without a selection on what is typed next.</summary>
         void Style(int bit) {
+            if (((int)_features & bit) == 0) {
+                return;
+            }
             int r0, c0, r1, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
                 _pendStyle ^= bit;
@@ -702,6 +741,9 @@ namespace NjTui {
 
         /// <summary>Colours the selection (or the next typed text); -1 takes the control's colour.</summary>
         public void SetColor(int rgb) {
+            if (!Has(RichFeatures.Color)) {
+                return;
+            }
             int r0, c0, r1, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
                 _pendColor = rgb;
@@ -719,6 +761,9 @@ namespace NjTui {
 
         /// <summary>Gives the selection (or the next typed text) a background colour, the nearest entry of the 256 colour table; -1 takes it off.</summary>
         public void SetBackColor(int rgb) {
+            if (!Has(RichFeatures.Background)) {
+                return;
+            }
             int bits = rgb >= 0 ? (ColorModels.Nearest(rgb) + 1) << BgShift : 0;
             int r0, c0, r1, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
@@ -747,7 +792,7 @@ namespace NjTui {
 
         /// <summary>The list kind of the paragraphs of the selection (or the caret's): on, or off again when all have it already.</summary>
         void ToggleList(bool numbered) {
-            if (_level < RichLevel.Lists) {
+            if (!Has(numbered ? RichFeatures.Number : RichFeatures.Bullet)) {
                 return;
             }
             int r0, c0, r1, c1;
@@ -772,7 +817,7 @@ namespace NjTui {
         /// <summary>Makes the selection a link to an address (null or empty removes the link); without a selection nothing happens.</summary>
         public void SetLink(string url) {
             int r0, c0, r1, c1;
-            if (_level < RichLevel.Links || !Selection(out r0, out c0, out r1, out c1)) {
+            if (!Has(RichFeatures.Link) || !Selection(out r0, out c0, out r1, out c1)) {
                 return;
             }
             int id = LinkId(url);
@@ -795,7 +840,7 @@ namespace NjTui {
 
         /// <summary>Starts a table of rows by cols cells (a header row, a separator row and rows - 1 empty rows) below the caret's paragraph; Tables level.</summary>
         public void InsertTable(int cols, int rows) {
-            if (_level < RichLevel.Tables) {
+            if (!Has(RichFeatures.Table)) {
                 return;
             }
             cols = Math.Max(1, Math.Min(12, cols));
@@ -1248,7 +1293,7 @@ namespace NjTui {
                     ToggleBullet();
                     return true;
                 }
-                if (a == 'k' && _level >= RichLevel.Links) {
+                if (a == 'k' && Has(RichFeatures.Link)) {
                     AskLink();
                     return true;
                 }
@@ -1256,11 +1301,11 @@ namespace NjTui {
                     ToggleNumbered();
                     return true;
                 }
-                if (a == 't' && _level >= RichLevel.Tables) {
+                if (a == 't' && Has(RichFeatures.Table)) {
                     InsertTable(2, 2);
                     return true;
                 }
-                if (a == 'a' && _level >= RichLevel.Tables) {
+                if (a == 'a' && Has(RichFeatures.Table)) {
                     AlignTable();
                     return true;
                 }
