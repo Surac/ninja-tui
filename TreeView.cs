@@ -17,7 +17,18 @@ namespace NjTui {
         /// <summary>The child nodes.</summary>
         public List<TreeNode> Children = new List<TreeNode>();
         /// <summary>The node is expanded.</summary>
-        public bool Open;
+        public bool Open {
+            get { return _open; }
+            set {
+                if (_open != value) {
+                    _open = value;
+                    Version++;
+                }
+            }
+        }
+        bool _open;
+        /// <summary>Counts changes of any tree (Open, Add); a TreeView builds its rows again when it moved.</summary>
+        internal static int Version;
         /// <summary>shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
         public bool HasLazyChildren;
         /// <summary>The parent node (null: a root).</summary>
@@ -34,6 +45,7 @@ namespace NjTui {
         public TreeNode Add(TreeNode child) {
             child.Parent = this;
             Children.Add(child);
+            Version++;
             return child;
         }
 
@@ -78,9 +90,12 @@ namespace NjTui {
         /// <summary>RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray</summary>
         public Func<int, int> RowRgb;
         List<TreeNode> _rows = new List<TreeNode>();
+        List<TreeNode> _builtRoots;     // the rows were built from this list, with this many roots, at this TreeNode.Version
+        int _builtCount = -1;
+        int _builtVersion;
         readonly LaneGrip _lane = new LaneGrip();       // mouse on the scroll lane
 
-        /// <summary>The visible nodes in order, one per row; a new list after every change of the tree.</summary>
+        /// <summary>The visible nodes in order, one per row; the same list until the tree changes, then a new one.</summary>
         public List<TreeNode> Rows {
             get {
                 Rebuild();
@@ -109,6 +124,7 @@ namespace NjTui {
         public TreeNode Add(string text) {
             TreeNode n = new TreeNode(text);
             Roots.Add(n);
+            TreeNode.Version++;
             return n;
         }
 
@@ -129,8 +145,21 @@ namespace NjTui {
             Nav.Move(_rows.IndexOf(n));
         }
 
-        /// <summary>The visible nodes in order.</summary>
+        /// <summary>Builds the rows again on the next access: after Children was changed directly (TreeNode.Add, Open and Roots are seen).</summary>
+        public void Invalidate() {
+            _builtCount = -1;
+        }
+
+        /// <summary>The visible nodes in order (kept while Roots, its count and the trees' change count stay the same).</summary>
         void Rebuild() {
+            if (_builtRoots == Roots && _builtCount == Roots.Count && _builtVersion == TreeNode.Version) {
+                Nav.Count = _rows.Count;
+                Nav.Rows = H;
+                return;
+            }
+            _builtRoots = Roots;
+            _builtCount = Roots.Count;
+            _builtVersion = TreeNode.Version;
             _rows = new List<TreeNode>();
             for (int i = 0; i < Roots.Count; i++) {
                 AddRows(Roots[i]);

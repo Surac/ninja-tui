@@ -1192,6 +1192,14 @@ namespace NjTui {
             return this;
         }
 
+        /// <summary>The last entry runs an action instead of a command.</summary>
+        public Menu Do(Action run) {
+            if (All.Count > 0) {
+                All[All.Count - 1].Run = run;
+            }
+            return this;
+        }
+
         /// <summary>Shows a check mark before the last entry while a switch is on.</summary>
         public Menu Check(Func<bool> on) {
             if (All.Count > 0) {

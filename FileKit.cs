@@ -1,0 +1,565 @@
+// What a program needs around the files of a folder, as a kit like EditorKit and TermKit: a file tree pane
+// (FileTreeWindow: folders first, open folders kept, hidden names left out, watched for changes on disk) with file
+// operations (new file, new folder, rename, delete, copy path), and FileKit with the commands, menus, keys, favorite
+// folders and settings around it. Every write goes through FileGuard.
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace NjTui {
+
+    /// <summary>A tree of a root folder's folders and files in a pane, watched for changes, with file operations on its lines.</summary>
+    public sealed class FileTreeWindow : TreeWindow {
+        readonly HashSet<string> _open = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        FileSystemWatcher _watch;
+        bool _dirty;                    // a change on disk waits for its refresh
+
+        /// <summary>The folder at the root of the tree.</summary>
+        public string Root { get; private set; }
+        /// <summary>Folder and file names left out of the tree (case ignored), e.g. .git, bin, obj.</summary>
+        public readonly List<string> HiddenNames = new List<string>();
+        /// <summary>Show names that start with a dot.</summary>
+        public bool ShowDotFiles = true;
+        /// <summary>Enter or a double click on a file.</summary>
+        public Action<string> OpenFile;
+        /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
+        public Action<Menu, string, bool> MoreItems;
+        /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
+        public Action<string, string> Renamed;
+        /// <summary>After a delete: the path.</summary>
+        public Action<string> Deleted;
+        /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
+        public Action<string> Changed;
+
+        /// <summary>The tree of a folder; the root is open.</summary>
+        public FileTreeWindow(UiApp app, string root) : base(app, "Files", null) {
+            Build = BuildTree;
+            Closable = false;
+            Fold = delegate(TreeNode n, bool open) {
+                string dir = n.Tag as string;
+                if (dir == null) {
+                    return;
+                }
+                if (open) {
+                    _open.Add(dir);
+                } else {
+                    _open.Remove(dir);
+                }
+            };
+            Activate = delegate(int k) {
+                FileInfo f = Node(k) != null ? Node(k).Tag as FileInfo : null;
+                if (f != null) {
+                    if (OpenFile != null) {
+                        OpenFile(f.FullName);
+                    }
+                } else {
+                    SetOpen(k, !IsOpen(k));
+                }
+            };
+            LineMenu = MenuOf;
+            DeleteLine = delegate(int k) { Delete(PathOf(k)); };
+            SetRoot(root);
+        }
+
+        /// <summary>Another root folder: the tree shows it with only the root open.</summary>
+        public void SetRoot(string dir) {
+            Root = Path.GetFullPath(dir);
+            _open.Clear();
+            _open.Add(Root);
+            Selected = 0;
+            Watch = Watch;
+            Refresh();
+        }
+
+        /// <summary>Watch the root folder and refresh the tree when something changes on disk (default on).</summary>
+        public bool Watch {
+            get { return _watching; }
+            set {
+                _watching = value;
+                if (_watch != null) {
+                    _watch.Dispose();
+                    _watch = null;
+                }
+                if (!value || Root == null || !Directory.Exists(Root)) {
+                    return;
+                }
+                try {
+                    _watch = new FileSystemWatcher(Root);
+                    _watch.IncludeSubdirectories = true;
+                    _watch.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite;
+                    FileSystemEventHandler h = delegate(object s, FileSystemEventArgs e) { OnDisk(e.FullPath, e.ChangeType == WatcherChangeTypes.Changed); };
+                    _watch.Created += h;
+                    _watch.Deleted += h;
+                    _watch.Changed += h;
+                    _watch.Renamed += delegate(object s, RenamedEventArgs e) { OnDisk(e.FullPath, false); };
+                    _watch.EnableRaisingEvents = true;
+                } catch (Exception) {
+                    _watch = null;              // no watcher (too many on Linux, a network drive): F5 still refreshes
+                }
+            }
+        }
+        bool _watching = true;
+
+        /// <summary>A watcher event (any thread): one refresh for a burst of changes, Changed for a changed file.</summary>
+        void OnDisk(string path, bool content) {
+            App.Post(delegate() {
+                if (content && Changed != null && File.Exists(path)) {
+                    Changed(path);
+                }
+                if (_dirty) {
+                    return;
+                }
+                _dirty = true;
+                App.Animate(delegate() {        // the next tick: the burst is over
+                    _dirty = false;
+                    Refresh();
+                    return false;
+                });
+            });
+        }
+
+        /// <summary>The path of line k (a folder or a file; null: none).</summary>
+        public string PathOf(int k) {
+            TreeNode n = Node(k);
+            if (n == null) {
+                return null;
+            }
+            FileInfo f = n.Tag as FileInfo;
+            return f != null ? f.FullName : n.Tag as string;
+        }
+
+        /// <summary>The folder of line k: the line itself when it is a folder, else its file's folder (the root when none).</summary>
+        public string FolderOf(int k) {
+            string p = PathOf(k);
+            if (p == null) {
+                return Root;
+            }
+            return Directory.Exists(p) ? p : Path.GetDirectoryName(p);
+        }
+
+        /// <summary>Opens the folders down to a path, selects its line and scrolls it into view; false when it is not below the root.</summary>
+        public bool Reveal(string path) {
+            string full = Path.GetFullPath(path);
+            if (!Inside(full)) {
+                return false;
+            }
+            string d = Path.GetDirectoryName(full);
+            while (d != null && Inside(d)) {
+                _open.Add(d);
+                d = Path.GetDirectoryName(d);
+            }
+            Refresh();
+            for (int k = 0; k < Rows.Count; k++) {
+                if (string.Equals(PathOf(k), full, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) {
+                    ShowLine(k);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True when a full path is the root or below it.</summary>
+        bool Inside(string full) {
+            StringComparison c = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            string r = Root.TrimEnd(Path.DirectorySeparatorChar);
+            return string.Equals(full.TrimEnd(Path.DirectorySeparatorChar), r, c) || full.StartsWith(r + Path.DirectorySeparatorChar, c);
+        }
+
+        /// <summary>The root node; below every open folder its folders and files (folders first, by name).</summary>
+        List<TreeNode> BuildTree() {
+            List<TreeNode> roots = new List<TreeNode>();
+            TreeNode root = new TreeNode(Path.GetFileName(Root.TrimEnd(Path.DirectorySeparatorChar)));
+            if (root.Text.Length == 0) {
+                root.Text = Root;
+            }
+            root.Tag = Root;
+            FillFolder(root, Root);
+            roots.Add(root);
+            return roots;
+        }
+
+        /// <summary>A folder node's open state and, when open, its children (an unreadable folder stays empty).</summary>
+        void FillFolder(TreeNode node, string dir) {
+            node.Open = _open.Contains(dir);
+            node.HasLazyChildren = true;
+            if (!node.Open) {
+                return;
+            }
+            string[] dirs;
+            string[] files;
+            try {
+                dirs = Directory.GetDirectories(dir);
+                files = Directory.GetFiles(dir);
+            } catch (Exception) {
+                return;
+            }
+            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < dirs.Length; i++) {
+                if (Shown(dirs[i])) {
+                    TreeNode d = node.Add(Path.GetFileName(dirs[i]));
+                    d.Tag = dirs[i];
+                    FillFolder(d, dirs[i]);
+                }
+            }
+            for (int i = 0; i < files.Length; i++) {
+                if (Shown(files[i])) {
+                    TreeNode f = node.Add(Path.GetFileName(files[i]));
+                    f.Tag = new FileInfo(files[i]);
+                }
+            }
+        }
+
+        /// <summary>False for names in HiddenNames and, without ShowDotFiles, names that start with a dot.</summary>
+        bool Shown(string path) {
+            string name = Path.GetFileName(path);
+            if (!ShowDotFiles && name.StartsWith(".", StringComparison.Ordinal)) {
+                return false;
+            }
+            for (int i = 0; i < HiddenNames.Count; i++) {
+                if (string.Equals(HiddenNames[i], name, StringComparison.OrdinalIgnoreCase)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Right-click menu of line k: open, new file, new folder, rename, delete, copy path, refresh, then MoreItems.</summary>
+        Menu MenuOf(int k) {
+            string p = PathOf(k);
+            if (p == null) {
+                return null;
+            }
+            bool folder = Directory.Exists(p);
+            Menu m = new Menu("Files");
+            if (!folder) {
+                m.Add("~O~pen", "Enter", null, "Open the file").Do(delegate() {
+                    if (OpenFile != null) {
+                        OpenFile(p);
+                    }
+                });
+            }
+            if (MoreItems != null) {
+                MoreItems(m, p, folder);
+            }
+            if (m.Items.Count > 0) {
+                m.Separator();
+            }
+            m.Add("New ~f~ile...", "", null, "A new empty file in this folder").Do(delegate() { NewFile(FolderOf(k)); })
+                .Add("New fol~d~er...", "", null, "A new folder in this folder").Do(delegate() { NewFolder(FolderOf(k)); })
+                .Add("Re~n~ame...", "", null, "Give the file or folder another name").Do(delegate() { Rename(p); })
+                .Add("De~l~ete...", "Del", null, "Delete the file or folder (asks first)").Do(delegate() { Delete(p); })
+                .Separator()
+                .Add("Copy ~p~ath", "", null, "The full path to the clipboard").Do(delegate() {
+                    EditorWindow.SetClipboard(p);
+                    App.Message = "Copied: " + p;
+                })
+                .Add("~R~efresh", "", null, "Read the folders again").Do(Refresh);
+            return m;
+        }
+
+        /// <summary>Asks for a name; a new empty file in a folder, then it shows in the tree and opens.</summary>
+        public void NewFile(string dir) {
+            string name = App.InputBox("New File", "~N~ame", "");
+            string p = Target(dir, name);
+            if (p == null) {
+                return;
+            }
+            if (File.Exists(p) || Directory.Exists(p)) {
+                App.MessageBox("New File", "It exists already:\n" + p, "O~K~");
+                return;
+            }
+            try {
+                FileGuard.Check(p);
+                File.WriteAllBytes(p, new byte[0]);
+            } catch (Exception ex) {
+                App.MessageBox("New File", "Cannot make the file:\n" + ex.Message, "O~K~");
+                return;
+            }
+            Reveal(p);
+            if (OpenFile != null) {
+                OpenFile(p);
+            }
+        }
+
+        /// <summary>Asks for a name; a new folder in a folder, shown in the tree.</summary>
+        public void NewFolder(string dir) {
+            string name = App.InputBox("New Folder", "~N~ame", "");
+            string p = Target(dir, name);
+            if (p == null) {
+                return;
+            }
+            try {
+                FileGuard.Check(p);
+                Directory.CreateDirectory(p);
+            } catch (Exception ex) {
+                App.MessageBox("New Folder", "Cannot make the folder:\n" + ex.Message, "O~K~");
+                return;
+            }
+            Reveal(p);
+        }
+
+        /// <summary>Asks for a new name of a file or folder (not the root) and renames it; Renamed tells the program.</summary>
+        public void Rename(string path) {
+            if (path == null || string.Equals(path, Root, StringComparison.OrdinalIgnoreCase)) {
+                return;
+            }
+            string name = App.InputBox("Rename", "~N~ew name", Path.GetFileName(path));
+            string p = Target(Path.GetDirectoryName(path), name);
+            if (p == null || p == path) {
+                return;
+            }
+            try {
+                FileGuard.Check(path);
+                FileGuard.Check(p);
+                if (Directory.Exists(path)) {
+                    Directory.Move(path, p);
+                } else {
+                    File.Move(path, p);
+                }
+            } catch (Exception ex) {
+                App.MessageBox("Rename", "Cannot rename:\n" + ex.Message, "O~K~");
+                return;
+            }
+            if (Renamed != null) {
+                Renamed(path, p);
+            }
+            Reveal(p);
+        }
+
+        /// <summary>Asks, then deletes a file or a folder with all it holds (not the root); Deleted tells the program.</summary>
+        public void Delete(string path) {
+            if (path == null || string.Equals(path, Root, StringComparison.OrdinalIgnoreCase)) {
+                return;
+            }
+            bool folder = Directory.Exists(path);
+            string what = folder ? "the folder and everything in it" : "the file";
+            if (App.MessageBox("Delete", "Delete " + what + "? This cannot be undone.\n" + path, "~D~elete", "Cancel") != 0) {
+                return;
+            }
+            try {
+                FileGuard.Check(path);
+                if (folder) {
+                    Directory.Delete(path, true);
+                } else {
+                    File.Delete(path);
+                }
+            } catch (Exception ex) {
+                App.MessageBox("Delete", "Cannot delete:\n" + ex.Message, "O~K~");
+                return;
+            }
+            if (Deleted != null) {
+                Deleted(path);
+            }
+            Refresh();
+        }
+
+        /// <summary>The path of a new name in a folder; null (with a message) for no name or a name with a folder in it.</summary>
+        string Target(string dir, string name) {
+            if (name == null) {
+                return null;
+            }
+            name = name.Trim();
+            if (name.Length == 0) {
+                return null;
+            }
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name == "." || name == "..") {
+                App.MessageBox("Name", "Not a file name: " + name, "O~K~");
+                return null;
+            }
+            return Path.Combine(dir, name);
+        }
+    }
+
+    /// <summary>The file tree, its commands and menus, favorite folders and their settings for a program.</summary>
+    public sealed class FileKit {
+        readonly UiApp _app;
+
+        /// <summary>The tree (made by the constructor; Show puts it in the side bar).</summary>
+        public readonly FileTreeWindow Tree;
+        /// <summary>Favorite folders (Go to favorite: the tree's root).</summary>
+        public readonly List<string> Favorites = new List<string>();
+        /// <summary>The file of the active text (File &gt; Show in tree; null: none).</summary>
+        public Func<string> ActiveFile;
+        /// <summary>Called after the root changed (e.g. a terminal starts there).</summary>
+        public Action<string> RootChanged;
+
+        /// <summary>The kit for an application and a root folder; registers its commands (file.folder, view.tree, view.refresh, files.*).</summary>
+        public FileKit(UiApp app, string root) {
+            _app = app;
+            Tree = new FileTreeWindow(app, root);
+            app.Command("file.folder", AskFolder);
+            app.Command("view.tree", Toggle);
+            app.Command("view.refresh", delegate() { Tree.Refresh(); });
+            app.Command("files.reveal", RevealActive);
+            app.Command("files.newfile", delegate() { Tree.NewFile(Tree.FolderOf(Tree.Selected)); });
+            app.Command("files.newfolder", delegate() { Tree.NewFolder(Tree.FolderOf(Tree.Selected)); });
+            app.Command("files.rename", delegate() { Tree.Rename(Tree.PathOf(Tree.Selected)); });
+            app.Command("files.delete", delegate() { Tree.Delete(Tree.PathOf(Tree.Selected)); });
+            app.Command("files.favorites", AskFavorite);
+            app.Command("files.addfavorite", delegate() { AddFavorite(Tree.Root); });
+        }
+
+        /// <summary>The root folder of the tree.</summary>
+        public string Root {
+            get { return Tree.Root; }
+        }
+
+        /// <summary>Puts the tree into the left side bar and shows it.</summary>
+        public void Show() {
+            if (!_app.Windows.Contains(Tree)) {
+                _app.AddWindow(Tree);
+            }
+            _app.DockWindow(Tree, DockSite.Left, 0);
+            _app.LeftHidden = false;
+        }
+
+        /// <summary>View &gt; File tree: hides or shows the side bar with the tree.</summary>
+        public void Toggle() {
+            if (_app.LeftHidden || !_app.Windows.Contains(Tree)) {
+                Show();
+            } else {
+                _app.LeftHidden = true;
+            }
+        }
+
+        /// <summary>Another root: the tree shows it; RootChanged tells the program.</summary>
+        public void SetRoot(string dir) {
+            if (dir == null || !Directory.Exists(dir)) {
+                return;
+            }
+            Tree.SetRoot(dir);
+            if (RootChanged != null) {
+                RootChanged(Tree.Root);
+            }
+        }
+
+        /// <summary>File &gt; Open folder: asks for a folder, the tree's new root.</summary>
+        public void AskFolder() {
+            SetRoot(FileDialog.AskFolder(_app, "Open Folder", Tree.Root));
+        }
+
+        /// <summary>File &gt; Show in tree: the active text's file selected in the tree (shown).</summary>
+        public void RevealActive() {
+            string f = ActiveFile != null ? ActiveFile() : null;
+            if (f == null) {
+                _app.Message = "No file to show";
+                return;
+            }
+            Show();
+            if (!Tree.Reveal(f)) {
+                _app.Message = "Not below " + Tree.Root;
+            }
+        }
+
+        /// <summary>Adds a folder to the favorites (once).</summary>
+        public void AddFavorite(string dir) {
+            string full = Path.GetFullPath(dir);
+            for (int i = 0; i < Favorites.Count; i++) {
+                if (string.Equals(Favorites[i], full, StringComparison.OrdinalIgnoreCase)) {
+                    return;
+                }
+            }
+            Favorites.Add(full);
+            _app.Message = "Favorite: " + full;
+        }
+
+        /// <summary>File &gt; Favorite folders: the list; Open makes one the root, Remove takes it out, Add adds the root.</summary>
+        public void AskFavorite() {
+            Dialog d = new Dialog("Favorite Folders", 0, 0);
+            int w = Math.Min(76, Dialog.MaxWidth(_app.Screen));
+            int h = Math.Min(Math.Max(10, Favorites.Count + 7), Dialog.MaxHeight(_app.Screen));
+            d.Center(w, h, _app);
+            ListBox list = new ListBox(2, 2, w - 4, h - 6);
+            Action fill = delegate() {
+                int keep = list.Selected;
+                list.Items.Clear();
+                for (int i = 0; i < Favorites.Count; i++) {
+                    list.Items.Add(Directory.Exists(Favorites[i]) ? Favorites[i] : Favorites[i] + "  (missing)");
+                }
+                list.Selected = Favorites.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, Favorites.Count - 1));
+            };
+            fill();
+            list.Activate = delegate(int i) { d.Close(1); };
+            d.Add(list);
+            Button open = new Button(2, h - 3, "~O~pen", 1);
+            open.Default = true;
+            d.Add(open);
+            Button add = new Button(13, h - 3, "~A~dd root", -1);
+            add.Action = delegate() {
+                AddFavorite(Tree.Root);
+                fill();
+            };
+            d.Add(add);
+            Button remove = new Button(28, h - 3, "~R~emove", -1);
+            remove.Action = delegate() {
+                if (list.Selected >= 0 && list.Selected < Favorites.Count) {
+                    Favorites.RemoveAt(list.Selected);
+                    fill();
+                }
+            };
+            d.Add(remove);
+            d.Add(new Button(w - 14, h - 3, "Cancel", 0));
+            d.FocusOn(list);
+            _app.Exec(d);
+            if (d.Result == 1 && list.Selected >= 0 && list.Selected < Favorites.Count) {
+                SetRoot(Favorites[list.Selected]);
+            }
+        }
+
+        /// <summary>The kit's entries for a File menu: open folder, favorite folders.</summary>
+        public void FileItems(Menu m) {
+            m.Add("Open fol~d~er...", "", "file.folder", "Another folder for the file tree")
+                .Add("Fa~v~orite folders...", "", "files.favorites", "Folders you go to often");
+        }
+
+        /// <summary>The kit's entries for a View menu: file tree, refresh, show the active file.</summary>
+        public void ViewItems(Menu m) {
+            m.Add("~F~ile tree", "Ctrl+B", "view.tree", "Show or hide the file tree").Check(delegate() { return !_app.LeftHidden && _app.Windows.Contains(Tree); })
+                .Add("~R~efresh file tree", "F5", "view.refresh", "Read the folders again")
+                .Add("Show file in tree", "", "files.reveal", "Select the active text's file in the tree");
+        }
+
+        /// <summary>The kit's keys: Ctrl+B file tree, F5 refresh.</summary>
+        public void BindKeys() {
+            _app.Bind("Ctrl+B", "view.tree");
+            _app.Bind("F5", "view.refresh");
+        }
+
+        /// <summary>The settings of the kit as key=value lines: favorites, hidden names, dot files.</summary>
+        public void ToSettings(List<string> into) {
+            for (int i = 0; i < Favorites.Count; i++) {
+                into.Add("favorite." + i + "=" + Favorites[i]);
+            }
+            into.Add("files.hidden=" + string.Join(";", Tree.HiddenNames));
+            into.Add("files.dotfiles=" + (Tree.ShowDotFiles ? "on" : "off"));
+        }
+
+        /// <summary>Takes one setting of the kit; false when the key is not the kit's.</summary>
+        public bool SetSetting(string key, string value) {
+            if (key.StartsWith("favorite.", StringComparison.Ordinal)) {
+                if (value.Length > 0) {
+                    AddFavorite(value);
+                }
+                return true;
+            }
+            if (key == "files.hidden") {
+                Tree.HiddenNames.Clear();
+                string[] parts = value.Split(';');
+                for (int i = 0; i < parts.Length; i++) {
+                    if (parts[i].Trim().Length > 0) {
+                        Tree.HiddenNames.Add(parts[i].Trim());
+                    }
+                }
+                Tree.Refresh();
+                return true;
+            }
+            if (key == "files.dotfiles") {
+                Tree.ShowDotFiles = value == "on";
+                Tree.Refresh();
+                return true;
+            }
+            return false;
+        }
+    }
+}
