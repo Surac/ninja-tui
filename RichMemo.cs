@@ -121,6 +121,7 @@ namespace NjTui {
         int _wantX = -1;                // the column Up and Down keep
         int _wrapW = -1, _wrapVersion = -1, _version;
         bool _wrapReadOnly;
+        readonly Dictionary<int, int[]> _gridCache = new Dictionary<int, int[]>();     // table start row: the column widths
         readonly List<int[]> _lines = new List<int[]>();    // visual lines: paragraph, first character, length, indent
         static string _clipText = "";
         static List<Par> _clipPars;
@@ -1078,12 +1079,22 @@ namespace NjTui {
             return l;
         }
 
-        /// <summary>Draws one table row as part of a grid: column widths and alignment come from the whole table.</summary>
-        void DrawGridRow(Screen s, int y, int row, byte attr) {
-            int a = row, b = row;
-            while (a > 0 && _pars[a - 1].Table) {
-                a--;
+        /// <summary>The first row of the table that row belongs to.</summary>
+        int TableStart(int row) {
+            while (row > 0 && _pars[row - 1].Table) {
+                row--;
             }
+            return row;
+        }
+
+        /// <summary>The column widths of the table row belongs to: the longest cell, the widest columns cut back until the table fits the width.</summary>
+        int[] GridWidths(int row) {
+            int a = TableStart(row);
+            int[] w;
+            if (_gridCache.TryGetValue(a, out w)) {
+                return w;
+            }
+            int b = a;
             while (b + 1 < _pars.Count && _pars[b + 1].Table) {
                 b++;
             }
@@ -1091,18 +1102,91 @@ namespace NjTui {
             for (int r = a; r <= b; r++) {
                 cols = Math.Max(cols, Cells(_pars[r]).Count);
             }
-            int[] width = new int[cols];
+            w = new int[cols];
+            for (int r = a; r <= b; r++) {
+                if (IsSeparator(_pars[r])) {
+                    continue;
+                }
+                List<int[]> cs = Cells(_pars[r]);
+                for (int k = 0; k < cs.Count; k++) {
+                    w[k] = Math.Max(w[k], cs[k][1] - cs[k][0]);
+                }
+            }
+            int avail = Math.Max(cols, W - 2 - (3 * cols + 1));
+            for (;;) {
+                int sum = 0, widest = 0;
+                for (int k = 0; k < cols; k++) {
+                    sum += Math.Max(1, w[k]);
+                    if (w[k] > w[widest]) {
+                        widest = k;
+                    }
+                }
+                if (sum <= avail || w[widest] <= 4) {
+                    break;
+                }
+                w[widest]--;
+            }
+            for (int k = 0; k < cols; k++) {
+                w[k] = Math.Max(1, w[k]);
+            }
+            _gridCache[a] = w;
+            return w;
+        }
+
+        /// <summary>One cell cut into lines of at most w characters, at blanks where there are some: [start, end) pairs of the paragraph's text.</summary>
+        static List<int[]> WrapCell(Par q, int[] cell, int w) {
+            List<int[]> l = new List<int[]>();
+            int at = cell[0];
+            while (at < cell[1]) {
+                int end = Math.Min(cell[1], at + w);
+                if (end < cell[1]) {
+                    for (int k = end; k > at; k--) {
+                        if (q.Text[k - 1] == ' ') {
+                            end = k;
+                            break;
+                        }
+                    }
+                }
+                int stop = end;
+                while (stop > at && q.Text[stop - 1] == ' ') {
+                    stop--;
+                }
+                l.Add(new int[] { at, stop });
+                at = end;
+            }
+            if (l.Count == 0) {
+                l.Add(new int[] { cell[0], cell[0] });
+            }
+            return l;
+        }
+
+        /// <summary>How many screen lines a table row needs.</summary>
+        int RowHeight(Par q, int[] widths) {
+            List<int[]> cs = Cells(q);
+            int h = 1;
+            for (int k = 0; k < cs.Count && k < widths.Length; k++) {
+                h = Math.Max(h, WrapCell(q, cs[k], widths[k]).Count);
+            }
+            return h;
+        }
+
+        /// <summary>Draws line sub of a table row as part of a grid: column widths come from the whole table, alignment from its dash row.</summary>
+        void DrawGridRow(Screen s, int y, int row, int sub, byte attr) {
+            int a = TableStart(row), b = a;
+            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
+                b++;
+            }
+            int[] width = GridWidths(row);
+            int cols = width.Length;
             string[] align = new string[cols];
             for (int r = a; r <= b; r++) {
+                if (!IsSeparator(_pars[r])) {
+                    continue;
+                }
                 List<int[]> cs = Cells(_pars[r]);
-                bool sep = IsSeparator(_pars[r]);
-                for (int k = 0; k < cs.Count; k++) {
-                    if (sep) {
-                        string d = _pars[r].Text.ToString(cs[k][0], cs[k][1] - cs[k][0]);
-                        align[k] = d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? "c" : d.EndsWith(":", StringComparison.Ordinal) ? "r" : "l";
-                    } else {
-                        width[k] = Math.Max(width[k], cs[k][1] - cs[k][0]);
-                    }
+                for (int k = 0; k < cs.Count && k < cols; k++) {
+                    string d = _pars[r].Text.ToString(cs[k][0], cs[k][1] - cs[k][0]);
+                    align[k] = d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? "c" : d.EndsWith(":", StringComparison.Ordinal) ? "r" : "l";
                 }
             }
             Par q = _pars[row];
@@ -1111,7 +1195,7 @@ namespace NjTui {
             int x = Bounds.X + 1, limit = Bounds.X + W - 1;
             char v = s.Ascii ? '|' : '│';
             for (int k = 0; k < cols && x < limit; k++) {
-                int w = Math.Max(1, width[k]);
+                int w = width[k];
                 if (isSep) {
                     s.Put(x++, y, k == 0 ? (s.Ascii ? '+' : '├') : (s.Ascii ? '+' : '┼'), attr);
                     for (int i = 0; i < w + 2 && x < limit; i++) {
@@ -1122,13 +1206,15 @@ namespace NjTui {
                 s.Put(x++, y, v, attr);
                 s.Put(x++, y, ' ', attr);
                 int[] cell = k < mine.Count ? mine[k] : new int[] { 0, 0 };
-                int len = cell[1] - cell[0];
+                List<int[]> parts = WrapCell(q, cell, w);
+                int[] seg = sub < parts.Count ? parts[sub] : new int[] { 0, 0 };
+                int len = seg[1] - seg[0];
                 int pad = w - len;
                 int lead = align[k] == "r" ? pad : align[k] == "c" ? pad / 2 : 0;
                 for (int i = 0; i < w && x < limit; i++) {
                     int ci = i - lead;
                     if (ci >= 0 && ci < len) {
-                        int c = cell[0] + ci;
+                        int c = seg[0] + ci;
                         s.Put(x, y, q.Text[c], attr);
                         s.SetStyle(x, y, (q.Style[c] & 15) | (row == a ? Screen.StyleBold : 0));
                         if (q.Color[c] >= 0) {
@@ -1142,6 +1228,47 @@ namespace NjTui {
             if (x < limit) {
                 s.Put(x, y, isSep ? (s.Ascii ? '+' : '┤') : v, attr);
             }
+        }
+
+        /// <summary>Finds the next occurrence of text after the caret (before it when backward), selects it and scrolls there; false when there is none (the search wraps around once).</summary>
+        public bool Find(string text, bool caseSensitive, bool backward) {
+            if (string.IsNullOrEmpty(text)) {
+                return false;
+            }
+            StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            int n = _pars.Count;
+            int selStart = _ar == _row && _ar >= 0 ? Math.Min(_ac, _col) : _col;
+            int selEnd = _ar == _row && _ar >= 0 ? Math.Max(_ac, _col) : _col;
+            for (int step = 0; step <= n; step++) {
+                int r = backward ? ((_row - step) % n + n) % n : (_row + step) % n;
+                string s = _pars[r].Text.ToString();
+                int at;
+                if (step == 0) {
+                    if (backward) {
+                        at = selStart > 0 ? s.LastIndexOf(text, selStart - 1, cmp) : -1;
+                    } else {
+                        at = selEnd <= s.Length ? s.IndexOf(text, selEnd, cmp) : -1;
+                    }
+                } else {
+                    at = backward ? s.LastIndexOf(text, cmp) : s.IndexOf(text, cmp);
+                }
+                if (at >= 0 && step == n && (backward ? at >= selStart : at < selEnd)) {
+                    at = -1;
+                }
+                if (at >= 0) {
+                    _ar = r;
+                    _ac = at;
+                    _row = r;
+                    _col = at + text.Length;
+                    Rewrap();
+                    int k = CaretLine(), rows = Rows;
+                    if (k < _top || k >= _top + rows) {
+                        _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - rows), k - rows / 3));
+                    }
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>The anchor of a heading as GitHub makes it: lower case, blanks to dashes, other punctuation dropped.</summary>
@@ -1265,6 +1392,39 @@ namespace NjTui {
             return true;
         }
 
+        /// <summary>The text last searched for in a read-only page (F3 finds it again).</summary>
+        public string FindText = "";
+
+        /// <summary>The keys of a page: arrows and Page keys scroll, Ctrl+F or / asks for a text to find, F3 and Shift+F3 find the next and the previous.</summary>
+        bool ReadOnlyKey(KeyEvent e) {
+            int max = Math.Max(0, _lines.Count - Rows);
+            switch (e.Code) {
+                case KeyCode.Up: _top = Math.Max(0, _top - 1); return true;
+                case KeyCode.Down: _top = Math.Min(max, _top + 1); return true;
+                case KeyCode.PgUp: _top = Math.Max(0, _top - Rows + 1); return true;
+                case KeyCode.PgDn: _top = Math.Min(max, _top + Rows - 1); return true;
+                case KeyCode.Home: _top = 0; return true;
+                case KeyCode.End: _top = max; return true;
+                case KeyCode.F3:
+                    if (FindText.Length > 0 && !Find(FindText, false, e.Shift)) {
+                        App.Message = "Not found: " + FindText;
+                    }
+                    return true;
+            }
+            bool ask = e.Code == KeyCode.Char && ((e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'F') || (!e.Ctrl && !e.Alt && e.Ch == '/'));
+            if (ask) {
+                string q = App.InputBox("Find", "~T~ext", FindText);
+                if (q != null && q.Length > 0) {
+                    FindText = q;
+                    if (!Find(FindText, false, false)) {
+                        App.Message = "Not found: " + FindText;
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>The attributes at the caret (what typing adds): for a tool bar that shows them.</summary>
         public void Pending(out bool bold, out bool italic, out bool underline, out int color) {
             bold = (_pendStyle & Bold) != 0;
@@ -1347,13 +1507,18 @@ namespace NjTui {
                 return;
             }
             _wrapReadOnly = ReadOnly;
+            _gridCache.Clear();
             _wrapW = W;
             _wrapVersion = _version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
                 Par p = _pars[i];
                 if (IsGrid(p)) {
-                    _lines.Add(new int[] { i, 0, 0, 0 });       // a table row of a read-only text is one drawn line
+                    int[] gw = GridWidths(i);
+                    int h = IsSeparator(p) ? 1 : RowHeight(p, gw);
+                    for (int sub = 0; sub < h; sub++) {
+                        _lines.Add(new int[] { i, sub, 0, 0 });     // a table row of a read-only text: one drawn line per wrapped cell line
+                    }
                     continue;
                 }
                 int w = TextWidth(p), n = p.Text.Length, at = 0;
@@ -1455,7 +1620,7 @@ namespace NjTui {
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
                 if (IsGrid(p)) {
-                    DrawGridRow(s, TextY + y, l[0], field);
+                    DrawGridRow(s, TextY + y, l[0], l[1], field);
                     continue;
                 }
                 if (p.Kind == 8) {
@@ -1564,6 +1729,9 @@ namespace NjTui {
         /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             Rewrap();
+            if (ReadOnly && ReadOnlyKey(e)) {
+                return true;
+            }
             Par p = _pars[_row];
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
                 char c = char.ToUpperInvariant(e.Ch);

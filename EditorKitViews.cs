@@ -21,7 +21,7 @@ namespace NjTui {
         public Func<EditorWindow> NewEditor;
         Window _preview;                // the live preview window (a HelpWindow or a RichPreviewWindow), or null
         /// <summary>The preview is a RichMemo page (RichPreviewWindow: lighter, tables do not wrap, no images) instead of the help viewer.</summary>
-        public bool RichPreview;
+        public bool RichPreview = true;
         EditorWindow _mdSource;         // the editor the preview shows, or null
         bool _mdOnly;                   // the preview stands in place of its editor
 
