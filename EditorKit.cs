@@ -66,6 +66,14 @@ namespace NjTui {
             App.Command("edit.copy", delegate() { With(delegate(EditorWindow e) { e.Copy(); }); });
             App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Paste(EditorWindow.ClipboardText()); }); });
             App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.SelectAll(); }); });
+            App.Command("edit.insertchar", delegate() {
+                With(delegate(EditorWindow e) {
+                    string s = CharMapDialog.Ask(App);
+                    if (s != null) {
+                        e.Paste(s);
+                    }
+                });
+            });
             App.Command("edit.comment", delegate() { With(delegate(EditorWindow e) { e.ToggleComment(); }); });
             App.Command("edit.fold", delegate() { With(delegate(EditorWindow e) { e.ToggleFold(); }); });
             App.Command("edit.foldall", delegate() { With(delegate(EditorWindow e) { e.FoldAll(); }); });
@@ -187,6 +195,7 @@ namespace NjTui {
                 .Add("~C~opy", "Ctrl+C", "edit.copy", "Copy the selection to the clipboard").When(HasEditor, "No file is open")
                 .Add("~P~aste", "Ctrl+V", "edit.paste", "Insert the clipboard").When(HasEditor, "No file is open")
                 .Add("Select ~a~ll", "Ctrl+A", "edit.selectall", "Select the whole text").When(HasEditor, "No file is open")
+                .Add("Insert c~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("~F~old or unfold", "F7", "edit.fold", "Fold the block at the cursor, or open it").When(HasEditor, "No file is open")
                 .Add("Fold a~l~l", "Shift+F7", "edit.foldall", "Fold every outer block").When(HasEditor, "No file is open")
