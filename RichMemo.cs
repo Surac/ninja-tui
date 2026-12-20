@@ -526,6 +526,11 @@ namespace NjTui {
                     i = close + 2;
                     continue;
                 }
+                if (Has(RichFeatures.Strike) && s[i] == '~' && i + 2 < s.Length && s[i + 1] != '~' && s[i + 1] != ' ' && (close = s.IndexOf('~', i + 2)) > 0 && s[close - 1] != ' ' && (close + 1 >= s.Length || s[close + 1] != '~')) {
+                    Inline(q, s.Substring(i + 1, close - i - 1), style | Strike, link, color);        // GFM also allows one tilde: ~text~
+                    i = close + 1;
+                    continue;
+                }
                 if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
                     Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
                     i = close + 1;
