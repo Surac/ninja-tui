@@ -298,7 +298,8 @@ namespace NjTui {
         public string Place(DebugBreakpoint b) {
             if (b.IsAddress) {
                 DebugSession s = _kit.Session;
-                return "0x" + (s != null ? s.Hex(b.Address) : b.Address.ToString("X"));
+                string at = "0x" + (s != null ? s.Hex(b.Address) : b.Address.ToString("X"));
+                return b.Watch == DebugWatch.None ? at : b.Watch.ToString().ToLowerInvariant() + " " + at + (b.Length > 1 ? " (" + b.Length + " bytes)" : "");
             }
             return System.IO.Path.GetFileName(b.File ?? "") + ":" + b.Line;
         }

@@ -260,7 +260,7 @@ namespace NjTui {
         /// <summary>The breakpoint on an address, or null.</summary>
         public DebugBreakpoint BreakpointAt(ulong address) {
             for (int i = 0; i < Breakpoints.Count; i++) {
-                if (Breakpoints[i].IsAddress && Breakpoints[i].Address == address) {
+                if (Breakpoints[i].IsAddress && Breakpoints[i].Watch == DebugWatch.None && Breakpoints[i].Address == address) {
                     return Breakpoints[i];
                 }
             }
@@ -295,6 +295,36 @@ namespace NjTui {
                 b.Address = address;
                 Breakpoints.Add(b);
                 App.Message = "Breakpoint at 0x" + (_session != null ? _session.Hex(address) : address.ToString("X"));
+            }
+            BreakpointsChanged();
+        }
+
+        /// <summary>The watchpoint of this kind on the bytes at an address, or null.</summary>
+        public DebugBreakpoint WatchAt(ulong address, int length, DebugWatch kind) {
+            for (int i = 0; i < Breakpoints.Count; i++) {
+                DebugBreakpoint b = Breakpoints[i];
+                if (b.Watch == kind && b.Address == address && b.Length == length) {
+                    return b;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Sets a watchpoint on length bytes at an address, or removes the same one; the session gets it with the other breakpoints.</summary>
+        public void ToggleWatch(ulong address, int length, DebugWatch kind) {
+            length = Math.Max(1, length);
+            DebugBreakpoint b = WatchAt(address, length, kind);
+            if (b != null) {
+                Breakpoints.Remove(b);
+                App.Message = "Watchpoint removed";
+            } else if (kind != DebugWatch.None) {
+                b = new DebugBreakpoint();
+                b.IsAddress = true;
+                b.Address = address;
+                b.Watch = kind;
+                b.Length = length;
+                Breakpoints.Add(b);
+                App.Message = "Watchpoint (" + kind.ToString().ToLowerInvariant() + ") at 0x" + (_session != null ? _session.Hex(address) : address.ToString("X"));
             }
             BreakpointsChanged();
         }
@@ -335,7 +365,9 @@ namespace NjTui {
             if (b == null) {
                 return;
             }
-            if (b.IsAddress) {
+            if (b.Watch != DebugWatch.None) {
+                ShowMemory(b.Address);
+            } else if (b.IsAddress) {
                 ShowDisassembly(b.Address);
             } else {
                 ShowSource(b.File, b.Line);

@@ -94,6 +94,10 @@ namespace NjTui {
 
     /// <summary>A breakpoint on a source line or on an address.</summary>
     public sealed class DebugBreakpoint {
+        /// <summary>what a watchpoint reacts to (None: a plain breakpoint); a watchpoint is an address breakpoint on data (IsAddress is true)</summary>
+        public DebugWatch Watch;
+        /// <summary>the number of bytes a watchpoint covers, starting at Address</summary>
+        public int Length = 1;
         /// <summary>the source file (line breakpoints)</summary>
         public string File;
         /// <summary>the line in File, counted from 1</summary>
@@ -110,6 +114,18 @@ namespace NjTui {
         public int Hits;
         /// <summary>the debugger accepted it (false: shown as not bound)</summary>
         public bool Verified = true;
+    }
+
+    /// <summary>What a watchpoint (a breakpoint on data) reacts to.</summary>
+    public enum DebugWatch {
+        /// <summary>not a watchpoint: the breakpoint stops at code</summary>
+        None,
+        /// <summary>stops when the program writes the bytes (gdb: watch)</summary>
+        Write,
+        /// <summary>stops when the program reads the bytes (gdb: rwatch)</summary>
+        Read,
+        /// <summary>stops when the program reads or writes the bytes (gdb: awatch)</summary>
+        Access
     }
 
     /// <summary>What a trace record holds.</summary>
