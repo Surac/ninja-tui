@@ -424,6 +424,11 @@ namespace NjTui {
             return r;
         }
 
+        /// <summary>The .NET encoding of a name (UTF-8 for an unknown one): for decoders of a byte stream.</summary>
+        public static Encoding Of(string name) {
+            return Get(name).Enc;
+        }
+
         /// <summary>Encodes text in a named encoding without a byte order mark (a search pattern, a piece of a file).</summary>
         public static byte[] EncodeBody(string text, string name) {
             return Get(name).Enc.GetBytes(text);
