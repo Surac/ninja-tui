@@ -29,6 +29,8 @@ namespace NjTui {
         public string Link;
         /// <summary>The background colour 0xRRGGBB (an entry of the 256 colour table), -1 for none.</summary>
         public int Back = -1;
+        /// <summary>Inline code (written as `text`).</summary>
+        public bool Code;
 
         /// <summary>A run.</summary>
         public RichRun(string text, bool bold, bool italic, bool underline, int color) {
@@ -94,6 +96,7 @@ namespace NjTui {
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control {
         const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
+        const int CodeBg = 511;     // the background value that marks inline code
         const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
 
         sealed class Par {
@@ -103,6 +106,7 @@ namespace NjTui {
             public bool Bullet;
             public bool Number;
             public bool Table;
+            public int Task;                                // a bullet item with a box: 1 open, 2 done
             public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
             public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
         }
@@ -116,6 +120,7 @@ namespace NjTui {
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
         int _wrapW = -1, _wrapVersion = -1, _version;
+        bool _wrapReadOnly;
         readonly List<int[]> _lines = new List<int[]>();    // visual lines: paragraph, first character, length, indent
         static string _clipText = "";
         static List<Par> _clipPars;
@@ -278,7 +283,8 @@ namespace NjTui {
                     for (int c = 0; c < q.Style.Count; c++) {
                         int st = q.Style[c];
                         st = (st & keep) | (st & ~((1 << LinkShift) - 1));
-                        if (!Has(RichFeatures.Background)) {
+                        bool isCode = (st & BgMask) >> BgShift == CodeBg;
+                        if (isCode ? !Has(RichFeatures.Blocks) : !Has(RichFeatures.Background)) {
                             st &= ~BgMask;
                         }
                         if (!Has(RichFeatures.Link)) {
@@ -394,7 +400,7 @@ namespace NjTui {
                     sb.Append(' ', 2 * q.Depth);
                 }
                 if (q.Bullet && Has(RichFeatures.Bullet)) {
-                    sb.Append("- ");
+                    sb.Append(q.Task == 1 && Has(RichFeatures.Blocks) ? "- [ ] " : q.Task == 2 && Has(RichFeatures.Blocks) ? "- [x] " : "- ");
                 } else if (q.Number && Has(RichFeatures.Number)) {
                     sb.Append(NumberOf(i)).Append(". ");
                 }
@@ -434,6 +440,9 @@ namespace NjTui {
             }
             int lead = x.IndexOf(core, StringComparison.Ordinal);
             string trail = x.Substring(lead + core.Length);
+            if (run.Code && Has(RichFeatures.Blocks)) {
+                return x.Substring(0, lead) + "`" + core + "`" + trail;
+            }
             if (run.Bold && Has(RichFeatures.Bold)) {
                 core = "**" + core + "**";
             }
@@ -510,6 +519,10 @@ namespace NjTui {
                     if (Has(RichFeatures.Bullet) && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))) {
                         q.Bullet = true;
                         line = line.Substring(2);
+                        if (Has(RichFeatures.Blocks) && line.Length >= 4 && line[0] == '[' && (line[1] == ' ' || line[1] == 'x' || line[1] == 'X') && line[2] == ']' && line[3] == ' ') {
+                            q.Task = line[1] == ' ' ? 1 : 2;
+                            line = line.Substring(4);
+                        }
                     } else {
                         int d = 0;
                         while (d < line.Length && char.IsDigit(line[d])) {
@@ -597,6 +610,16 @@ namespace NjTui {
             int i = 0;
             while (i < s.Length) {
                 int close;
+                if (Has(RichFeatures.Blocks) && s[i] == '`' && (close = s.IndexOf('`', i + 1)) > i + 1) {
+                    string code = s.Substring(i + 1, close - i - 1);
+                    for (int k = 0; k < code.Length; k++) {
+                        q.Text.Append(code[k]);
+                        q.Style.Add((style & ~BgMask) | (CodeBg << BgShift));
+                        q.Color.Add(-1);
+                    }
+                    i = close + 1;
+                    continue;
+                }
                 if (s[i] == '[') {
                     int end = MatchBracket(s, i);
                     if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
@@ -676,7 +699,9 @@ namespace NjTui {
                 RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
                 run.Strike = (st & Strike) != 0;
                 run.Link = LinkOf(st);
-                run.Back = (st & BgMask) != 0 ? ColorModels.Xterm(((st & BgMask) >> BgShift) - 1) : -1;
+                int bgv = (st & BgMask) >> BgShift;
+                run.Code = bgv == CodeBg;
+                run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
                 l.Add(run);
                 i = j;
             }
@@ -693,7 +718,7 @@ namespace NjTui {
                     RichRun r = paragraphs[i][k];
                     for (int c = 0; c < r.Text.Length; c++) {
                         q.Text.Append(r.Text[c]);
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
                 }
@@ -1031,6 +1056,94 @@ namespace NjTui {
             Touch();
         }
 
+        /// <summary>True when a table row is drawn as a grid (a read-only text with tables).</summary>
+        bool IsGrid(Par p) {
+            return ReadOnly && p.Table && Has(RichFeatures.Table);
+        }
+
+        /// <summary>The cells of a table row as [start, end) pairs of trimmed text.</summary>
+        static List<int[]> Cells(Par q) {
+            List<int[]> l = new List<int[]>();
+            List<int> bars = Bars(q);
+            for (int k = 0; k + 1 < bars.Count; k++) {
+                int a = bars[k] + 1, b = bars[k + 1];
+                while (a < b && q.Text[a] == ' ') {
+                    a++;
+                }
+                while (b > a && q.Text[b - 1] == ' ') {
+                    b--;
+                }
+                l.Add(new int[] { a, b });
+            }
+            return l;
+        }
+
+        /// <summary>Draws one table row as part of a grid: column widths and alignment come from the whole table.</summary>
+        void DrawGridRow(Screen s, int y, int row, byte attr) {
+            int a = row, b = row;
+            while (a > 0 && _pars[a - 1].Table) {
+                a--;
+            }
+            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
+                b++;
+            }
+            int cols = 0;
+            for (int r = a; r <= b; r++) {
+                cols = Math.Max(cols, Cells(_pars[r]).Count);
+            }
+            int[] width = new int[cols];
+            string[] align = new string[cols];
+            for (int r = a; r <= b; r++) {
+                List<int[]> cs = Cells(_pars[r]);
+                bool sep = IsSeparator(_pars[r]);
+                for (int k = 0; k < cs.Count; k++) {
+                    if (sep) {
+                        string d = _pars[r].Text.ToString(cs[k][0], cs[k][1] - cs[k][0]);
+                        align[k] = d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? "c" : d.EndsWith(":", StringComparison.Ordinal) ? "r" : "l";
+                    } else {
+                        width[k] = Math.Max(width[k], cs[k][1] - cs[k][0]);
+                    }
+                }
+            }
+            Par q = _pars[row];
+            List<int[]> mine = Cells(q);
+            bool isSep = IsSeparator(q);
+            int x = Bounds.X + 1, limit = Bounds.X + W - 1;
+            char v = s.Ascii ? '|' : '│';
+            for (int k = 0; k < cols && x < limit; k++) {
+                int w = Math.Max(1, width[k]);
+                if (isSep) {
+                    s.Put(x++, y, k == 0 ? (s.Ascii ? '+' : '├') : (s.Ascii ? '+' : '┼'), attr);
+                    for (int i = 0; i < w + 2 && x < limit; i++) {
+                        s.Put(x++, y, s.Ascii ? '-' : '─', attr);
+                    }
+                    continue;
+                }
+                s.Put(x++, y, v, attr);
+                s.Put(x++, y, ' ', attr);
+                int[] cell = k < mine.Count ? mine[k] : new int[] { 0, 0 };
+                int len = cell[1] - cell[0];
+                int pad = w - len;
+                int lead = align[k] == "r" ? pad : align[k] == "c" ? pad / 2 : 0;
+                for (int i = 0; i < w && x < limit; i++) {
+                    int ci = i - lead;
+                    if (ci >= 0 && ci < len) {
+                        int c = cell[0] + ci;
+                        s.Put(x, y, q.Text[c], attr);
+                        s.SetStyle(x, y, (q.Style[c] & 15) | (row == a ? Screen.StyleBold : 0));
+                        if (q.Color[c] >= 0) {
+                            s.SetFgRgb(x, y, q.Color[c]);
+                        }
+                    }
+                    x++;
+                }
+                s.Put(x++, y, ' ', attr);
+            }
+            if (x < limit) {
+                s.Put(x, y, isSep ? (s.Ascii ? '+' : '┤') : v, attr);
+            }
+        }
+
         /// <summary>The positions of the cell bars of a table row.</summary>
         static List<int> Bars(Par q) {
             List<int> l = new List<int>();
@@ -1181,14 +1294,19 @@ namespace NjTui {
 
         /// <summary>The visual lines: each paragraph wrapped at spaces to the width.</summary>
         void Rewrap() {
-            if (_wrapW == W && _wrapVersion == _version) {
+            if (_wrapW == W && _wrapVersion == _version && _wrapReadOnly == ReadOnly) {
                 return;
             }
+            _wrapReadOnly = ReadOnly;
             _wrapW = W;
             _wrapVersion = _version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
                 Par p = _pars[i];
+                if (IsGrid(p)) {
+                    _lines.Add(new int[] { i, 0, 0, 0 });       // a table row of a read-only text is one drawn line
+                    continue;
+                }
                 int w = TextWidth(p), n = p.Text.Length, at = 0;
                 int indent = Indent(p);
                 if (n == 0) {
@@ -1283,6 +1401,10 @@ namespace NjTui {
                 int[] l = _lines[k];
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
+                if (IsGrid(p)) {
+                    DrawGridRow(s, TextY + y, l[0], field);
+                    continue;
+                }
                 if (p.Kind == 8) {
                     for (int rx = 1; rx < W - 1; rx++) {
                         s.Put(Bounds.X + rx, TextY + y, s.Ascii ? '-' : '─', field);
@@ -1298,7 +1420,7 @@ namespace NjTui {
                     }
                 }
                 if (p.Bullet && first) {
-                    s.Put(Bounds.X + 1 + 2 * p.Depth, TextY + y, s.Ascii ? '*' : '•', field);
+                    s.Put(Bounds.X + 1 + 2 * p.Depth, TextY + y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
                 } else if (p.Number && first) {
                     s.Text(Bounds.X + 1 + 2 * p.Depth, TextY + y, NumberOf(l[0]) + ".", field);
                 }
@@ -1310,12 +1432,16 @@ namespace NjTui {
                     s.Put(x, TextY + y, p.Text[c], a);
                     bool link = (p.Style[c] >> LinkShift) > 0;
                     s.SetStyle(x, TextY + y, (p.Style[c] & 15) | (link ? Screen.StyleUnderline : 0));
-                    if (!inSel && (p.Style[c] & BgMask) != 0) {
-                        s.SetBgRgb(x, TextY + y, ColorModels.Xterm(((p.Style[c] & BgMask) >> BgShift) - 1));
+                    int bgi = (p.Style[c] & BgMask) >> BgShift;
+                    if (!inSel && bgi == CodeBg) {
+                        s.SetBgRgb(x, TextY + y, 0x303030);
+                        s.SetFgRgb(x, TextY + y, p.Color[c] >= 0 ? p.Color[c] : 0xE0A070);
+                    } else if (!inSel && bgi != 0) {
+                        s.SetBgRgb(x, TextY + y, ColorModels.Xterm(bgi - 1));
                     }
-                    if (!inSel && (p.Color[c] >= 0 || link)) {
+                    if (!inSel && bgi != CodeBg && (p.Color[c] >= 0 || link)) {
                         s.SetFgRgb(x, TextY + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
-                    } else if (!inSel && p.Kind >= 1 && p.Kind <= 6) {
+                    } else if (!inSel && bgi != CodeBg && p.Kind >= 1 && p.Kind <= 6) {
                         s.SetFgRgb(x, TextY + y, p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787);
                     } else if (!inSel && p.Kind == 9) {
                         s.SetFgRgb(x, TextY + y, 0xD0D0D0);
@@ -1645,6 +1771,11 @@ namespace NjTui {
             bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
             int x = e.X - Bounds.X - 1 - l[3];
             int col = l[1] + Math.Max(0, Math.Min(last ? l[2] : Math.Max(0, l[2] - 1), x));
+            if (press && _pars[l[0]].Task > 0 && l[1] == 0 && e.X - Bounds.X - 1 == 2 * _pars[l[0]].Depth && (ReadOnly || e.Ctrl)) {
+                _pars[l[0]].Task = 3 - _pars[l[0]].Task;        // a click on the box ticks it
+                Touch();
+                return true;
+            }
             if (press && LinkClicked != null && (ReadOnly || e.Ctrl) && x >= 0 && x < l[2]) {
                 int ln = _pars[l[0]].Style[col] >> LinkShift;
                 if (ln > 0 && ln <= _links.Count) {
