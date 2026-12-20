@@ -292,6 +292,10 @@ namespace NjTui {
             if (ps.StartsWith("<", StringComparison.Ordinal) && (f == 'M' || f == 'm')) {
                 return MouseSgr(e, ps.Substring(1), f == 'm');
             }
+            if (ps.StartsWith("?", StringComparison.Ordinal) || ps.StartsWith(">", StringComparison.Ordinal) || ps.IndexOf('$') >= 0) {
+                e.Code = KeyCode.None;          // a terminal report (DA1, DECRQM) that came late: no key
+                return e;
+            }
             if (ps == "[") {
                 // Linux console: ESC [ [ A..E = F1..F5
                 e.Code = f >= 'A' && f <= 'E' ? (KeyCode)((int)KeyCode.F1 + (f - 'A')) : KeyCode.None;

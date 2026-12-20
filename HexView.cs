@@ -34,8 +34,10 @@ namespace NjTui {
         public string FileName;
         /// <summary>The bytes changed since loading or saving.</summary>
         public bool Modified;
-        /// <summary>the edit window this view stands for (its text as UTF-8), or null</summary>
+        /// <summary>the edit window this view stands for (its text as the bytes of its file), or null</summary>
         public EditorWindow Source;
+        /// <summary>Encoding of the text the bytes stand for (a TextEncoding name): "text" searches and the way back to an edit window use it.</summary>
+        public string SourceEncoding = "utf-8";
         /// <summary>cursor byte</summary>
         public int Pos;
         /// <summary>cursor on the low nibble</summary>
@@ -87,11 +89,12 @@ namespace NjTui {
             UpdateTitle();
         }
 
-        /// <summary>Shows the text of an edit window as UTF-8 bytes.</summary>
+        /// <summary>Shows the text of an edit window as the bytes Save would write (its encoding and line ends).</summary>
         public void LoadText(EditorWindow e) {
             Source = e;
             FileName = e.FileName;
-            Data = new List<byte>(Encoding.UTF8.GetBytes(e.GetText()));
+            SourceEncoding = e.Format.Encoding;
+            Data = new List<byte>(e.FileBytes());
             Forget();
             UpdateTitle();
         }
@@ -622,13 +625,13 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// The bytes of a search string: "text" as UTF-8, else hex digit pairs (blanks allowed); a string that is not
-        /// hex counts as text.
+        /// The bytes of a search string: "text" in SourceEncoding (no byte order mark), else hex digit pairs (blanks
+        /// allowed); a string that is not hex counts as text.
         /// </summary>
-        static byte[] Pattern(string f) {
+        byte[] Pattern(string f) {
             string t = f.Trim();
             if (IsText(t)) {
-                return Encoding.UTF8.GetBytes(t.Substring(1, t.Length - 2));
+                return TextBytes(t.Substring(1, t.Length - 2));
             }
             string h = t.Replace(" ", "").Replace(",", "");
             if (h.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) {
@@ -644,7 +647,25 @@ namespace NjTui {
                     return r;
                 }
             }
-            return Encoding.UTF8.GetBytes(t);
+            return TextBytes(t);
+        }
+
+        /// <summary>A text as bytes in SourceEncoding, without a byte order mark.</summary>
+        byte[] TextBytes(string s) {
+            switch (SourceEncoding) {
+                case "utf-16le":
+                    return Encoding.Unicode.GetBytes(s);
+                case "utf-16be":
+                    return Encoding.BigEndianUnicode.GetBytes(s);
+                case "latin1":
+                    return Encoding.Latin1.GetBytes(s);
+            }
+            return Encoding.UTF8.GetBytes(s);
+        }
+
+        /// <summary>The bytes as text in SourceEncoding (for the edit window the view stands for).</summary>
+        public string Text() {
+            return TextEncoding.DecodeAs(Data.ToArray(), SourceEncoding);
         }
 
         /// <summary>Bytes as "4E 49 4E" (at most 16).</summary>

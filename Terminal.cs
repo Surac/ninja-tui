@@ -1,6 +1,7 @@
 // Terminal access for the text UI: raw mode, size, byte input with timeout and UTF-8 output, using only VT/xterm
 // sequences on the data streams (works locally, in Windows Terminal, PuTTY and over ssh).
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -21,7 +22,7 @@ namespace NjTui {
         public int Width = 80;
         /// <summary>Rows.</summary>
         public int Height = 25;
-        readonly byte[] _buf = new byte[4096];
+        byte[] _buf = new byte[4096];
         int _bufLen;
         int _bufPos;
 
@@ -411,17 +412,49 @@ namespace NjTui {
                 return;
             }
             Write("\x1b[?69$p\x1b[c");
+            // Keys typed meanwhile are kept: only the reports (ESC [ ? ... final byte) are taken out, the other
+            // bytes go back to the input. A report that comes later is dropped by the key reader.
             StringBuilder r = new StringBuilder();
+            List<byte> keys = new List<byte>();
+            List<byte> seq = new List<byte>();
             long end = Environment.TickCount64 + 500;
-            while (Environment.TickCount64 < end) {
+            bool done = false;
+            while (!done && Environment.TickCount64 < end) {
                 int b = ReadByte(100);
                 if (b < 0) {
                     continue;
                 }
-                r.Append((char)b);
-                if (b == 'c') {
-                    break;
+                if (seq.Count == 0) {
+                    if (b == 27) {
+                        seq.Add((byte)b);
+                    } else {
+                        keys.Add((byte)b);
+                    }
+                    continue;
                 }
+                seq.Add((byte)b);
+                if ((seq.Count == 2 && b != '[') || (seq.Count == 3 && b != '?') || seq.Count > 64) {
+                    keys.AddRange(seq);          // not a report: a key sequence
+                    seq.Clear();
+                    continue;
+                }
+                if (seq.Count > 3 && b >= 0x40 && b <= 0x7E) {
+                    for (int i = 0; i < seq.Count; i++) {
+                        r.Append((char)seq[i]);
+                    }
+                    seq.Clear();
+                    done = b == 'c';             // DA1 comes last: every VT terminal answers it
+                }
+            }
+            keys.AddRange(seq);
+            if (keys.Count > 0) {
+                int rest = _bufLen - _bufPos;
+                byte[] nb = new byte[Math.Max(_buf.Length, keys.Count + rest)];
+                keys.CopyTo(nb);
+                Array.Copy(_buf, _bufPos, nb, keys.Count, rest);
+                _buf = nb;
+                _bufPos = 0;
+                _bufLen = keys.Count + rest;
             }
             _answer = r.ToString();
         }

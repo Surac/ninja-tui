@@ -45,6 +45,11 @@ namespace NjTui {
         /// <summary>Characters that stand for the colors 0 to 15 in the text form of a picture.</summary>
         public const string CodeChars = "0123456789abcdef";
 
+        /// <summary>Largest width or height a read picture gets (a file asking for more is cut).</summary>
+        public const int MaxSide = 4096;
+        /// <summary>Most cells a read picture gets (width times height; a stream asking for more is read as empty).</summary>
+        public const int MaxCells = 1 << 22;
+
         /// <summary>Empty picture of a size (spaces, page colors).</summary>
         public AsciiArt(int w, int h) {
             Resize(Math.Max(1, w), Math.Max(1, h));
@@ -260,6 +265,8 @@ namespace NjTui {
                 w = Math.Max(w, bg[i].TrimEnd('.').Length);
             }
             int h = Math.Max(pic.Count, Math.Max(fg.Count, bg.Count));
+            w = Math.Min(w, MaxSide);
+            h = Math.Min(h, Math.Min(MaxSide, MaxCells / w));
             AsciiArt a = new AsciiArt(w, Math.Max(1, h));
             for (int y = 0; y < Math.Min(pic.Count, a.H); y++) {
                 for (int x = 0; x < Math.Min(pic[y].Length, a.W); x++) {
@@ -289,7 +296,7 @@ namespace NjTui {
             string[] head = spec.Split('x', 'X');
             int w;
             int h;
-            if (head.Length != 2 || !int.TryParse(head[0], out w) || !int.TryParse(head[1], out h) || w < 1 || h < 1) {
+            if (head.Length != 2 || !int.TryParse(head[0], out w) || !int.TryParse(head[1], out h) || !Fits(w, h)) {
                 w = 1;
                 h = 1;
             }
@@ -317,7 +324,10 @@ namespace NjTui {
 
         /// <summary>A picture of a size from the Base64 string of PackCells.</summary>
         public static AsciiArt FromPacked(int w, int h, string b64) {
-            AsciiArt a = new AsciiArt(Math.Max(1, w), Math.Max(1, h));
+            if (!Fits(w, h)) {
+                return new AsciiArt(1, 1);
+            }
+            AsciiArt a = new AsciiArt(w, h);
             a.Unpack(b64);
             return a;
         }
@@ -369,13 +379,26 @@ namespace NjTui {
             return sb.ToString();
         }
 
+        /// <summary>True when a size read from a file is one a picture may have (1 to MaxSide, at most MaxCells).</summary>
+        static bool Fits(int w, int h) {
+            return w >= 1 && h >= 1 && w <= MaxSide && h <= MaxSide && (long)w * h <= MaxCells;
+        }
+
         /// <summary>Fills the cells from the Base64 text of the compressed form (a damaged stream leaves blanks).</summary>
         void Unpack(string b64) {
             byte[] data;
             try {
                 MemoryStream outp = new MemoryStream();
+                long most = 5L * W * H;
                 using (BrotliStream z = new BrotliStream(new MemoryStream(Convert.FromBase64String(b64.Trim())), CompressionMode.Decompress)) {
-                    z.CopyTo(outp);
+                    byte[] chunk = new byte[65536];
+                    int got;
+                    while ((got = z.Read(chunk, 0, chunk.Length)) > 0) {
+                        outp.Write(chunk, 0, got);
+                        if (outp.Length > most) {
+                            return;             // more than the planes of this size: damaged, and no unpacking without end
+                        }
+                    }
                 }
                 data = outp.ToArray();
             } catch (Exception) {

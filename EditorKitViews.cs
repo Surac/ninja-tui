@@ -119,7 +119,7 @@ namespace NjTui {
                 App.Message = "Saved " + h.Data.Count + " bytes to " + h.FileName;
                 if (h.Source != null && App.Windows.Contains(h.Source) && h.FileName == h.Source.FileName) {
                     // the text under the view now has the file's bytes
-                    h.Source.SetText(Encoding.UTF8.GetString(h.Data.ToArray()));
+                    h.Source.SetText(h.Text());
                     h.Source.Modified = false;
                 }
             }
@@ -155,7 +155,7 @@ namespace NjTui {
             EditorWindow e = h.Source;
             if (e != null && App.Windows.Contains(e)) {
                 if (h.Modified) {
-                    e.SetText(Encoding.UTF8.GetString(h.Data.ToArray()));
+                    e.SetText(h.Text());
                     e.Modified = true;
                 }
                 h.Modified = false;
