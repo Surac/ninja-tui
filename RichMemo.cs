@@ -25,6 +25,8 @@ namespace NjTui {
         public int Color = -1;
         /// <summary>The address the text links to (null: no link).</summary>
         public string Link;
+        /// <summary>The background colour 0xRRGGBB (an entry of the 256 colour table), -1 for none.</summary>
+        public int Back = -1;
 
         /// <summary>A run.</summary>
         public RichRun(string text, bool bold, bool italic, bool underline, int color) {
@@ -63,6 +65,7 @@ namespace NjTui {
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control {
         const int Bold = 1, Italic = 2, Underline = 4;
+        const int BgShift = 3, BgMask = 0x1FF << 3, LinkShift = 12;     // a style value: 3 style bits, the background index + 1, the link number
 
         sealed class Par {
             public StringBuilder Text = new StringBuilder();
@@ -219,7 +222,7 @@ namespace NjTui {
                 for (int i = 0; i < _pars.Count; i++) {
                     if (value < RichLevel.Links) {
                         for (int c = 0; c < _pars[i].Style.Count; c++) {
-                            _pars[i].Style[c] &= 7;
+                            _pars[i].Style[c] &= (1 << LinkShift) - 1;
                         }
                     }
                     if (value < RichLevel.Lists) {
@@ -249,7 +252,7 @@ namespace NjTui {
 
         /// <summary>The address of a style value (null: none).</summary>
         string LinkOf(int style) {
-            int id = style >> 8;
+            int id = style >> LinkShift;
             return id > 0 && id <= _links.Count ? _links[id - 1] : null;
         }
 
@@ -308,7 +311,7 @@ namespace NjTui {
                 int k = 0;
                 while (k < runs.Count) {
                     int e = k + 1;
-                    while (e < runs.Count && runs[e].Color == runs[k].Color) {
+                    while (e < runs.Count && runs[e].Color == runs[k].Color && runs[e].Back == runs[k].Back) {
                         e++;
                     }
                     StringBuilder grp = new StringBuilder();
@@ -316,10 +319,14 @@ namespace NjTui {
                         grp.Append(RunMarkdown(runs[g]));
                     }
                     string gs = grp.ToString();
-                    if (runs[k].Color >= 0 && gs.Trim().Length > 0) {      // the colour wraps the words, not the blanks around them
+                    if ((runs[k].Color >= 0 || runs[k].Back >= 0) && gs.Trim().Length > 0) {      // the colours wrap the words, not the blanks around them
                         string core = gs.Trim();
                         int lead = gs.IndexOf(core, StringComparison.Ordinal);
-                        gs = gs.Substring(0, lead) + "{c" + ColorModels.Nearest(runs[k].Color) + ":" + core + "}" + gs.Substring(lead + core.Length);
+                        string attr = runs[k].Color >= 0 ? "c=" + ColorModels.Nearest(runs[k].Color) : "";
+                        if (runs[k].Back >= 0) {
+                            attr += (attr.Length > 0 ? " " : "") + "bg=" + ColorModels.Nearest(runs[k].Back);
+                        }
+                        gs = gs.Substring(0, lead) + "[" + core + "]{" + attr + "}" + gs.Substring(lead + core.Length);
                     }
                     sb.Append(gs);
                     k = e;
@@ -400,39 +407,68 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
+        static int MatchBracket(string s, int i) {
+            int depth = 0;
+            for (int k = i; k < s.Length; k++) {
+                depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
+                if (depth == 0) {
+                    return k;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Reads the attributes of a colour span: "196", "c=196", "bg=17" or "c=196 bg=17" (entries 0..255); false for anything else.</summary>
+        static bool Attributes(string a, out int fg, out int bg) {
+            fg = -1;
+            bg = -1;
+            string[] parts = a.Trim().Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) {
+                return false;
+            }
+            for (int i = 0; i < parts.Length; i++) {
+                string key = "c", val = parts[i];
+                int eq = val.IndexOf('=');
+                if (eq >= 0) {
+                    key = val.Substring(0, eq);
+                    val = val.Substring(eq + 1);
+                }
+                int n;
+                if (!int.TryParse(val, out n) || n < 0 || n > 255 || key != "c" && key != "bg") {
+                    return false;
+                }
+                if (key == "c") {
+                    fg = n;
+                } else {
+                    bg = n;
+                }
+            }
+            return true;
+        }
+
         /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
         void Inline(Par q, string s, int style, string link, int color) {
             int i = 0;
             while (i < s.Length) {
                 int close;
-                if (s[i] == '{' && i + 3 < s.Length && s[i + 1] == 'c' && char.IsDigit(s[i + 2])) {
-                    int d = i + 2, depth = 1, end = -1;
-                    while (d < s.Length && char.IsDigit(s[d])) {
-                        d++;
-                    }
-                    if (d < s.Length && s[d] == ':' && d - i - 2 <= 3) {
-                        for (int k = d + 1; k < s.Length; k++) {
-                            depth += s[k] == '{' ? 1 : s[k] == '}' ? -1 : 0;
-                            if (depth == 0) {
-                                end = k;
-                                break;
-                            }
-                        }
-                        int idx = int.Parse(s.Substring(i + 2, d - i - 2));
-                        if (end > 0 && idx <= 255) {
-                            Inline(q, s.Substring(d + 1, end - d - 1), style, link, ColorModels.Xterm(idx));
-                            i = end + 1;
+                if (s[i] == '[') {
+                    int end = MatchBracket(s, i);
+                    if (end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
+                        int fg, bg, brace = s.IndexOf('}', end + 2);
+                        if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
+                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 ? ColorModels.Xterm(fg) : color);
+                            i = brace + 1;
                             continue;
                         }
                     }
-                }
-                if (s[i] == '[' && _level >= RichLevel.Links) {
-                    int mid = s.IndexOf("](", i, StringComparison.Ordinal);
-                    int end = mid < 0 ? -1 : s.IndexOf(')', mid + 2);
-                    if (mid > 0 && end > 0) {
-                        Inline(q, s.Substring(i + 1, mid - i - 1), style, s.Substring(mid + 2, end - mid - 2), color);
-                        i = end + 1;
-                        continue;
+                    if (_level >= RichLevel.Links && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
+                        int close2 = s.IndexOf(')', end + 2);
+                        if (close2 > 0) {
+                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(end + 2, close2 - end - 2), color);
+                            i = close2 + 1;
+                            continue;
+                        }
                     }
                 }
                 if (s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
@@ -451,7 +487,7 @@ namespace NjTui {
                     continue;
                 }
                 q.Text.Append(s[i]);
-                q.Style.Add(style | (LinkId(link) << 8));
+                q.Style.Add(style | (LinkId(link) << LinkShift));
                 q.Color.Add(color);
                 i++;
             }
@@ -484,6 +520,7 @@ namespace NjTui {
                 int st = q.Style[i];
                 RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
                 run.Link = LinkOf(st);
+                run.Back = (st & BgMask) != 0 ? ColorModels.Xterm(((st & BgMask) >> BgShift) - 1) : -1;
                 l.Add(run);
                 i = j;
             }
@@ -500,7 +537,7 @@ namespace NjTui {
                     RichRun r = paragraphs[i][k];
                     for (int c = 0; c < r.Text.Length; c++) {
                         q.Text.Append(r.Text[c]);
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (LinkId(r.Link) << 8));
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (LinkId(r.Link) << LinkShift) | (r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
                 }
@@ -680,6 +717,24 @@ namespace NjTui {
             Touch();
         }
 
+        /// <summary>Gives the selection (or the next typed text) a background colour, the nearest entry of the 256 colour table; -1 takes it off.</summary>
+        public void SetBackColor(int rgb) {
+            int bits = rgb >= 0 ? (ColorModels.Nearest(rgb) + 1) << BgShift : 0;
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                _pendStyle = (_pendStyle & ~BgMask) | bits;
+                return;
+            }
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = (p.Style[c] & ~BgMask) | bits;
+                }
+            }
+            Touch();
+        }
+
         /// <summary>Turns the paragraphs of the selection (or the caret's) into a bullet list, or back when all are items already.</summary>
         public void ToggleBullet() {
             ToggleList(false);
@@ -725,7 +780,7 @@ namespace NjTui {
                 Par p = _pars[r];
                 int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
                 for (int c = from; c < to; c++) {
-                    p.Style[c] = (p.Style[c] & 7) | (id << 8);
+                    p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
                 }
             }
             Touch();
@@ -1058,8 +1113,11 @@ namespace NjTui {
                     bool inSel = sel && (l[0] > r0 || l[0] == r0 && c >= c0) && (l[0] < r1 || l[0] == r1 && c < c1);
                     byte a = inSel ? t.EditSel : field;
                     s.Put(x, TextY + y, p.Text[c], a);
-                    bool link = (p.Style[c] >> 8) > 0;
+                    bool link = (p.Style[c] >> LinkShift) > 0;
                     s.SetStyle(x, TextY + y, (p.Style[c] & 7) | (link ? Screen.StyleUnderline : 0));
+                    if (!inSel && (p.Style[c] & BgMask) != 0) {
+                        s.SetBgRgb(x, TextY + y, ColorModels.Xterm(((p.Style[c] & BgMask) >> BgShift) - 1));
+                    }
                     if (!inSel && (p.Color[c] >= 0 || link)) {
                         s.SetFgRgb(x, TextY + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
                     }
