@@ -21,6 +21,8 @@ namespace NjTui {
         public bool Italic;
         /// <summary>Underlined.</summary>
         public bool Underline;
+        /// <summary>Struck through.</summary>
+        public bool Strike;
         /// <summary>The colour 0xRRGGBB, -1 for the control's own.</summary>
         public int Color = -1;
         /// <summary>The address the text links to (null: no link).</summary>
@@ -49,22 +51,24 @@ namespace NjTui {
         Italic = 2,
         /// <summary>underline (&lt;u&gt;text&lt;/u&gt;)</summary>
         Underline = 4,
+        /// <summary>strike through (~~text~~; SGR 9, which nearly every terminal knows except the Linux console)</summary>
+        Strike = 8,
         /// <summary>a text colour, an entry of the 256 colour table ([text]{c=196})</summary>
-        Color = 8,
+        Color = 16,
         /// <summary>a background colour ([text]{bg=17})</summary>
-        Background = 16,
+        Background = 32,
         /// <summary>links ([text](address))</summary>
-        Link = 32,
+        Link = 64,
         /// <summary>bullet lists ("- ")</summary>
-        Bullet = 64,
+        Bullet = 128,
         /// <summary>numbered lists ("1. ")</summary>
-        Number = 128,
+        Number = 256,
         /// <summary>tables (rows written as | cell | cell |, aligned on request)</summary>
-        Table = 256,
+        Table = 512,
         /// <summary>inline images: reserved</summary>
-        Image = 512,
-        /// <summary>bold, italic, underline and text colour</summary>
-        Text = Bold | Italic | Underline | Color,
+        Image = 1024,
+        /// <summary>bold, italic, underline, strike through and text colour</summary>
+        Text = Bold | Italic | Underline | Strike | Color,
         /// <summary>Text and links</summary>
         Links = Text | Link,
         /// <summary>Links and bullet and numbered lists</summary>
@@ -87,8 +91,8 @@ namespace NjTui {
 
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control {
-        const int Bold = 1, Italic = 2, Underline = 4;
-        const int BgShift = 3, BgMask = 0x1FF << 3, LinkShift = 12;     // a style value: 3 style bits, the background index + 1, the link number
+        const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
+        const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
 
         sealed class Par {
             public StringBuilder Text = new StringBuilder();
@@ -138,9 +142,9 @@ namespace NjTui {
         List<int[]> Buttons(out string[] labels) {
             List<int[]> l = new List<int[]>();
             List<string> n = new List<string>();
-            string[] all = { "B", "I", "U", "A", "•", "1.", "Link", "Table", "Align" };
+            string[] all = { "B", "I", "U", "S", "A", "•", "1.", "Link", "Table", "Align" };
             for (int i = 0; i < all.Length; i++) {
-                if (!Has(i < 3 ? (RichFeatures)(1 << i) : i == 3 ? RichFeatures.Color : i == 4 ? RichFeatures.Bullet : i == 5 ? RichFeatures.Number : i == 6 ? RichFeatures.Link : RichFeatures.Table)) {
+                if (!Has(i < 4 ? (RichFeatures)(1 << i) : i == 4 ? RichFeatures.Color : i == 5 ? RichFeatures.Bullet : i == 6 ? RichFeatures.Number : i == 7 ? RichFeatures.Link : RichFeatures.Table)) {
                     continue;
                 }
                 n.Add(all[i]);
@@ -156,12 +160,13 @@ namespace NjTui {
                 case 0: ToggleBold(); break;
                 case 1: ToggleItalic(); break;
                 case 2: ToggleUnderline(); break;
-                case 3: AskColor(); break;
-                case 4: ToggleBullet(); break;
-                case 5: ToggleNumbered(); break;
-                case 6: AskLink(); break;
-                case 7: InsertTable(2, 2); break;
-                case 8: AlignTable(); break;
+                case 3: ToggleStrike(); break;
+                case 4: AskColor(); break;
+                case 5: ToggleBullet(); break;
+                case 6: ToggleNumbered(); break;
+                case 7: AskLink(); break;
+                case 8: InsertTable(2, 2); break;
+                case 9: AlignTable(); break;
             }
         }
 
@@ -188,10 +193,11 @@ namespace NjTui {
                 case 0: return (_pendStyle & Bold) != 0;
                 case 1: return (_pendStyle & Italic) != 0;
                 case 2: return (_pendStyle & Underline) != 0;
-                case 3: return _pendColor >= 0;
-                case 4: return p.Bullet;
-                case 5: return p.Number;
-                case 6: return LinkAtCaret() != null;
+                case 3: return (_pendStyle & Strike) != 0;
+                case 4: return _pendColor >= 0;
+                case 5: return p.Bullet;
+                case 6: return p.Number;
+                case 7: return LinkAtCaret() != null;
             }
             return false;
         }
@@ -211,10 +217,10 @@ namespace NjTui {
                 bool on = ButtonOn(b[i][0]);
                 byte a = on ? t.MenuSel : t.Menu;
                 s.Text(x, y, " " + labels[i] + " ", a);
-                if (b[i][0] <= 2) {
+                if (b[i][0] <= 3) {
                     s.SetStyle(x + 1, y, 1 << b[i][0]);
                 }
-                if (b[i][0] == 3 && _pendColor >= 0) {
+                if (b[i][0] == 4 && _pendColor >= 0) {
                     s.SetFgRgb(x + 1, y, _pendColor);
                 }
                 x += b[i][1] + 1;
@@ -242,12 +248,12 @@ namespace NjTui {
             get { return _features; }
             set {
                 _features = value;
-                int keep = 0xFFF & ~((Has(RichFeatures.Bold) ? 0 : Bold) | (Has(RichFeatures.Italic) ? 0 : Italic) | (Has(RichFeatures.Underline) ? 0 : Underline));
+                int keep = ((1 << LinkShift) - 1) & ~((Has(RichFeatures.Bold) ? 0 : Bold) | (Has(RichFeatures.Italic) ? 0 : Italic) | (Has(RichFeatures.Underline) ? 0 : Underline) | (Has(RichFeatures.Strike) ? 0 : Strike));
                 for (int i = 0; i < _pars.Count; i++) {
                     Par q = _pars[i];
                     for (int c = 0; c < q.Style.Count; c++) {
                         int st = q.Style[c];
-                        st = (st & keep) | (st & ~0xFFF);
+                        st = (st & keep) | (st & ~((1 << LinkShift) - 1));
                         if (!Has(RichFeatures.Background)) {
                             st &= ~BgMask;
                         }
@@ -385,6 +391,9 @@ namespace NjTui {
             if (run.Italic && Has(RichFeatures.Italic)) {
                 core = "*" + core + "*";
             }
+            if (run.Strike && Has(RichFeatures.Strike)) {
+                core = "~~" + core + "~~";
+            }
             if (run.Underline && Has(RichFeatures.Underline)) {
                 core = "<u>" + core + "</u>";
             }
@@ -512,6 +521,11 @@ namespace NjTui {
                     i = close + 2;
                     continue;
                 }
+                if (Has(RichFeatures.Strike) && string.CompareOrdinal(s, i, "~~", 0, 2) == 0 && (close = s.IndexOf("~~", i + 2, StringComparison.Ordinal)) > i + 2) {
+                    Inline(q, s.Substring(i + 2, close - i - 2), style | Strike, link, color);
+                    i = close + 2;
+                    continue;
+                }
                 if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
                     Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
                     i = close + 1;
@@ -555,6 +569,7 @@ namespace NjTui {
                 }
                 int st = q.Style[i];
                 RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
+                run.Strike = (st & Strike) != 0;
                 run.Link = LinkOf(st);
                 run.Back = (st & BgMask) != 0 ? ColorModels.Xterm(((st & BgMask) >> BgShift) - 1) : -1;
                 l.Add(run);
@@ -573,7 +588,7 @@ namespace NjTui {
                     RichRun r = paragraphs[i][k];
                     for (int c = 0; c < r.Text.Length; c++) {
                         q.Text.Append(r.Text[c]);
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (LinkId(r.Link) << LinkShift) | (r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
                 }
@@ -737,6 +752,11 @@ namespace NjTui {
         /// <summary>Underline, like ToggleBold.</summary>
         public void ToggleUnderline() {
             Style(Underline);
+        }
+
+        /// <summary>Strike through, like ToggleBold.</summary>
+        public void ToggleStrike() {
+            Style(Strike);
         }
 
         /// <summary>Colours the selection (or the next typed text); -1 takes the control's colour.</summary>
@@ -1159,7 +1179,7 @@ namespace NjTui {
                     byte a = inSel ? t.EditSel : field;
                     s.Put(x, TextY + y, p.Text[c], a);
                     bool link = (p.Style[c] >> LinkShift) > 0;
-                    s.SetStyle(x, TextY + y, (p.Style[c] & 7) | (link ? Screen.StyleUnderline : 0));
+                    s.SetStyle(x, TextY + y, (p.Style[c] & 15) | (link ? Screen.StyleUnderline : 0));
                     if (!inSel && (p.Style[c] & BgMask) != 0) {
                         s.SetBgRgb(x, TextY + y, ColorModels.Xterm(((p.Style[c] & BgMask) >> BgShift) - 1));
                     }
@@ -1279,6 +1299,10 @@ namespace NjTui {
                 }
                 if (a == 'b') {
                     ToggleBold();               // programs often own Ctrl+B
+                    return true;
+                }
+                if (a == 'y') {
+                    ToggleStrike();             // Alt+S is the Search menu and Alt+Z the word wrap of the editors
                     return true;
                 }
                 if (a == 'u') {
