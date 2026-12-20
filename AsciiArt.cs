@@ -7,7 +7,7 @@
 //   G3Q3AB4JNo7UVwa30tXC...   Base64 (76 columns) of the Brotli-compressed cell planes: the characters as UTF-16,
 //                             then one foreground byte and one background byte per cell (code + 1, 0 = page color)
 //
-// Readable form (for pictures written by hand, for example in a Markdown "```art" block):
+// Readable form (for pictures written by hand):
 //
 //   ::art                 optional first line
 //    /\_/\                the picture: any characters, one line per row

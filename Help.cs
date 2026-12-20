@@ -343,7 +343,7 @@ namespace NjTui {
     sealed class HelpLine {
         public StringBuilder Text = new StringBuilder();
         public List<byte> Attr = new List<byte>();
-        /// <summary>text style bits per column (art pictures), null when plain</summary>
+        /// <summary>text style bits per column (bold, italic and so on), null when plain</summary>
         public List<byte> Style;
     }
 
@@ -476,17 +476,6 @@ namespace NjTui {
             int i = 0;
             while (i < src.Count) {
                 string l = src[i];
-                if (!fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim().ToLowerInvariant() == "art") {
-                    List<string> art = new List<string>();
-                    i++;
-                    while (i < src.Count && !src[i].StartsWith("```", StringComparison.Ordinal)) {
-                        art.Add(src[i]);
-                        i++;
-                    }
-                    i++;
-                    Picture(AsciiArt.Parse(art).Render(), width);
-                    continue;
-                }
                 if (l.StartsWith("```", StringComparison.Ordinal)) {
                     fence = !fence;
                     if (fence) {
@@ -592,29 +581,6 @@ namespace NjTui {
                     i++;
                 }
                 Paragraph(bullet, indent, text, width);
-            }
-        }
-
-        /// <summary>Draws an ASCII art picture into the page (cut at the page width).</summary>
-        void Picture(AsciiArt a, int width) {
-            byte page = App.Theme.Tool;
-            for (int y = 0; y < a.H; y++) {
-                HelpLine hl = NewLine();
-                int n = Math.Min(a.W, Math.Max(0, width - hl.Text.Length));
-                for (int x = 0; x < n; x++) {
-                    hl.Text.Append(a.Char(x, y));
-                    hl.Attr.Add(a.Attr(x, y, page));
-                    if (a.Style(x, y) != 0) {
-                        if (hl.Style == null) {
-                            hl.Style = new List<byte>();
-                        }
-                        while (hl.Style.Count < hl.Text.Length - 1) {
-                            hl.Style.Add(0);
-                        }
-                        hl.Style.Add((byte)a.Style(x, y));
-                    }
-                }
-                _lines.Add(hl);
             }
         }
 
