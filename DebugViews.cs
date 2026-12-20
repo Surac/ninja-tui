@@ -636,6 +636,15 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Takes Ctrl+G (go to an address) before the program's key bindings.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
+                _kit.AskDisassemblyAddress();
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Up/Down/PgUp/PgDn move, Home goes to the program counter, Ctrl+G to an address, Enter to the source.</summary>
         public override bool OnKey(KeyEvent e) {
             Update();
@@ -845,6 +854,15 @@ namespace NjTui {
             }
             _low = false;
             Fit();
+        }
+
+        /// <summary>Takes Ctrl+G (go to an address) before the program's key bindings.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
+                _kit.AskMemoryAddress();
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Arrows, PgUp/PgDn, Home/End move the cursor; hex digits overwrite the byte; Ctrl+G goes to an address.</summary>

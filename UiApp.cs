@@ -542,6 +542,9 @@ namespace NjTui {
                 _item = -1;
                 return;
             }
+            if (ActiveWindow != null && ActiveWindow.OnKeyFirst(e)) {
+                return;
+            }
             for (int i = 0; i < _keys.Count; i++) {
                 if (_keys[i].Matches(e)) {
                     Execute(_keys[i].Command);

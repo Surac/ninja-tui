@@ -613,6 +613,14 @@ namespace NjTui {
         /// <summary>edit, tool or dialog: which theme colors the frame and body use</summary>
         public string ColorRole = "";
 
+        /// <summary>
+        /// The active window sees a key before the program's key bindings (a viewer takes Ctrl+F or Ctrl+G that the
+        /// program binds to its editor commands); true when it took the key.
+        /// </summary>
+        public virtual bool OnKeyFirst(KeyEvent e) {
+            return false;
+        }
+
         /// <summary>Takes the frame and body colors of the role from a theme (also after the theme changed).</summary>
         public void UseTheme(Theme t) {
             if (ColorRole == "edit") {

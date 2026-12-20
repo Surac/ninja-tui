@@ -599,6 +599,7 @@ namespace NjTui {
             App.Command("debug.trace.goto", delegate() { ActiveTrace().AskGoTo(); });
             App.Command("debug.trace.find", delegate() { ActiveTrace().AskFind(); });
             App.Command("debug.trace.next", delegate() { ActiveTrace().FindNext(false); });
+            App.Command("debug.trace.copy", delegate() { ActiveTrace().CopyRow(); });
             App.Command("debug.trace.follow", delegate() {
                 TraceWindow w = ActiveTrace();
                 if (w.Follow) {
@@ -689,10 +690,9 @@ namespace NjTui {
 
         /// <summary>
         /// Binds the keys of the ninja IDE: F5 start or continue, Alt+F5 pause, Shift+F5 stop, Ctrl+Shift+F5 restart,
-        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, Ctrl+F8 breakpoint; Ctrl+G go to an
-        /// address in the memory and disassembly windows (a record in the trace windows), Ctrl+F, F3 and Shift+F3 find
-        /// in the trace windows. Without a session (and KeysAlways off) a key runs the command it had before (the window
-        /// keys outside their windows too); F5 runs Start when the program set one.
+        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, Ctrl+F8 breakpoint (the memory, disassembly
+        /// and trace windows take Ctrl+G and their other keys themselves, before the program's bindings). Without a
+        /// session (and KeysAlways off) a key runs the command it had before; F5 runs Start when the program set one.
         /// </summary>
         public void BindKeys() {
             BindKey("F5", "debug.continue");
@@ -704,62 +704,6 @@ namespace NjTui {
             BindKey("Shift+F8", "debug.out");
             BindKey("F4", "debug.cursor");
             BindKey("Ctrl+F8", "debug.toggle");
-            BindWindowKey("Ctrl+G", delegate() {
-                TraceWindow tw = App.ActiveWindow as TraceWindow;
-                if (App.ActiveWindow is MemoryWindow) {
-                    AskMemoryAddress();
-                } else if (App.ActiveWindow is DisassemblyWindow) {
-                    AskDisassemblyAddress();
-                } else if (tw != null) {
-                    tw.AskGoTo();
-                } else {
-                    return false;
-                }
-                return true;
-            });
-            BindWindowKey("Ctrl+F", delegate() {
-                TraceWindow tw = App.ActiveWindow as TraceWindow;
-                if (tw == null) {
-                    return false;
-                }
-                tw.AskFind();
-                return true;
-            });
-            BindWindowKey("F3", delegate() {
-                TraceWindow tw = App.ActiveWindow as TraceWindow;
-                if (tw == null) {
-                    return false;
-                }
-                tw.FindNext(false);
-                return true;
-            });
-            BindWindowKey("Shift+F3", delegate() {
-                TraceWindow tw = App.ActiveWindow as TraceWindow;
-                if (tw == null) {
-                    return false;
-                }
-                tw.FindNext(true);
-                return true;
-            });
-        }
-
-        /// <summary>Binds a key that a debugger window handles (handled true) and that runs its earlier command elsewhere.</summary>
-        void BindWindowKey(string key, Func<bool> handled) {
-            string name = "debug.key.window." + key;
-            string before = App.CommandOfKey(key);
-            if (before == name) {
-                before = _keyBefore.ContainsKey(key) ? _keyBefore[key] : null;
-            }
-            if (before != null) {
-                _keyBefore[key] = before;
-            }
-            App.Command(name, delegate() {
-                string b;
-                if (!handled() && _keyBefore.TryGetValue(key, out b)) {
-                    App.Execute(b);
-                }
-            });
-            App.Bind(key, name);
         }
 
         /// <summary>Binds a key to a debug command through a command that falls back to the key's earlier one.</summary>
