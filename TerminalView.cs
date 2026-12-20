@@ -280,15 +280,18 @@ namespace NjTui {
             job.Proc.Exited += delegate(object sender, EventArgs a) {
                 Finished(job);
             };
+            lock (_jobs) {
+                job.Number = _nextJob++;    // listed before it starts: a command that ends at once must not stay "running"
+                _jobs.Add(job);
+            }
             try {
                 job.Proc.Start();
             } catch (System.ComponentModel.Win32Exception ex) {
+                lock (_jobs) {
+                    _jobs.Remove(job);
+                }
                 Add("cannot start the shell: " + ex.Message);
                 return;
-            }
-            lock (_jobs) {
-                job.Number = _nextJob++;
-                _jobs.Add(job);
             }
             job.Proc.StandardInput.Close();
             job.Proc.BeginOutputReadLine();

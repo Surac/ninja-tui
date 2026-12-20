@@ -83,9 +83,7 @@ namespace NjTui {
         public void Load(string path) {
             FileName = path;
             Data = new List<byte>(File.ReadAllBytes(path));
-            Modified = false;
-            Pos = 0;
-            Top = 0;
+            Forget();
             UpdateTitle();
         }
 
@@ -94,8 +92,19 @@ namespace NjTui {
             Source = e;
             FileName = e.FileName;
             Data = new List<byte>(Encoding.UTF8.GetBytes(e.GetText()));
-            Modified = false;
+            Forget();
             UpdateTitle();
+        }
+
+        /// <summary>New bytes: the cursor goes to the start, the selection and the undo steps of the old bytes go.</summary>
+        void Forget() {
+            Modified = false;
+            Pos = 0;
+            Top = 0;
+            Low = false;
+            Anchor = -1;
+            _undo.Clear();
+            _redo.Clear();
         }
 
         /// <summary>The title: "Hex - name", with the edit window's name when it stands for one.</summary>

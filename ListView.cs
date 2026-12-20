@@ -530,6 +530,9 @@ namespace NjTui {
             int cx = x - Bounds.X;
             int cy = y - Bounds.Y;
             int k;
+            if (cx < 0 || cy < 0 || cx >= W || cy >= H) {
+                return -1;                      // outside the view (a captured drag)
+            }
             if (Mode == ListViewMode.Details) {
                 k = _top + cy - 1;
                 return cy >= 1 && k < _shown.Count ? k : -1;

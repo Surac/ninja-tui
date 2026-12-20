@@ -533,11 +533,15 @@ namespace NjTui {
             return TextEncoding.Encode(text, Format.Encoding);
         }
 
-        /// <summary>Replaces the whole text (no undo).</summary>
+        /// <summary>Replaces the whole text (no undo: the old undo steps, which fit only the old text, are dropped).</summary>
         public void SetText(string text) {
             _folds.Clear();
             _hidden = new bool[0];
             Bookmarks.Clear();
+            _undo.Clear();
+            _redo.Clear();
+            _lastKind = "";
+            AnchorL = -1;
             Lines.Clear();
             string[] ls = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             Lines.AddRange(ls);
@@ -1278,7 +1282,8 @@ namespace NjTui {
         /// <summary>The lines and screen columns of the rectangle.</summary>
         void ColRect(out int l1, out int l2, out int c1, out int c2) {
             l1 = Math.Min(_colAnchorL, CurL);
-            l2 = Math.Max(_colAnchorL, CurL);
+            l2 = Math.Min(Lines.Count - 1, Math.Max(_colAnchorL, CurL));      // another view may have removed lines
+            l1 = Math.Min(l1, l2);
             c1 = Math.Min(_colAnchorCol, _colCur);
             c2 = Math.Max(_colAnchorCol, _colCur);
         }
@@ -1989,7 +1994,7 @@ namespace NjTui {
                 App.Message = "Select next occurrence needs a selection within one line";
                 return;
             }
-            string needle = Lines[l1].Substring(c1, c2 - c1);
+            string needle = TextRange(l1, c1, l2, c2);     // clamped: another view may have shortened the line
             if (needle.Length == 0) {
                 return;
             }
@@ -2000,7 +2005,7 @@ namespace NjTui {
                 string text = Lines[l];
                 int at = from <= text.Length ? text.IndexOf(needle, from, StringComparison.Ordinal) : -1;
                 if (k == n) {
-                    at = text.IndexOf(needle, 0, c1, StringComparison.Ordinal);
+                    at = text.IndexOf(needle, 0, Math.Min(c1, text.Length), StringComparison.Ordinal);
                 }
                 if (at >= 0) {
                     AnchorL = l;
@@ -2034,6 +2039,7 @@ namespace NjTui {
             string line = Lines[CurL];
             bool again = _compList != null && _compL == CurL && _compC == CurC;
             if (!again) {
+                CurC = Math.Min(CurC, line.Length);
                 int st = CurC;
                 while (st > 0 && IsWordChar(line[st - 1])) {
                     st--;
@@ -2451,6 +2457,7 @@ namespace NjTui {
                 return true;
             }
             string line = Lines[CurL];
+            CurC = Math.Min(CurC, line.Length);
             int st = CurC;
             while (st > 0 && IsWordChar(line[st - 1])) {
                 st--;
@@ -2695,6 +2702,7 @@ namespace NjTui {
                 return;
             }
             _group++;
+            _redo.Clear();
             _lastKind = "comment";
             int keepL = CurL;
             int keepC = CurC;
@@ -2736,6 +2744,9 @@ namespace NjTui {
         }
 
         void Indent(int dir) {
+            if (ReadOnly) {
+                return;
+            }
             int l1 = CurL;
             int l2 = CurL;
             if (HasSelection) {
@@ -2746,6 +2757,7 @@ namespace NjTui {
                 }
             }
             _group++;
+            _redo.Clear();
             _lastKind = "indent";
             int keepL = CurL;
             int keepC = CurC;
@@ -3468,13 +3480,22 @@ namespace NjTui {
                     SelectWord();
                     return true;
                 }
-                AnchorL = CurL;
-                AnchorC = CurC;
+                if (!e.Shift) {
+                    AnchorL = CurL;             // Shift+click keeps the anchor MoveTo set: the selection grows to the click
+                    AnchorC = CurC;
+                }
                 _mouseSel = true;
                 App.Capture = this;
                 return true;
             }
             if (e.Mouse == MouseKind.Drag && _mouseSel) {
+                if (e.Y < r.Y || e.Y >= r.Y + r.H) {
+                    // dragged above or below the window: the selection grows one line past the shown ones (not to the end)
+                    int edge, ef, et;
+                    RowAt(e.Y < r.Y ? 0 : r.H - 1, out edge, out ef, out et);
+                    l = HasFolds ? VisStep(edge, e.Y < r.Y ? -1 : 1) : Math.Max(0, Math.Min(Lines.Count - 1, edge + (e.Y < r.Y ? -1 : 1)));
+                    c = e.Y < r.Y ? 0 : Lines[l].Length;
+                }
                 CurL = l;
                 CurC = Math.Min(c, Lines[l].Length);
                 ScrollToCursor();

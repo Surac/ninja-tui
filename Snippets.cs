@@ -236,7 +236,13 @@ namespace NjTui {
                         while (k < body.Length && char.IsDigit(body[k])) {
                             k++;
                         }
-                        st.Index = int.Parse(body.Substring(j, k - j));
+                        int idx;
+                        if (!int.TryParse(body.Substring(j, k - j), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out idx)) {
+                            sb.Append(c);       // too long a number, or digits of another script: plain text
+                            col++;
+                            continue;
+                        }
+                        st.Index = idx;
                         i = k - 1;
                     }
                     string known;

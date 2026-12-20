@@ -169,6 +169,11 @@ namespace NjTui {
                 }
                 if (c == 'O') {
                     int d = _t.ReadByte(EscapeMs);
+                    if (d < 0) {
+                        KeyEvent o = Plain(c);  // ESC O and nothing after it: Alt+Shift+O
+                        o.Alt = true;
+                        return o;
+                    }
                     return Ss3(e, d, 1);
                 }
                 if (c == 27) {
@@ -207,6 +212,9 @@ namespace NjTui {
             } else if (b < 0x80) {
                 e.Code = KeyCode.Char;
                 e.Ch = (char)b;
+            } else if (b < 0xC2 || b > 0xF4) {
+                e.Code = KeyCode.Char;      // not the first byte of a UTF-8 character: nothing more is read for it
+                e.Ch = '\uFFFD';
             } else {
                 int need = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : 1;
                 byte[] u = new byte[need + 1];
@@ -286,7 +294,7 @@ namespace NjTui {
             }
             if (ps == "[") {
                 // Linux console: ESC [ [ A..E = F1..F5
-                e.Code = (KeyCode)((int)KeyCode.F1 + (f - 'A'));
+                e.Code = f >= 'A' && f <= 'E' ? (KeyCode)((int)KeyCode.F1 + (f - 'A')) : KeyCode.None;
                 return e;
             }
             string[] parts = ps.Split(';');
@@ -357,6 +365,10 @@ namespace NjTui {
             e.Alt = (b & 8) != 0;
             e.Ctrl = (b & 16) != 0;
             if ((b & 64) != 0) {
+                if ((b & 2) != 0) {
+                    e.Code = KeyCode.None;  // the horizontal wheel (buttons 6 and 7): not a vertical scroll
+                    return e;
+                }
                 e.Mouse = (b & 1) != 0 ? MouseKind.WheelDown : MouseKind.WheelUp;
                 return e;
             }

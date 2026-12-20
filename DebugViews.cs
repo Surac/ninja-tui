@@ -609,7 +609,7 @@ namespace NjTui {
             }
             int bw = 0;
             for (int i = 0; i < _rows.Count; i++) {
-                bw = Math.Max(bw, Math.Min(_rows[i].Bytes.Length, MaxBytes) * 3);
+                bw = Math.Max(bw, Math.Min(_rows[i].Bytes != null ? _rows[i].Bytes.Length : 0, Math.Max(0, MaxBytes)) * 3);
             }
             bool showBytes = r.W - 2 - ses.AddressDigits - 2 >= bw + 1 + 16;      // a narrow window keeps the instructions, not the bytes
             for (int y = 0; y < _rows.Count && y < r.H; y++) {
@@ -625,10 +625,11 @@ namespace NjTui {
                 char mark = exec ? (s.Ascii ? '>' : '▶') : bp != null ? (bp.Enabled ? (s.Ascii ? '*' : '●') : (s.Ascii ? 'o' : '○')) : ' ';
                 s.Put(r.X, r.Y + y, mark, bp != null && !exec ? t.EditBreak : a);
                 string bytes = "";
-                for (int k = 0; k < ins.Bytes.Length && k < MaxBytes; k++) {
-                    bytes += ins.Bytes[k].ToString("X2") + " ";
+                byte[] code = ins.Bytes ?? new byte[0];     // a session may leave the bytes out
+                for (int k = 0; k < code.Length && k < MaxBytes; k++) {
+                    bytes += code[k].ToString("X2") + " ";
                 }
-                if (ins.Bytes.Length > MaxBytes) {
+                if (code.Length > MaxBytes && bytes.Length > 0) {
                     bytes = bytes.Substring(0, bytes.Length - 1) + "…";
                 }
                 string line = ses.Hex(ins.Address) + "  " + (showBytes ? bytes.PadRight(bw) + " " : "") + ins.Text;
@@ -949,7 +950,7 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && e.Button == 0 && Inner.Contains(e.X, e.Y) && !Dragging && _kit.Session != null) {
                 int hx = Inner.X + _kit.Session.AddressDigits + 2;
                 int cx = hx + per * 3 + 1;
-                int k = e.X >= cx ? e.X - cx : (e.X - hx) / 3;
+                int k = e.X >= cx ? e.X - cx : e.X >= hx ? (e.X - hx) / 3 : -1;      // left of the bytes (the address): no byte
                 if (k >= 0 && k < per) {
                     Cursor = Address + (ulong)((e.Y - Inner.Y) * per + k);
                     _low = false;

@@ -108,7 +108,9 @@ namespace NjTui {
                 }
                 l.Add(Row("GUID", new Guid(g).ToString()));
             }
-            if (selEnd > pos + 1) {
+            if (selEnd > pos + 1 && Math.Min(selEnd, data.Count) - pos > SumLimit) {
+                l.Add(Row("selection", (Math.Min(selEnd, data.Count) - pos) + " bytes (too many for sum and CRC on every paint)"));
+            } else if (selEnd > pos + 1) {
                 int len = Math.Min(selEnd, data.Count) - pos;
                 ulong sum = 0;
                 uint crc = 0xFFFFFFFF;
@@ -126,6 +128,9 @@ namespace NjTui {
             }
             return l;
         }
+
+        /// <summary>The most selected bytes that get a sum and a CRC (the readings are made again at every paint).</summary>
+        const int SumLimit = 1 << 22;
 
         /// <summary>A name and its value.</summary>
         static KeyValuePair<string, string> Row(string name, string value) {

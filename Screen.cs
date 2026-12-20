@@ -164,8 +164,8 @@ namespace NjTui {
                 }
                 return;
             }
-            if (c < ' ') {
-                c = '?';
+            if (c < ' ' || (c >= '\u007F' && c <= '\u009F')) {
+                c = '?';                // C0 and C1 controls (U+009B is CSI to xterm) never reach the terminal
             }
             _ch[y * Width + x] = c;
             _at[y * Width + x] = a;
@@ -220,7 +220,7 @@ namespace NjTui {
                 return;
             }
             int i = y * Width + x;
-            _ch[i] = c < ' ' ? '?' : c;
+            _ch[i] = c < ' ' || (c >= '\u007F' && c <= '\u009F') ? '?' : c;
             _at[i] = fallback;
             _rgb[i] = Color256 ? fg & 0xFFFFFF : -1;
             _rgbB[i] = Color256 ? bg & 0xFFFFFF : -1;

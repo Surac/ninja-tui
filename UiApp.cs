@@ -24,7 +24,7 @@ namespace NjTui {
 
         /// <summary>True when the event is this key.</summary>
         public bool Matches(KeyEvent e) {
-            if (e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
+            if (Code == KeyCode.None || e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
                 return false;
             }
             return Code != KeyCode.Char || char.ToUpperInvariant(e.Ch) == char.ToUpperInvariant(Ch);
@@ -179,7 +179,8 @@ namespace NjTui {
         static KeyBinding ParseKey(string key) {
             KeyBinding b = new KeyBinding();
             b.Text = key;
-            string[] parts = key.Split('+');
+            bool plus = key.EndsWith("++", StringComparison.Ordinal) || key == "+";    // the + key itself
+            string[] parts = (plus ? key.Substring(0, key.Length - 1) + "Plus" : key).Split('+');
             for (int i = 0; i < parts.Length - 1; i++) {
                 if (parts[i] == "Ctrl") {
                     b.Ctrl = true;
@@ -190,14 +191,20 @@ namespace NjTui {
                 }
             }
             string k = parts[parts.Length - 1];
-            if (k.Length == 1) {
+            KeyCode code;
+            if (plus) {
+                b.Code = KeyCode.Char;
+                b.Ch = '+';
+            } else if (k.Length == 1) {
                 b.Code = KeyCode.Char;
                 b.Ch = k[0];
             } else if (k == "Space") {
                 b.Code = KeyCode.Char;
                 b.Ch = ' ';
+            } else if (Enum.TryParse(k, out code) && code != KeyCode.Char) {
+                b.Code = code;
             } else {
-                b.Code = (KeyCode)Enum.Parse(typeof(KeyCode), k);
+                b.Code = KeyCode.None;  // an unknown key name (a typing error in a key file): it never matches
             }
             return b;
         }
@@ -537,7 +544,7 @@ namespace NjTui {
                 }
                 return;
             }
-            if (e.Is(KeyCode.F10, false, false, false)) {
+            if (e.Is(KeyCode.F10, false, false, false) && Menus.Count > 0) {
                 _menu = 0;
                 _item = -1;
                 return;
@@ -740,6 +747,15 @@ namespace NjTui {
             }
             Windows.Remove(w);
             _tabOrder.Remove(w);
+            if (Capture == w) {
+                Capture = null;         // a window closed while it held the mouse (a drag) gets no more events
+            }
+            if (_tabDrag == w) {
+                _tabDrag = null;        // nor is it dropped somewhere when the button comes up
+            }
+            if (_floatDrag == w) {
+                _floatDrag = null;
+            }
             CompactGroups();
             return true;
         }
@@ -796,6 +812,9 @@ namespace NjTui {
 
         /// <summary>Opens a menu of the bar by index (for tests and Alt keys).</summary>
         public void OpenMenu(int index) {
+            if (index < 0 || index >= Menus.Count) {
+                return;
+            }
             _menu = index;
             _item = FirstItem(index);
         }
@@ -965,7 +984,7 @@ namespace NjTui {
                 }
                 return;
             }
-            if (e.Code == KeyCode.Left || e.Code == KeyCode.Right) {
+            if ((e.Code == KeyCode.Left || e.Code == KeyCode.Right) && Menus.Count > 0) {
                 bool open = _item >= 0;
                 _menu = (_menu + (e.Code == KeyCode.Left ? Menus.Count - 1 : 1)) % Menus.Count;
                 _item = open ? FirstItem(_menu) : -1;
@@ -978,9 +997,12 @@ namespace NjTui {
                 }
                 int n = m.Items.Count;
                 int i = _item;
-                do {
+                for (int k = 0; k < n; k++) {
                     i = (i + (e.Code == KeyCode.Down ? 1 : n - 1)) % n;
-                } while (m.Items[i].Text == "-");
+                    if (m.Items[i].Text != "-") {
+                        break;
+                    }
+                }
                 _item = i;
                 return;
             }
@@ -1331,15 +1353,15 @@ namespace NjTui {
             return k;
         }
 
-        /// <summary>The key event a "key:" footer command stands for.</summary>
+        /// <summary>The key event a "key:" footer command stands for ("Tab", "Space", "Ctrl+C": the names of BindKey).</summary>
         static KeyEvent FooterKey(string name) {
+            KeyBinding b = ParseKey(name);
             KeyEvent e = new KeyEvent();
-            if (name == "Space") {
-                e.Code = KeyCode.Char;
-                e.Ch = ' ';
-            } else {
-                e.Code = (KeyCode)Enum.Parse(typeof(KeyCode), name);
-            }
+            e.Code = b.Code;
+            e.Ch = b.Ch;
+            e.Ctrl = b.Ctrl;
+            e.Alt = b.Alt;
+            e.Shift = b.Shift;
             return e;
         }
 

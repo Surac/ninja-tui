@@ -196,7 +196,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Char && !e.Ctrl) {
                 bool textFocus = Focus is InputLine;
-                if (e.Alt || !textFocus) {
+                if ((e.Alt || !textFocus) && e.Ch > ' ') {      // a control without a hot letter has HotKey '\0': no key may match it
                     char c = char.ToUpperInvariant(e.Ch);
                     for (int i = 0; i < Controls.Count; i++) {
                         if (Controls[i].HotKey == c) {
@@ -1045,9 +1045,19 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Keeps the cursor on the text (the program may have replaced Lines).</summary>
+        void ClampCursor() {
+            if (Lines.Count == 0) {
+                Lines.Add("");
+            }
+            Row = Math.Max(0, Math.Min(Row, Lines.Count - 1));
+            Col = Math.Max(0, Math.Min(Col, Lines[Row].Length));
+        }
+
         /// <summary>Draws the visible rows and the cursor.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
+            ClampCursor();
             if (Row < _top) {
                 _top = Row;
             }
@@ -1094,6 +1104,7 @@ namespace NjTui {
 
         /// <summary>Editing and cursor keys; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            ClampCursor();
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c')) {
                 EditorWindow.SetClipboard(Text);        // the field has no partial selection: all of it
                 return true;
@@ -1186,6 +1197,7 @@ namespace NjTui {
         /// <summary>A click puts the cursor on the cell.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.Press && Bounds.Contains(e.X, e.Y)) {
+                ClampCursor();
                 Row = Math.Min(Lines.Count - 1, _top + e.Y - Bounds.Y);
                 Col = Math.Min(Lines[Row].Length, Math.Max(0, _left + e.X - Bounds.X - 1));
                 return true;

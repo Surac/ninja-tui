@@ -92,7 +92,8 @@ namespace NjTui {
             if (e.Code == KeyCode.Char && !e.Alt && !e.Ctrl && !char.IsControl(e.Ch)) {
                 for (int n = 1; n <= Items.Count; n++) {        // the next item that starts with the letter
                     int k = (_selected + n + Items.Count) % Items.Count;
-                    if (Items[k].Length > 0 && char.ToUpperInvariant(Items[k].TrimStart()[0]) == char.ToUpperInvariant(e.Ch)) {
+                    string it = Items[k].TrimStart();
+                    if (it.Length > 0 && char.ToUpperInvariant(it[0]) == char.ToUpperInvariant(e.Ch)) {
                         Choose(k);
                         return true;
                     }
@@ -154,7 +155,7 @@ namespace NjTui {
                 widest = Math.Max(widest, items[i].Length + 4);
             }
             int w = Math.Min(widest, App.Screen.Width);
-            int rows = Math.Max(1, Math.Min(maxRows, items.Count));
+            int rows = Math.Max(1, Math.Min(Math.Min(maxRows, App.Screen.Height - 4), items.Count));    // the list fits a tiny screen
             int h = rows + 2;
             int x = Math.Max(0, Math.Min(anchor.X - 1, App.Screen.Width - w));
             int y = anchor.Y + 1;

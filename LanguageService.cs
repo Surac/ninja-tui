@@ -180,6 +180,9 @@ namespace NjTui {
         /// <summary>Every use of name as a whole word in the open texts of this language (e's own first), not in comments or strings.</summary>
         public virtual List<SourceLocation> References(EditorWindow e, string name) {
             List<SourceLocation> found = new List<SourceLocation>();
+            if (name == null || name.Length == 0) {
+                return found;                   // an empty name is found everywhere: the search would never end
+            }
             List<EditorWindow> texts = Texts(e);
             Theme th = new Theme();
             for (int t = 0; t < texts.Count; t++) {

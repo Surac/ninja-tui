@@ -52,8 +52,12 @@ namespace NjTui {
             max = 0;
             for (int i = 0; i < Series.Count; i++) {
                 for (int k = 0; k < Series[i].Values.Count; k++) {
-                    min = Math.Min(min, Series[i].Values[k]);
-                    max = Math.Max(max, Series[i].Values[k]);
+                    double v = Series[i].Values[k];
+                    if (!double.IsFinite(v)) {
+                        continue;               // NaN or infinity has no place on the axis (an infinite range never ends the grid loop)
+                    }
+                    min = Math.Min(min, v);
+                    max = Math.Max(max, v);
                 }
             }
             if (max == min) {
@@ -264,7 +268,10 @@ namespace NjTui {
         void DrawSeries(int dw, int dh, int cats, double bot, double top) {
             int n = Data.Series.Count;
             double span = top - bot;
-            Func<double, int> yOf = delegate(double v) { return (int)Math.Round((top - v) / span * (dh - 1)); };
+            Func<double, int> yOf = delegate(double v) {
+                double f = (top - v) / span * (dh - 1);
+                return double.IsNaN(f) ? dh : (int)Math.Max(-1, Math.Min(dh, Math.Round(f)));     // off the grid by one at most: lines and fills stay short
+            };
             int zero = yOf(0);
             for (int si = 0; si < n; si++) {
                 ChartSeries se = Data.Series[si];

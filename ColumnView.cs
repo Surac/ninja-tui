@@ -488,7 +488,7 @@ namespace NjTui {
                 Follow = false;
                 long off = _sel - _top;
                 _top = Math.Max(0, Math.Min(_top + (e.Mouse == MouseKind.WheelUp ? -3 : 3), Math.Max(0, _count - Body)));
-                _sel = _top + off;
+                _sel = Math.Max(0, Math.Min(_count - 1, _top + off));     // a short table: the selection stays on a row
                 Fetch();
                 return true;
             }
