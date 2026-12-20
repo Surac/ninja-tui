@@ -124,6 +124,15 @@ namespace NjTui {
             }
         }
 
+        /// <summary>True when input is queued.</summary>
+        internal bool Buffered {
+            get {
+                lock (_lock) {
+                    return _input.Count > 0;
+                }
+            }
+        }
+
         /// <summary>Waits for queued input, a wake or the end of the input.</summary>
         public bool WaitInput(int ms) {
             long end = ms < 0 ? long.MaxValue : Environment.TickCount64 + ms;

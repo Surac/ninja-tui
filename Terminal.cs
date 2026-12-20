@@ -297,6 +297,11 @@ namespace NjTui {
 
         volatile bool _wake;
 
+        /// <summary>True when bytes that were already read wait in the buffer (more input of a burst, such as a paste).</summary>
+        internal bool Buffered {
+            get { return _bufPos < _bufLen; }
+        }
+
         /// <summary>Ends a running WaitInput early (from any thread): the UI loop then runs posted work.</summary>
         public void Wake() {
             _wake = true;

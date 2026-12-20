@@ -1,5 +1,5 @@
 // Screen buffer of character cells with CGA-style attributes (low nibble foreground, high nibble background);
-// Flush sends only the cells that changed since the last flush.
+// Diff sends only the cells that changed since the last frame, in as few bytes as it can.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -358,64 +358,122 @@ namespace NjTui {
         int _lastShape = -1;
         int _lastX = -1;
         int _lastY = -1;
+        // terminal state while Diff writes (colour keys: 0-255 an index of the 256-colour palette, 256 + slot one of the 16
+        // terminal colours; -1 unknown)
+        int _curX, _curY, _curF, _curB, _curS;
+        readonly int[] _pal = new int[16];      // colour key of each slot in this frame
+        const int Lines = StyleUnderline | StyleStrike;    // styles that draw on a blank cell
 
-        /// <summary>Sends the changes to the terminal as VT sequences.</summary>
+        /// <summary>
+        /// Sends the changes to the terminal as VT sequences, as few bytes as it can: only changed SGR parameters,
+        /// short cursor moves (or the unchanged cells between), blank runs as ECH or EL (erased with the current
+        /// background, as xterm, VTE, the Linux console and the Windows console do).
+        /// </summary>
         public string Diff() {
             StringBuilder sb = new StringBuilder();
             ForgetGoneGraphics();
-            int curX = -1;
-            int curY = -1;
-            int curA = -1;
-            if (_full) {
-                sb.Append("\u001b[0m\u001b[2J");
-            }
-            for (int y = 0; y < Height; y++) {
-                for (int x = 0; x < Width; x++) {
-                    int i = y * Width + x;
-                    if (!_full && _ch[i] == _oldCh[i] && _at[i] == _oldAt[i] && _st[i] == _oldSt[i] && _rgb[i] == _oldRgb[i] && _rgbB[i] == _oldRgbB[i]) {
-                        continue;
-                    }
-                    if (curX != x || curY != y) {
-                        sb.Append("\u001b[").Append(y + 1).Append(';').Append(x + 1).Append('H');
-                    }
-                    if (_rgb[i] >= 0 || _rgbB[i] >= 0) {
-                        // own RGB colors (or a tinted background): always sent (the next attribute cell sends its
-                        // colors again)
-                        int f = _rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15];
-                        int b = _rgbB[i] >= 0 ? _rgbB[i] : Rgb[(_at[i] >> 4) & 15];
-                        sb.Append("\u001b[0;38;5;").Append(Index256(f)).Append(";48;5;").Append(Index256(b));
-                        AppendStyle(sb, _st[i]);
-                        sb.Append('m');
-                        curA = -1;
-                    } else if (curA != (_at[i] | (_st[i] << 8))) {
-                        AppendAttr(sb, _at[i]);
-                        AppendStyle(sb, _st[i]);
-                        sb.Append('m');
-                        curA = _at[i] | (_st[i] << 8);
-                    }
-                    char c = _ch[i] == '\0' ? ' ' : _ch[i];
-                    sb.Append(c);
-                    TouchGraphics(x, y);
-                    curX = x + 1;
-                    curY = y;
-                    _oldCh[i] = _ch[i];
-                    _oldAt[i] = _at[i];
-                    _oldSt[i] = _st[i];
-                    _oldRgb[i] = _rgb[i];
-                    _oldRgbB[i] = _rgbB[i];
-                }
+            bool idx = Color256 && Rgb != null && Rgb.Length >= 16;
+            for (int k = 0; k < 16; k++) {
+                _pal[k] = idx ? Index256(Rgb[k]) : 256 + k;
             }
             bool full = _full;
             _full = false;
-            AppendGraphics(sb, full);
+            if (full) {
+                // the terminal state is unknown (first frame, new size, another program ran); otherwise it is the
+                // one the last frame left (nothing else writes to the terminal between frames)
+                _curX = -1;
+                _curY = -1;
+                _curF = -1;
+                _curB = -1;
+                _curS = 0;
+                // clear to the most common blank attribute; those cells need nothing more
+                int[] count = new int[256];
+                for (int i = 0; i < _ch.Length; i++) {
+                    if (Blank(i)) {
+                        count[_at[i]]++;
+                    }
+                }
+                int best = 0;
+                for (int k = 1; k < 256; k++) {
+                    if (count[k] > count[best]) {
+                        best = k;
+                    }
+                }
+                Sgr(sb, _pal[best & 15], _pal[(best >> 4) & 15], 0);
+                sb.Append("\u001b[2J");
+                for (int i = 0; i < _ch.Length; i++) {
+                    _oldCh[i] = ' ';
+                    _oldAt[i] = (byte)best;
+                    _oldSt[i] = 0;
+                    _oldRgb[i] = -1;
+                    _oldRgbB[i] = -1;
+                }
+            } else {
+                ScrollRows(sb);
+            }
+            for (int y = 0; y < Height; y++) {
+                int x = 0;
+                while (x < Width) {
+                    int i = y * Width + x;
+                    if (Same(i)) {
+                        x++;
+                        continue;
+                    }
+                    if (Blank(i)) {
+                        // a run of blank cells of one background: erased at once when that is shorter
+                        int b = BgKey(i);
+                        int end = x;
+                        int changed = 0;
+                        while (end < Width && Blank(y * Width + end) && BgKey(y * Width + end) == b) {
+                            if (!Same(y * Width + end)) {
+                                changed++;
+                            }
+                            end++;
+                        }
+                        bool toEnd = end == Width;
+                        if (changed >= 8 || (toEnd && changed >= 4)) {
+                            MoveTo(sb, x, y);
+                            Sgr(sb, _curF >= 0 ? _curF : FgKey(i), b, _curS & ~Lines);
+                            if (toEnd) {
+                                sb.Append("\u001b[K");
+                            } else {
+                                sb.Append("\u001b[").Append(end - x).Append('X');
+                            }
+                            for (int k = x; k < end; k++) {
+                                Keep(y * Width + k);
+                                TouchGraphics(k, y);
+                            }
+                            x = end;
+                            continue;
+                        }
+                    }
+                    MoveTo(sb, x, y);
+                    if (Blank(i) && _curF >= 0 && (_curS & Lines) == 0) {
+                        Sgr(sb, _curF, BgKey(i), _curS);    // a blank shows only its background
+                    } else {
+                        Sgr(sb, FgKey(i), BgKey(i), _st[i]);
+                    }
+                    sb.Append(_ch[i] == '\0' ? ' ' : _ch[i]);
+                    Keep(i);
+                    TouchGraphics(x, y);
+                    _curX = x + 1;
+                    x++;
+                }
+            }
+            if (AppendGraphics(sb, full)) {
+                _curX = -1;                     // a picture was sent: the cursor is somewhere below it, SGR 0 was set
+                _curF = -1;
+            }
             // the cursor only when something was drawn or it changed (keeps idle ssh sessions quiet)
             int shape = CursorX >= 0 && CursorX < Width && CursorY >= 0 && CursorY < Height ? (CursorBlock ? 2 : 1) : 0;
             if (sb.Length > 0 || shape != _lastShape || CursorX != _lastX || CursorY != _lastY) {
                 if (shape != 0) {
-                    sb.Append("\u001b[").Append(CursorY + 1).Append(';').Append(CursorX + 1).Append('H');
-                    sb.Append(CursorBlock ? "\u001b[2 q" : "\u001b[6 q");
-                    sb.Append("\u001b[?25h");
-                } else {
+                    MoveTo(sb, CursorX, CursorY);
+                    if (shape != _lastShape) {
+                        sb.Append(CursorBlock ? "\u001b[2 q" : "\u001b[6 q");
+                        sb.Append("\u001b[?25h");
+                    }
+                } else if (_lastShape != 0) {
                     sb.Append("\u001b[?25l");
                 }
                 _lastShape = shape;
@@ -423,6 +481,291 @@ namespace NjTui {
                 _lastY = CursorY;
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// When rows of the last frame come again some rows higher or lower (a list or text scrolled), moves them with
+        /// the terminal instead of sending them again: scroll margins (DECSTBM) and LF at the bottom margin or RI at
+        /// the top, as on a VT100. Whole rows move, so cells beside the scrolled part are sent again by the cell loop;
+        /// the shift is used only when it saves clearly more than that.
+        /// </summary>
+        void ScrollRows(StringBuilder sb) {
+            if (_shown.Count > 0 || _graphics.Count > 0 || Height < 4) {
+                return;                         // pictures would move with the rows
+            }
+            int changed = 0;
+            int minX = Width;
+            int maxX = -1;
+            for (int i = 0; i < _ch.Length; i++) {
+                if (!Same(i)) {
+                    changed++;
+                    minX = Math.Min(minX, i % Width);
+                    maxX = Math.Max(maxX, i % Width);
+                }
+            }
+            if (changed < Width * 4) {
+                return;
+            }
+            int H = Height;
+            // the shifts worth a look: changed rows whose cells in the changed columns equal those of a row of the
+            // last frame vote for that distance
+            long[] hNew = new long[H];
+            long[] hOld = new long[H];
+            for (int y = 0; y < H; y++) {
+                long hn = 17;
+                long ho = 17;
+                for (int x = minX; x <= maxX; x++) {
+                    int i = y * Width + x;
+                    hn = hn * 31 + _ch[i] + ((long)_at[i] << 16) + ((long)_st[i] << 24) + _rgb[i] * 7 + _rgbB[i] * 13;
+                    ho = ho * 31 + _oldCh[i] + ((long)_oldAt[i] << 16) + ((long)_oldSt[i] << 24) + _oldRgb[i] * 7 + _oldRgbB[i] * 13;
+                }
+                hNew[y] = hn;
+                hOld[y] = ho;
+            }
+            int[] votes = new int[2 * H];
+            for (int y = 0; y < H; y++) {
+                if (hNew[y] == hOld[y]) {
+                    continue;
+                }
+                for (int j = 0; j < H; j++) {
+                    if (j != y && hNew[y] == hOld[j]) {
+                        votes[j - y + H]++;
+                    }
+                }
+            }
+            int[] gain = new int[H + 1];        // per row: cells won (minus cells lost) by taking row y + k of the last frame
+            int[] same = new int[H + 1];        // per row: cells already right (lost when the row is scrolled in blank)
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < Width; x++) {
+                    if (Same(y * Width + x)) {
+                        same[y + 1]++;
+                    }
+                }
+                same[y + 1] += same[y];         // prefix sums
+            }
+            int bestGain = Width * 2;           // at least two rows of cells, or the moves cost more than they save
+            int bestK = 0, bestT = 0, bestE = 0;
+            for (int k = -(H - 2); k <= H - 2; k++) {
+                if (k == 0 || votes[k + H] < 2) {
+                    continue;                   // fewer than two rows came back at this distance
+                }
+                gain[0] = 0;
+                for (int y = 0; y < H; y++) {
+                    int src = y + k;
+                    int g = 0;
+                    if (src >= 0 && src < H) {
+                        for (int x = 0; x < Width; x++) {
+                            int i = y * Width + x;
+                            bool moved = SameAs(i, src * Width + x);
+                            bool here = Same(i);
+                            if (moved && !here) {
+                                g++;
+                            } else if (here && !moved) {
+                                g--;
+                            }
+                        }
+                    } else {
+                        g = -Width * H;         // no row of the last frame to take
+                    }
+                    gain[y + 1] = gain[y] + g;
+                }
+                int m = Math.Abs(k);
+                // rows t..e take their content from t+k..e+k; m rows beside them come in blank
+                for (int t = 0; t < H; t++) {
+                    for (int e = t; e < H; e++) {
+                        int lo = k > 0 ? e + 1 : t - m;
+                        if (lo < 0 || lo + m > H) {
+                            continue;
+                        }
+                        int total = gain[e + 1] - gain[t] - (same[lo + m] - same[lo]);
+                        if (total > bestGain) {
+                            bestGain = total;
+                            bestK = k;
+                            bestT = t;
+                            bestE = e;
+                        }
+                    }
+                }
+            }
+            if (bestK == 0) {
+                return;
+            }
+            int n = Math.Abs(bestK);
+            int top = bestK > 0 ? bestT : bestT - n;
+            int bottom = bestK > 0 ? bestE + n : bestE;
+            sb.Append("\u001b[").Append(top + 1).Append(';').Append(bottom + 1).Append('r');
+            if (bestK > 0) {
+                sb.Append("\u001b[").Append(bottom + 1).Append('H');
+                for (int k = 0; k < n; k++) {
+                    sb.Append('\n');
+                }
+                for (int y = bestT; y <= bestE; y++) {
+                    Array.Copy(_oldCh, (y + n) * Width, _oldCh, y * Width, Width);
+                    Array.Copy(_oldAt, (y + n) * Width, _oldAt, y * Width, Width);
+                    Array.Copy(_oldSt, (y + n) * Width, _oldSt, y * Width, Width);
+                    Array.Copy(_oldRgb, (y + n) * Width, _oldRgb, y * Width, Width);
+                    Array.Copy(_oldRgbB, (y + n) * Width, _oldRgbB, y * Width, Width);
+                }
+            } else {
+                sb.Append("\u001b[").Append(top + 1).Append('H');
+                for (int k = 0; k < n; k++) {
+                    sb.Append("\u001bM");
+                }
+                for (int y = bestE; y >= bestT; y--) {
+                    Array.Copy(_oldCh, (y - n) * Width, _oldCh, y * Width, Width);
+                    Array.Copy(_oldAt, (y - n) * Width, _oldAt, y * Width, Width);
+                    Array.Copy(_oldSt, (y - n) * Width, _oldSt, y * Width, Width);
+                    Array.Copy(_oldRgb, (y - n) * Width, _oldRgb, y * Width, Width);
+                    Array.Copy(_oldRgbB, (y - n) * Width, _oldRgbB, y * Width, Width);
+                }
+            }
+            int blank = bestK > 0 ? bestE + 1 : top;
+            for (int i = blank * Width; i < (blank + n) * Width; i++) {
+                _oldCh[i] = '\uFFFF';           // came in blank in some colour: sent again
+            }
+            sb.Append("\u001b[r");             // whole screen again; the cursor is at home
+            _curX = 0;
+            _curY = 0;
+        }
+
+        /// <summary>True when cell i of this frame equals cell j of the last one.</summary>
+        bool SameAs(int i, int j) {
+            return _ch[i] == _oldCh[j] && _at[i] == _oldAt[j] && _st[i] == _oldSt[j] && _rgb[i] == _oldRgb[j] && _rgbB[i] == _oldRgbB[j];
+        }
+
+        /// <summary>True when cell i shows what the terminal already has.</summary>
+        bool Same(int i) {
+            return _ch[i] == _oldCh[i] && _at[i] == _oldAt[i] && _st[i] == _oldSt[i] && _rgb[i] == _oldRgb[i] && _rgbB[i] == _oldRgbB[i];
+        }
+
+        /// <summary>True when cell i is a space without underline or strike-through (an erase draws it).</summary>
+        bool Blank(int i) {
+            return (_ch[i] == ' ' || _ch[i] == '\0') && (_st[i] & Lines) == 0 && _rgb[i] < 0;
+        }
+
+        /// <summary>Notes cell i as sent.</summary>
+        void Keep(int i) {
+            _oldCh[i] = _ch[i];
+            _oldAt[i] = _at[i];
+            _oldSt[i] = _st[i];
+            _oldRgb[i] = _rgb[i];
+            _oldRgbB[i] = _rgbB[i];
+        }
+
+        /// <summary>Colour key of the foreground of cell i (own RGB cells use the 256-colour palette for both colours).</summary>
+        int FgKey(int i) {
+            if (_rgb[i] >= 0 || _rgbB[i] >= 0) {
+                return Index256(_rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15]);
+            }
+            return _pal[_at[i] & 15];
+        }
+
+        /// <summary>Colour key of the background of cell i.</summary>
+        int BgKey(int i) {
+            if (_rgb[i] >= 0 || _rgbB[i] >= 0) {
+                return Index256(_rgbB[i] >= 0 ? _rgbB[i] : Rgb[(_at[i] >> 4) & 15]);
+            }
+            return _pal[(_at[i] >> 4) & 15];
+        }
+
+        /// <summary>Moves the terminal cursor to (x, y) the shortest way: the unchanged cells between, CR LF, CUF or CUP.</summary>
+        void MoveTo(StringBuilder sb, int x, int y) {
+            if (_curX == x && _curY == y) {
+                return;
+            }
+            if (_curY == y && x > _curX && _curX >= 0) {
+                int gap = x - _curX;
+                if (gap <= 4) {
+                    bool plain = true;
+                    for (int k = _curX; k < x; k++) {
+                        int i = y * Width + k;
+                        char c = _ch[i];
+                        bool blank = Blank(i) && (_curS & Lines) == 0;
+                        if (c >= 0x80 || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || _st[i] != _curS))) {
+                            plain = false;
+                        }
+                    }
+                    if (plain) {
+                        for (int k = _curX; k < x; k++) {
+                            char c = _ch[y * Width + k];
+                            sb.Append(c == '\0' ? ' ' : c);
+                            TouchGraphics(k, y);
+                        }
+                        _curX = x;
+                        return;
+                    }
+                }
+                sb.Append("\u001b[");
+                if (gap > 1) {
+                    sb.Append(gap);
+                }
+                sb.Append('C');
+            } else if (x == 0 && y == _curY + 1 && _curY >= 0) {
+                sb.Append("\r\n");
+            } else {
+                sb.Append("\u001b[");
+                if (y > 0 || x > 0) {
+                    sb.Append(y + 1);
+                }
+                if (x > 0) {
+                    sb.Append(';').Append(x + 1);
+                }
+                sb.Append('H');
+            }
+            _curX = x;
+            _curY = y;
+        }
+
+        /// <summary>Sets the colours and styles with only the SGR parameters that change (all after a reset when a style goes).</summary>
+        void Sgr(StringBuilder sb, int f, int b, int st) {
+            if (f == _curF && b == _curB && st == _curS) {
+                return;
+            }
+            sb.Append("\u001b[");
+            bool reset = _curF < 0 || _curB < 0 || (_curS & ~st) != 0;
+            bool sep = false;
+            int add = st & ~_curS;
+            if (reset) {
+                sb.Append('0');
+                sep = true;
+                add = st;
+            }
+            if (reset || f != _curF) {
+                if (sep) {
+                    sb.Append(';');
+                }
+                AppendColor(sb, f, false);
+                sep = true;
+            }
+            if (reset || b != _curB) {
+                if (sep) {
+                    sb.Append(';');
+                }
+                AppendColor(sb, b, true);
+                sep = true;
+            }
+            if (add != 0) {
+                int at = sb.Length;
+                AppendStyle(sb, add);
+                if (!sep) {
+                    sb.Remove(at, 1);   // the first parameter has no ';' before it
+                }
+            }
+            sb.Append('m');
+            _curF = f;
+            _curB = b;
+            _curS = st;
+        }
+
+        /// <summary>SGR parameters of a colour key: 38;5;n / 48;5;n, or 30-37, 90-97 / 40-47, 100-107.</summary>
+        static void AppendColor(StringBuilder sb, int key, bool back) {
+            if (key < 256) {
+                sb.Append(back ? "48;5;" : "38;5;").Append(key);
+                return;
+            }
+            int s = key - 256;
+            int n = s >= 8 ? 90 + AnsiOf[s - 8] : 30 + AnsiOf[s];
+            sb.Append(back ? n + 10 : n);
         }
 
         /// <summary>
@@ -475,8 +818,9 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Sends the pictures that are new, changed, moved or drawn over; then the list starts empty for the next frame.</summary>
-        void AppendGraphics(StringBuilder sb, bool full) {
+        /// <summary>Sends the pictures that are new, changed, moved or drawn over (true when it sent one); then the list starts empty for the next frame.</summary>
+        bool AppendGraphics(StringBuilder sb, bool full) {
+            bool sent = false;
             for (int i = 0; i < _graphics.Count; i++) {
                 ScreenGraphic g = _graphics[i];
                 bool same = false;
@@ -491,42 +835,26 @@ namespace NjTui {
                 }
                 sb.Append("\u001b[0m\u001b[").Append(g.Y + 1).Append(';').Append(g.X + 1).Append('H');
                 sb.Append(g.Data);
+                sent = true;
             }
             _shown = new List<ScreenGraphic>(_graphics);
             _graphics.Clear();
+            return sent;
         }
 
-        /// <summary>
-        /// SGR parameters for a CGA attribute (without the final 'm'): 256-color indexes from the palette, else bright
-        /// colors as 90-97 / 100-107.
-        /// </summary>
-        void AppendAttr(StringBuilder sb, byte a) {
-            int fg = a & 15;
-            int bg = (a >> 4) & 15;
-            if (Color256 && Rgb != null && Rgb.Length >= 16) {
-                int f = Rgb[fg];
-                int b = Rgb[bg];
-                sb.Append("\u001b[0;38;5;").Append(Index256(f)).Append(";48;5;").Append(Index256(b));
-                return;
-            }
-            sb.Append("\u001b[0;");
-            sb.Append(fg >= 8 ? 90 + AnsiOf[fg - 8] : 30 + AnsiOf[fg]);
-            sb.Append(';');
-            sb.Append(bg >= 8 ? 100 + AnsiOf[bg - 8] : 40 + AnsiOf[bg]);
-        }
+        static readonly int[] Level = { 0, 95, 135, 175, 215, 255 };     // the levels of the 256-colour cube
 
         /// <summary>Nearest entry of the xterm 256-color palette for 0xRRGGBB: the 6x6x6 cube (16-231) or the gray ramp (232-255).</summary>
         public static int Index256(int rgb) {
             int r = (rgb >> 16) & 255;
             int g = (rgb >> 8) & 255;
             int b = rgb & 255;
-            int[] level = { 0, 95, 135, 175, 215, 255 };
             int ri = CubeStep(r);
             int gi = CubeStep(g);
             int bi = CubeStep(b);
-            int cr = level[ri];
-            int cg = level[gi];
-            int cb = level[bi];
+            int cr = Level[ri];
+            int cg = Level[gi];
+            int cb = Level[bi];
             int cubeDist = (r - cr) * (r - cr) + (g - cg) * (g - cg) + (b - cb) * (b - cb);
             int avg = (r + g + b) / 3;
             int gi2 = avg < 8 ? 0 : (avg > 238 ? 23 : (avg - 8 + 5) / 10);
@@ -544,9 +872,8 @@ namespace NjTui {
                 int v = 8 + (idx - 232) * 10;
                 return (v << 16) | (v << 8) | v;
             }
-            int[] level = { 0, 95, 135, 175, 215, 255 };
             int n = idx - 16;
-            return (level[n / 36] << 16) | (level[(n / 6) % 6] << 8) | level[n % 6];
+            return (Level[n / 36] << 16) | (Level[(n / 6) % 6] << 8) | Level[n % 6];
         }
 
         /// <summary>Index (0-5) of the nearest level of one channel in the 256-color cube (levels 0, 95, 135, 175, 215, 255).</summary>

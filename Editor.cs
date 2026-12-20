@@ -3154,6 +3154,11 @@ namespace NjTui {
         public const int LargeScanWindow = 3000;
         readonly Dictionary<LineStateKey, int> _stateCache = new Dictionary<LineStateKey, int>();
         SourceKind _stateKind;
+        // the last scan per line number: the line's text (the same string object: lines are replaced, not changed),
+        // the state before and after it; a frame then needs no hashing for the lines that did not change
+        string[] _scanRef = new string[0];
+        int[] _scanIn = new int[0];
+        int[] _scanOut = new int[0];
         // colours of the lines drawn lately, per line text and state before it, with the state after it: drawing again
         // (the cursor moved, the screen was redrawn) takes them instead of running the highlighter
         readonly Dictionary<LineStateKey, (byte[] Attrs, int Out)> _paintCache = new Dictionary<LineStateKey, (byte[] Attrs, int Out)>();
@@ -3188,16 +3193,30 @@ namespace NjTui {
                 if (_stateKind != Kind || _stateCache.Count > 8 * Lines.Count + 10000) {
                     _stateCache.Clear();
                     _stateKind = Kind;
+                    _scanRef = new string[0];
+                }
+                if (_scanRef.Length < TopL) {
+                    int n = Math.Max(TopL, Lines.Count) + 64;
+                    Array.Resize(ref _scanRef, n);
+                    Array.Resize(ref _scanIn, n);
+                    Array.Resize(ref _scanOut, n);
                 }
                 byte[] tmp = new byte[1024];
                 // large files: scan only a window above the view (an open block comment further up is not seen)
                 int scanFrom = Lines.Count > LargeLines ? Math.Max(0, TopL - LargeScanWindow) : 0;
                 for (int l = scanFrom; l < TopL && l < Lines.Count; l++) {
                     string ln = Lines[l];
+                    if ((object)_scanRef[l] == (object)ln && _scanIn[l] == state) {
+                        state = _scanOut[l];
+                        continue;
+                    }
+                    _scanRef[l] = ln;
+                    _scanIn[l] = state;
                     LineStateKey key = new LineStateKey(ln, state);
                     int outState;
                     if (_stateCache.TryGetValue(key, out outState)) {
                         state = outState;
+                        _scanOut[l] = state;
                         continue;
                     }
                     if (tmp.Length < ln.Length) {
@@ -3205,6 +3224,7 @@ namespace NjTui {
                     }
                     svc.Paint(ln, tmp, t, ref state);
                     _stateCache[key] = state;
+                    _scanOut[l] = state;
                 }
             }
             int sl1 = -1, sc1 = 0, sl2 = -1, sc2 = 0;

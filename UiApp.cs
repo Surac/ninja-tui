@@ -418,8 +418,13 @@ namespace NjTui {
                 // a timer or drawing that fails must not stop the input: the user can still close or resize
                 bool changed = RunTimers();
                 ExpireMessage();
-                if (!_quietMove || changed) {
-                    Redraw();
+                if (!_quietMove || changed || _skipped) {
+                    // in a burst of input (a paste, a fast key repeat) the screen is sent at most every 50 ms
+                    _skipped = InputWaiting() && Environment.TickCount64 - _drawnAt < 50;
+                    if (!_skipped) {
+                        Redraw();
+                        _drawnAt = Environment.TickCount64;
+                    }
                 }
             } catch (Exception ex) {
                 ReportError(ex);
@@ -450,6 +455,18 @@ namespace NjTui {
         }
 
         bool _quietMove;
+        bool _skipped;                          // the last step did not redraw (more input was waiting)
+        long _drawnAt;                          // when the screen was last sent
+
+        /// <summary>True when more input already waits (read from the terminal but not yet decoded).</summary>
+        bool InputWaiting() {
+            Terminal t = Term as Terminal;
+            if (t != null) {
+                return t.Buffered;
+            }
+            VirtualTerminal v = Term as VirtualTerminal;
+            return v != null && v.Buffered;
+        }
 
         /// <summary>Clears the status message once it was shown for MessageMs.</summary>
         void ExpireMessage() {
