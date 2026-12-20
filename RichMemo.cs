@@ -1,6 +1,6 @@
 // A small rich text control for the text of a picture (art's text layers) or a note: paragraphs of characters with
 // bold, italic, underline, a colour and links, bullet and numbered lists, and tables. Level says how much Markdown
-// the control knows (Text: styled text and links; Lists: and lists; Tables: and tables; Images is reserved for inline
+// the control knows (Text: styled text; Links: and links; Lists: and lists; Tables: and tables; Images is reserved for inline
 // images later); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
 // keys Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
@@ -38,8 +38,10 @@ namespace NjTui {
 
     /// <summary>How much Markdown a RichMemo knows.</summary>
     public enum RichLevel {
-        /// <summary>styled text (bold, italic, underline, colour) and links</summary>
+        /// <summary>styled text: bold, italic, underline, colour</summary>
         Text,
+        /// <summary>and links</summary>
+        Links,
         /// <summary>and bullet and numbered lists</summary>
         Lists,
         /// <summary>and tables (rows written as | cell | cell |, aligned on request)</summary>
@@ -112,7 +114,7 @@ namespace NjTui {
             List<string> n = new List<string>();
             string[] all = { "B", "I", "U", "A", "•", "1.", "Link", "Table", "Align" };
             for (int i = 0; i < all.Length; i++) {
-                if (i >= 4 && i <= 5 && _level < RichLevel.Lists || i >= 7 && _level < RichLevel.Tables) {
+                if (i == 6 && _level < RichLevel.Links || i >= 4 && i <= 5 && _level < RichLevel.Lists || i >= 7 && _level < RichLevel.Tables) {
                     continue;
                 }
                 n.Add(all[i]);
@@ -215,6 +217,11 @@ namespace NjTui {
             set {
                 _level = value;
                 for (int i = 0; i < _pars.Count; i++) {
+                    if (value < RichLevel.Links) {
+                        for (int c = 0; c < _pars[i].Style.Count; c++) {
+                            _pars[i].Style[c] &= 7;
+                        }
+                    }
                     if (value < RichLevel.Lists) {
                         _pars[i].Bullet = false;
                         _pars[i].Number = false;
@@ -313,7 +320,7 @@ namespace NjTui {
                         if (run.Underline) {
                             core = "<u>" + core + "</u>";
                         }
-                        if (run.Link != null) {
+                        if (run.Link != null && _level >= RichLevel.Links) {
                             core = "[" + core + "](" + run.Link + ")";
                         }
                     }
@@ -377,7 +384,7 @@ namespace NjTui {
             int i = 0;
             while (i < s.Length) {
                 int close;
-                if (s[i] == '[') {
+                if (s[i] == '[' && _level >= RichLevel.Links) {
                     int mid = s.IndexOf("](", i, StringComparison.Ordinal);
                     int end = mid < 0 ? -1 : s.IndexOf(')', mid + 2);
                     if (mid > 0 && end > 0) {
@@ -668,7 +675,7 @@ namespace NjTui {
         /// <summary>Makes the selection a link to an address (null or empty removes the link); without a selection nothing happens.</summary>
         public void SetLink(string url) {
             int r0, c0, r1, c1;
-            if (!Selection(out r0, out c0, out r1, out c1)) {
+            if (_level < RichLevel.Links || !Selection(out r0, out c0, out r1, out c1)) {
                 return;
             }
             int id = LinkId(url);
@@ -1141,7 +1148,7 @@ namespace NjTui {
                     ToggleBullet();
                     return true;
                 }
-                if (a == 'k') {
+                if (a == 'k' && _level >= RichLevel.Links) {
                     AskLink();
                     return true;
                 }
