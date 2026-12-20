@@ -1,5 +1,6 @@
 // What every program on nj-tui needs around its own work, as a kit like EditorKit and TermKit: a settings file
-// (key=value lines that other kits fill and read), the colour theme (a list with a live preview, next theme), the
+// (key=value lines that other kits fill and read), the colour theme (built-in themes and NAME.theme files beside the
+// settings, in a list with a live preview; next theme; a copy of a theme saved as a file to edit), the
 // list of keys (from the program's own bindings and menus), an About box, recently opened files and Exit with an
 // optional question and a check for unsaved work.
 using System;
@@ -39,6 +40,8 @@ namespace NjTui {
         public bool ConfirmExit;
         /// <summary>Exit saves the settings.</summary>
         public bool SaveOnExit = true;
+        /// <summary>The folder of the user's .theme files (null: the settings file's folder).</summary>
+        public string ThemeFolder;
 
         /// <summary>The kit for an application; registers its commands (exit, view.theme, view.themes, help.keys, help.about, file.recent).</summary>
         public AppKit(UiApp app) {
@@ -104,8 +107,9 @@ namespace NjTui {
                 Set(lines[i].Substring(0, eq).Trim(), lines[i].Substring(eq + 1).Trim());
             }
             string theme = Get("theme", null);
-            if (theme != null && Array.IndexOf(Theme.Names(), theme) >= 0) {
-                _app.SetTheme(Theme.ByName(theme));
+            Theme th = theme != null ? ThemeOf(theme) : null;
+            if (th != null) {
+                _app.SetTheme(th);
             }
             Recent.Clear();
             for (int i = 0; i < MaxRecent; i++) {
@@ -162,18 +166,59 @@ namespace NjTui {
 
         // ---- theme ----
 
-        /// <summary>Switches to the next built-in theme (F4).</summary>
-        public void NextTheme() {
-            string[] names = Theme.Names();
-            int i = Array.IndexOf(names, _app.Theme.Name);
-            string n = names[(i + 1) % names.Length];
-            _app.SetTheme(Theme.ByName(n));
-            _app.Message = "Theme: " + Theme.TitleOf(n);
+        /// <summary>The folder of the .theme files: ThemeFolder, else the settings file's folder.</summary>
+        public string ThemesAt() {
+            return ThemeFolder != null ? ThemeFolder : Path.GetDirectoryName(SettingsFile);
         }
 
-        /// <summary>The theme dialog: the built-in themes in a list, the screen and a sample in the chosen one at once; Cancel goes back.</summary>
+        /// <summary>The themes to choose from: the built-in ones, then the .theme files (by name).</summary>
+        public List<string> ThemeNames() {
+            List<string> names = new List<string>(Theme.Names());
+            List<string> files = ThemeFile.Names(ThemesAt());
+            for (int i = 0; i < files.Count; i++) {
+                if (names.IndexOf(files[i]) < 0) {
+                    names.Add(files[i]);
+                }
+            }
+            return names;
+        }
+
+        /// <summary>A theme by name: built-in, else the .theme file (null when there is none or it cannot be read).</summary>
+        public Theme ThemeOf(string name) {
+            if (Array.IndexOf(Theme.Names(), name) >= 0) {
+                return Theme.ByName(name);
+            }
+            string path = Path.Combine(ThemesAt(), name + ThemeFile.Extension);
+            try {
+                return File.Exists(path) ? ThemeFile.Load(path) : null;
+            } catch (Exception) {
+                return null;
+            }
+        }
+
+        /// <summary>The name of a theme as lists show it (a file theme with "(file)").</summary>
+        static string TitleOf(string name) {
+            return Array.IndexOf(Theme.Names(), name) >= 0 ? Theme.TitleOf(name) : name + "  (file)";
+        }
+
+        /// <summary>Switches to the next theme, the files' ones included (F4).</summary>
+        public void NextTheme() {
+            List<string> names = ThemeNames();
+            int i = names.IndexOf(_app.Theme.Name);
+            for (int k = 1; k <= names.Count; k++) {
+                string n = names[(i + k) % names.Count];
+                Theme th = ThemeOf(n);
+                if (th != null) {
+                    _app.SetTheme(th);
+                    _app.Message = "Theme: " + TitleOf(n);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The theme dialog: built-in and file themes in a list, the screen and a sample change at once; Save copy writes the shown one as a .theme file; Cancel goes back.</summary>
         public void AskTheme() {
-            string[] names = Theme.Names();
+            List<string> names = ThemeNames();
             Theme before = _app.Theme;
             Dialog d = new Dialog("Color Theme", 0, 0);
             int w = Math.Min(70, Dialog.MaxWidth(_app.Screen));
@@ -182,13 +227,14 @@ namespace NjTui {
             d.GrowWide = false;
             int lw = Math.Min(24, w / 3);
             ListBox list = new ListBox(2, 2, lw, h - 6);
-            for (int i = 0; i < names.Length; i++) {
-                list.Items.Add(Theme.TitleOf(names[i]));
+            for (int i = 0; i < names.Count; i++) {
+                list.Items.Add(TitleOf(names[i]));
             }
-            list.Selected = Math.Max(0, Array.IndexOf(names, before.Name));
+            list.Selected = Math.Max(0, names.IndexOf(before.Name));
             list.Changed = delegate(int i) {
-                if (i >= 0 && i < names.Length) {
-                    _app.SetTheme(Theme.ByName(names[i]));
+                Theme th = i >= 0 && i < names.Count ? ThemeOf(names[i]) : null;
+                if (th != null) {
+                    _app.SetTheme(th);
                 }
             };
             d.Add(list);
@@ -196,10 +242,19 @@ namespace NjTui {
             preview.RX = lw + 4;
             preview.RY = 2;
             d.Add(preview);
-            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", 1);
+            Button ok = new Button(w - 39, h - 3, "O~K~", 1);
             ok.Default = true;
             d.Add(ok);
-            d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
+            Button copy = new Button(w - 30, h - 3, "~S~ave copy...", -1);
+            copy.Action = delegate() {
+                string name = SaveThemeCopy();
+                if (name != null && names.IndexOf(name) < 0) {
+                    names.Add(name);
+                    list.Items.Add(TitleOf(name));
+                }
+            };
+            d.Add(copy);
+            d.Add(new Button(w - 12, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
             if (d.Result != 1) {
@@ -207,6 +262,30 @@ namespace NjTui {
                 return;
             }
             Set("theme", _app.Theme.Name);
+        }
+
+        /// <summary>Asks for a name and writes the theme in use as NAME.theme beside the settings (to edit); returns the name or null.</summary>
+        public string SaveThemeCopy() {
+            Theme t = _app.Theme;
+            string suggest = Array.IndexOf(Theme.Names(), t.Name) >= 0 ? "my-" + t.Name : t.Name;
+            string name = _app.InputBox("Save Theme Copy", "~N~ame", suggest);
+            if (name == null || name.Trim().Length == 0) {
+                return null;
+            }
+            name = name.Trim();
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Array.IndexOf(Theme.Names(), name) >= 0) {
+                _app.MessageBox("Save Theme Copy", "Not a name for a theme file: " + name, "O~K~");
+                return null;
+            }
+            string path = Path.Combine(ThemesAt(), name + ThemeFile.Extension);
+            try {
+                ThemeFile.Save(t, path, Array.IndexOf(Theme.Names(), t.Name) >= 0 ? t.Name : "dark");
+            } catch (Exception ex) {
+                _app.MessageBox("Save Theme Copy", "Cannot write the theme:\n" + ex.Message, "O~K~");
+                return null;
+            }
+            _app.Message = "Theme written to " + path;
+            return name;
         }
 
         /// <summary>Menu entries for the theme: the dialog and the next theme.</summary>
