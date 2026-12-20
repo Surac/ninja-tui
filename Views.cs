@@ -1332,6 +1332,7 @@ namespace NjTui {
         /// <summary>column as last drawn on a StatusBar</summary>
         public int X0 = -1;
         internal string DefaultText;    // the text the program gave; the footer shows the key the command has now
+        internal string LiveText;       // the text the footer made from it (a program that sets Text later is seen by this)
 
         /// <summary>Entry with text and command.</summary>
         public StatusItem(string text, string command) {

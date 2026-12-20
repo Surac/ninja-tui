@@ -20,7 +20,7 @@ namespace NjTui {
         /// </summary>
         public static TermProfile Ask(UiApp app, TermProfile start, string sessions, out bool connect) {
             connect = false;
-            int w = Math.Min(76, Dialog.MaxWidth(app.Screen));
+            int w = 76;                         // the design width (Dialog.Fit scales it to a narrow screen and back)
             int h = Math.Min(18, app.Screen.Height);
             Dialog d = new Dialog("Terminal Settings", w, h);
             d.GrowTall = false;

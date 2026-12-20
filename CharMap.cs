@@ -313,7 +313,7 @@ namespace NjTui {
         public static string Ask(UiApp app, string encoding) {
             bool[] rep = encoding == null ? null : TextEncoding.Repertoire(encoding);
             Dialog d = new Dialog("Insert Character", 0, 0);
-            int w = Math.Min(68, app.Screen.Width);
+            int w = 68;                         // the design width (Dialog.Fit scales it to a narrow screen and back)
             int h = Math.Min(22, Math.Max(16, app.Screen.Height - 2));
             d.Center(w, h, app);
             int listW = Math.Max(16, w - 2 - 34 - 5);

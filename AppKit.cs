@@ -221,7 +221,7 @@ namespace NjTui {
             List<string> names = ThemeNames();
             Theme before = _app.Theme;
             Dialog d = new Dialog("Color Theme", 0, 0);
-            int w = Math.Min(70, Dialog.MaxWidth(_app.Screen));
+            int w = 70;                         // the design width, whatever the screen: Dialog.Fit scales it to a narrow screen and back (a width taken from the screen at open stays small when the terminal grows)
             int h = Math.Min(18, Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             d.GrowWide = false;
@@ -322,7 +322,7 @@ namespace NjTui {
             List<int> shown = new List<int>();                      // the entry of all on each line of the list
             bool changed = false;
             Dialog d = new Dialog("Keys", 0, 0);
-            int w = Math.Min(76, Dialog.MaxWidth(_app.Screen));
+            int w = 76;
             int h = Math.Min(Math.Max(12, _app.Bindings().Count + KeyNotes.Count + 7), Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             InputLine filter = new InputLine(10, 2, w - 13, "");
@@ -552,7 +552,7 @@ namespace NjTui {
                 return;
             }
             Dialog d = new Dialog("Open Recent", 0, 0);
-            int w = Math.Min(76, Dialog.MaxWidth(_app.Screen));
+            int w = 76;
             int h = Math.Min(Recent.Count + 6, Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);

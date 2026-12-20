@@ -1513,8 +1513,8 @@ namespace NjTui {
 
         /// <summary>An item "~KEY~ label" with a command shows the key the command has now (only the label when it has none).</summary>
         void LiveKey(StatusItem it) {
-            if (it.DefaultText == null) {
-                it.DefaultText = it.Text ?? "";
+            if (it.DefaultText == null || (object)it.Text != (object)it.LiveText) {
+                it.DefaultText = it.Text ?? "";         // the first time, or the program set another text
             }
             string d = it.DefaultText;
             if (it.Command == null || it.Command.Length == 0 || it.Command.StartsWith("key:", StringComparison.Ordinal) || !d.StartsWith("~", StringComparison.Ordinal)) {
@@ -1526,7 +1526,11 @@ namespace NjTui {
             }
             string key = KeyFor(it.Command, d.Substring(1, end - 1));
             string label = d.Substring(end + 1).TrimStart();
-            it.Text = key.Length > 0 ? "~" + key + "~ " + label : label;
+            string made = key.Length > 0 ? "~" + key + "~ " + label : label;
+            if (made != it.Text) {
+                it.Text = made;
+            }
+            it.LiveText = it.Text;
         }
 
         /// <summary>The key to show for a command: the program's key while it still runs the command, else the key bound to it ("" when none).</summary>

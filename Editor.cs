@@ -1066,6 +1066,7 @@ namespace NjTui {
             }
             int rowCol = 0;
             int lastBreak = -1;
+            int lastBreakCol = 0;               // the column at lastBreak
             int col = 0;
             int lead = 0;                       // the blanks of the indent are no break points: a row of only indent helps nobody
             while (lead < s.Length && (s[lead] == ' ' || s[lead] == '\t')) {
@@ -1078,12 +1079,13 @@ namespace NjTui {
                     int start = lastBreak > last ? lastBreak : i;
                     if (start > last) {
                         starts.Add(start);
-                        rowCol = ColOf(s, start);
+                        rowCol = start == lastBreak ? lastBreakCol : col;       // (a scan from the line start for each row is slow on a long line)
                     }
                     lastBreak = -1;
                 }
                 if ((s[i] == ' ' || s[i] == '\t') && i >= lead) {
                     lastBreak = i + 1;
+                    lastBreakCol = next;
                 }
                 col = next;
             }

@@ -467,7 +467,7 @@ namespace NjTui {
         /// <summary>File &gt; Favorite folders: the list; Open makes one the root, Remove takes it out, Add adds the root.</summary>
         public void AskFavorite() {
             Dialog d = new Dialog("Favorite Folders", 0, 0);
-            int w = Math.Min(76, Dialog.MaxWidth(_app.Screen));
+            int w = 76;
             int h = Math.Min(Math.Max(10, Favorites.Count + 7), Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);

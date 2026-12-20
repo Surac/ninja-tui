@@ -236,9 +236,12 @@ namespace NjTui {
             return 0;
         }
 
-        /// <summary>Colours one line: an attribute per character into attrs; state comes from the line above and goes to the next.</summary>
+        /// <summary>Lines longer than this are not coloured (minified files): colouring a line takes time in proportion to its length, and a key typed in it paints it again.</summary>
+        public const int MaxPaintLength = 10000;
+
+        /// <summary>Colours one line: an attribute per character into attrs; state comes from the line above and goes to the next. A line longer than MaxPaintLength gets the text colour and leaves the state as it is.</summary>
         public virtual void Paint(string line, byte[] attrs, Theme t, ref int state) {
-            if (Kind.Paint != null) {
+            if (Kind.Paint != null && line.Length <= MaxPaintLength) {
                 Kind.Paint(line, attrs, t, ref state);
                 return;
             }
