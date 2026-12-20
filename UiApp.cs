@@ -185,8 +185,11 @@ namespace NjTui {
             return null;
         }
 
-        /// <summary>True when a key runs a command: bound to it or to an alias of it, or a key no binding names (handled by a window) that was never unbound.</summary>
+        /// <summary>True when a key the program shows for a command still runs it: a key the user never changed, or one bound to the command or to an alias of it.</summary>
         bool Runs(string key, string command) {
+            if (!_userKeys.Contains(key)) {
+                return true;            // the program's own pairing (it may handle the key in a window)
+            }
             string other = CommandOfKey(key);
             if (other == null) {
                 return !_unbound.Contains(key);
@@ -198,6 +201,12 @@ namespace NjTui {
             return CommandAlias.TryGetValue(other, out alias) && Array.IndexOf(alias.Split('|'), command) >= 0;
         }
         readonly HashSet<string> _unbound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // keys taken away by Unbind
+        readonly HashSet<string> _userKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);    // keys the user moved (AppKit)
+
+        /// <summary>Marks a key as changed by the user: menus, footer and welcome lines then show the key a command has now.</summary>
+        internal void UserKey(string key) {
+            _userKeys.Add(key);
+        }
 
         /// <summary>Removes the binding of a key such as "Ctrl+K" (nothing when it has none).</summary>
         public void Unbind(string key) {
@@ -1495,7 +1504,37 @@ namespace NjTui {
             if (k == null && ActiveWindow != null) {
                 k = ActiveWindow.FooterKeys();
             }
-            return k ?? Status;
+            k = k ?? Status;
+            for (int i = 0; i < k.Count; i++) {
+                LiveKey(k[i]);
+            }
+            return k;
+        }
+
+        /// <summary>An item "~KEY~ label" with a command shows the key the command has now (only the label when it has none).</summary>
+        void LiveKey(StatusItem it) {
+            if (it.DefaultText == null) {
+                it.DefaultText = it.Text ?? "";
+            }
+            string d = it.DefaultText;
+            if (it.Command == null || it.Command.Length == 0 || it.Command.StartsWith("key:", StringComparison.Ordinal) || !d.StartsWith("~", StringComparison.Ordinal)) {
+                return;
+            }
+            int end = d.IndexOf('~', 1);
+            if (end < 0) {
+                return;
+            }
+            string key = KeyFor(it.Command, d.Substring(1, end - 1));
+            string label = d.Substring(end + 1).TrimStart();
+            it.Text = key.Length > 0 ? "~" + key + "~ " + label : label;
+        }
+
+        /// <summary>The key to show for a command: the program's key while it still runs the command, else the key bound to it ("" when none).</summary>
+        public string KeyFor(string command, string programKey) {
+            if (programKey != null && programKey.Length > 0 && Runs(programKey, command)) {
+                return programKey;
+            }
+            return KeyOf(command);
         }
     }
 }

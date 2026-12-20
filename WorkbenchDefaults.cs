@@ -13,6 +13,12 @@ namespace NjTui {
     public partial class UiApp {
         /// <summary>Lines under the program's name in the empty editor area ("Ctrl+N        New file"); empty: the menu key only.</summary>
         public readonly List<string> WelcomeLines = new List<string>();
+        readonly List<string[]> _welcomeKeys = new List<string[]>();       // key, command, text of AddWelcome
+
+        /// <summary>A welcome line for a command: its key (the one it has now when the user moved it; left out without one) and a text; they come before WelcomeLines.</summary>
+        public void AddWelcome(string key, string command, string text) {
+            _welcomeKeys.Add(new string[] { key, command, text });
+        }
 
         /// <summary>The standard workbench: hooks, commands and keys as described at the top of WorkbenchDefaults.cs.</summary>
         public UiApp() {
@@ -493,7 +499,13 @@ namespace NjTui {
             }
             lines.Add(name);
             lines.Add("");
-            if (WelcomeLines.Count > 0) {
+            for (int i = 0; i < _welcomeKeys.Count; i++) {
+                string key = KeyFor(_welcomeKeys[i][1], _welcomeKeys[i][0]);
+                if (key.Length > 0) {
+                    lines.Add(key.PadRight(14) + _welcomeKeys[i][2]);
+                }
+            }
+            if (WelcomeLines.Count > 0 || _welcomeKeys.Count > 0) {
                 lines.AddRange(WelcomeLines);
             } else {
                 lines.Add("F10           Menu");

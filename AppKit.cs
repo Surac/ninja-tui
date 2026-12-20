@@ -305,6 +305,7 @@ namespace NjTui {
                 }
                 string key = _order[i].Substring(4);
                 string cmd = _values[_order[i]];
+                _app.UserKey(key);
                 if (cmd.Length == 0) {
                     _app.Unbind(key);
                 } else {
@@ -391,6 +392,7 @@ namespace NjTui {
             remove.Action = delegate() {
                 KeyBinding b = current();
                 if (b != null) {
+                    _app.UserKey(b.Text);
                     _app.Unbind(b.Text);
                     Set("key." + b.Text, "");
                     changed = true;
@@ -438,6 +440,8 @@ namespace NjTui {
                     return false;
                 }
             }
+            _app.UserKey(oldKey);
+            _app.UserKey(key);
             _app.Unbind(oldKey);
             Set("key." + oldKey, "");
             _app.Bind(key, command);
