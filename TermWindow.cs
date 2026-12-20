@@ -531,7 +531,7 @@ namespace NjTui {
         public override string StatusInfo() {
             string emu = Emu.Emulation.ToUpperInvariant() + (Emu.Vt52Mode ? " (VT52 mode)" : "");
             string link = _link != null ? _link.Name : "not connected" + (_closedWhy != null ? " (" + _closedWhy + ")" : "");
-            return emu + "  " + (LineMode ? "Line" : "Char") + (HexDisplay ? "  Hex" : "") + "  " + TextEncoding.Label(_encoding) + "  " + link + "  RX " + RxBytes + " TX " + TxBytes + (_capture != null ? "  capturing" : "");
+            return emu + (Emu.G0 != 'B' ? "  " + SetName(Emu.G0) : "") + "  " + (LineMode ? "Line" : "Char") + (HexDisplay ? "  Hex" : "") + "  " + TextEncoding.Label(_encoding) + "  " + link + "  RX " + RxBytes + " TX " + TxBytes + (_capture != null ? "  capturing" : "");
         }
 
         /// <inheritdoc/>
@@ -589,6 +589,7 @@ namespace NjTui {
             Opt(m, "Return sends CR LF", "both", delegate() { return NewLine == "\r\n"; }, delegate() { NewLine = "\r\n"; });
             Opt(m, "~B~ackspace sends DEL", "0x7F (else BS, 0x08)", delegate() { return BackspaceDel; }, delegate() { BackspaceDel = !BackspaceDel; });
             Opt(m, "Received LF ~r~eturns too", "a line feed also goes to the first column", delegate() { return Emu.AutoCr; }, delegate() { Emu.AutoCr = !Emu.AutoCr; });
+            Opt(m, "Character ~g~ets...", "G0 and G1: ASCII, DEC Special Graphics or a national set of the VT220 (" + SetName(Emu.G0) + ")", null, AskCharsets);
             Opt(m, "E~n~coding...", "the encoding of the bytes (" + TextEncoding.DisplayName(_encoding) + ")", null, delegate() {
                 string enc = EncodingDialog.Ask(App, "Terminal Encoding", _encoding);
                 if (enc != null) {
@@ -639,6 +640,48 @@ namespace NjTui {
             Opt(m, "Cle~a~r", "empty the screen, the scrollback and the hex rows", null, Clear);
             Opt(m, "Reset (p~o~wer on)", "the emulator's modes, tabs and screen as after power on", null, delegate() { Emu.Reset(); });
             return m;
+        }
+
+        /// <summary>The name of a character set by its SCS final.</summary>
+        static string SetName(char f) {
+            int i = TermEmulator.SetIndex(f);
+            return i < 0 ? "ASCII" : TermEmulator.SetNames[i];
+        }
+
+        /// <summary>The Character sets dialog: G0 and G1 from lists, whether the host may switch them.</summary>
+        public void AskCharsets() {
+            Dialog d = new Dialog("Character Sets", 0, 0);
+            int w = Math.Min(60, App.Screen.Width);
+            int h = Math.Min(20, App.Screen.Height);
+            d.Center(w, h, App);
+            int lw = (w - 7) / 2;
+            int lh = Math.Max(3, h - 9);
+            ListBox g0 = new ListBox(2, 3, lw, lh);
+            ListBox g1 = new ListBox(4 + lw, 3, lw, lh);
+            for (int i = 0; i < TermEmulator.SetNames.Length; i++) {
+                g0.Items.Add(TermEmulator.SetNames[i]);
+                g1.Items.Add(TermEmulator.SetNames[i]);
+            }
+            g0.Selected = Math.Max(0, TermEmulator.SetIndex(Emu.G0));
+            g1.Selected = Math.Max(0, TermEmulator.SetIndex(Emu.G1));
+            d.Add(new Label(2, 2, "G~0~ (normal)", g0));
+            d.Add(new Label(4 + lw, 2, "G~1~ (after SO)", g1));
+            d.Add(g0);
+            d.Add(g1);
+            CheckGroup host = new CheckGroup(2, 4 + lh, w - 6, new string[] { "The ~h~ost may switch sets (ESC ( F, ESC ) F)" }, false);
+            host.Checked[0] = Emu.HostSets;
+            d.Add(host);
+            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
+            d.FocusOn(g0);
+            App.Exec(d);
+            if (d.Result != 1) {
+                return;
+            }
+            Emu.HostSets = host.Checked[0];
+            Emu.SetCharsets(TermEmulator.SetFinals[Math.Max(0, g0.Selected)][0], TermEmulator.SetFinals[Math.Max(0, g1.Selected)][0]);
         }
 
         /// <summary>Empties the screen, the scrollback and the hex display.</summary>

@@ -81,6 +81,79 @@ namespace NjTui {
         const string Graphics = " \u25C6\u2592\u2409\u240C\u240D\u240A\u00B0\u00B1\u2424\u240B\u2518\u2510\u250C\u2514\u253C" +
             "\u23BA\u23BB\u2500\u23BC\u23BD\u251C\u2524\u2534\u252C\u2502\u2264\u2265\u03C0\u2260\u00A3\u00B7";
 
+        /// <summary>The character sets: the SCS final of each (ESC ( F), its name and its characters at
+        /// 23 40 5B 5C 5D 5E 5F 60 7B 7C 7D 7E ('\0': as ASCII). The national sets are the VT220's (VT220 Programmer Reference
+        /// Manual, tables 2-5 to 2-15; finals from table 4-4); Dutch 7C prints as an f, taken as the florin sign.</summary>
+        public static readonly string[] SetFinals = { "B", "0", "A", "4", "C", "R", "Q", "K", "Y", "E", "Z", "H", "=" };
+        /// <summary>The names of the character sets, in SetFinals order.</summary>
+        public static readonly string[] SetNames = { "ASCII", "DEC Special Graphics", "British", "Dutch", "Finnish", "French",
+            "French Canadian", "German", "Italian", "Norwegian/Danish", "Spanish", "Swedish", "Swiss" };
+        static readonly string[] SetChars = {
+            "\0\0\0\0\0\0\0\0\0\0\0\0",
+            "",
+            "\u00A3\0\0\0\0\0\0\0\0\0\0\0",
+            "\u00A3\u00BE\u0133\u00BD|\0\0\0\u00A8\u0192\u00A3\u00BC",
+            "\0\0\u00C4\u00D6\u00C5\u00DC\0\u00E9\u00E4\u00F6\u00E5\u00FC",
+            "\u00A3\u00E0\u00B0\u00E7\u00A7\0\0\0\u00E9\u00F9\u00E8\u00A8",
+            "\0\u00E0\u00E2\u00E7\u00EA\u00EE\0\u00F4\u00E9\u00F9\u00E8\u00FB",
+            "\0\u00A7\u00C4\u00D6\u00DC\0\0\0\u00E4\u00F6\u00FC\u00DF",
+            "\u00A3\u00A7\u00B0\u00E7\u00E9\0\0\u00F9\u00E0\u00F2\u00E8\u00EC",
+            "\0\u00C4\u00C6\u00D8\u00C5\u00DC\0\u00E4\u00E6\u00F8\u00E5\u00FC",
+            "\u00A3\u00A7\u00A1\u00D1\u00BF\0\0\0\u00B0\u00F1\u00E7\0",
+            "\0\u00C9\u00C4\u00D6\u00C5\u00DC\0\u00E9\u00E4\u00F6\u00E5\u00FC",
+            "\u00F9\u00E0\u00E9\u00E7\u00EA\u00EE\u00E8\u00F4\u00E4\u00F6\u00FC\u00FB",
+        };
+        const string SetPositions = "\u0023\u0040\u005B\u005C\u005D\u005E\u005F\u0060\u007B\u007C\u007D\u007E";
+
+        /// <summary>The character set G0 starts with and returns to on reset (an SCS final of SetFinals).</summary>
+        public char G0 = 'B';
+        /// <summary>The character set G1 (shifted in by SO) starts with.</summary>
+        public char G1 = 'B';
+        /// <summary>The host may designate other sets (ESC ( F, ESC ) F); else G0 and G1 stay as set.</summary>
+        public bool HostSets = true;
+
+        /// <summary>The index of a set in SetFinals (the alternative finals 5, 6, 7 count as C, E, H); -1 when unknown.</summary>
+        public static int SetIndex(char f) {
+            if (f == '5') {
+                f = 'C';
+            } else if (f == '6') {
+                f = 'E';
+            } else if (f == '7') {
+                f = 'H';
+            }
+            for (int i = 0; i < SetFinals.Length; i++) {
+                if (SetFinals[i][0] == f) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Sets G0 and G1 (SCS finals of SetFinals) as the start sets and the current ones.</summary>
+        public void SetCharsets(char g0, char g1) {
+            G0 = SetIndex(g0) >= 0 ? g0 : 'B';
+            G1 = SetIndex(g1) >= 0 ? g1 : 'B';
+            _g0Set = G0;
+            _g1Set = G1;
+            Dirty = true;
+        }
+
+        /// <summary>A received character through a character set.</summary>
+        static char MapSet(char set, char c) {
+            if (set == 'B' || c < '#' || c > '~') {
+                return c;
+            }
+            if (set == '0') {
+                return c >= '\u005F' ? Graphics[c - 0x5F] : c;
+            }
+            int k = SetIndex(set);
+            int at = SetPositions.IndexOf(c);
+            if (k < 0 || at < 0 || SetChars[k].Length != 12 || SetChars[k][at] == '\0') {
+                return c;
+            }
+            return SetChars[k][at];
+        }
+
         string _emu = "vt100";
         /// <summary>The screen rows (Height of them, Width cells each).</summary>
         public TermRow[] Rows;
@@ -126,10 +199,12 @@ namespace NjTui {
         int _fg = -1, _bg = -1;
         byte _st;
         bool[] _tabs;
-        bool _g0Graphics, _g1Graphics, _shiftOut;
+        char _g0Set = 'B', _g1Set = 'B';
+        bool _shiftOut;
         int _savedX, _savedY, _savedFg = -1, _savedBg = -1;
         byte _savedSt;
-        bool _savedG0, _savedG1, _savedShift, _savedOrigin;
+        char _savedG0 = 'B', _savedG1 = 'B';
+        bool _savedShift, _savedOrigin;
         TermRow[] _mainRows;                    // the main screen while the alternate one shows (xterm)
         int _mainX, _mainY;
 
@@ -184,8 +259,8 @@ namespace NjTui {
             _fg = -1;
             _bg = -1;
             _st = 0;
-            _g0Graphics = false;
-            _g1Graphics = false;
+            _g0Set = G0;
+            _g1Set = G1;
             _shiftOut = false;
             _state = 0;
             ResetTabs();
@@ -436,10 +511,7 @@ namespace NjTui {
 
         /// <summary>Writes a printable character at the cursor and moves on (wrapping when DECAWM is on).</summary>
         void Print(char c) {
-            bool graphics = _shiftOut ? _g1Graphics : _g0Graphics;
-            if (graphics && c >= '\u005F' && c <= '\u007E') {
-                c = Graphics[c - 0x5F];
-            }
+            c = MapSet(_shiftOut ? _g1Set : _g0Set, c);
             if (_wrapNext) {
                 _wrapNext = false;
                 if (AutoWrap) {
@@ -583,9 +655,9 @@ namespace NjTui {
         /// <summary>ESC with an intermediate: character sets, DECALN.</summary>
         void EscInter(char inter, char c) {
             if (inter == '(') {
-                _g0Graphics = c == '0';
+                _g0Set = HostSets && SetIndex(c) >= 0 ? c : _g0Set;
             } else if (inter == ')') {
-                _g1Graphics = c == '0';
+                _g1Set = HostSets && SetIndex(c) >= 0 ? c : _g1Set;
             } else if (inter == '#' && c == '8') {
                 for (int y = 0; y < Height; y++) {
                     for (int x = 0; x < Width; x++) {
@@ -603,8 +675,8 @@ namespace NjTui {
                 case 'B': CursorY = Math.Min(Height - 1, CursorY + 1); break;
                 case 'C': CursorX = Math.Min(Width - 1, CursorX + 1); break;
                 case 'D': CursorX = Math.Max(0, CursorX - 1); break;
-                case 'F': _g0Graphics = true; break;
-                case 'G': _g0Graphics = false; break;
+                case 'F': _g0Set = '0'; break;
+                case 'G': _g0Set = G0; break;
                 case 'H': CursorX = 0; CursorY = 0; break;
                 case 'I': ReverseLineFeed(); break;
                 case 'J':
@@ -631,8 +703,8 @@ namespace NjTui {
             _savedFg = _fg;
             _savedBg = _bg;
             _savedSt = _st;
-            _savedG0 = _g0Graphics;
-            _savedG1 = _g1Graphics;
+            _savedG0 = _g0Set;
+            _savedG1 = _g1Set;
             _savedShift = _shiftOut;
             _savedOrigin = _origin;
         }
@@ -644,8 +716,8 @@ namespace NjTui {
             _fg = _savedFg;
             _bg = _savedBg;
             _st = _savedSt;
-            _g0Graphics = _savedG0;
-            _g1Graphics = _savedG1;
+            _g0Set = _savedG0;
+            _g1Set = _savedG1;
             _shiftOut = _savedShift;
             _origin = _savedOrigin;
             _wrapNext = false;

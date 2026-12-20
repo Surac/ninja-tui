@@ -1106,6 +1106,11 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void Resized() {
+            CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));     // another view may have removed lines
+            CurC = Math.Min(CurC, Lines[CurL].Length);
+            if (AnchorL >= Lines.Count) {
+                AnchorL = -1;
+            }
             ScrollToCursor();                   // keys may have come before the first layout
         }
 
