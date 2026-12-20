@@ -16,7 +16,7 @@ namespace NjTui {
 
     /// <summary>One change of the hex editor (for undo and redo).</summary>
     public struct HexEdit {
-        /// <summary>0 set, 1 insert, 2 delete</summary>
+        /// <summary>0 set, 1 insert, 2 delete, 3 delete a range (Bytes)</summary>
         public int Kind;
         /// <summary>Byte offset of the edit.</summary>
         public int Pos;
@@ -24,6 +24,8 @@ namespace NjTui {
         public byte Old;
         /// <summary>The byte after the edit.</summary>
         public byte New;
+        /// <summary>Kind 3 (a selection deleted at once): the bytes that were there.</summary>
+        public byte[] Bytes;
     }
 
     /// <summary>The hex editor window.</summary>
@@ -536,6 +538,8 @@ namespace NjTui {
                 Data[h.Pos] = h.New;
             } else if (h.Kind == 1) {
                 Data.Insert(h.Pos, h.New);
+            } else if (h.Kind == 3) {
+                Data.RemoveRange(h.Pos, h.Bytes.Length);
             } else {
                 Data.RemoveAt(h.Pos);
             }
@@ -552,6 +556,8 @@ namespace NjTui {
                 Data[h.Pos] = h.Old;
             } else if (h.Kind == 1) {
                 Data.RemoveAt(h.Pos);
+            } else if (h.Kind == 3) {
+                Data.InsertRange(h.Pos, h.Bytes);
             } else {
                 Data.Insert(h.Pos, h.Old);
             }
@@ -740,12 +746,12 @@ namespace NjTui {
                 Anchor = -1;
             }
             if ((e.Code == KeyCode.Del || e.Code == KeyCode.Backspace) && HasSelection) {
-                int a = SelStart, n = SelEnd - SelStart;
-                for (int i = 0; i < n; i++) {
+                int a = SelStart, n = Math.Min(SelEnd, Data.Count) - SelStart;
+                if (n > 0) {
                     HexEdit h = new HexEdit();
-                    h.Kind = 2;
+                    h.Kind = 3;
                     h.Pos = a;
-                    h.Old = Data[a];
+                    h.Bytes = Data.GetRange(a, n).ToArray();        // one change: a big selection must not take one step per byte
                     Apply(h, true);
                 }
                 Anchor = -1;
