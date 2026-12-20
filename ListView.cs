@@ -87,12 +87,32 @@ namespace NjTui {
                 if (Mode != ListViewMode.Icons) {
                     return false;
                 }
-                for (int i = 0; i < Items.Count; i++) {
-                    if (Items[i].TextIcon != null && TextIcons.IndexOf(Items[i].TextIcon) >= 0) {
-                        return true;
-                    }
+                Stats();
+                return _bigIcons;
+            }
+        }
+
+        int _pass;                      // counts the Order calls: the numbers below are made once for each
+        int _statsPass = -1;
+        bool _bigIcons;                 // some item has a text icon
+        int _longest;                   // the longest item text
+
+        /// <summary>Looks at all items once for each Order call (the icon view and the list view ask for these on every cell).</summary>
+        void Stats() {
+            if (_statsPass == _pass) {
+                return;
+            }
+            _statsPass = _pass;
+            _bigIcons = false;
+            _longest = 0;
+            for (int i = 0; i < Items.Count; i++) {
+                ListViewItem it = Items[i];
+                if (it.Text.Length > _longest) {
+                    _longest = it.Text.Length;
                 }
-                return false;
+                if (!_bigIcons && it.TextIcon != null && TextIcons.IndexOf(it.TextIcon) >= 0) {
+                    _bigIcons = true;
+                }
             }
         }
 
@@ -127,14 +147,21 @@ namespace NjTui {
 
         /// <summary>Sorts the shown order.</summary>
         void Order() {
-            _shown = new List<ListViewItem>(Items);
-            if (SortColumn >= 0) {
+            _pass++;
+            if (!OrderCurrent()) {
+                int n = Items.Count;
                 int c = SortColumn;
-                bool down = SortDown;
-                _shown.Sort(delegate(ListViewItem a, ListViewItem b) {
-                    int r = CompareCells(a.Cell(c), b.Cell(c));
-                    return down ? -r : r;
-                });
+                _srcItems = Items.ToArray();
+                _srcKeys = new string[n];
+                for (int i = 0; c >= 0 && i < n; i++) {
+                    _srcKeys[i] = _srcItems[i].Cell(c);
+                }
+                _srcCol = c;
+                _srcDown = SortDown;
+                _shown = new List<ListViewItem>(_srcItems);
+                if (c >= 0) {
+                    SortShown(c);
+                }
             }
             if (Selected >= _shown.Count) {
                 Selected = _shown.Count - 1;
@@ -144,13 +171,49 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Numbers compare as numbers, other texts without case.</summary>
-        static int CompareCells(string a, string b) {
-            long x, y;
-            if (long.TryParse(a, out x) && long.TryParse(b, out y)) {
-                return x.CompareTo(y);
+        ListViewItem[] _srcItems = new ListViewItem[0];     // the items, the sort column's cells and the sort that _shown was made from
+        string[] _srcKeys = new string[0];
+        int _srcCol = -2;
+        bool _srcDown;
+
+        /// <summary>True while _shown still is the order of the items, their cells in the sort column and the sort (a sort of many items takes long).</summary>
+        bool OrderCurrent() {
+            int n = Items.Count;
+            if (_srcCol != SortColumn || _srcDown != SortDown || _srcItems.Length != n) {
+                return false;
             }
-            return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            int c = SortColumn;
+            for (int i = 0; i < n; i++) {
+                ListViewItem it = Items[i];
+                if (it != _srcItems[i] || (c >= 0 && (object)it.Cell(c) != (object)_srcKeys[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Sorts _shown by column c; each cell is read as a number once, equal cells keep the order of the items.</summary>
+        void SortShown(int c) {
+            int n = _srcItems.Length;
+            int[] idx = new int[n];
+            long[] num = new long[n];
+            bool[] isNum = new bool[n];
+            for (int i = 0; i < n; i++) {
+                idx[i] = i;
+                isNum[i] = long.TryParse(_srcKeys[i], out num[i]);
+            }
+            string[] keys = _srcKeys;
+            bool down = _srcDown;
+            Array.Sort(idx, delegate(int a, int b) {
+                int r = isNum[a] && isNum[b] ? num[a].CompareTo(num[b]) : string.Compare(keys[a], keys[b], StringComparison.OrdinalIgnoreCase);
+                if (r == 0) {
+                    return a.CompareTo(b);
+                }
+                return down ? -r : r;
+            });
+            for (int i = 0; i < n; i++) {
+                _shown[i] = _srcItems[idx[i]];
+            }
         }
 
         /// <summary>Width of column c.</summary>
@@ -224,10 +287,8 @@ namespace NjTui {
 
         /// <summary>Width of a list-view column: the longest name plus room for the icon and a gap.</summary>
         int ListColWidth() {
-            int m = 4;
-            for (int i = 0; i < Items.Count; i++) {
-                m = Math.Max(m, Items[i].Text.Length + 4 + (Multi ? 4 : 0));     // a Multi view: room for "[X] "
-            }
+            Stats();
+            int m = Math.Max(4, _longest + 4 + (Multi ? 4 : 0));     // a Multi view: room for "[X] "
             return Math.Min(m, Math.Max(4, W - 1));
         }
 

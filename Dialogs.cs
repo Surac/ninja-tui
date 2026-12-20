@@ -1536,29 +1536,62 @@ namespace NjTui {
         }
 
         int[] _cols;                    // widths of the columns of items with tabs (null: no columns)
+        string[] _colItems;             // the items and the width the columns were made for
+        int _colWidth = -1;
+        int[] _colsMade;
 
         /// <summary>
         /// Column widths for items with tab-separated cells: each column as wide as nine in ten of its cells (a few long
         /// ones are cut), then the widest column shrinks (to at least 6) until the row fits; the last one gets the rest.
         /// </summary>
         void Columns(int width) {
+            if (_colItems != null && _colWidth == width && _colItems.Length == Items.Count) {
+                bool same = true;
+                for (int i = 0; same && i < _colItems.Length; i++) {
+                    same = (object)_colItems[i] == (object)Items[i];
+                }
+                if (same) {
+                    _cols = _colsMade;          // the same texts in the same width: the same columns
+                    return;
+                }
+            }
+            _colItems = Items.ToArray();
+            _colWidth = width;
+            _colsMade = null;
             _cols = null;
-            int n = 0;
-            for (int i = 0; i < Items.Count; i++) {
-                n = Math.Max(n, Items[i].Split('\t').Length);
+            int n = 1;
+            for (int i = 0; i < _colItems.Length; i++) {
+                int tabs = 0;
+                for (int k = _colItems[i].IndexOf('\t'); k >= 0; k = _colItems[i].IndexOf('\t', k + 1)) {
+                    tabs++;
+                }
+                n = Math.Max(n, tabs + 1);
             }
             if (n < 2) {
                 return;
             }
+            List<int>[] all = new List<int>[n];
+            for (int j = 0; j < n; j++) {
+                all[j] = new List<int>();
+            }
+            for (int i = 0; i < _colItems.Length; i++) {
+                string s = _colItems[i];
+                if (s.IndexOf('\t') < 0) {
+                    continue;
+                }
+                int from = 0;
+                for (int j = 0; j < n && from <= s.Length; j++) {
+                    int to = s.IndexOf('\t', from);
+                    if (to < 0) {
+                        to = s.Length;
+                    }
+                    all[j].Add(to - from);
+                    from = to + 1;
+                }
+            }
             int[] c = new int[n];
             for (int j = 0; j < n; j++) {
-                List<int> lens = new List<int>();
-                for (int i = 0; i < Items.Count; i++) {
-                    string[] p = Items[i].Split('\t');
-                    if (p.Length > 1 && j < p.Length) {
-                        lens.Add(p[j].Length);
-                    }
-                }
+                List<int> lens = all[j];
                 lens.Sort();
                 c[j] = lens.Count == 0 ? 1 : Math.Max(1, lens[Math.Min(lens.Count - 1, lens.Count * 9 / 10)]);
             }
@@ -1581,6 +1614,7 @@ namespace NjTui {
             }
             c[n - 1] = Math.Max(1, c[n - 1] + width - used);
             _cols = c;
+            _colsMade = c;
         }
 
         /// <summary>The text of an item in a width: its cells in the columns, cut with "…".</summary>

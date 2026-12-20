@@ -237,7 +237,7 @@ namespace NjTui {
         public static TermProfile Ask(UiApp app, TermProfile start) {
             TermProfile p = start.Clone();
             Dialog d = new Dialog("Connect", 0, 0);
-            int w = Math.Min(68, app.Screen.Width);
+            int w = 68;                         // the design width: on a narrower screen the dialog scales its controls (Dialog.Fit) and returns to this width when the screen grows
             int h = Math.Min(19, app.Screen.Height);
             d.Center(w, h, app);
             string[] names = { "~L~oopback", "~S~erial port", "~T~CP (raw)", "Tel~n~et", "~P~seudo terminal", "P~r~ogram (pipes)", "Linu~x~ shell (WSL)" };

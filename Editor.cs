@@ -381,14 +381,30 @@ namespace NjTui {
                 left = 0;
                 return;
             }
+            total = Math.Max(LongestLine(false) + 1, LeftCol + visible);
+            left = LeftCol;
+        }
+
+        int _longest;                   // the longest line of a large text, as of _longestAt
+        long _longestAt = -1;
+
+        /// <summary>
+        /// The length of the longest line. In a text of more than 20000 lines the scan costs a few milliseconds, so the
+        /// scroll bar (exact false) takes a result up to a second old, never shorter than the cursor line.
+        /// </summary>
+        int LongestLine(bool exact) {
+            if (!exact && Lines.Count > 20000 && _longestAt >= 0 && Environment.TickCount64 - _longestAt < 1000) {
+                return Math.Max(_longest, CurL < Lines.Count ? Lines[CurL].Length : 0);
+            }
             int longest = 0;
             for (int i = 0; i < Lines.Count; i++) {
                 if (Lines[i].Length > longest) {
                     longest = Lines[i].Length;
                 }
             }
-            total = Math.Max(longest + 1, LeftCol + visible);
-            left = LeftCol;
+            _longest = longest;
+            _longestAt = Environment.TickCount64;
+            return longest;
         }
 
         /// <summary>Scrolls by the horizontal bar.</summary>
@@ -396,9 +412,8 @@ namespace NjTui {
             if (Options.WordWrap) {
                 return;
             }
-            int total, cur, visible;
-            HScroll(out total, out cur, out visible);
-            LeftCol = Math.Max(0, Math.Min(Math.Max(0, total - visible), left));
+            int total = Math.Max(LongestLine(true) + 1, LeftCol + TextArea.W);
+            LeftCol = Math.Max(0, Math.Min(Math.Max(0, total - TextArea.W), left));
         }
 
         /// <summary>Loads a file (a missing file gives an empty buffer with that name).</summary>
@@ -1163,7 +1178,7 @@ namespace NjTui {
                 TopL = CurL;
             }
             if (HasFolds) {
-                if (VisCount(TopL, CurL) >= r.H) {
+                if (VisCount(TopL, CurL, r.H) >= r.H) {
                     TopL = VisMove(CurL, -(r.H - 1));
                 }
             } else if (CurL >= TopL + r.H) {
@@ -1592,10 +1607,10 @@ namespace NjTui {
             return l;
         }
 
-        /// <summary>How many visible lines lie from line a up to (not including) line b.</summary>
-        int VisCount(int a, int b) {
+        /// <summary>How many visible lines lie from line a up to (not including) line b; counting stops at limit.</summary>
+        int VisCount(int a, int b, int limit) {
             int n = 0;
-            for (int i = a; i < b && i < Lines.Count; i++) {
+            for (int i = a; i < b && i < Lines.Count && n < limit; i++) {
                 if (!Hidden(i)) {
                     n++;
                 }

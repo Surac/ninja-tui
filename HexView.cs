@@ -600,6 +600,31 @@ namespace NjTui {
                 start = Anchor >= 0 ? Math.Min(Pos, Anchor) + 1 : Pos;
             }
             bool text = IsText(HexSearch.Find);
+            if (!text || HexSearch.CaseSensitive) {
+                // exact bytes: the vectorised search of the runtime (a file of many megabytes in a blink)
+                System.Span<byte> all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Data);
+                int found = -1;
+                if (back) {
+                    int high = Math.Min(start, Data.Count - pat.Length);
+                    if (high >= 0) {
+                        found = all.Slice(0, high + pat.Length).LastIndexOf(pat);
+                    }
+                } else {
+                    int low = Math.Max(0, start);
+                    if (low + pat.Length <= Data.Count) {
+                        int at = all.Slice(low).IndexOf(pat);
+                        found = at < 0 ? -1 : at + low;
+                    }
+                }
+                if (found >= 0) {
+                    Anchor = -1;
+                    MoveTo(found);
+                    MoveSel(found + pat.Length - 1, true);
+                    return;
+                }
+                App.MessageBox("Find", "Not found: " + HexSearch.Find, "O~K~");
+                return;
+            }
             for (int i = start; back ? i >= 0 : i + pat.Length <= Data.Count; i += back ? -1 : 1) {
                 if (i < 0 || i + pat.Length > Data.Count) {
                     continue;
