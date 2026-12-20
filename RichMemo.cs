@@ -1406,6 +1406,10 @@ namespace NjTui {
 
         /// <summary>Keeps the caret on the screen.</summary>
         void Follow() {
+            if (ReadOnly) {
+                _top = Math.Max(0, Math.Min(_top, _lines.Count - Rows));        // a page keeps its view: the caret does not pull it
+                return;
+            }
             int k = CaretLine(), rows = Rows;
             if (k < _top) {
                 _top = k;

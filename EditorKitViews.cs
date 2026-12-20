@@ -19,7 +19,9 @@ namespace NjTui {
         public Func<string, EditorWindow> OpenPath;
         /// <summary>Makes the editor that takes a hex view's place when it goes back to text (null: a plain EditorWindow with Options).</summary>
         public Func<EditorWindow> NewEditor;
-        HelpWindow _preview;            // the live preview window, or null
+        Window _preview;                // the live preview window (a HelpWindow or a RichPreviewWindow), or null
+        /// <summary>The preview is a RichMemo page (RichPreviewWindow: lighter, tables do not wrap, no images) instead of the help viewer.</summary>
+        public bool RichPreview;
         EditorWindow _mdSource;         // the editor the preview shows, or null
         bool _mdOnly;                   // the preview stands in place of its editor
 
@@ -32,6 +34,12 @@ namespace NjTui {
             App.Command("view.hexinspector", ToggleInspector);
             App.Command("view.mdpreview", ToggleMarkdownPreview);
             App.Command("view.mdonly", ToggleMarkdownOnly);
+            App.Command("view.richpreview", delegate() {
+                RichPreview = !RichPreview;
+                if (PreviewOpen() && _mdSource != null && App.Windows.Contains(_mdSource)) {
+                    ShowMarkdownPreview(_mdSource);
+                }
+            });
             int[] units = { 1, 2, 4, 8 };
             for (int i = 0; i < units.Length; i++) {
                 int u = units[i];
@@ -61,7 +69,9 @@ namespace NjTui {
                 .Check(delegate() { return PreviewOpen(); })
                 .Add("Markdown page onl~y~", "", "view.mdonly", "Only the rendered page in place of the Markdown text; again for the text")
                 .When(HasEditor, "No file is open")
-                .Check(delegate() { return _mdOnly && PreviewOpen(); });
+                .Check(delegate() { return _mdOnly && PreviewOpen(); })
+                .Add("Rich ~t~ext preview", "", "view.richpreview", "Show the Markdown page with the rich text control (lighter: tables do not wrap, no images) instead of the help viewer")
+                .Check(delegate() { return RichPreview; });
         }
 
         /// <summary>Opens a file: a binary one (HexView.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
@@ -272,14 +282,23 @@ namespace NjTui {
         void ShowMarkdownPreview(EditorWindow e) {
             string id = "preview:" + (e.FileName ?? "noname");
             string title = e.FileName != null ? Path.GetFileName(e.FileName) : (e.TabTitle ?? "untitled.md");
+            if (RichPreview) {
+                ShowRichPreview(e, title);
+                return;
+            }
+            if (_preview is RichPreviewWindow) {
+                App.CloseWindow(_preview);          // the kind of preview was switched
+                _preview = null;
+            }
             HelpTopic topic = Help.AddText(id, title, e.GetText());
             topic.BaseDir = e.FileName != null ? Path.GetDirectoryName(e.FileName) : Directory.GetCurrentDirectory();
             topic.SourcePath = e.FileName;
             bool fresh = !PreviewOpen();
             if (fresh) {
-                _preview = new HelpWindow(App, Help);
-                _preview.External = delegate(string url) { App.Message = url; };
-                _preview.OpenFile = delegate(string path, int line) {
+                HelpWindow hw = new HelpWindow(App, Help);
+                _preview = hw;
+                hw.External = delegate(string url) { App.Message = url; };
+                hw.OpenFile = delegate(string path, int line) {
                     EditorWindow o = OpenPath != null ? OpenPath(path) : null;
                     if (o == null) {
                         App.Message = path;
@@ -287,8 +306,8 @@ namespace NjTui {
                         o.MoveTo(line - 1, 0, false);
                     }
                 };
-                _preview.TitlePrefix = "Preview - ";
-                _preview.EditSource = delegate(string path) {
+                hw.TitlePrefix = "Preview - ";
+                hw.EditSource = delegate(string path) {
                     EditorWindow o = OpenPath != null ? OpenPath(path) : null;
                     if (o != null) {
                         ShowMarkdownPreview(o);
@@ -299,7 +318,7 @@ namespace NjTui {
             }
             EditorWindow src = e;
             _mdSource = e;
-            _preview.Preview(topic, delegate() { return App.Windows.Contains(src) ? src.GetText() : null; });
+            ((HelpWindow)_preview).Preview(topic, delegate() { return App.Windows.Contains(src) ? src.GetText() : null; });
             _preview.Title = "Preview - " + title;
             _preview.TabTitle = "Preview " + title;
             _mdOnly = false;
@@ -308,6 +327,42 @@ namespace NjTui {
             }
             if (fresh || _preview.Dock == DockSite.Editor && App.EditorGroupOf(_preview) == App.EditorGroupOf(e)) {
                 App.DockWindow(_preview, DockSite.Editor, App.EditorGroupOf(e) + 1);
+                App.CompactGroups();
+            }
+            App.Activate(e);
+        }
+
+        /// <summary>The RichMemo flavour of ShowMarkdownPreview.</summary>
+        void ShowRichPreview(EditorWindow e, string title) {
+            if (_preview != null && !(_preview is RichPreviewWindow) && PreviewOpen()) {
+                App.CloseWindow(_preview);          // the kind of preview was switched
+                _preview = null;
+            }
+            bool fresh = !PreviewOpen();
+            RichPreviewWindow rp = fresh ? new RichPreviewWindow(App, "Preview - " + title) : (RichPreviewWindow)_preview;
+            if (fresh) {
+                _preview = rp;
+                rp.External = delegate(string url) { App.Message = url; };
+                rp.OpenFile = delegate(string path) {
+                    EditorWindow o = OpenPath != null ? OpenPath(path) : null;
+                    if (o == null) {
+                        App.Message = path;
+                    }
+                };
+                Rect d = App.DesktopArea;
+                rp.Bounds = new Rect(d.X + d.W / 2, d.Y, d.W - d.W / 2, d.H);
+            }
+            EditorWindow src = e;
+            _mdSource = e;
+            rp.Show(e.GetText(), delegate() { return App.Windows.Contains(src) ? src.GetText() : null; }, e.FileName != null ? Path.GetDirectoryName(e.FileName) : Directory.GetCurrentDirectory());
+            rp.Title = "Preview - " + title;
+            rp.TabTitle = "Preview " + title;
+            _mdOnly = false;
+            if (fresh) {
+                App.AddWindow(rp);
+            }
+            if (fresh || rp.Dock == DockSite.Editor && App.EditorGroupOf(rp) == App.EditorGroupOf(e)) {
+                App.DockWindow(rp, DockSite.Editor, App.EditorGroupOf(e) + 1);
                 App.CompactGroups();
             }
             App.Activate(e);
