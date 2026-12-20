@@ -652,15 +652,7 @@ namespace NjTui {
 
         /// <summary>A text as bytes in SourceEncoding, without a byte order mark.</summary>
         byte[] TextBytes(string s) {
-            switch (SourceEncoding) {
-                case "utf-16le":
-                    return Encoding.Unicode.GetBytes(s);
-                case "utf-16be":
-                    return Encoding.BigEndianUnicode.GetBytes(s);
-                case "latin1":
-                    return Encoding.Latin1.GetBytes(s);
-            }
-            return Encoding.UTF8.GetBytes(s);
+            return TextEncoding.EncodeBody(s, SourceEncoding);
         }
 
         /// <summary>The bytes as text in SourceEncoding (for the edit window the view stands for).</summary>

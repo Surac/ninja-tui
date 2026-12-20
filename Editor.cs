@@ -562,6 +562,13 @@ namespace NjTui {
             if (FileName == null) {
                 return false;
             }
+            char bad;
+            if (App != null && !TextEncoding.CanEncode(GetText(), Format.Encoding, out bad)) {
+                string what = char.IsSurrogate(bad) || bad < ' ' ? "U+" + ((int)bad).ToString("X4") : "'" + bad + "' (U+" + ((int)bad).ToString("X4") + ")";
+                if (App.MessageBox("Encoding", TextEncoding.DisplayName(Format.Encoding) + " cannot hold every character of the text\n(first: " + what + "); those become '?'.\nSave anyway?", "~S~ave", "Cancel") != 0) {
+                    return false;
+                }
+            }
             try {
                 File.WriteAllBytes(FileName, FileBytes());
             } catch (IOException ex) {
@@ -3110,14 +3117,7 @@ namespace NjTui {
 
         /// <summary>The status bar name of an encoding.</summary>
         public static string EncodingLabel(string enc) {
-            switch (enc) {
-                case "utf-8": return "UTF-8";
-                case "utf-8-bom": return "UTF-8 BOM";
-                case "utf-16le": return "UTF-16 LE";
-                case "utf-16be": return "UTF-16 BE";
-                case "latin1": return "Latin-1";
-            }
-            return enc.ToUpperInvariant();
+            return TextEncoding.Label(enc);
         }
 
         /// <summary>The ruler row above the text.</summary>

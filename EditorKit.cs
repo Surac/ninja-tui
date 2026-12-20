@@ -31,7 +31,6 @@ namespace NjTui {
         /// <summary>Called when the Settings dialog is left with Save (the program writes its settings file).</summary>
         public Action SaveSettings;
         readonly HashSet<EditorWindow> _chosen = new HashSet<EditorWindow>();     // texts whose language the user picked: no more guessing
-        Menu _reopen;                   // the encodings of Format > Reopen with encoding
 
         /// <summary>A kit for an application and the options its editors share.</summary>
         public EditorKit(UiApp app, EditorOptions options) {
@@ -110,7 +109,6 @@ namespace NjTui {
                     });
                 });
             }
-            _reopen = new Menu("Reopen as");
             for (int i = 0; i < TextEncoding.Names.Length; i++) {
                 string enc = TextEncoding.Names[i];
                 App.Command("format.enc." + enc, delegate() {
@@ -122,9 +120,17 @@ namespace NjTui {
                     });
                 });
                 App.Command("format.reopen." + enc, delegate() { Reopen(enc); });
-                _reopen.Add(TextEncoding.DisplayName(enc), "", "format.reopen." + enc, "Read the file again as " + TextEncoding.DisplayName(enc));
             }
-            App.Command("format.reload", delegate() { App.OpenPopup(_reopen, App.Screen.Width / 2 - 12, App.Screen.Height / 3); });
+            App.Command("format.encoding", ChooseEncoding);
+            App.Command("format.reload", delegate() {
+                EditorWindow e = App.ActiveEditor();
+                if (e != null && HasFile()) {
+                    string enc = EncodingDialog.Ask(App, "Reopen with Encoding", e.Format.Encoding);
+                    if (enc != null) {
+                        Reopen(enc);
+                    }
+                }
+            });
             App.Command("edit.lineend", OpenFormatMenu);
             App.Command("edit.encoding", OpenFormatMenu);
             AddViewCommands();
@@ -248,12 +254,8 @@ namespace NjTui {
                     .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Format.LineEnd == end; });
             }
             m.Separator();
-            for (int i = 0; i < TextEncoding.Names.Length; i++) {
-                string enc = TextEncoding.Names[i];
-                m.Add("Encoding " + TextEncoding.DisplayName(enc), "", "format.enc." + enc, "Save the text in this encoding")
-                    .When(HasEditor, "No file is open")
-                    .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Format.Encoding == enc; });
-            }
+            m.Add("~E~ncoding...", "", "format.encoding", "Save the text in another encoding (the list has a filter)")
+                .When(HasEditor, "No file is open");
             m.Add("~R~eopen with encoding...", "", "format.reload", "Read the file again from the disk in another encoding")
                 .When(HasFile, "The text has no file on the disk");
             m.Separator();
@@ -276,6 +278,18 @@ namespace NjTui {
         bool HasFile() {
             EditorWindow e = App.ActiveEditor();
             return e != null && e.FileName != null && System.IO.File.Exists(e.FileName);
+        }
+
+        /// <summary>Format &gt; Encoding: the picker; the active text is saved in the chosen encoding from now on.</summary>
+        public void ChooseEncoding() {
+            EditorWindow e = App.ActiveEditor();
+            if (e == null) {
+                return;
+            }
+            string enc = EncodingDialog.Ask(App, "Encoding", e.Format.Encoding);
+            if (enc != null) {
+                App.Execute("format.enc." + enc);
+            }
         }
 
         /// <summary>Format &gt; Reopen with encoding: reads the bytes on the disk again as the chosen encoding.</summary>
@@ -533,6 +547,55 @@ namespace NjTui {
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(24, h - 3, "Cancel", 0));
+            d.FocusOn(filter);
+            app.Exec(d);
+            if (d.Result == 1 && list.Selected >= 0 && list.Selected < shown.Count) {
+                return shown[list.Selected];
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The encoding picker: a filter line and the list of TextEncoding.Names (Unicode first, then the code pages).</summary>
+    public static class EncodingDialog {
+
+        /// <summary>Asks for an encoding with a title; current is selected first. Null when cancelled.</summary>
+        public static string Ask(UiApp app, string title, string current) {
+            Dialog d = new Dialog(title, 0, 0);
+            int h = Math.Min(22, Math.Max(12, app.Screen.Height - 4));
+            d.Center(50, h, app);
+            InputLine filter = new InputLine(3, 3, 42, "");
+            d.Add(new Label(2, 2, "~F~ilter", filter));
+            d.Add(filter);
+            ListBox list = new ListBox(3, 5, 42, h - 10);
+            List<string> shown = new List<string>();
+            Action fill = delegate() {
+                string f = filter.Text.Trim();
+                list.Items.Clear();
+                shown.Clear();
+                int sel = 0;
+                for (int i = 0; i < TextEncoding.Names.Length; i++) {
+                    string n = TextEncoding.Names[i];
+                    string disp = TextEncoding.DisplayName(n);
+                    if (f.Length == 0 || disp.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) {
+                        if (n == current) {
+                            sel = shown.Count;
+                        }
+                        shown.Add(n);
+                        list.Items.Add(disp);
+                    }
+                }
+                list.Selected = shown.Count > 0 ? sel : -1;
+            };
+            fill();
+            filter.Changed = fill;
+            filter.Steers = list;
+            list.Activate = delegate(int i) { d.Close(1); };
+            d.Add(list);
+            Button ok = new Button(12, h - 3, "OK", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(26, h - 3, "Cancel", 0));
             d.FocusOn(filter);
             app.Exec(d);
             if (d.Result == 1 && list.Selected >= 0 && list.Selected < shown.Count) {
