@@ -45,6 +45,12 @@ namespace NjTui {
         public BreakpointsWindow BreakpointList;
         /// <summary>The debug console: a line is evaluated in the selected frame (made on first use).</summary>
         public ReplView Console;
+        /// <summary>the instruction trace (made on first use)</summary>
+        public TraceWindow InstructionTrace;
+        /// <summary>the data trace: reads and writes (made on first use)</summary>
+        public TraceWindow DataTrace;
+        /// <summary>the mixed trace: instructions with their data accesses and the events (made on first use)</summary>
+        public TraceWindow MixedTrace;
         DebugSession _session;
         int _version;                   // counts changes of breakpoints, watches and the attached session
         int _shownStops = -1, _shownFrame = -1, _toldStops = -1;
@@ -418,7 +424,8 @@ namespace NjTui {
 
         /// <summary>
         /// Opens the debugger windows in their places, the focus stays: registers, variables and watches at the right,
-        /// call stack, threads and breakpoints below them, memory and the console in the bottom panel, the disassembly
+        /// call stack, threads and breakpoints below them, memory, the console and (when the debugger has a trace) the
+        /// mixed trace in the bottom panel, the disassembly
         /// in the editor area when the stop has no source line.
         /// </summary>
         public void ShowPanes() {
@@ -432,6 +439,9 @@ namespace NjTui {
             Show(BreakpointList, DockSite.Right, 1, false);
             Show(Memory, DockSite.Bottom, 0, false);
             Show(Console, DockSite.Bottom, 0, false);
+            if (_session != null && _session.TraceCount(DebugTraceKinds.All) >= 0) {
+                Show(MixedTrace, DockSite.Bottom, 0, false);
+            }
             App.Activate(Registers);
             App.Activate(CallStack);
             App.Activate(Memory);
@@ -475,6 +485,15 @@ namespace NjTui {
             }
             if (BreakpointList == null) {
                 BreakpointList = new BreakpointsWindow(this);
+            }
+            if (InstructionTrace == null) {
+                InstructionTrace = new TraceWindow(this, DebugTraceKinds.Instructions | DebugTraceKinds.Events, "Instruction trace");
+            }
+            if (DataTrace == null) {
+                DataTrace = new TraceWindow(this, DebugTraceKinds.Data, "Data trace");
+            }
+            if (MixedTrace == null) {
+                MixedTrace = new TraceWindow(this, DebugTraceKinds.All, "Mixed trace");
             }
             if (Console == null) {
                 Console = new ReplView(App, "Debug console");
@@ -571,6 +590,39 @@ namespace NjTui {
                 }
             });
             App.Command("debug.memory.goto", AskMemoryAddress);
+            App.Command("debug.itrace", delegate() { Make(); Toggle(InstructionTrace, DockSite.Bottom, 0); });
+            App.Command("debug.dtrace", delegate() { Make(); Toggle(DataTrace, DockSite.Bottom, 0); });
+            App.Command("debug.mtrace", delegate() { Make(); Toggle(MixedTrace, DockSite.Bottom, 0); });
+            App.Command("debug.trace.show", delegate() { ActiveTrace().ShowRecord(); });
+            App.Command("debug.trace.code", delegate() { ActiveTrace().ShowCode(); });
+            App.Command("debug.trace.memory", delegate() { ActiveTrace().ShowData(); });
+            App.Command("debug.trace.goto", delegate() { ActiveTrace().AskGoTo(); });
+            App.Command("debug.trace.find", delegate() { ActiveTrace().AskFind(); });
+            App.Command("debug.trace.next", delegate() { ActiveTrace().FindNext(false); });
+            App.Command("debug.trace.follow", delegate() {
+                TraceWindow w = ActiveTrace();
+                if (w.Follow) {
+                    w.Follow = false;
+                } else {
+                    w.FollowEnd();
+                }
+            });
+            App.Command("debug.trace.record", delegate() {
+                if (_session == null) {
+                    App.Message = "No debug session";
+                } else if (!_session.SetTraceRecording(!_session.TraceRecording())) {
+                    App.Message = "The debugger cannot record a trace";
+                } else {
+                    App.Message = _session.TraceRecording() ? "Recording the trace" : "Not recording the trace";
+                    Touch();
+                }
+            });
+            App.Command("debug.trace.clear", delegate() {
+                if (_session != null) {
+                    _session.ClearTrace();
+                    Touch();
+                }
+            });
             Action prev = App.Idle;
             App.Idle = delegate() {
                 if (prev != null) {
@@ -578,6 +630,13 @@ namespace NjTui {
                 }
                 HookEditors();
             };
+        }
+
+        /// <summary>The trace window with the focus, else the mixed trace.</summary>
+        TraceWindow ActiveTrace() {
+            Make();
+            TraceWindow w = App.ActiveWindow as TraceWindow;
+            return w != null ? w : MixedTrace;
         }
 
         /// <summary>A step: 0 into, 1 over, 2 out; by instruction while the disassembly has the focus.</summary>
@@ -630,9 +689,10 @@ namespace NjTui {
 
         /// <summary>
         /// Binds the keys of the ninja IDE: F5 start or continue, Alt+F5 pause, Shift+F5 stop, Ctrl+Shift+F5 restart,
-        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, Ctrl+F8 breakpoint, and Ctrl+G go to an
-        /// address in the memory and disassembly windows. Without a session (and KeysAlways off) a key runs the command
-        /// it had before (Ctrl+G outside those windows too); F5 runs Start when the program set one.
+        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, Ctrl+F8 breakpoint; Ctrl+G go to an
+        /// address in the memory and disassembly windows (a record in the trace windows), Ctrl+F, F3 and Shift+F3 find
+        /// in the trace windows. Without a session (and KeysAlways off) a key runs the command it had before (the window
+        /// keys outside their windows too); F5 runs Start when the program set one.
         /// </summary>
         public void BindKeys() {
             BindKey("F5", "debug.continue");
@@ -644,24 +704,62 @@ namespace NjTui {
             BindKey("Shift+F8", "debug.out");
             BindKey("F4", "debug.cursor");
             BindKey("Ctrl+F8", "debug.toggle");
-            string before = App.CommandOfKey("Ctrl+G");
-            if (before == "debug.key.goto") {
-                before = _keyBefore.ContainsKey("Ctrl+G") ? _keyBefore["Ctrl+G"] : null;
-            }
-            if (before != null) {
-                _keyBefore["Ctrl+G"] = before;
-            }
-            App.Command("debug.key.goto", delegate() {
-                string b;
+            BindWindowKey("Ctrl+G", delegate() {
+                TraceWindow tw = App.ActiveWindow as TraceWindow;
                 if (App.ActiveWindow is MemoryWindow) {
                     AskMemoryAddress();
                 } else if (App.ActiveWindow is DisassemblyWindow) {
                     AskDisassemblyAddress();
-                } else if (_keyBefore.TryGetValue("Ctrl+G", out b)) {
+                } else if (tw != null) {
+                    tw.AskGoTo();
+                } else {
+                    return false;
+                }
+                return true;
+            });
+            BindWindowKey("Ctrl+F", delegate() {
+                TraceWindow tw = App.ActiveWindow as TraceWindow;
+                if (tw == null) {
+                    return false;
+                }
+                tw.AskFind();
+                return true;
+            });
+            BindWindowKey("F3", delegate() {
+                TraceWindow tw = App.ActiveWindow as TraceWindow;
+                if (tw == null) {
+                    return false;
+                }
+                tw.FindNext(false);
+                return true;
+            });
+            BindWindowKey("Shift+F3", delegate() {
+                TraceWindow tw = App.ActiveWindow as TraceWindow;
+                if (tw == null) {
+                    return false;
+                }
+                tw.FindNext(true);
+                return true;
+            });
+        }
+
+        /// <summary>Binds a key that a debugger window handles (handled true) and that runs its earlier command elsewhere.</summary>
+        void BindWindowKey(string key, Func<bool> handled) {
+            string name = "debug.key.window." + key;
+            string before = App.CommandOfKey(key);
+            if (before == name) {
+                before = _keyBefore.ContainsKey(key) ? _keyBefore[key] : null;
+            }
+            if (before != null) {
+                _keyBefore[key] = before;
+            }
+            App.Command(name, delegate() {
+                string b;
+                if (!handled() && _keyBefore.TryGetValue(key, out b)) {
                     App.Execute(b);
                 }
             });
-            App.Bind("Ctrl+G", "debug.key.goto");
+            App.Bind(key, name);
         }
 
         /// <summary>Binds a key to a debug command through a command that falls back to the key's earlier one.</summary>
@@ -700,6 +798,7 @@ namespace NjTui {
                 .Separator()
                 .Add("Toggle ~b~reakpoint", "Ctrl+F8", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
                 .Add("Remove ~a~ll breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
+                .Add("R~e~cord trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
                 .Separator()
                 .Add("Debug ~w~indows...", "", "debug.windows", "Open or close one of the debugger windows")
                 .Add("Debug ~l~ayout", "", "debug.panes", "Open all debugger windows in their places");
@@ -716,7 +815,11 @@ namespace NjTui {
                 .Add("~V~ariables", "", "debug.variables", "The variables of the selected frame").Check(delegate() { return App.PanelShown(Variables); })
                 .Add("~W~atch", "", "debug.watch", "Expressions and their values").Check(delegate() { return App.PanelShown(Watch); })
                 .Add("~B~reakpoints", "", "debug.breakpoints", "All breakpoints").Check(delegate() { return App.PanelShown(BreakpointList); })
-                .Add("Debug co~n~sole", "", "debug.console", "Evaluate expressions at the stop").Check(delegate() { return App.PanelShown(Console); });
+                .Add("Debug co~n~sole", "", "debug.console", "Evaluate expressions at the stop").Check(delegate() { return App.PanelShown(Console); })
+                .Separator()
+                .Add("~I~nstruction trace", "", "debug.itrace", "The executed instructions").Check(delegate() { return App.PanelShown(InstructionTrace); })
+                .Add("Da~t~a trace", "", "debug.dtrace", "The data reads and writes").Check(delegate() { return App.PanelShown(DataTrace); })
+                .Add("Mi~x~ed trace", "", "debug.mtrace", "Instructions with their data accesses and events").Check(delegate() { return App.PanelShown(MixedTrace); });
         }
 
         /// <summary>Adds tool buttons to the program's tool bar: continue, pause, stop, step into, over and out.</summary>

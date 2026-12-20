@@ -112,6 +112,67 @@ namespace NjTui {
         public bool Verified = true;
     }
 
+    /// <summary>What a trace record holds.</summary>
+    public enum DebugTraceKind {
+        /// <summary>an executed instruction</summary>
+        Instruction,
+        /// <summary>a data read</summary>
+        Read,
+        /// <summary>a data write</summary>
+        Write,
+        /// <summary>something else that happened (an interrupt, a stop, a device event)</summary>
+        Event
+    }
+
+    /// <summary>The kinds of records a trace view shows (DebugSession.TraceCount and Trace).</summary>
+    [Flags]
+    public enum DebugTraceKinds {
+        /// <summary>no records</summary>
+        None = 0,
+        /// <summary>executed instructions</summary>
+        Instructions = 1,
+        /// <summary>data reads</summary>
+        Reads = 2,
+        /// <summary>data writes</summary>
+        Writes = 4,
+        /// <summary>events</summary>
+        Events = 8,
+        /// <summary>reads and writes</summary>
+        Data = Reads | Writes,
+        /// <summary>everything, in the order it happened (the mixed trace)</summary>
+        All = Instructions | Reads | Writes | Events
+    }
+
+    /// <summary>One record of the execution trace: an instruction, a data access or an event.</summary>
+    public sealed class DebugTraceRecord {
+        /// <summary>its place in the whole trace, counted from 0 (oldest first)</summary>
+        public long Number;
+        /// <summary>what it is</summary>
+        public DebugTraceKind Kind;
+        /// <summary>the time stamp (cycle, clock tick) when DebugSession.TraceHasCycles</summary>
+        public ulong Cycle;
+        /// <summary>the address of the instruction, or of the data</summary>
+        public ulong Address;
+        /// <summary>a data access: the address of the instruction that made it (when HasPc)</summary>
+        public ulong Pc;
+        /// <summary>Pc is known</summary>
+        public bool HasPc;
+        /// <summary>a data access: the value read or written</summary>
+        public ulong Value;
+        /// <summary>a data access: its width in bytes (1, 2, 4, 8)</summary>
+        public int Size = 1;
+        /// <summary>an instruction: its bytes (null: not shown)</summary>
+        public byte[] Bytes;
+        /// <summary>an instruction as text, or the text of an event</summary>
+        public string Text = "";
+        /// <summary>a label at the address (null: none)</summary>
+        public string Label;
+        /// <summary>the source file (null: none known)</summary>
+        public string File;
+        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        public int Line;
+    }
+
     /// <summary>
     /// What the debugger windows read and what the debug commands call; a program derives from it. Every method has
     /// a default that does nothing or knows nothing, so a debugger offers only what it has (a window shows
@@ -138,6 +199,11 @@ namespace NjTui {
         public int AddressDigits = 8;
         /// <summary>the breakpoints (DebugKit hands its list over when the session is attached)</summary>
         public List<DebugBreakpoint> Breakpoints = new List<DebugBreakpoint>();
+        /// <summary>trace records from this Number on came after the stop before (Stopped sets it; the windows mark them)</summary>
+        public long TraceFrom = long.MaxValue;
+        long _traceAtStop = -1;         // TraceCount(All) at the last stop
+        /// <summary>the trace records carry time stamps (DebugTraceRecord.Cycle; the trace windows show a column)</summary>
+        public bool TraceHasCycles;
         /// <summary>called by Changed (DebugKit: the editors show the execution line, the windows repaint)</summary>
         public Action Updated;
 
@@ -149,12 +215,15 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The program stopped: sets State, StopReason and the top frame, counts the stop, tells the windows.</summary>
+        /// <summary>The program stopped: sets State, StopReason, the top frame and TraceFrom, counts the stop, tells the windows.</summary>
         public void Stopped(string reason) {
             State = DebugState.Paused;
             StopReason = reason ?? "";
             Frame = 0;
             Stops++;
+            long n = TraceCount(DebugTraceKinds.All);
+            TraceFrom = _traceAtStop >= 0 && n >= _traceAtStop ? _traceAtStop : long.MaxValue;
+            _traceAtStop = n;
             Changed();
         }
 
@@ -264,6 +333,34 @@ namespace NjTui {
         /// </summary>
         public virtual List<DebugInstruction> Disassemble(ulong address, int before, int after) {
             return null;
+        }
+
+        /// <summary>The number of trace records of these kinds (-1: no trace; the trace windows say so).</summary>
+        public virtual long TraceCount(DebugTraceKinds kinds) {
+            return -1;
+        }
+
+        /// <summary>
+        /// Trace records of these kinds, oldest first: count of them from place first (a place among the records of
+        /// these kinds, as TraceCount counts them). The mixed view asks for All and gets the data accesses and events
+        /// after the instruction they belong to.
+        /// </summary>
+        public virtual List<DebugTraceRecord> Trace(DebugTraceKinds kinds, long first, int count) {
+            return null;
+        }
+
+        /// <summary>True while the debugger records a trace.</summary>
+        public virtual bool TraceRecording() {
+            return false;
+        }
+
+        /// <summary>Starts or ends recording the trace; false when the debugger cannot.</summary>
+        public virtual bool SetTraceRecording(bool on) {
+            return false;
+        }
+
+        /// <summary>Forgets the recorded trace.</summary>
+        public virtual void ClearTrace() {
         }
 
         /// <summary>The hex text of an address with AddressDigits digits.</summary>
