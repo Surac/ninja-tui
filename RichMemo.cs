@@ -103,6 +103,7 @@ namespace NjTui {
             public bool Bullet;
             public bool Number;
             public bool Table;
+            public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
             public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
         }
 
@@ -326,7 +327,7 @@ namespace NjTui {
 
         /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
         static int Indent(Par p) {
-            return p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0;
+            return (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
         }
 
         /// <summary>A rich text field at a position with a size.</summary>
@@ -388,6 +389,9 @@ namespace NjTui {
                     sb.Append(new string('#', q.Kind)).Append(' ');
                 } else if (q.Kind == 7 && Has(RichFeatures.Blocks)) {
                     sb.Append("> ");
+                }
+                if ((q.Bullet && Has(RichFeatures.Bullet)) || (q.Number && Has(RichFeatures.Number))) {
+                    sb.Append(' ', 2 * q.Depth);
                 }
                 if (q.Bullet && Has(RichFeatures.Bullet)) {
                     sb.Append("- ");
@@ -492,6 +496,17 @@ namespace NjTui {
                     continue;
                 }
                 {
+                    int lead = 0;
+                    while (lead < line.Length && line[lead] == ' ') {
+                        lead++;
+                    }
+                    string rest = line.Substring(lead);
+                    bool item = (Has(RichFeatures.Bullet) && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal)))
+                        || (Has(RichFeatures.Number) && rest.Length > 2 && char.IsDigit(rest[0]) && rest.IndexOf(". ", StringComparison.Ordinal) > 0 && rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal)).Trim().Length > 0 && IsDigits(rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal))));
+                    if (item && lead > 0) {
+                        q.Depth = Math.Min(6, lead / 2);
+                        line = rest;
+                    }
                     if (Has(RichFeatures.Bullet) && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))) {
                         q.Bullet = true;
                         line = line.Substring(2);
@@ -516,6 +531,16 @@ namespace NjTui {
             _col = 0;
             _ar = -1;
             _version++;
+        }
+
+        /// <summary>True when s is not empty and only digits.</summary>
+        static bool IsDigits(string s) {
+            for (int i = 0; i < s.Length; i++) {
+                if (!char.IsDigit(s[i])) {
+                    return false;
+                }
+            }
+            return s.Length > 0;
         }
 
         /// <summary>Adds text without attributes.</summary>
@@ -1227,8 +1252,11 @@ namespace NjTui {
         /// <summary>The number of a numbered item: its place among the numbered paragraphs just above it.</summary>
         int NumberOf(int par) {
             int n = 1;
-            for (int i = par - 1; i >= 0 && _pars[i].Number; i--) {
-                n++;
+            int depth = _pars[par].Depth;
+            for (int i = par - 1; i >= 0 && _pars[i].Number && _pars[i].Depth >= depth; i--) {
+                if (_pars[i].Depth == depth) {
+                    n++;
+                }
             }
             return n;
         }
@@ -1270,9 +1298,9 @@ namespace NjTui {
                     }
                 }
                 if (p.Bullet && first) {
-                    s.Put(Bounds.X + 1, TextY + y, s.Ascii ? '*' : '•', field);
+                    s.Put(Bounds.X + 1 + 2 * p.Depth, TextY + y, s.Ascii ? '*' : '•', field);
                 } else if (p.Number && first) {
-                    s.Text(Bounds.X + 1, TextY + y, NumberOf(l[0]) + ".", field);
+                    s.Text(Bounds.X + 1 + 2 * p.Depth, TextY + y, NumberOf(l[0]) + ".", field);
                 }
                 for (int i = 0; i < l[2]; i++) {
                     int c = l[1] + i;
