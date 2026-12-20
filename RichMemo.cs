@@ -3,7 +3,7 @@
 // the control knows (Text: styled text and links; Lists: and lists; Tables: and tables; Images is reserved for inline
 // images later); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
-// keys Ctrl+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
+// keys Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way.
 using System;
 using System.Collections.Generic;
@@ -48,6 +48,16 @@ namespace NjTui {
         Images
     }
 
+    /// <summary>Where a RichMemo shows its own formatting buttons.</summary>
+    public enum RichBar {
+        /// <summary>no buttons</summary>
+        None,
+        /// <summary>a row of buttons above the text</summary>
+        Top,
+        /// <summary>a row of buttons below the text</summary>
+        Bottom
+    }
+
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control {
         const int Bold = 1, Italic = 2, Underline = 4;
@@ -78,6 +88,124 @@ namespace NjTui {
         public Action Changed;
         /// <summary>The control is for reading and copying only.</summary>
         public bool ReadOnly;
+        /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
+        public RichBar Bar = RichBar.None;
+
+        /// <summary>The rows the text has (the control without its button row).</summary>
+        int Rows {
+            get { return Math.Max(1, H - (Bar != RichBar.None ? 1 : 0)); }
+        }
+
+        /// <summary>The screen row of the first text row.</summary>
+        int TextY {
+            get { return Bounds.Y + (Bar == RichBar.Top ? 1 : 0); }
+        }
+
+        /// <summary>The screen row of the buttons.</summary>
+        int BarY {
+            get { return Bar == RichBar.Top ? Bounds.Y : Bounds.Y + H - 1; }
+        }
+
+        /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 colour, 4 bullets, 5 numbers, 6 link, 7 table, 8 align).</summary>
+        List<int[]> Buttons(out string[] labels) {
+            List<int[]> l = new List<int[]>();
+            List<string> n = new List<string>();
+            string[] all = { "B", "I", "U", "A", "•", "1.", "Link", "Table", "Align" };
+            for (int i = 0; i < all.Length; i++) {
+                if (i >= 4 && i <= 5 && _level < RichLevel.Lists || i >= 7 && _level < RichLevel.Tables) {
+                    continue;
+                }
+                n.Add(all[i]);
+                l.Add(new int[] { i, all[i].Length + 2 });
+            }
+            labels = n.ToArray();
+            return l;
+        }
+
+        /// <summary>Runs button id.</summary>
+        void PressButton(int id) {
+            switch (id) {
+                case 0: ToggleBold(); break;
+                case 1: ToggleItalic(); break;
+                case 2: ToggleUnderline(); break;
+                case 3: AskColor(); break;
+                case 4: ToggleBullet(); break;
+                case 5: ToggleNumbered(); break;
+                case 6: AskLink(); break;
+                case 7: InsertTable(2, 2); break;
+                case 8: AlignTable(); break;
+            }
+        }
+
+        /// <summary>Asks for the colour of the selection or of the next typed text.</summary>
+        void AskColor() {
+            int rgb = ColorDialog.Ask(App, "Text color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
+            if (rgb >= 0) {
+                SetColor(rgb);
+            }
+        }
+
+        /// <summary>Asks for the address of the selection's link.</summary>
+        void AskLink() {
+            string url = App.InputBox("Link", "~A~ddress (empty: no link)", LinkAtCaret() ?? "");
+            if (url != null) {
+                SetLink(url.Trim());
+            }
+        }
+
+        /// <summary>True when the caret is in a paragraph of the kind of button id (bullet, numbers) or the pending style has its bit.</summary>
+        bool ButtonOn(int id) {
+            Par p = _pars[_row];
+            switch (id) {
+                case 0: return (_pendStyle & Bold) != 0;
+                case 1: return (_pendStyle & Italic) != 0;
+                case 2: return (_pendStyle & Underline) != 0;
+                case 3: return _pendColor >= 0;
+                case 4: return p.Bullet;
+                case 5: return p.Number;
+                case 6: return LinkAtCaret() != null;
+            }
+            return false;
+        }
+
+        /// <summary>Draws the button row.</summary>
+        void DrawBar(Screen s) {
+            Theme t = App.Theme;
+            int y = BarY;
+            s.Fill(new Rect(Bounds.X, y, Math.Max(0, W), 1), ' ', t.Menu);
+            string[] labels;
+            List<int[]> b = Buttons(out labels);
+            int x = Bounds.X + 1;
+            for (int i = 0; i < b.Count; i++) {
+                if (x + b[i][1] > Bounds.X + W) {
+                    break;
+                }
+                bool on = ButtonOn(b[i][0]);
+                byte a = on ? t.MenuSel : t.Menu;
+                s.Text(x, y, " " + labels[i] + " ", a);
+                if (b[i][0] <= 2) {
+                    s.SetStyle(x + 1, y, 1 << b[i][0]);
+                }
+                if (b[i][0] == 3 && _pendColor >= 0) {
+                    s.SetFgRgb(x + 1, y, _pendColor);
+                }
+                x += b[i][1] + 1;
+            }
+        }
+
+        /// <summary>The button under a screen column of the button row, or -1.</summary>
+        int ButtonAt(int mx) {
+            string[] labels;
+            List<int[]> b = Buttons(out labels);
+            int x = Bounds.X + 1;
+            for (int i = 0; i < b.Count; i++) {
+                if (mx >= x && mx < x + b[i][1]) {
+                    return b[i][0];
+                }
+                x += b[i][1] + 1;
+            }
+            return -1;
+        }
         /// <summary>The address Alt+K asks for is checked by this (null: any text); a program can open the link on a click with Ctrl.</summary>
         public Action<string> LinkClicked;
 
@@ -829,7 +957,7 @@ namespace NjTui {
 
         /// <summary>Keeps the caret on the screen.</summary>
         void Follow() {
-            int k = CaretLine(), rows = Math.Max(1, H);
+            int k = CaretLine(), rows = Rows;
             if (k < _top) {
                 _top = k;
             }
@@ -857,9 +985,12 @@ namespace NjTui {
             Follow();
             byte field = ReadOnly ? t.List : t.Input;
             s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), Math.Max(0, H)), ' ', field);
+            if (Bar != RichBar.None) {
+                DrawBar(s);
+            }
             int r0, c0, r1, c1;
             bool sel = Selection(out r0, out c0, out r1, out c1);
-            for (int y = 0; y < H; y++) {
+            for (int y = 0; y < Rows; y++) {
                 int k = _top + y;
                 if (k >= _lines.Count) {
                     break;
@@ -868,20 +999,20 @@ namespace NjTui {
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
                 if (p.Bullet && first) {
-                    s.Put(Bounds.X + 1, Bounds.Y + y, s.Ascii ? '*' : '•', field);
+                    s.Put(Bounds.X + 1, TextY + y, s.Ascii ? '*' : '•', field);
                 } else if (p.Number && first) {
-                    s.Text(Bounds.X + 1, Bounds.Y + y, NumberOf(l[0]) + ".", field);
+                    s.Text(Bounds.X + 1, TextY + y, NumberOf(l[0]) + ".", field);
                 }
                 for (int i = 0; i < l[2]; i++) {
                     int c = l[1] + i;
                     int x = Bounds.X + 1 + l[3] + i;
                     bool inSel = sel && (l[0] > r0 || l[0] == r0 && c >= c0) && (l[0] < r1 || l[0] == r1 && c < c1);
                     byte a = inSel ? t.EditSel : field;
-                    s.Put(x, Bounds.Y + y, p.Text[c], a);
+                    s.Put(x, TextY + y, p.Text[c], a);
                     bool link = (p.Style[c] >> 8) > 0;
-                    s.SetStyle(x, Bounds.Y + y, (p.Style[c] & 7) | (link ? Screen.StyleUnderline : 0));
+                    s.SetStyle(x, TextY + y, (p.Style[c] & 7) | (link ? Screen.StyleUnderline : 0));
                     if (!inSel && (p.Color[c] >= 0 || link)) {
-                        s.SetFgRgb(x, Bounds.Y + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
+                        s.SetFgRgb(x, TextY + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
                     }
                 }
             }
@@ -889,11 +1020,11 @@ namespace NjTui {
                 int k = CaretLine();
                 int[] l = _lines[k];
                 s.CursorX = Bounds.X + 1 + l[3] + (_col - l[1]);
-                s.CursorY = Bounds.Y + k - _top;
+                s.CursorY = TextY + k - _top;
                 s.CursorBlock = false;
             }
-            if (_lines.Count > H && W > 2) {
-                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, _lines.Count, _top, H);
+            if (_lines.Count > Rows && W > 2) {
+                ScrollLane.DrawV(s, t, Bounds.X + W - 1, TextY, Rows, (t.List >> 4) & 15, _lines.Count, _top, Rows);
             }
         }
 
@@ -982,13 +1113,9 @@ namespace NjTui {
                     case 'L':
                         ToggleBullet();
                         return true;
-                    case 'K': {
-                        int rgb = ColorDialog.Ask(App, "Text color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
-                        if (rgb >= 0) {
-                            SetColor(rgb);
-                        }
+                    case 'K':
+                        AskColor();
                         return true;
-                    }
                 }
                 return false;
             }
@@ -998,11 +1125,24 @@ namespace NjTui {
                     ToggleItalic();             // Ctrl+I is the Tab key in a terminal
                     return true;
                 }
+                if (a == 'b') {
+                    ToggleBold();               // programs often own Ctrl+B
+                    return true;
+                }
+                if (a == 'u') {
+                    ToggleUnderline();
+                    return true;
+                }
+                if (a == 'r') {
+                    AskColor();
+                    return true;
+                }
+                if (a == 'n') {
+                    ToggleBullet();
+                    return true;
+                }
                 if (a == 'k') {
-                    string url = App.InputBox("Link", "~A~ddress (empty: no link)", LinkAtCaret() ?? "");
-                    if (url != null) {
-                        SetLink(url.Trim());
-                    }
+                    AskLink();
                     return true;
                 }
                 if (a == 'l') {
@@ -1146,7 +1286,7 @@ namespace NjTui {
                     if (_wantX < 0) {
                         _wantX = _col - _lines[k][1];
                     }
-                    int step = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : e.Code == KeyCode.PgUp ? -Math.Max(1, H - 1) : Math.Max(1, H - 1);
+                    int step = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : e.Code == KeyCode.PgUp ? -Math.Max(1, Rows - 1) : Math.Max(1, Rows - 1);
                     int r = _row, c = _col;
                     MoveToLine(k + step, _wantX);
                     int nr = _row, nc = _col;
@@ -1163,10 +1303,17 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - H), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
+                _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - Rows), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
                 return true;
             }
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
+            if (press && Bar != RichBar.None && e.Y == BarY) {
+                int id = ButtonAt(e.X);
+                if (id >= 0 && !ReadOnly) {
+                    PressButton(id);
+                }
+                return true;
+            }
             if (!press && !(e.Mouse == MouseKind.Drag && App.Capture == this)) {
                 if (e.Mouse == MouseKind.Release && App.Capture == this) {
                     App.Capture = null;
@@ -1174,7 +1321,7 @@ namespace NjTui {
                 }
                 return false;
             }
-            int k = Math.Max(0, Math.Min(_lines.Count - 1, _top + e.Y - Bounds.Y));
+            int k = Math.Max(0, Math.Min(_lines.Count - 1, _top + e.Y - TextY));
             int[] l = _lines[k];
             bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
             int x = e.X - Bounds.X - 1 - l[3];
