@@ -1144,6 +1144,55 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The anchor of a heading as GitHub makes it: lower case, blanks to dashes, other punctuation dropped.</summary>
+        static string Slug(string heading) {
+            StringBuilder sb = new StringBuilder();
+            string h = heading.Trim().ToLowerInvariant();
+            for (int i = 0; i < h.Length; i++) {
+                if (char.IsLetterOrDigit(h[i]) || h[i] == '-' || h[i] == '_') {
+                    sb.Append(h[i]);
+                } else if (h[i] == ' ') {
+                    sb.Append('-');
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
+        public List<string> Headings() {
+            List<string> l = new List<string>();
+            for (int i = 0; i < _pars.Count; i++) {
+                if (_pars[i].Kind >= 1 && _pars[i].Kind <= 6) {
+                    l.Add(_pars[i].Kind + " " + _pars[i].Text.ToString());
+                }
+            }
+            return l;
+        }
+
+        /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
+        public bool GoToAnchor(string anchor) {
+            string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
+            string raw = anchor.TrimStart('#').ToLowerInvariant();
+            for (int i = 0; i < _pars.Count; i++) {
+                if (_pars[i].Kind < 1 || _pars[i].Kind > 6) {
+                    continue;
+                }
+                string slug = Slug(_pars[i].Text.ToString());
+                if (slug == raw || slug == want) {
+                    Rewrap();
+                    for (int k = 0; k < _lines.Count; k++) {
+                        if (_lines[k][0] == i) {
+                            _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - Rows), k));
+                            _row = i;
+                            _col = 0;
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
         /// <summary>The positions of the cell bars of a table row.</summary>
         static List<int> Bars(Par q) {
             List<int> l = new List<int>();
@@ -1776,10 +1825,15 @@ namespace NjTui {
                 Touch();
                 return true;
             }
-            if (press && LinkClicked != null && (ReadOnly || e.Ctrl) && x >= 0 && x < l[2]) {
+            if (press && (LinkClicked != null || ReadOnly) && (ReadOnly || e.Ctrl) && x >= 0 && x < l[2]) {
                 int ln = _pars[l[0]].Style[col] >> LinkShift;
                 if (ln > 0 && ln <= _links.Count) {
-                    LinkClicked(_links[ln - 1]);
+                    if (_links[ln - 1].StartsWith("#", StringComparison.Ordinal) && GoToAnchor(_links[ln - 1])) {
+                        return true;            // a link to a heading of the same text
+                    }
+                    if (LinkClicked != null) {
+                        LinkClicked(_links[ln - 1]);
+                    }
                     return true;
                 }
             }
