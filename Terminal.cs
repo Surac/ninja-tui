@@ -18,6 +18,8 @@ namespace NjTui {
         bool _raw;
         /// <summary>report mouse events (SGR 1006)</summary>
         public bool Mouse = true;
+        /// <summary>ask for the kitty keyboard protocol (Ctrl+Shift and Ctrl+Enter keys, key release); terminals that do not know it ignore the request</summary>
+        public bool EnhancedKeys;
         /// <summary>Columns.</summary>
         public int Width = 80;
         /// <summary>Rows.</summary>
@@ -213,6 +215,11 @@ namespace NjTui {
             get { return !Console.IsInputRedirected && !Console.IsOutputRedirected; }
         }
 
+        /// <summary>Pushes the kitty keyboard flags 1 (disambiguate), 2 (event types), 8 (all keys as codes) and 16 (their text).</summary>
+        public const string KeysOn = "\u001b[>27u";
+        /// <summary>Pops them again.</summary>
+        public const string KeysOff = "\u001b[<u";
+
         /// <summary>Raw input, alternate screen, mouse and bracketed paste on.</summary>
         public void Enter() {
             SetRaw(true);
@@ -220,12 +227,18 @@ namespace NjTui {
             if (Mouse) {
                 s += "\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h";
             }
+            if (EnhancedKeys) {
+                s += KeysOn;
+            }
             Write(s);
             UpdateSize();
         }
 
         /// <summary>Everything back as it was: normal screen, cooked input.</summary>
         public void Leave() {
+            if (EnhancedKeys) {
+                Write(KeysOff);
+            }
             Write("\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?2004l\u001b[0m\u001b[?7h\u001b[?25h\u001b[?1049l");
             SetRaw(false);
         }

@@ -547,6 +547,10 @@ namespace NjTui {
         public virtual void Draw(Screen s) {
         }
 
+        /// <summary>A key was let go (only with UiApp.EnhancedKeys on a terminal that reports it).</summary>
+        public virtual void OnKeyUp(KeyEvent e) {
+        }
+
         /// <summary>Handles a key; true when used.</summary>
         public virtual bool OnKey(KeyEvent e) {
             return false;

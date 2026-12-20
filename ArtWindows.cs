@@ -9,6 +9,12 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>What the layers window shows: a flat list, top layer first, groups given by their depth.</summary>
+    public interface ILayerThumbs {
+        /// <summary>A small picture of row i: width x height samples as 0xAARRGGBB (transparent ones show the checker), or null for none (a group).</summary>
+        int[] Thumb(int i, int width, int height);
+    }
+
+    /// <summary>The layers of a picture for a LayersWindow; a model that also implements ILayerThumbs gets a small picture in every row.</summary>
     public interface ILayerModel {
         /// <summary>The number of rows.</summary>
         int Count { get; }
@@ -109,7 +115,7 @@ namespace NjTui {
             List<string> l = new List<string>();
             for (int i = 0; i < Model.Count; i++) {
                 string indent = new string(' ', 2 * Model.Depth(i));
-                l.Add((Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  ") + indent + (Model.IsGroup(i) ? "▾ " : "") + Model.Name(i)
+                l.Add((Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  ") + (Model is ILayerThumbs ? "    " : "") + indent + (Model.IsGroup(i) ? "▾ " : "") + Model.Name(i)
                       + "  " + Model.Opacity(i) + "% " + Model.Mode(i));
             }
             return l;
@@ -122,6 +128,35 @@ namespace NjTui {
                 Selected = Model.Active;
             }
             base.DrawContent(s);
+            ILayerThumbs th = Model as ILayerThumbs;
+            Rect r = Inner;
+            for (int y = 0; th != null && y < r.H; y++) {
+                int i = Top + y;
+                if (i >= Model.Count) {
+                    break;
+                }
+                int[] px = th.Thumb(i, 3, 2);
+                if (px == null || px.Length < 6) {
+                    continue;
+                }
+                for (int x = 0; x < 3; x++) {
+                    s.Put(r.X + 4 + x, r.Y + y, s.Ascii ? '#' : '▀', App.Theme.Dialog);
+                    s.SetFgRgb(r.X + 4 + x, r.Y + y, Flat(px[x], x, 0));
+                    s.SetBgRgb(r.X + 4 + x, r.Y + y, Flat(px[3 + x], x, 1));
+                }
+            }
+        }
+
+        /// <summary>A sample on the checker: a transparent one shows grey, a half transparent one is mixed.</summary>
+        static int Flat(int argb, int x, int y) {
+            int a = (argb >> 24) & 255;
+            int back = ((x + y) & 1) == 0 ? 0x999999 : 0x666666;
+            int rgb = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                int f = (argb >> sh) & 255, b = (back >> sh) & 255;
+                rgb |= ((f * a + b * (255 - a)) / 255) << sh;
+            }
+            return rgb;
         }
 
         /// <summary>Up and Down choose a layer, Space turns the eye, L the lock, F2 renames, Enter opens the properties.</summary>

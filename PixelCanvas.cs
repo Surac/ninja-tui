@@ -61,6 +61,10 @@ namespace NjTui {
         public int GridMinZoom = 300;
         /// <summary>Frames in picture pixels drawn over the picture with inverted colours (a selection, a tool outline).</summary>
         public readonly List<Rect> Overlay = new List<Rect>();
+        /// <summary>The frames of Overlay run as marching ants (a dashed line that moves about six steps a second).</summary>
+        public bool Ants;
+        int _antPhase;
+        bool _antsRunning;
         /// <summary>Vertical guide lines (picture columns) pulled out of the left ruler; tools may snap to them.</summary>
         public readonly List<int> GuidesX = new List<int>();
         /// <summary>Horizontal guide lines (picture rows) pulled out of the top ruler.</summary>
@@ -354,8 +358,23 @@ namespace NjTui {
             return p;
         }
 
+        /// <summary>Called for every key the canvas gets, before it handles it (a tool can follow Space or Ctrl+Shift).</summary>
+        public Action<KeyEvent> KeyDown;
+        /// <summary>Called when a key is let go (UiApp.EnhancedKeys).</summary>
+        public Action<KeyEvent> KeyUp;
+
+        /// <inheritdoc/>
+        public override void OnKeyUp(KeyEvent e) {
+            if (KeyUp != null) {
+                KeyUp(e);
+            }
+        }
+
         /// <summary>Arrows scroll, + and - zoom, 0 shows 100 %, 9 fits the picture, Home goes to the top left.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (KeyDown != null) {
+                KeyDown(e);
+            }
             int step = Math.Max(1, 800 / _percent);
             switch (e.Code) {
                 case KeyCode.Left: ScrollBy(-step, 0); return true;
@@ -415,6 +434,9 @@ namespace NjTui {
                 }
                 if (ShowRulers && e.Y == Inner.Y - 1 && e.X >= c.X && e.X < c.X + c.W && e.Button == 0 && Document != null) {
                     return BeginGuide(e, 2);
+                }
+                if (e.Alt && e.Button == 0 && Document != null && c.Contains(e.X, e.Y) && PickGuide(e)) {
+                    return true;                // Alt+click on a guide takes it up again
                 }
                 if (c.Contains(e.X, e.Y)) {
                     if (e.Button == 1 && MiddlePans) {
@@ -485,6 +507,28 @@ namespace NjTui {
             _guideIndex = list.Count - 1;
             App.Capture = this;
             return true;
+        }
+
+        /// <summary>Takes up the guide that lies in the clicked cell (it is dragged like a new one, dropped on a ruler it goes away); false when there is none.</summary>
+        bool PickGuide(KeyEvent e) {
+            Rect c = CanvasRect;
+            for (int i = 0; i < GuidesX.Count; i++) {
+                if (c.X + Sample(GuidesX[i], _viewX) == e.X) {
+                    _guideDrag = 1;
+                    _guideIndex = i;
+                    App.Capture = this;
+                    return true;
+                }
+            }
+            for (int i = 0; i < GuidesY.Count; i++) {
+                if (c.Y + Sample(GuidesY[i], _viewY) / 2 == e.Y) {
+                    _guideDrag = 2;
+                    _guideIndex = i;
+                    App.Capture = this;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>The guide follows the pointer.</summary>
@@ -622,13 +666,32 @@ namespace NjTui {
                     y1 = y0;
                 }
                 for (int x = x0; x <= x1; x++) {
-                    Invert(buf, cols, rows2, x, y0);
-                    Invert(buf, cols, rows2, x, y1);
+                    if (!Ants || ((x + _antPhase) & 3) < 2) {
+                        Invert(buf, cols, rows2, x, y0);
+                    }
+                    if (!Ants || ((x - _antPhase) & 3) < 2) {
+                        Invert(buf, cols, rows2, x, y1);
+                    }
                 }
                 for (int y = y0 + 1; y < y1; y++) {
-                    Invert(buf, cols, rows2, x0, y);
-                    Invert(buf, cols, rows2, x1, y);
+                    if (!Ants || ((y - _antPhase) & 3) < 2) {
+                        Invert(buf, cols, rows2, x0, y);
+                    }
+                    if (!Ants || ((y + _antPhase) & 3) < 2) {
+                        Invert(buf, cols, rows2, x1, y);
+                    }
                 }
+            }
+            if (Ants && Overlay.Count > 0 && !_antsRunning && App != null) {
+                _antsRunning = true;
+                int n = 0;
+                App.Animate(delegate() {
+                    if (++n % 4 == 0) {
+                        _antPhase++;
+                    }
+                    _antsRunning = Ants && Overlay.Count > 0;
+                    return _antsRunning;
+                });
             }
             for (int i = 0; i < GuidesX.Count; i++) {
                 int x = Sample(GuidesX[i], _viewX);

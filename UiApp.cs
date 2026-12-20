@@ -339,11 +339,35 @@ namespace NjTui {
             Open(null);
         }
 
+        /// <summary>
+        /// Asks the terminal for the kitty keyboard protocol: keys such as Ctrl+Shift+letter and Ctrl+Enter arrive with their
+        /// modifiers, and a key let go arrives as KeyEvent.Release (given to Window.OnKeyUp and KeyUp). Terminals that do not
+        /// know the protocol ignore the request and send the usual keys. Can be set at any time.
+        /// </summary>
+        public bool EnhancedKeys {
+            get { return _enhanced; }
+            set {
+                if (value == _enhanced) {
+                    return;
+                }
+                _enhanced = value;
+                if (Term != null) {
+                    Term.Write(value ? Terminal.KeysOn : Terminal.KeysOff);
+                }
+            }
+        }
+        bool _enhanced;
+        /// <summary>A key was let go (EnhancedKeys; the active window got OnKeyUp first).</summary>
+        public Action<KeyEvent> KeyUp;
+
         /// <summary>Starts the UI on a terminal (null: the console).</summary>
         public void Open(ITerminal term) {
             Term = term ?? new Terminal();
             Input = new InputDecoder(Term);
             Term.Enter();
+            if (_enhanced) {
+                Term.Write(Terminal.KeysOn);
+            }
             Screen = new Screen(Term.Width, Term.Height);
             Terminal t = Term as Terminal;
             if (t != null) {
@@ -353,6 +377,9 @@ namespace NjTui {
 
         /// <summary>Leaves the UI and restores the terminal.</summary>
         public void Close() {
+            if (_enhanced) {
+                Term.Write(Terminal.KeysOff);
+            }
             Term.Leave();
         }
 
@@ -610,6 +637,15 @@ namespace NjTui {
 
         /// <summary>Sends an event to the menu, the modal view, the key bindings or the active window.</summary>
         public void Dispatch(KeyEvent e) {
+            if (e.Release) {
+                if (ActiveWindow != null) {
+                    ActiveWindow.OnKeyUp(e);
+                }
+                if (KeyUp != null) {
+                    KeyUp(e);
+                }
+                return;
+            }
             if (PreviewKey != null && PreviewKey(e)) {
                 return;
             }

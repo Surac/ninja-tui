@@ -142,13 +142,15 @@ namespace NjTui {
         List<int[]> Buttons(out string[] labels) {
             List<int[]> l = new List<int[]>();
             List<string> n = new List<string>();
-            string[] all = { "B", "I", "U", "S", "A", "•", "1.", "Link", "Table", "Align" };
+            string[] all = { "B", "I", "U", "S", "A", "Bg", "•", "1.", "Link", "Table", "Align" };
+            int[] ids = { 0, 1, 2, 3, 4, 10, 5, 6, 7, 8, 9 };
             for (int i = 0; i < all.Length; i++) {
-                if (!Has(i < 4 ? (RichFeatures)(1 << i) : i == 4 ? RichFeatures.Color : i == 5 ? RichFeatures.Bullet : i == 6 ? RichFeatures.Number : i == 7 ? RichFeatures.Link : RichFeatures.Table)) {
+                int id = ids[i];
+                if (!Has(id < 4 ? (RichFeatures)(1 << id) : id == 4 ? RichFeatures.Color : id == 10 ? RichFeatures.Background : id == 5 ? RichFeatures.Bullet : id == 6 ? RichFeatures.Number : id == 7 ? RichFeatures.Link : RichFeatures.Table)) {
                     continue;
                 }
                 n.Add(all[i]);
-                l.Add(new int[] { i, all[i].Length + 2 });
+                l.Add(new int[] { id, all[i].Length + 2 });
             }
             labels = n.ToArray();
             return l;
@@ -167,6 +169,7 @@ namespace NjTui {
                 case 7: AskLink(); break;
                 case 8: InsertTable(2, 2); break;
                 case 9: AlignTable(); break;
+                case 10: AskBack(); break;
             }
         }
 
@@ -175,6 +178,19 @@ namespace NjTui {
             int rgb = ColorDialog.Ask(App, "Text color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
             if (rgb >= 0) {
                 SetColor(rgb);
+            }
+        }
+
+        /// <summary>Asks for the background colour of the selection or of the next typed text; takes it off when the caret has one and there is no selection.</summary>
+        void AskBack() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1) && (_pendStyle & BgMask) != 0) {
+                SetBackColor(-1);
+                return;
+            }
+            int rgb = ColorDialog.Ask(App, "Background color", 0x000080);
+            if (rgb >= 0) {
+                SetBackColor(rgb);
             }
         }
 
@@ -198,6 +214,7 @@ namespace NjTui {
                 case 5: return p.Bullet;
                 case 6: return p.Number;
                 case 7: return LinkAtCaret() != null;
+                case 10: return (_pendStyle & BgMask) != 0;
             }
             return false;
         }
@@ -219,6 +236,9 @@ namespace NjTui {
                 s.Text(x, y, " " + labels[i] + " ", a);
                 if (b[i][0] <= 3) {
                     s.SetStyle(x + 1, y, 1 << b[i][0]);
+                }
+                if (b[i][0] == 10 && (_pendStyle & BgMask) != 0) {
+                    s.SetBgRgb(x + 1, y, ColorModels.Xterm(((_pendStyle & BgMask) >> BgShift) - 1));
                 }
                 if (b[i][0] == 4 && _pendColor >= 0) {
                     s.SetFgRgb(x + 1, y, _pendColor);
@@ -1304,6 +1324,10 @@ namespace NjTui {
                 }
                 if (a == 'b') {
                     ToggleBold();               // programs often own Ctrl+B
+                    return true;
+                }
+                if (a == 'g') {
+                    AskBack();                  // the background colour
                     return true;
                 }
                 if (a == 'y') {

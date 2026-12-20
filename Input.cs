@@ -117,6 +117,8 @@ namespace NjTui {
         public int Y;
         /// <summary>Paste: the pasted text</summary>
         public string Text;
+        /// <summary>The key was let go (only with UiApp.EnhancedKeys on a terminal that knows the kitty keyboard protocol); the app gives such an event to OnKeyUp, never to OnKey.</summary>
+        public bool Release;
 
         /// <summary>Short readable name such as "Ctrl+F9" or "Alt+X" (for tests and the status line).</summary>
         public override string ToString() {
@@ -309,7 +311,14 @@ namespace NjTui {
             }
             string[] parts = ps.Split(';');
             int a0 = Num(parts, 0, 1);
-            int mod = Num(parts, 1, 1);
+            string[] mp = parts.Length > 1 ? parts[1].Split(':') : new string[0];
+            int mod = Num(mp, 0, 1);
+            if (Num(mp, 1, 1) == 3) {
+                e.Release = true;           // the kitty keyboard protocol: modifiers:event, 3 is the release
+            }
+            if (f == 'u') {
+                return KittyKey(e, parts, mod);
+            }
             if (f == '~') {
                 if (a0 == 200) {
                     return Paste(e);
@@ -353,6 +362,36 @@ namespace NjTui {
                 return e;
             }
             return Ss3(e, f, parts.Length > 1 ? mod : 1);
+        }
+
+        /// <summary>A key of the kitty keyboard protocol: CSI code ; modifiers:event ; text u (the terminal sends it after UiApp.EnhancedKeys; https://sw.kovidgoyal.net/kitty/keyboard-protocol/).</summary>
+        static KeyEvent KittyKey(KeyEvent e, string[] parts, int mod) {
+            string[] cp = parts[0].Split(':');
+            int code = Num(cp, 0, 0);
+            Modifiers(e, mod);
+            switch (code) {
+                case 13: e.Code = KeyCode.Enter; return e;
+                case 9: e.Code = e.Shift ? KeyCode.Tab : KeyCode.Tab; return e;
+                case 127: e.Code = KeyCode.Backspace; return e;
+                case 27: e.Code = KeyCode.Esc; return e;
+            }
+            if (code < 32 || code >= 57344 || code > 0x10FFFF) {
+                e.Code = KeyCode.None;      // modifier keys, media keys and other private ones
+                return e;
+            }
+            e.Code = KeyCode.Char;
+            int text = 0;
+            if (parts.Length > 2) {
+                text = Num(parts[2].Split(':'), 0, 0);
+            }
+            char ch = code < 0x10000 ? (char)code : '?';
+            if (text >= 32 && text < 0x10000 && !e.Ctrl && !e.Alt) {
+                ch = (char)text;            // what the key types with the keyboard layout
+            } else if ((e.Ctrl || e.Shift && !e.Alt) && char.IsLetter(ch)) {
+                ch = char.ToUpperInvariant(ch);
+            }
+            e.Ch = ch;
+            return e;
         }
 
         /// <summary>Integer parameter i of a CSI sequence, or def.</summary>
