@@ -69,6 +69,7 @@ namespace NjTui {
         readonly List<KeyBinding> _keys = new List<KeyBinding>();
         int _menu = -1;                 // selected menu of the bar (-1: bar not active)
         int _item = -1;                 // selected entry of the open drop-down (-1: drop-down closed)
+        int _menuTop;                   // first entry shown when a drop-down is taller than the screen
         Menu _popup;                    // a menu opened at the pointer (_menu == Menus.Count while it is open)
         int _popupX;
         int _popupY;
@@ -161,6 +162,14 @@ namespace NjTui {
                 }
             }
             _keys.Add(b);
+        }
+
+        /// <summary>Commands that run others: the name, then the commands it may run, joined by '|' (lists of keys show their texts).</summary>
+        public readonly Dictionary<string, string> CommandAlias = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>A copy of the key bindings (the newest last).</summary>
+        public List<KeyBinding> Bindings() {
+            return new List<KeyBinding>(_keys);
         }
 
         /// <summary>The command a key such as "F5" or "Ctrl+F8" runs now (null: none).</summary>
@@ -633,8 +642,8 @@ namespace NjTui {
             if (_menu >= 0 && _item >= 0 && e.Mouse == MouseKind.Press) {
                 Rect r = DropDownRect();
                 if (r.Contains(e.X, e.Y)) {
-                    int idx = e.Y - r.Y - 1;
                     Menu m = CurrentMenu();
+                    int idx = e.Y - r.Y - 1 + MenuTop(r, m);
                     if (idx >= 0 && idx < m.Items.Count && m.Items[idx].Text != "-") {
                         _item = idx;
                         Choose();
@@ -1031,6 +1040,15 @@ namespace NjTui {
                 _item = FirstItem(_menu);
                 return;
             }
+            if (e.Code == KeyCode.End && _item >= 0) {
+                for (int i = m.Items.Count - 1; i >= 0; i--) {
+                    if (m.Items[i].Text != "-") {
+                        _item = i;
+                        break;
+                    }
+                }
+                return;
+            }
             if (e.Code == KeyCode.Enter) {
                 if (_item < 0) {
                     _item = FirstItem(_menu);
@@ -1205,7 +1223,21 @@ namespace NjTui {
             if (x < 0) {
                 x = 0;
             }
-            return new Rect(x, y, w, m.Items.Count + 2);
+            int h = Math.Max(3, Math.Min(m.Items.Count + 2, Screen.Height - 1 - y));     // taller than the screen: it scrolls
+            return new Rect(x, y, w, h);
+        }
+
+        /// <summary>Keeps the selected entry of a drop-down in its rows (the first shown entry).</summary>
+        int MenuTop(Rect r, Menu m) {
+            int rows = r.H - 2;
+            if (_item >= 0 && _item < _menuTop) {
+                _menuTop = _item;
+            }
+            if (_item >= _menuTop + rows) {
+                _menuTop = _item - rows + 1;
+            }
+            _menuTop = Math.Max(0, Math.Min(_menuTop, m.Items.Count - rows));
+            return _menuTop;
         }
 
         /// <summary>Draws the open drop-down with its shadow.</summary>
@@ -1215,9 +1247,10 @@ namespace NjTui {
             Rect r = DropDownRect();
             s.Fill(r, ' ', Theme.Menu);
             s.RoundFrame(r, Theme.Menu);
-            for (int i = 0; i < m.Items.Count; i++) {
+            int top = MenuTop(r, m);
+            for (int i = top; i < m.Items.Count && i < top + r.H - 2; i++) {
                 MenuItem it = m.Items[i];
-                int y = r.Y + 1 + i;
+                int y = r.Y + 1 + i - top;
                 if (it.Text == "-") {
                     for (int x = r.X + 1; x < r.X + r.W - 1; x++) {
                         s.Put(x, y, s.Ascii ? '-' : '─', Theme.Menu);
@@ -1243,6 +1276,12 @@ namespace NjTui {
                         s.SetFgRgb(x, y, Theme.DisabledRgb);        // disabled: gray, also under the selection
                     }
                 }
+            }
+            if (top > 0) {
+                s.Put(r.X + r.W - 1, r.Y + 1, s.Ascii ? '^' : '▲', Theme.Menu);
+            }
+            if (top + r.H - 2 < m.Items.Count) {
+                s.Put(r.X + r.W - 1, r.Y + r.H - 2, s.Ascii ? 'v' : '▼', Theme.Menu);
             }
         }
 

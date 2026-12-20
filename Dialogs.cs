@@ -1375,6 +1375,9 @@ namespace NjTui {
                 _cur = (_cur + Items.Length - 1) % Items.Length;
                 if (Radio) {
                     Value = _cur;
+                    if (Changed != null) {
+                        Changed(_cur);          // the arrows choose in a radio group: as a click does
+                    }
                 }
                 return true;
             }
@@ -1382,6 +1385,9 @@ namespace NjTui {
                 _cur = (_cur + 1) % Items.Length;
                 if (Radio) {
                     Value = _cur;
+                    if (Changed != null) {
+                        Changed(_cur);          // the arrows choose in a radio group: as a click does
+                    }
                 }
                 return true;
             }

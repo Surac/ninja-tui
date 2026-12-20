@@ -716,6 +716,7 @@ namespace NjTui {
                 _keyBefore[key] = before;
             }
             string name = "debug.key." + key;
+            App.CommandAlias[name] = before != null ? command + "|" + before : command;
             App.Command(name, delegate() {
                 string b;
                 bool mine = KeysAlways || _session != null || !_keyBefore.TryGetValue(key, out b);
