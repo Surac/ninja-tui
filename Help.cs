@@ -491,7 +491,7 @@ namespace NjTui {
                     fence = !fence;
                     if (fence) {
                         codeLang = SourceKinds.Named(l.Substring(3).Trim());
-                        codeState = codeLang.Lang == Lang.Asm ? AsmDialects.StateOf(codeLang.Arch) : 0;    // ```z80: Z80 registers
+                        codeState = LanguageServices.For(codeLang).StartState(null);   // a program's own start state (an assembler's CPU)
                     }
                     i++;
                     continue;

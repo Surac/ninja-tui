@@ -1,4 +1,4 @@
-// The screen of a program that runs inside the IDE (a simulated board's console): its output (UTF-8 bytes from
+// The screen of a program that runs inside the host program (a child process, a simulated machine's console): its output (UTF-8 bytes from
 // another thread) becomes lines with a cursor (line feed, carriage return, backspace, tab; escape sequences are
 // left out; a line wraps at the pane's width), and the keys typed while the pane has the focus go to the program one by one, without echo (the
 // program echoes itself): Enter as a line feed, Backspace, Tab, Esc, Ctrl+letters as control codes, arrows as VT

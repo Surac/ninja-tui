@@ -1,5 +1,4 @@
-// The folder and file model shared by every file dialog of ninja (the IDE's FileDialog and the emulators'
-// TermFilePicker): a folder tree on the left (the drives, the path from the drive down to the current folder, then
+// The folder and file model shared by the file dialogs (FileDialog, and a program's own pickers): a folder tree on the left (the drives, the path from the drive down to the current folder, then
 // its subfolders) and the files of the current folder that fit the masks on the right. Choosing a folder higher up
 // in the tree goes up the path.
 using System;
@@ -26,7 +25,7 @@ namespace NjTui {
     public sealed class FileBrowser {
         /// <summary>the current folder</summary>
         public string Dir;
-        /// <summary>file masks such as "*.asm" (empty: every file)</summary>
+        /// <summary>file masks such as "*.txt" (empty: every file)</summary>
         public string[] Masks;
         /// <summary>The folders shown above the files.</summary>
         public readonly List<FolderLine> Folders = new List<FolderLine>();
@@ -44,7 +43,7 @@ namespace NjTui {
             Load(Path.GetFullPath(dir));
         }
 
-        /// <summary>Masks from a list such as "*.asm;*.inc".</summary>
+        /// <summary>Masks from a list such as "*.txt;*.md".</summary>
         public static string[] SplitMasks(string list) {
             List<string> r = new List<string>();
             string[] parts = (list ?? "").Split(';');

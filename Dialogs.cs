@@ -1769,7 +1769,7 @@ namespace NjTui {
     /// </summary>
     public static class FileDialog {
 
-        /// <summary>Asks for a file name; mask such as "*.asm;*.fs"; null when cancelled.</summary>
+        /// <summary>Asks for a file name; mask such as "*.txt;*.md" (empty: every file); null when cancelled.</summary>
         public static string Ask(UiApp app, string title, string mask, bool save) {
             return Ask(app, title, mask, save, null);
         }
@@ -1816,7 +1816,7 @@ namespace NjTui {
             int filesW = listW - treeW - 1;
             InputLine name = new InputLine(3, 3, listW, preset ?? "");
             name.Pos = name.Text.Length;
-            name.Placeholder = folder ? "a folder name, or choose one below" : "a file name; a mask such as *.asm shows only those files";
+            name.Placeholder = folder ? "a folder name, or choose one below" : "a file name; a mask such as *.txt shows only those files";
             d.Add(new Label(2, 2, "~N~ame", name));
             d.Add(name);
             // the file list comes first in the Tab order (Name, Files, Folders), the folder tree stands left of it
@@ -1901,7 +1901,7 @@ namespace NjTui {
                     return false;
                 }
                 if (!save && !folder && !File.Exists(full)) {
-                    // a name without its extension: the file the masks give it (bad → bad.asm)
+                    // a name without its extension: the file the masks give it (notes → notes.txt)
                     for (int k = 0; k < fb.Masks.Length; k++) {
                         string m = fb.Masks[k];
                         if (m.StartsWith("*.", StringComparison.Ordinal) && m.IndexOfAny(new char[] { '*', '?' }, 1) < 0 && File.Exists(full + m.Substring(1))) {

@@ -16,7 +16,7 @@ namespace NjTui {
         public string Name;
         /// <summary>the name and other names a Markdown code block may give</summary>
         public string[] Names;
-        /// <summary>the kind of text (assembler, Forth, C, Markdown, plain)</summary>
+        /// <summary>the hand-written painter the module uses (Forth, C, Markdown; Plain for grammar and program modules)</summary>
         public Lang Lang;
         /// <summary>file extensions with the dot, lower case</summary>
         public string[] Extensions;
@@ -24,8 +24,6 @@ namespace NjTui {
         public LinePainter Paint;
         /// <summary>program source: breakpoint margin and debugger</summary>
         public bool Code;
-        /// <summary>the board a build uses when no target is chosen (null: the host or the target's)</summary>
-        public string Board;
         /// <summary>what starts a comment to the end of the line (Ctrl+/), null: none</summary>
         public string LineComment;
         /// <summary>a line's colours depend on the lines above (C block comments, assembler arch lines)</summary>
@@ -34,8 +32,6 @@ namespace NjTui {
         public string Pairs;
         /// <summary>the named things of a text (functions, classes ...) for Go to symbol; null: none</summary>
         public Func<List<string>, List<SourceSymbol>> Symbols;
-        /// <summary>assembler: the dialect (AsmDialects) of the file's own CPU, null: the editor's</summary>
-        public string Arch;
         /// <summary>the name shown in menus ("C++", "Python"); null: Name</summary>
         public string Title;
         /// <summary>opening and closing text of a block comment ({ "/*", "*/" }); null: none</summary>
@@ -58,16 +54,15 @@ namespace NjTui {
         public string[] Keywords;
 
         /// <summary>A module.</summary>
-        public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code, string board) {
+        public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code) {
             Names = names.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             Name = Names[0];
             Lang = lang;
             Extensions = extensions.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             Paint = paint;
             Code = code;
-            Board = board;
-            LineComment = lang == Lang.Asm ? ";" : lang == Lang.Forth ? "\\" : lang == Lang.C ? "//" : null;
-            Stateful = lang == Lang.C || lang == Lang.Asm;
+            LineComment = lang == Lang.Forth ? "\\" : lang == Lang.C ? "//" : null;
+            Stateful = lang == Lang.C;
             Keywords = Highlight.KeywordList(lang);
         }
     }
@@ -88,7 +83,7 @@ namespace NjTui {
     public static class SourceKinds {
         static readonly List<SourceKind> _all = new List<SourceKind>();
         /// <summary>Plain text: no colors, no symbols.</summary>
-        public static readonly SourceKind Plain = new SourceKind("text", Lang.Plain, "", null, false, null);
+        public static readonly SourceKind Plain = new SourceKind("text", Lang.Plain, "", null, false);
 
         /// <summary>The first module of a kind of text (Plain for Lang.Plain).</summary>
         public static SourceKind ForLang(Lang l) {
@@ -104,15 +99,14 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// The built-in modules (a later registration of the same extension wins); a program adds its own with
-        /// Register (ninja: one module per CPU family, see Xasm.Cpu.CpuModules.RegisterEditor).
+        /// The built-in hand-written modules (a later registration of the same extension wins); a program adds its own
+        /// with Register and gives them a LanguageService of their own with LanguageServices.Set.
         /// </summary>
         static SourceKinds() {
-            Register(new SourceKind("asm nasm x86 riscv s gas", Lang.Asm, ".asm .s .inc .mac .nasm", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Asm, s, a, t, ref st); }, true, null));
-            Register(new SourceKind("forth fs fth 4th", Lang.Forth, ".fs .fth .4th .forth", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Forth, s, a, t, ref st); }, true, null));
-            Register(new SourceKind("c h cpp c++", Lang.C, ".c .h .cpp .hpp .cc", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.C, s, a, t, ref st); }, true, null));
+            Register(new SourceKind("forth fs fth 4th", Lang.Forth, ".fs .fth .4th .forth", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Forth, s, a, t, ref st); }, true));
+            Register(new SourceKind("c h cpp c++", Lang.C, ".c .h .cpp .hpp .cc", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.C, s, a, t, ref st); }, true));
             Named("c").Pairs = "()[]{}\"\"''";
-            Register(new SourceKind("markdown md", Lang.Markdown, ".md", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Markdown, s, a, t, ref st); }, false, null));
+            Register(new SourceKind("markdown md", Lang.Markdown, ".md", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Markdown, s, a, t, ref st); }, false));
         }
 
         /// <summary>Adds a module.</summary>

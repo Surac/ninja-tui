@@ -1,4 +1,5 @@
-// Syntax colors for the editor: assembler (registers by dialect, AsmDialects.cs), Forth, C and Markdown.
+// Hand-written syntax colors for the editor: Forth, C and Markdown (the TextMate grammars of Languages.cs cover the
+// rest; a program adds its own languages with SourceKinds.Register and LanguageServices.Set).
 using System;
 using System.Collections.Generic;
 
@@ -8,8 +9,6 @@ namespace NjTui {
     public enum Lang {
         /// <summary>Plain text, no colors.</summary>
         Plain,
-        /// <summary>Assembler (registers by dialect).</summary>
-        Asm,
         /// <summary>Forth.</summary>
         Forth,
         /// <summary>C.</summary>
@@ -20,17 +19,6 @@ namespace NjTui {
 
     /// <summary>Colors one line at a time; State carries open block comments from line to line (C).</summary>
     public static class Highlight {
-        static readonly HashSet<string> AsmRegs = Words(
-            "al cl dl bl ah ch dh bh ax cx dx bx sp bp si di eax ecx edx ebx esp ebp esi edi rax rcx rdx rbx rsp rbp rsi rdi " +
-            "r8 r9 r10 r11 r12 r13 r14 r15 r8d r9d r10d r11d r12d r13d r14d r15d r8w r9w r10w r11w r12w r13w r14w r15w " +
-            "r8b r9b r10b r11b r12b r13b r14b r15b spl bpl sil dil cs ds es fs gs ss rip eip ip cr0 cr2 cr3 cr4 dr0 dr1 dr2 dr3 dr6 dr7 " +
-            "st0 st1 st2 st3 st4 st5 st6 st7 mm0 mm1 mm2 mm3 mm4 mm5 mm6 mm7 " +
-            "zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 a0 a1 a2 a3 a4 a5 a6 a7 fp " +
-            "byte word dword qword tword oword yword zword ptr rel abs short near far strict");
-        static readonly HashSet<string> AsmDirectives = Words(
-            "section segment global extern common bits org align alignb times equ db dw dd dq dt do dy dz resb resw resd resq " +
-            "rest reso resy resz incbin struc endstruc istruc iend at default cpu arch option import export forth use " +
-            "absolute float warning");
         static readonly HashSet<string> ForthWords = Words(
             ": ; code end-code if else then begin until while repeat again do ?do loop +loop leave unloop exit recurse " +
             "variable constant value create does> to immediate headerless [if] [else] [then] [ifdef] [ifndef] [defined] " +
@@ -40,9 +28,9 @@ namespace NjTui {
             "register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while " +
             "_Bool bool true false NULL uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t size_t");
 
-        /// <summary>The words of a hand-written language (C, Forth, assembler directives) for completion; null: none.</summary>
+        /// <summary>The words of a hand-written language (C, Forth) for completion; null: none.</summary>
         public static string[] KeywordList(Lang l) {
-            HashSet<string> h = l == Lang.C ? CWords : l == Lang.Forth ? ForthWords : l == Lang.Asm ? AsmDirectives : null;
+            HashSet<string> h = l == Lang.C ? CWords : l == Lang.Forth ? ForthWords : null;
             if (h == null) {
                 return null;
             }
@@ -75,7 +63,6 @@ namespace NjTui {
                 attrs[i] = t.EditText;
             }
             switch (lang) {
-                case Lang.Asm: Asm(s, attrs, t, ref state); break;
                 case Lang.Forth: Forth(s, attrs, t); break;
                 case Lang.C: CLine(s, attrs, t, ref state); break;
                 case Lang.Markdown: Markdown(s, attrs, t); break;
@@ -87,111 +74,6 @@ namespace NjTui {
             for (int i = from; i < to && i < a.Length; i++) {
                 a[i] = v;
             }
-        }
-
-        /// <summary>True for identifier characters of assembler source.</summary>
-        static bool IdChar(char c) {
-            return char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '$' || c == '%' || c == '@' || c == '?' || c == '#';
-        }
-
-        /// <summary>
-        /// Assembler: comment ';', strings, numbers, label, the first word (mnemonic or directive), registers of the
-        /// line state's dialect (AsmDialects); an "arch NAME" line sets the dialect for the lines below.
-        /// </summary>
-        static void Asm(string s, byte[] a, Theme t, ref int state) {
-            int i = 0;
-            bool first = true;
-            bool arch = false;
-            AsmDialect dialect = AsmDialects.OfState(state);
-            while (i < s.Length) {
-                char c = s[i];
-                if (c == ';') {
-                    Paint(a, i, s.Length, t.EditComment);
-                    return;
-                }
-                if (c == '"' || c == '\'' || c == '`') {
-                    int j = i + 1;
-                    while (j < s.Length && s[j] != c) {
-                        if (s[j] == '\\' && c == '`') {
-                            j++;
-                        }
-                        j++;
-                    }
-                    Paint(a, i, j + 1, t.EditString);
-                    i = j + 1;
-                    continue;
-                }
-                if (IdChar(c)) {
-                    int j = i;
-                    while (j < s.Length && IdChar(s[j])) {
-                        j++;
-                    }
-                    string w = s.Substring(i, j - i);
-                    if (j < s.Length && s[j] == '\'' && dialect != null && dialect.Regs.Contains(w + "'")) {
-                        j++;                                    // Z80 af'
-                        w += "'";
-                    }
-                    bool label = j < s.Length && s[j] == ':';
-                    if (char.IsDigit(c) || (c == '$' && w.Length > 1 && Uri.IsHexDigit(w[1]))) {
-                        Paint(a, i, j, t.EditNumber);
-                    } else if (c == '%') {
-                        Paint(a, i, j, t.EditDirective);
-                        first = false;
-                    } else if (label) {
-                        Paint(a, i, j + 1, t.EditText);
-                        j++;
-                    } else if (first) {
-                        Paint(a, i, j, AsmDirectives.Contains(w) ? t.EditDirective : t.EditKeyword);
-                        first = false;
-                        arch = w.Equals("arch", StringComparison.OrdinalIgnoreCase);
-                    } else if (arch) {
-                        state = AsmDialects.StateOf(w);
-                        arch = false;
-                    } else if (IsAsmReg(dialect, w)) {
-                        Paint(a, i, j, t.EditRegister);
-                    } else if (AsmDirectives.Contains(w)) {
-                        Paint(a, i, j, t.EditDirective);
-                    }
-                    i = j;
-                    continue;
-                }
-                i++;
-            }
-        }
-
-        /// <summary>A register of the dialect (null: x86 and RISC-V names); "d0.w" and "af'" count by their register name.</summary>
-        static bool IsAsmReg(AsmDialect d, string w) {
-            if (d == null) {
-                return AsmRegs.Contains(w) || IsVecReg(w);
-            }
-            if (d.Register(w)) {
-                return true;
-            }
-            int dot = w.IndexOf('.');
-            if (dot > 0 && d.Register(w.Substring(0, dot))) {
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>xmm0..31, ymm, zmm, k0-7, RISC-V x0-x31, f0-f31, v0-v31.</summary>
-        static bool IsVecReg(string w) {
-            string l = w.ToLowerInvariant();
-            string[] pre = { "xmm", "ymm", "zmm", "tmm", "k", "x", "f", "v", "ft", "fs", "fa" };
-            for (int p = 0; p < pre.Length; p++) {
-                if (l.StartsWith(pre[p], StringComparison.Ordinal) && l.Length > pre[p].Length && l.Length <= pre[p].Length + 2) {
-                    bool digits = true;
-                    for (int i = pre[p].Length; i < l.Length; i++) {
-                        if (!char.IsDigit(l[i])) {
-                            digits = false;
-                        }
-                    }
-                    if (digits) {
-                        return true;
-                    }
-                }
-            }
-            return false;
         }
 
         /// <summary>Forth: "\ " comments, "( )" comments, strings, numbers, defining and control words, CODE bodies as text.</summary>

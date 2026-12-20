@@ -1,4 +1,4 @@
-// What a progress bar reads from a running job. The program's own job object implements it (ninja: Xasm.Work.Progress).
+// What a progress bar reads from a running job. The program's own job object implements it.
 namespace NjTui {
 
     /// <summary>A job's progress as the text UI shows it.</summary>

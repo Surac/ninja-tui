@@ -1,4 +1,4 @@
-// The hex view and the Markdown preview for EditorKit programs (as in the ninja IDE). View > Hex view shows the
+// The hex view and the Markdown preview for EditorKit programs. View > Hex view shows the
 // active text's bytes in a hex view in its place and goes back again (changed bytes become the text); binary files
 // open in a hex view directly (OpenFile). View > Markdown preview renders the active Markdown text beside it and
 // follows the typing; Markdown preview only puts the page in place of the text. The hex inspector is a side panel

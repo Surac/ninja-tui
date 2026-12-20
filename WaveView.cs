@@ -1,6 +1,6 @@
 // The logic analyser view: channels of a WaveData as traces in text cells. WaveRender turns a time window into one
 // string per channel (single bits as ▁ ▔ with ╱ ╲ edges, buses as ═ runs with their value and ╳ where it changes)
-// and a time ruler; the command line (ninja wave) prints these strings, WaveView shows them in a window with a time
+// and a time ruler; a command line tool can print these strings, WaveView shows them in a window with a time
 // cursor, two measuring cursors A and B (Δt and 1/Δt in the status bar), zoom, pan and a search for the next edge.
 using System;
 using System.Collections.Generic;

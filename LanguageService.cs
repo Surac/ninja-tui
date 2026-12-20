@@ -228,6 +228,11 @@ namespace NjTui {
             get { return Kind.Stateful; }
         }
 
+        /// <summary>The paint state before the first line of a text (e: its editor, null for a code block in help): 0 unless a program's service knows more (an assembler's CPU).</summary>
+        public virtual int StartState(EditorWindow e) {
+            return 0;
+        }
+
         /// <summary>Colours one line: an attribute per character into attrs; state comes from the line above and goes to the next.</summary>
         public virtual void Paint(string line, byte[] attrs, Theme t, ref int state) {
             if (Kind.Paint != null) {

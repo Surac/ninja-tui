@@ -69,7 +69,7 @@ namespace NjTui {
                 }
                 TextMate.Line(g, s, a, t, ref st);
             };
-            SourceKind k = new SourceKind(id, Lang.Plain, ext, paint, true, null);
+            SourceKind k = new SourceKind(id, Lang.Plain, ext, paint, true);
             k.Title = Text(l, "name") ?? id;
             k.Scope = scope;
             k.Stateful = true;

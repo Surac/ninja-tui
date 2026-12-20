@@ -1276,11 +1276,9 @@ namespace NjTui {
     }
 
     /// <summary>
-    /// The tool modules of the program, for the menus: every menu entry names the module it belongs to ("" for the
-    /// editor itself). The suite (today's ninja) has every module; an editor-only edition registers none and its menus
-    /// show only the editor's entries. Module names: asm (assemblers, build of source), debug (debugger), sim
-    /// (simulators, emulators, boards, targets), xray (disassembler, file structure, binary tools), forth (Forth tools),
-    /// art (ASCII art editor), cli (ninja command line tools).
+    /// The feature modules of the program, for the menus: every menu entry names the module it belongs to ("" for the
+    /// core). A full edition has every module; a smaller edition names the ones it has with Only, and its menus show
+    /// only their entries. The names are the program's own (for example "debug", "sim", "art").
     /// </summary>
     public static class MenuModules {
         static System.Collections.Generic.HashSet<string> _present;     // null: every module is there (the suite)

@@ -1,4 +1,4 @@
-// The clipboard of the host system, so that text copied in ninja can be pasted in other programs and the other way
+// The clipboard of the host system, so that text copied in the program can be pasted in other programs and the other way
 // round: Windows through the Win32 clipboard (CF_UNICODETEXT), macOS through pbcopy/pbpaste, Linux through
 // wl-copy/wl-paste (Wayland) or xclip (X11) when they are installed. Without any of them Get returns null and the
 // callers keep to their own clipboard; copies may still reach the terminal through OSC 52 (EditorWindow.ClipboardOut).
@@ -48,8 +48,8 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern IntPtr GlobalFree(IntPtr mem);
 
-        /// <summary>NINJA_CLIPBOARD=off keeps ninja to its own clipboard (tests, or hosts whose clipboard tools hang).</summary>
-        static readonly bool Off = Environment.GetEnvironmentVariable("NINJA_CLIPBOARD") == "off";
+        /// <summary>NJTUI_CLIPBOARD=off keeps the program to its own clipboard (tests, or hosts whose clipboard tools hang).</summary>
+        static readonly bool Off = Environment.GetEnvironmentVariable("NJTUI_CLIPBOARD") == "off";
 
         /// <summary>Puts text on the host clipboard; false when there is no host clipboard or it is busy.</summary>
         public static bool Set(string text) {

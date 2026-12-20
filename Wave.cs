@@ -378,7 +378,7 @@ namespace NjTui {
         public static string Write(WaveData d) {
             StringBuilder sb = new StringBuilder();
             sb.Append("$timescale ").Append(TimescaleText(d.TimescaleFs)).Append(" $end\n");
-            sb.Append("$scope module ninja $end\n");
+            sb.Append("$scope module top $end\n");
             for (int i = 0; i < d.Channels.Count; i++) {
                 WaveChannel c = d.Channels[i];
                 sb.Append("$var wire ").Append(c.Bits).Append(' ').Append(Id(i)).Append(' ').Append(c.Name.Replace(' ', '_')).Append(" $end\n");

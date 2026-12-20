@@ -182,7 +182,7 @@ namespace NjTui {
                     }
                     TmGrammar gram = g;
                     SourceKind kind = new SourceKind(stem + " " + (g.Name ?? "").ToLowerInvariant(), Lang.Plain, ext.ToString().Trim(),
-                        delegate(string s, byte[] a, Theme t, ref int st) { Line(gram, s, a, t, ref st); }, true, null);
+                        delegate(string s, byte[] a, Theme t, ref int st) { Line(gram, s, a, t, ref st); }, true);
                     kind.Stateful = true;
                     kind.LineComment = g.LineComment;
                     kind.Symbols = delegate(List<string> lines) { return Symbols(gram, lines); };

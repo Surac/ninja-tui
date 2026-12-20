@@ -220,7 +220,7 @@ namespace NjTui {
             Start(c);
         }
 
-        /// <summary>cd: changes the terminal's folder (no argument: the folder ninja started in).</summary>
+        /// <summary>cd: changes the terminal's folder (no argument: the folder the program started in).</summary>
         void ChangeFolder(string arg) {
             string target = arg.Trim('"');
             if (target.Length == 0) {

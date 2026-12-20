@@ -95,7 +95,7 @@ namespace NjTui {
         public Func<string> HelpHook;
         /// <summary>opens the help on a topic</summary>
         public Action<string> ShowHelp;
-        readonly string _keyLog = Environment.GetEnvironmentVariable("NINJA_KEYLOG");
+        readonly string _keyLog = Environment.GetEnvironmentVariable("NJTUI_KEYLOG");
         /// <summary>called when no input arrives for a while</summary>
         public Action Idle;
         /// <summary>Picks the text icon of a dialog that has none when it opens (Dialog.Icon; null: no icon). Null: dialogs show only their own icons.</summary>
@@ -201,10 +201,10 @@ namespace NjTui {
 
         /// <summary>
         /// True when colors go out as indexes of the 256-color palette (the theme's RGB mapped to the nearest entry);
-        /// NINJA_COLORS=256|16 overrides the setting.
+        /// NJTUI_COLORS=256|16 overrides the setting.
         /// </summary>
         public bool Use256Colors() {
-            string mode = Environment.GetEnvironmentVariable("NINJA_COLORS");
+            string mode = Environment.GetEnvironmentVariable("NJTUI_COLORS");
             if (string.IsNullOrEmpty(mode)) {
                 mode = ColorMode;
             }
@@ -296,8 +296,8 @@ namespace NjTui {
             }
         }
 
-        /// <summary>where errors of the program are written</summary>
-        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-crash.log");
+        /// <summary>where errors of the program are written (a program sets its own name)</summary>
+        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nj-tui-crash.log");
 
         /// <summary>One step; an error of the program does not end it: the message says what happened, the log has the details.</summary>
         void Guarded(Dialog modal) {

@@ -1,5 +1,5 @@
-// The one list behaviour of the whole program: every list (dialog lists, the side panes, Quick Open, the target
-// board list, the debugger's panes) moves, scrolls, selects, opens and paints its selection the same way.
+// The one list behaviour of the whole library: every list (dialog lists, list views, trees, a program's side
+// panes) moves, scrolls, selects, opens and paints its selection the same way.
 //   Up/Down/PgUp/PgDn/Home/End  move the selection; the view follows
 //   letters                     type-ahead: the next item starting with the typed text (the same letter again: the
 //                               next item with that letter)

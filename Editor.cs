@@ -166,10 +166,8 @@ namespace NjTui {
         public bool ReadOnly;
         /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
         public static string[] EmptyHint;
-        /// <summary>the language module: colours, breakpoint margin, default board</summary>
+        /// <summary>the language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
         public SourceKind Kind = SourceKinds.Plain;
-        /// <summary>the CPU (--arch or family) a program's .asm files are for (IDE: the target), null: x86</summary>
-        public static Func<EditorWindow, string> ArchHint;
 
         /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
         public Lang Language {
@@ -245,7 +243,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The text to paste: the host clipboard (so text copied in other programs comes in), else ninja's own.</summary>
+        /// <summary>The text to paste: the host clipboard (so text copied in other programs comes in), else the editor's own.</summary>
         public static string ClipboardText() {
             string host = HostClipboard.Get();
             if (host != null && host.Length > 0) {
@@ -267,8 +265,7 @@ namespace NjTui {
             App = app;
             Options = options;
             Lines.Add("");
-            Title = "untitled.asm";
-            Language = Lang.Asm;
+            Title = "untitled.txt";
             for (int i = 0; i < 10; i++) {
                 _markL[i] = -1;
             }
@@ -590,7 +587,7 @@ namespace NjTui {
             int r = App.MessageBox("Unsaved changes", "Save the changes to " + (FileName != null ? System.IO.Path.GetFileName(FileName) : Title) + "?", "~S~ave", "~D~on't save", "Cancel");
             if (r == 0) {
                 if (FileName == null) {
-                    string f = FileDialog.Ask(App, "Save File As", "*.asm", true);
+                    string f = FileDialog.Ask(App, "Save File As", "", true);
                     if (f == null) {
                         return false;
                     }
@@ -2644,15 +2641,7 @@ namespace NjTui {
 
         /// <summary>The line comment of the file's language ("" when it has none).</summary>
         public string LineComment() {
-            if (Kind != null && Kind != SourceKinds.Plain) {
-                return Service.LineComment ?? "";
-            }
-            switch (Language) {
-                case Lang.Asm: return ";";
-                case Lang.Forth: return "\\";
-                case Lang.C: return "//";
-            }
-            return "";
+            return Service.LineComment ?? "";
         }
 
         /// <summary>
@@ -3165,7 +3154,7 @@ namespace NjTui {
             }
             Rect r = TextArea;
             Theme t = App.Theme;
-            int state = Language == Lang.Asm ? AsmDialects.StateOf(Kind.Arch != null ? Kind.Arch : ArchHint != null ? ArchHint(this) : null) : 0;
+            int state = Service.StartState(this);
             int gw = GutterWidth;
             bool margin = HasBreakMargin;
             LanguageService svc = Service;
