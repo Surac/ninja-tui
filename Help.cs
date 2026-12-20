@@ -1428,8 +1428,8 @@ namespace NjTui {
             if (l < _top) {
                 _top = l;
             }
-            if (l >= _top + Inner.H) {
-                _top = l - Inner.H + 1;
+            if (l >= _top + Math.Max(1, Inner.H)) {
+                _top = l - Math.Max(1, Inner.H) + 1;
             }
         }
 

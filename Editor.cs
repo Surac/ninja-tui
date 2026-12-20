@@ -614,6 +614,20 @@ namespace NjTui {
             return col + Math.Max(0, idx - s.Length);
         }
 
+        /// <summary>True when index c of s falls between the two halves of a surrogate pair (an emoji).</summary>
+        static bool Inside(string s, int c) {
+            return c > 0 && c < s.Length && char.IsLowSurrogate(s[c]) && char.IsHighSurrogate(s[c - 1]);
+        }
+
+        /// <summary>The index one character on from c (dir 1) or back (-1), a surrogate pair counting as one.</summary>
+        static int Step(string s, int c, int dir) {
+            c += dir;
+            if (Inside(s, c)) {
+                c += dir;
+            }
+            return c;
+        }
+
         /// <summary>Character index at a screen column.</summary>
         public int IdxOf(string s, int col) {
             int c = 0;
@@ -948,8 +962,11 @@ namespace NjTui {
             }
             if (!Options.PersistentBlocks) {
                 DeleteSelection();
+                AnchorL = -1;                   // no selection afterwards: the next key would replace the pasted text
+                Insert(text, "");
+                return;
             }
-            AnchorL = CurL;
+            AnchorL = CurL;                     // persistent blocks: the pasted text becomes the block
             AnchorC = CurC;
             Insert(text, "");
         }
@@ -979,6 +996,9 @@ namespace NjTui {
             c = Math.Max(0, c);
             if (c > Lines[l].Length) {
                 c = Lines[l].Length;
+            }
+            if (Inside(Lines[l], c)) {
+                c--;                            // not between the two halves of a character outside the BMP
             }
             CurL = l;
             CurC = c;
@@ -1077,9 +1097,17 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Keeps the cursor inside the window.</summary>
+        /// <inheritdoc/>
+        public override void Resized() {
+            ScrollToCursor();                   // keys may have come before the first layout
+        }
+
+        /// <summary>Keeps the cursor inside the window (not before the window has its size: Resized does it then).</summary>
         public void ScrollToCursor() {
             Rect r = TextArea;
+            if (r.W < 1 || r.H < 1) {
+                return;
+            }
             if (Options.WordWrap) {
                 LeftCol = 0;
                 if (TopL >= Lines.Count) {
@@ -1728,8 +1756,8 @@ namespace NjTui {
                 switch (char.ToUpperInvariant(e.Ch)) {
                     case 'K': _prefix = 'K'; App.Hint = "^K"; return true;
                     case 'Q': _prefix = 'Q'; App.Hint = "^Q"; return true;
-                    case 'S': MoveTo(CurL, CurC - 1, shift); return true;
-                    case 'D': MoveTo(CurL, CurC + 1, shift); return true;
+                    case 'S': MoveTo(CurL, Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift); return true;
+                    case 'D': MoveTo(CurL, Step(Lines[CurL], CurC, 1), shift); return true;
                     case 'E': VertMove(-1, shift); return true;
                     case 'X': Cut(); return true;                       // cut, copy, paste as in other programs
                     case 'C': Copy(); return true;
@@ -1751,7 +1779,7 @@ namespace NjTui {
                     if (e.Ctrl) {
                         WordMove(-1, shift);
                     } else if (CurC > 0) {
-                        MoveTo(CurL, CurC - 1, shift);
+                        MoveTo(CurL, Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift);
                     } else if (CurL > 0) {
                         MoveTo(CurL - 1, Lines[CurL - 1].Length, shift);
                     }
@@ -1760,7 +1788,7 @@ namespace NjTui {
                     if (e.Ctrl) {
                         WordMove(1, shift);
                     } else if (CurC < Lines[CurL].Length) {
-                        MoveTo(CurL, CurC + 1, shift);
+                        MoveTo(CurL, Step(Lines[CurL], CurC, 1), shift);
                     } else if (CurL + 1 < Lines.Count) {
                         MoveTo(CurL + 1, 0, shift);
                     }
@@ -2393,8 +2421,9 @@ namespace NjTui {
             }
             if (Overwrite && CurC < Lines[CurL].Length) {
                 UndoGroup("type");
-                AddUndo(false, CurL, CurC, Lines[CurL].Substring(CurC, 1));
-                RawDelete(CurL, CurC, CurL, CurC + 1);
+                int n = Step(Lines[CurL], CurC, 1) - CurC;
+                AddUndo(false, CurL, CurC, Lines[CurL].Substring(CurC, n));
+                RawDelete(CurL, CurC, CurL, CurC + n);
                 _lastKind = "type";
             }
             Insert(ch.ToString(), char.IsWhiteSpace(ch) ? "space" : "type");
@@ -2578,7 +2607,7 @@ namespace NjTui {
                 return;
             }
             if (CurC < Lines[CurL].Length) {
-                Delete(CurL, CurC, CurL, CurC + 1, "del");
+                Delete(CurL, CurC, CurL, Step(Lines[CurL], CurC, 1), "del");
             } else if (CurL + 1 < Lines.Count) {
                 Delete(CurL, Lines[CurL].Length, CurL + 1, 0, "del");
             }
@@ -2594,7 +2623,7 @@ namespace NjTui {
                 return;
             }
             if (CurC > 0) {
-                Delete(CurL, CurC - 1, CurL, CurC, "back");
+                Delete(CurL, Step(Lines[CurL], CurC, -1), CurL, CurC, "back");
             } else if (CurL > 0) {
                 Delete(CurL - 1, Lines[CurL - 1].Length, CurL, 0, "back");
             }
@@ -2729,12 +2758,18 @@ namespace NjTui {
                     if (l == keepL) {
                         keepC = keepC > k ? Math.Max(k, keepC - n) : keepC;
                     }
+                    if (l == AnchorL && AnchorC > k) {
+                        AnchorC = Math.Max(k, AnchorC - n);   // the selection keeps its text
+                    }
                 } else {
                     string add = mark + " ";
                     AddUndo(true, l, col, add);
                     Lines[l] = t.Substring(0, col) + add + t.Substring(col);
                     if (l == keepL && keepC >= col) {
                         keepC += add.Length;
+                    }
+                    if (l == AnchorL && AnchorC > col) {
+                        AnchorC += add.Length;
                     }
                 }
             }
@@ -2763,8 +2798,7 @@ namespace NjTui {
             _group++;
             _redo.Clear();
             _lastKind = "indent";
-            int keepL = CurL;
-            int keepC = CurC;
+            bool changed = false;
             for (int l = l1; l <= l2; l++) {
                 if (dir > 0) {
                     if (Lines[l].Length == 0) {
@@ -2773,6 +2807,8 @@ namespace NjTui {
                     string add = Options.UseTabs ? "\t" : new string(' ', Options.IndentSize);
                     AddUndo(true, l, 0, add);
                     Lines[l] = add + Lines[l];
+                    Shifted(l, add.Length);
+                    changed = true;
                 } else {
                     string s = Lines[l];
                     int n = 0;
@@ -2786,16 +2822,32 @@ namespace NjTui {
                     if (n > 0) {
                         AddUndo(false, l, 0, s.Substring(0, n));
                         Lines[l] = s.Substring(n);
+                        Shifted(l, -n);
+                        changed = true;
                     }
                 }
             }
             _lastKind = "";
-            CurL = keepL;
-            CurC = Math.Min(keepC, Lines[keepL].Length);
+            CurC = Math.Min(CurC, Lines[CurL].Length);
             if (AnchorL >= 0) {
                 AnchorC = Math.Min(AnchorC, Lines[AnchorL].Length);
             }
-            Modified = true;
+            if (changed) {
+                Modified = true;
+            }
+        }
+
+        /// <summary>
+        /// The cursor and the selection anchor keep their place in the text when line l gets delta characters at its
+        /// start (a position at the line start stays there, so whole selected lines stay selected).
+        /// </summary>
+        void Shifted(int l, int delta) {
+            if (CurL == l && CurC > 0) {
+                CurC = Math.Max(0, CurC + delta);
+            }
+            if (AnchorL == l && AnchorC > 0) {
+                AnchorC = Math.Max(0, AnchorC + delta);
+            }
         }
 
         /// <summary>Upper-case (true) or lower-case (false) the selection.</summary>
