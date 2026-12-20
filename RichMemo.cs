@@ -67,6 +67,8 @@ namespace NjTui {
         Table = 512,
         /// <summary>inline images: reserved</summary>
         Image = 1024,
+        /// <summary>block elements: headings (#), quotes (&gt;), rules (---) and code blocks (```)</summary>
+        Blocks = 2048,
         /// <summary>bold, italic, underline, strike through and text colour</summary>
         Text = Bold | Italic | Underline | Strike | Color,
         /// <summary>Text and links</summary>
@@ -76,7 +78,7 @@ namespace NjTui {
         /// <summary>Lists and tables</summary>
         Tables = Lists | Table,
         /// <summary>every feature</summary>
-        All = Tables | Background | Image
+        All = Tables | Background | Image | Blocks
     }
 
     /// <summary>Where a RichMemo shows its own formatting buttons.</summary>
@@ -101,6 +103,7 @@ namespace NjTui {
             public bool Bullet;
             public bool Number;
             public bool Table;
+            public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
         }
 
         readonly List<Par> _pars = new List<Par>();
@@ -260,7 +263,7 @@ namespace NjTui {
             }
             return -1;
         }
-        /// <summary>The address Alt+K asks for is checked by this (null: any text); a program can open the link on a click with Ctrl.</summary>
+        /// <summary>Called with the address when a link is clicked (a click in a read-only field, Ctrl+click in an editable one).</summary>
         public Action<string> LinkClicked;
 
         /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
@@ -288,6 +291,9 @@ namespace NjTui {
                     q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
                     q.Number = q.Number && Has(RichFeatures.Number);
                     q.Table = q.Table && Has(RichFeatures.Table);
+                    if (q.Kind > 0 && !Has(RichFeatures.Blocks)) {
+                        q.Kind = 0;
+                    }
                 }
                 _pendStyle &= keep;
                 _version++;
@@ -320,7 +326,7 @@ namespace NjTui {
 
         /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
         static int Indent(Par p) {
-            return p.Number ? 3 : p.Bullet ? 2 : 0;
+            return p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0;
         }
 
         /// <summary>A rich text field at a position with a size.</summary>
@@ -363,6 +369,25 @@ namespace NjTui {
                 if (q.Table && Has(RichFeatures.Table)) {
                     sb.Append(q.Text.ToString());
                     continue;
+                }
+                if (q.Kind == 9 && Has(RichFeatures.Blocks)) {
+                    if (i == 0 || _pars[i - 1].Kind != 9) {
+                        sb.Append("```\n");
+                    }
+                    sb.Append(q.Text.ToString());
+                    if (i + 1 >= _pars.Count || _pars[i + 1].Kind != 9) {
+                        sb.Append("\n```");
+                    }
+                    continue;
+                }
+                if (q.Kind == 8 && Has(RichFeatures.Blocks)) {
+                    sb.Append("---");
+                    continue;
+                }
+                if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
+                    sb.Append(new string('#', q.Kind)).Append(' ');
+                } else if (q.Kind == 7 && Has(RichFeatures.Blocks)) {
+                    sb.Append("> ");
                 }
                 if (q.Bullet && Has(RichFeatures.Bullet)) {
                     sb.Append("- ");
@@ -427,9 +452,39 @@ namespace NjTui {
         public void SetMarkdown(string md) {
             _pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
+            bool code = false;
             for (int i = 0; i < lines.Length; i++) {
                 string line = lines[i];
                 Par q = new Par();
+                if (Has(RichFeatures.Blocks)) {
+                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
+                        code = !code;           // the fences are not kept: the lines between them are code
+                        continue;
+                    }
+                    if (code) {
+                        q.Kind = 9;
+                        AppendPlain(q, line);
+                        _pars.Add(q);
+                        continue;
+                    }
+                    string tl = line.Trim();
+                    if (tl.Length >= 3 && (tl.Replace("-", "").Length == 0 || tl.Replace("*", "").Length == 0 || tl.Replace("_", "").Length == 0)) {
+                        q.Kind = 8;
+                        _pars.Add(q);
+                        continue;
+                    }
+                    int h = 0;
+                    while (h < line.Length && line[h] == '#') {
+                        h++;
+                    }
+                    if (h >= 1 && h <= 6 && h < line.Length && line[h] == ' ') {
+                        q.Kind = h;
+                        line = line.Substring(h + 1);
+                    } else if (line.StartsWith("> ", StringComparison.Ordinal)) {
+                        q.Kind = 7;
+                        line = line.Substring(2);
+                    }
+                }
                 if (Has(RichFeatures.Table) && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
                     q.Table = true;
                     AppendPlain(q, line.Trim());
@@ -1200,6 +1255,20 @@ namespace NjTui {
                 int[] l = _lines[k];
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
+                if (p.Kind == 8) {
+                    for (int rx = 1; rx < W - 1; rx++) {
+                        s.Put(Bounds.X + rx, TextY + y, s.Ascii ? '-' : '─', field);
+                    }
+                    continue;
+                }
+                if (p.Kind == 7) {
+                    s.Put(Bounds.X + 1, TextY + y, s.Ascii ? '|' : '│', field);
+                }
+                if (p.Kind == 9) {
+                    for (int rx = 1; rx < W - 1; rx++) {
+                        s.SetBgRgb(Bounds.X + rx, TextY + y, 0x262626);
+                    }
+                }
                 if (p.Bullet && first) {
                     s.Put(Bounds.X + 1, TextY + y, s.Ascii ? '*' : '•', field);
                 } else if (p.Number && first) {
@@ -1218,6 +1287,15 @@ namespace NjTui {
                     }
                     if (!inSel && (p.Color[c] >= 0 || link)) {
                         s.SetFgRgb(x, TextY + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
+                    } else if (!inSel && p.Kind >= 1 && p.Kind <= 6) {
+                        s.SetFgRgb(x, TextY + y, p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787);
+                    } else if (!inSel && p.Kind == 9) {
+                        s.SetFgRgb(x, TextY + y, 0xD0D0D0);
+                    } else if (!inSel && p.Kind == 7) {
+                        s.SetFgRgb(x, TextY + y, 0xA8A8A8);
+                    }
+                    if (p.Kind >= 1 && p.Kind <= 6) {
+                        s.SetStyle(x, TextY + y, ((p.Style[c] & 15) | Screen.StyleBold) | (link ? Screen.StyleUnderline : 0));
                     }
                 }
             }
@@ -1539,6 +1617,13 @@ namespace NjTui {
             bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
             int x = e.X - Bounds.X - 1 - l[3];
             int col = l[1] + Math.Max(0, Math.Min(last ? l[2] : Math.Max(0, l[2] - 1), x));
+            if (press && LinkClicked != null && (ReadOnly || e.Ctrl) && x >= 0 && x < l[2]) {
+                int ln = _pars[l[0]].Style[col] >> LinkShift;
+                if (ln > 0 && ln <= _links.Count) {
+                    LinkClicked(_links[ln - 1]);
+                    return true;
+                }
+            }
             if (press) {
                 App.Capture = this;
                 if (e.Clicks >= 2) {
