@@ -420,7 +420,14 @@ namespace NjTui {
                         all = true;
                     }
                 }
+                int l1, c1, l2, c2;
+                e.SelRange(out l1, out c1, out l2, out c2);
                 e.ReplaceSelection(Search);
+                if (Search.Backward) {
+                    e.CurL = l1;                // backward: go on before the replacement, or it is found again
+                    e.CurC = c1;
+                    e.AnchorL = -1;
+                }
                 count++;
                 if (!all && !Search.PromptOnReplace) {
                     break;

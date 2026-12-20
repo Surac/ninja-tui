@@ -290,10 +290,16 @@ namespace NjTui {
 
         /// <summary>Writes text as UTF-8.</summary>
         public void Write(string s) {
-            byte[] b = Encoding.UTF8.GetBytes(s);
-            _out.Write(b, 0, b.Length);
+            int n = Encoding.UTF8.GetMaxByteCount(s.Length);
+            if (_outBuf.Length < n) {
+                _outBuf = new byte[n];
+            }
+            n = Encoding.UTF8.GetBytes(s, 0, s.Length, _outBuf, 0);
+            _out.Write(_outBuf, 0, n);
             _out.Flush();
         }
+
+        byte[] _outBuf = new byte[65536];     // kept between frames: no new array per frame
 
         volatile bool _wake;
 

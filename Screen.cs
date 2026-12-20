@@ -311,6 +311,26 @@ namespace NjTui {
 
         /// <summary>Fills a rectangle.</summary>
         public void Fill(Rect r, char c, byte a) {
+            if (Overflows == null) {
+                // the rectangle cut to the clip and the screen once, then whole row pieces
+                int x0 = Math.Max(Math.Max(r.X, Clip.X), 0);
+                int y0 = Math.Max(Math.Max(r.Y, Clip.Y), 0);
+                int x1 = Math.Min(Math.Min(r.X + r.W, Clip.X + Clip.W), Width);
+                int y1 = Math.Min(Math.Min(r.Y + r.H, Clip.Y + Clip.H), Height);
+                if (c < ' ' || (c >= '\u007F' && c <= '\u009F')) {
+                    c = '?';
+                }
+                for (int y = y0; y < y1 && x0 < x1; y++) {
+                    int i = y * Width + x0;
+                    int n = x1 - x0;
+                    Array.Fill(_ch, c, i, n);
+                    Array.Fill(_at, a, i, n);
+                    Array.Fill(_st, (byte)0, i, n);
+                    Array.Fill(_rgb, -1, i, n);
+                    Array.Fill(_rgbB, -1, i, n);
+                }
+                return;
+            }
             for (int y = r.Y; y < r.Y + r.H; y++) {
                 for (int x = r.X; x < r.X + r.W; x++) {
                     Put(x, y, c, a);
@@ -364,6 +384,7 @@ namespace NjTui {
         // terminal colours; -1 unknown)
         int _curX, _curY, _curF, _curB, _curS;
         readonly int[] _pal = new int[16];      // colour key of each slot in this frame
+        readonly StringBuilder _sb = new StringBuilder(16384);     // the frame's output, kept between frames
         const int Lines = StyleUnderline | StyleStrike;    // styles that draw on a blank cell
 
         /// <summary>
@@ -372,7 +393,8 @@ namespace NjTui {
         /// background, as xterm, VTE, the Linux console and the Windows console do).
         /// </summary>
         public string Diff() {
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = _sb;
+            sb.Clear();
             ForgetGoneGraphics();
             bool idx = Color256 && Rgb != null && Rgb.Length >= 16;
             for (int k = 0; k < 16; k++) {
@@ -389,26 +411,33 @@ namespace NjTui {
                 _curB = -1;
                 _curS = 0;
                 // clear to the most common blank attribute; those cells need nothing more
-                int[] count = new int[256];
+                // (attribute and tint background together: the cell whose background is seen most)
+                Dictionary<long, int> count = new Dictionary<long, int>();
+                int bestCell = -1;
+                int bestCount = 0;
                 for (int i = 0; i < _ch.Length; i++) {
-                    if (Blank(i)) {
-                        count[_at[i]]++;
+                    if (!Blank(i)) {
+                        continue;
+                    }
+                    long key = _at[i] | ((long)(_rgbB[i] + 1) << 8);
+                    int n;
+                    count.TryGetValue(key, out n);
+                    count[key] = ++n;
+                    if (n > bestCount) {
+                        bestCount = n;
+                        bestCell = i;
                     }
                 }
-                int best = 0;
-                for (int k = 1; k < 256; k++) {
-                    if (count[k] > count[best]) {
-                        best = k;
-                    }
-                }
-                Sgr(sb, _pal[best & 15], _pal[(best >> 4) & 15], 0);
+                byte bestAt = bestCell >= 0 ? _at[bestCell] : (byte)0;
+                int bestBg = bestCell >= 0 ? _rgbB[bestCell] : -1;
+                Sgr(sb, bestCell >= 0 ? FgKey(bestCell) : _pal[0], bestCell >= 0 ? BgKey(bestCell) : _pal[0], 0);
                 sb.Append("\u001b[2J");
                 for (int i = 0; i < _ch.Length; i++) {
                     _oldCh[i] = ' ';
-                    _oldAt[i] = (byte)best;
+                    _oldAt[i] = bestAt;
                     _oldSt[i] = 0;
                     _oldRgb[i] = -1;
-                    _oldRgbB[i] = -1;
+                    _oldRgbB[i] = bestBg;
                 }
             } else {
                 ScrollRows(sb);
@@ -653,9 +682,9 @@ namespace NjTui {
             return _ch[i] == _oldCh[i] && _at[i] == _oldAt[i] && _st[i] == _oldSt[i] && _rgb[i] == _oldRgb[i] && _rgbB[i] == _oldRgbB[i];
         }
 
-        /// <summary>True when cell i is a space without underline or strike-through (an erase draws it).</summary>
+        /// <summary>True when cell i is a space without underline or strike-through (an erase draws it; its foreground is not seen).</summary>
         bool Blank(int i) {
-            return (_ch[i] == ' ' || _ch[i] == '\0') && (_st[i] & Lines) == 0 && _rgb[i] < 0;
+            return (_ch[i] == ' ' || _ch[i] == '\0') && (_st[i] & Lines) == 0;
         }
 
         /// <summary>Notes cell i as sent.</summary>

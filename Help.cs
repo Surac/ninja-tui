@@ -1324,6 +1324,9 @@ namespace NjTui {
             App.MessageBox("Find", "Not found: " + HelpSearch.Find, "O~K~");
         }
 
+        static System.Text.RegularExpressions.Regex _findRx;      // the search expression of the last search, and its text
+        static string _findRxText;
+
         /// <summary>Position of the search text in a line at or after from (back: at or before), -1 if none; len its length.</summary>
         static int FindIn(string text, int from, bool back, out int len) {
             len = 0;
@@ -1331,7 +1334,12 @@ namespace NjTui {
             List<int> lens = new List<int>();
             if (HelpSearch.Regex) {
                 try {
-                    System.Text.RegularExpressions.Regex re = new System.Text.RegularExpressions.Regex(HelpSearch.Find, HelpSearch.CaseSensitive ? System.Text.RegularExpressions.RegexOptions.None : System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    System.Text.RegularExpressions.RegexOptions ro = HelpSearch.CaseSensitive ? System.Text.RegularExpressions.RegexOptions.None : System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+                    if (_findRx == null || _findRxText != HelpSearch.Find || _findRx.Options != ro) {
+                        _findRx = new System.Text.RegularExpressions.Regex(HelpSearch.Find, ro);   // once, not once per line
+                        _findRxText = HelpSearch.Find;
+                    }
+                    System.Text.RegularExpressions.Regex re = _findRx;
                     System.Text.RegularExpressions.MatchCollection ms = re.Matches(text);
                     for (int i = 0; i < ms.Count; i++) {
                         if (ms[i].Length > 0) {

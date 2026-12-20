@@ -997,7 +997,11 @@ namespace NjTui {
                 if (!Options.LineNumbers) {
                     return w;
                 }
-                int digits = Math.Max(3, Lines.Count.ToString().Length);
+                int digits = 1;
+                for (int n = Lines.Count; n >= 10; n /= 10) {
+                    digits++;                   // asked on every draw: no string for it
+                }
+                digits = Math.Max(3, digits);
                 return Inner.W > w + digits + 8 ? w + digits + 1 : w;
             }
         }
@@ -2866,10 +2870,15 @@ namespace NjTui {
             if (o.Find.Length == 0) {
                 return false;
             }
-            Regex re = MakeRegex(o);
-            if (re == null) {
-                return false;
+            Regex re = null;
+            if (o.Regex) {
+                re = MakeRegex(o);
+                if (re == null) {
+                    return false;
+                }
             }
+            List<int> at = new List<int>();
+            List<int> len = new List<int>();
             int l = fromStart ? (o.Backward ? Lines.Count - 1 : 0) : CurL;
             int c = fromStart ? (o.Backward ? int.MaxValue : 0) : CurC;
             if (!fromStart && o.Backward && HasSelection) {
@@ -2880,23 +2889,22 @@ namespace NjTui {
             }
             for (int n = 0; n < Lines.Count; n++) {
                 string s = Lines[l];
-                Match best = null;
-                MatchCollection mc = re.Matches(s);
-                for (int i = 0; i < mc.Count; i++) {
-                    Match m = mc[i];
-                    if (!o.Backward && m.Index >= c && (m.Length > 0 || m.Index > c)) {
-                        best = m;
+                MatchesIn(s, o, re, at, len);
+                int best = -1;
+                for (int i = 0; i < at.Count; i++) {
+                    if (!o.Backward && at[i] >= c && (len[i] > 0 || at[i] > c)) {
+                        best = i;
                         break;
                     }
-                    if (o.Backward && m.Index + m.Length <= c && m.Index < c) {
-                        best = m;
+                    if (o.Backward && at[i] + len[i] <= c && at[i] < c) {
+                        best = i;
                     }
                 }
-                if (best != null) {
+                if (best >= 0) {
                     AnchorL = l;
-                    AnchorC = best.Index;
+                    AnchorC = at[best];
                     CurL = l;
-                    CurC = best.Index + best.Length;
+                    CurC = at[best] + len[best];
                     Rect r = Inner;
                     if (CurL < TopL || CurL >= TopL + r.H) {
                         TopL = Math.Max(0, CurL - r.H / 2);
@@ -2913,19 +2921,61 @@ namespace NjTui {
             return false;
         }
 
+        /// <summary>
+        /// The matches of the search in one line (start and length). A plain text is searched with IndexOf: the
+        /// regex parser takes quadratic time for a long escaped text.
+        /// </summary>
+        static void MatchesIn(string s, SearchOptions o, Regex re, List<int> at, List<int> len) {
+            at.Clear();
+            len.Clear();
+            if (re != null) {
+                MatchCollection mc = re.Matches(s);
+                for (int i = 0; i < mc.Count; i++) {
+                    at.Add(mc[i].Index);
+                    len.Add(mc[i].Length);
+                }
+                return;
+            }
+            StringComparison cmp = o.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            int k = s.IndexOf(o.Find, 0, cmp);
+            while (k >= 0) {
+                int e = k + o.Find.Length;
+                bool whole = !o.WholeWords || ((k == 0 || !IsWordChar(s[k - 1]) || !IsWordChar(o.Find[0]))
+                    && (e >= s.Length || !IsWordChar(s[e]) || !IsWordChar(o.Find[o.Find.Length - 1])));
+                int next = k + 1;
+                if (whole) {
+                    at.Add(k);
+                    len.Add(o.Find.Length);
+                    next = e;                   // matches do not overlap (as with Regex.Matches)
+                }
+                k = next < s.Length ? s.IndexOf(o.Find, next, cmp) : -1;
+            }
+        }
+
         /// <summary>Regular expression for the search settings (null with a message when invalid).</summary>
         public Regex MakeRegex(SearchOptions o) {
             string p = o.Regex ? o.Find : Regex.Escape(o.Find);
             if (o.WholeWords) {
                 p = "\\b" + p + "\\b";
             }
+            RegexOptions ro = o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase;
+            if (_rx != null && _rxPattern == p && _rxOptions == ro) {
+                return _rx;                     // Find and Replace all ask for it once per match
+            }
             try {
-                return new Regex(p, o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
+                _rx = new Regex(p, ro);
+                _rxPattern = p;
+                _rxOptions = ro;
+                return _rx;
             } catch (ArgumentException ex) {
                 App.MessageBox("Error", "Invalid regular expression:\n" + ex.Message, "O~K~");
                 return null;
             }
         }
+
+        Regex _rx;                              // the last search expression, with its pattern and options
+        string _rxPattern;
+        RegexOptions _rxOptions;
 
         /// <summary>Replaces the selected match (which Find selected) with the replacement text.</summary>
         public void ReplaceSelection(SearchOptions o) {
