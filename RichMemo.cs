@@ -1,0 +1,1206 @@
+// A small rich text control for the text of a picture (art's text layers) or a note: paragraphs of characters with
+// bold, italic, underline, a colour and links, bullet and numbered lists, and tables. Level says how much Markdown
+// the control knows (Text: styled text and links; Lists: and lists; Tables: and tables; Images is reserved for inline
+// images later); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
+// with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
+// keys Ctrl+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
+// of equal attributes, so a program stores or draws the text its own way.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace NjTui {
+
+    /// <summary>A stretch of text with one set of attributes.</summary>
+    public sealed class RichRun {
+        /// <summary>The text (no line breaks).</summary>
+        public string Text = "";
+        /// <summary>Bold.</summary>
+        public bool Bold;
+        /// <summary>Italic.</summary>
+        public bool Italic;
+        /// <summary>Underlined.</summary>
+        public bool Underline;
+        /// <summary>The colour 0xRRGGBB, -1 for the control's own.</summary>
+        public int Color = -1;
+        /// <summary>The address the text links to (null: no link).</summary>
+        public string Link;
+
+        /// <summary>A run.</summary>
+        public RichRun(string text, bool bold, bool italic, bool underline, int color) {
+            Text = text;
+            Bold = bold;
+            Italic = italic;
+            Underline = underline;
+            Color = color;
+        }
+    }
+
+    /// <summary>How much Markdown a RichMemo knows.</summary>
+    public enum RichLevel {
+        /// <summary>styled text (bold, italic, underline, colour) and links</summary>
+        Text,
+        /// <summary>and bullet and numbered lists</summary>
+        Lists,
+        /// <summary>and tables (rows written as | cell | cell |, aligned on request)</summary>
+        Tables,
+        /// <summary>and inline images: reserved, behaves like Tables for now</summary>
+        Images
+    }
+
+    /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
+    public sealed class RichMemo : Control {
+        const int Bold = 1, Italic = 2, Underline = 4;
+
+        sealed class Par {
+            public StringBuilder Text = new StringBuilder();
+            public List<int> Style = new List<int>();       // per character: Bold, Italic, Underline bits
+            public List<int> Color = new List<int>();       // per character: 0xRRGGBB or -1
+            public bool Bullet;
+            public bool Number;
+            public bool Table;
+        }
+
+        readonly List<Par> _pars = new List<Par>();
+        readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the three style bits
+        RichLevel _level = RichLevel.Lists;
+        int _row, _col;                 // the caret: paragraph and character
+        int _ar = -1, _ac;              // the other end of the selection (-1: none)
+        int _pendStyle, _pendColor = -1;    // what the next typed character gets
+        int _top;                       // first shown visual line
+        int _wantX = -1;                // the column Up and Down keep
+        int _wrapW = -1, _wrapVersion = -1, _version;
+        readonly List<int[]> _lines = new List<int[]>();    // visual lines: paragraph, first character, length, indent
+        static string _clipText = "";
+        static List<Par> _clipPars;
+
+        /// <summary>Runs after every change of the text or its attributes (a program reads Runs).</summary>
+        public Action Changed;
+        /// <summary>The control is for reading and copying only.</summary>
+        public bool ReadOnly;
+        /// <summary>The address Alt+K asks for is checked by this (null: any text); a program can open the link on a click with Ctrl.</summary>
+        public Action<string> LinkClicked;
+
+        /// <summary>How much Markdown the control knows; a lower level shows lists and table rows as plain text.</summary>
+        public RichLevel Level {
+            get { return _level; }
+            set {
+                _level = value;
+                for (int i = 0; i < _pars.Count; i++) {
+                    if (value < RichLevel.Lists) {
+                        _pars[i].Bullet = false;
+                        _pars[i].Number = false;
+                    }
+                    if (value < RichLevel.Tables) {
+                        _pars[i].Table = false;
+                    }
+                }
+                _version++;
+            }
+        }
+
+        /// <summary>The number of an address in the table of links (from 1; 0 for none).</summary>
+        int LinkId(string url) {
+            if (string.IsNullOrEmpty(url)) {
+                return 0;
+            }
+            int i = _links.IndexOf(url);
+            if (i < 0) {
+                _links.Add(url);
+                i = _links.Count - 1;
+            }
+            return i + 1;
+        }
+
+        /// <summary>The address of a style value (null: none).</summary>
+        string LinkOf(int style) {
+            int id = style >> 8;
+            return id > 0 && id <= _links.Count ? _links[id - 1] : null;
+        }
+
+        /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
+        static int Indent(Par p) {
+            return p.Number ? 3 : p.Bullet ? 2 : 0;
+        }
+
+        /// <summary>A rich text field at a position with a size.</summary>
+        public RichMemo(int x, int y, int w, int h) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            _pars.Add(new Par());
+        }
+
+        /// <summary>The number of paragraphs.</summary>
+        public int ParagraphCount {
+            get { return _pars.Count; }
+        }
+
+        /// <summary>True when paragraph p is a bullet list item.</summary>
+        public bool IsBullet(int p) {
+            return _pars[p].Bullet;
+        }
+
+        /// <summary>True when paragraph p is a numbered list item.</summary>
+        public bool IsNumbered(int p) {
+            return _pars[p].Number;
+        }
+
+        /// <summary>True when paragraph p is a table row.</summary>
+        public bool IsTableRow(int p) {
+            return _pars[p].Table;
+        }
+
+        /// <summary>The text as Markdown at the control's level: **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, [text](address), "- " and "1. " list items and table rows as they are; colours have no Markdown form and are left out.</summary>
+        public string ToMarkdown() {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < _pars.Count; i++) {
+                Par q = _pars[i];
+                if (i > 0) {
+                    sb.Append('\n');
+                }
+                if (q.Table && _level >= RichLevel.Tables) {
+                    sb.Append(q.Text.ToString());
+                    continue;
+                }
+                if (q.Bullet && _level >= RichLevel.Lists) {
+                    sb.Append("- ");
+                } else if (q.Number && _level >= RichLevel.Lists) {
+                    sb.Append(NumberOf(i)).Append(". ");
+                }
+                List<RichRun> runs = Runs(i);
+                for (int k = 0; k < runs.Count; k++) {
+                    RichRun run = runs[k];
+                    string x = run.Text;
+                    string lead = x.Substring(0, x.Length - x.TrimStart().Length), trail = x.Substring(x.TrimEnd().Length < lead.Length ? lead.Length : x.TrimEnd().Length);
+                    string core = x.Trim();
+                    if (core.Length > 0) {
+                        if (run.Bold) {
+                            core = "**" + core + "**";
+                        }
+                        if (run.Italic) {
+                            core = "*" + core + "*";
+                        }
+                        if (run.Underline) {
+                            core = "<u>" + core + "</u>";
+                        }
+                        if (run.Link != null) {
+                            core = "[" + core + "](" + run.Link + ")";
+                        }
+                    }
+                    sb.Append(lead).Append(core).Append(trail);
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
+        public void SetMarkdown(string md) {
+            _pars.Clear();
+            string[] lines = (md ?? "").Replace("\r", "").Split('\n');
+            for (int i = 0; i < lines.Length; i++) {
+                string line = lines[i];
+                Par q = new Par();
+                if (_level >= RichLevel.Tables && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                    q.Table = true;
+                    AppendPlain(q, line.Trim());
+                    _pars.Add(q);
+                    continue;
+                }
+                if (_level >= RichLevel.Lists) {
+                    if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal)) {
+                        q.Bullet = true;
+                        line = line.Substring(2);
+                    } else {
+                        int d = 0;
+                        while (d < line.Length && char.IsDigit(line[d])) {
+                            d++;
+                        }
+                        if (d > 0 && d + 1 < line.Length && line[d] == '.' && line[d + 1] == ' ') {
+                            q.Number = true;
+                            line = line.Substring(d + 2);
+                        }
+                    }
+                }
+                Inline(q, line, 0, null);
+                _pars.Add(q);
+            }
+            if (_pars.Count == 0) {
+                _pars.Add(new Par());
+            }
+            _row = 0;
+            _col = 0;
+            _ar = -1;
+            _version++;
+        }
+
+        /// <summary>Adds text without attributes.</summary>
+        static void AppendPlain(Par q, string s) {
+            for (int i = 0; i < s.Length; i++) {
+                q.Text.Append(s[i]);
+                q.Style.Add(0);
+                q.Color.Add(-1);
+            }
+        }
+
+        /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
+        void Inline(Par q, string s, int style, string link) {
+            int i = 0;
+            while (i < s.Length) {
+                int close;
+                if (s[i] == '[') {
+                    int mid = s.IndexOf("](", i, StringComparison.Ordinal);
+                    int end = mid < 0 ? -1 : s.IndexOf(')', mid + 2);
+                    if (mid > 0 && end > 0) {
+                        Inline(q, s.Substring(i + 1, mid - i - 1), style, s.Substring(mid + 2, end - mid - 2));
+                        i = end + 1;
+                        continue;
+                    }
+                }
+                if (s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
+                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link);
+                    i = close + 2;
+                    continue;
+                }
+                if ((s[i] == '*' || s[i] == '_') && i + 1 < s.Length && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
+                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link);
+                    i = close + 1;
+                    continue;
+                }
+                if (string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
+                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link);
+                    i = close + 4;
+                    continue;
+                }
+                q.Text.Append(s[i]);
+                q.Style.Add(style | (LinkId(link) << 8));
+                q.Color.Add(-1);
+                i++;
+            }
+        }
+
+        /// <summary>The text without attributes, paragraphs separated by line feeds.</summary>
+        public string PlainText {
+            get {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < _pars.Count; i++) {
+                    if (i > 0) {
+                        sb.Append('\n');
+                    }
+                    sb.Append(_pars[i].Text.ToString());
+                }
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>The runs of paragraph p: stretches of characters with the same attributes.</summary>
+        public List<RichRun> Runs(int p) {
+            Par q = _pars[p];
+            List<RichRun> l = new List<RichRun>();
+            int i = 0;
+            while (i < q.Text.Length) {
+                int j = i + 1;
+                while (j < q.Text.Length && q.Style[j] == q.Style[i] && q.Color[j] == q.Color[i]) {
+                    j++;
+                }
+                int st = q.Style[i];
+                RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
+                run.Link = LinkOf(st);
+                l.Add(run);
+                i = j;
+            }
+            return l;
+        }
+
+        /// <summary>Replaces the content: the runs of each paragraph and whether it is a bullet item (bullets may be null).</summary>
+        public void SetContent(List<List<RichRun>> paragraphs, List<bool> bullets) {
+            _pars.Clear();
+            for (int i = 0; i < paragraphs.Count; i++) {
+                Par q = new Par();
+                q.Bullet = bullets != null && i < bullets.Count && bullets[i];
+                for (int k = 0; k < paragraphs[i].Count; k++) {
+                    RichRun r = paragraphs[i][k];
+                    for (int c = 0; c < r.Text.Length; c++) {
+                        q.Text.Append(r.Text[c]);
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (LinkId(r.Link) << 8));
+                        q.Color.Add(r.Color);
+                    }
+                }
+                _pars.Add(q);
+            }
+            if (_pars.Count == 0) {
+                _pars.Add(new Par());
+            }
+            _row = 0;
+            _col = 0;
+            _ar = -1;
+            _version++;
+        }
+
+        // ---- the edits ----
+
+        /// <summary>Tells the program and the layout that something changed.</summary>
+        void Touch() {
+            _version++;
+            if (Changed != null) {
+                Changed();
+            }
+        }
+
+        /// <summary>The ends of the selection in order; false when nothing is selected.</summary>
+        bool Selection(out int r0, out int c0, out int r1, out int c1) {
+            r0 = _row;
+            c0 = _col;
+            r1 = _ar;
+            c1 = _ac;
+            if (_ar < 0 || (_ar == _row && _ac == _col)) {
+                return false;
+            }
+            if (r1 < r0 || (r1 == r0 && c1 < c0)) {
+                int tr = r0, tc = c0;
+                r0 = r1;
+                c0 = c1;
+                r1 = tr;
+                c1 = tc;
+            }
+            return true;
+        }
+
+        /// <summary>Deletes the selection and puts the caret where it was; true when there was one.</summary>
+        bool DeleteSelection() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                _ar = -1;
+                return false;
+            }
+            Par a = _pars[r0], b = _pars[r1];
+            if (r0 == r1) {
+                a.Text.Remove(c0, c1 - c0);
+                a.Style.RemoveRange(c0, c1 - c0);
+                a.Color.RemoveRange(c0, c1 - c0);
+            } else {
+                a.Text.Length = c0;
+                a.Style.RemoveRange(c0, a.Style.Count - c0);
+                a.Color.RemoveRange(c0, a.Color.Count - c0);
+                a.Text.Append(b.Text.ToString(c1, b.Text.Length - c1));
+                a.Style.AddRange(b.Style.GetRange(c1, b.Style.Count - c1));
+                a.Color.AddRange(b.Color.GetRange(c1, b.Color.Count - c1));
+                _pars.RemoveRange(r0 + 1, r1 - r0);
+            }
+            _row = r0;
+            _col = c0;
+            _ar = -1;
+            return true;
+        }
+
+        /// <summary>Inserts text at the caret with the pending attributes (a line feed starts a new paragraph that keeps the bullet).</summary>
+        void InsertText(string text) {
+            DeleteSelection();
+            for (int i = 0; i < text.Length; i++) {
+                char ch = text[i];
+                if (ch == '\r') {
+                    continue;
+                }
+                if (ch == '\n') {
+                    Split();
+                    continue;
+                }
+                Par p = _pars[_row];
+                p.Text.Insert(_col, ch);
+                p.Style.Insert(_col, _pendStyle);
+                p.Color.Insert(_col, _pendColor);
+                _col++;
+            }
+            Touch();
+        }
+
+        /// <summary>Splits the paragraph at the caret.</summary>
+        void Split() {
+            Par p = _pars[_row];
+            Par q = new Par();
+            q.Bullet = p.Bullet;
+            q.Number = p.Number;
+            q.Table = p.Table;
+            q.Text.Append(p.Text.ToString(_col, p.Text.Length - _col));
+            q.Style.AddRange(p.Style.GetRange(_col, p.Style.Count - _col));
+            q.Color.AddRange(p.Color.GetRange(_col, p.Color.Count - _col));
+            p.Text.Length = _col;
+            p.Style.RemoveRange(_col, p.Style.Count - _col);
+            p.Color.RemoveRange(_col, p.Color.Count - _col);
+            _pars.Insert(_row + 1, q);
+            _row++;
+            _col = 0;
+        }
+
+        /// <summary>The attributes of the character before the caret (or after it at the start): what typing continues with.</summary>
+        void TakePending() {
+            Par p = _pars[_row];
+            int k = _col > 0 ? _col - 1 : 0;
+            if (k < p.Text.Length) {
+                _pendStyle = p.Style[k];
+                _pendColor = p.Color[k];
+            }
+        }
+
+        /// <summary>Sets or clears a style bit on the selection; without a selection on what is typed next.</summary>
+        void Style(int bit) {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                _pendStyle ^= bit;
+                return;
+            }
+            bool all = true;                        // every selected character has it: then it is taken off
+            for (int r = r0; r <= r1 && all; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                for (int c = from; c < to; c++) {
+                    if ((p.Style[c] & bit) == 0) {
+                        all = false;
+                        break;
+                    }
+                }
+            }
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = all ? p.Style[c] & ~bit : p.Style[c] | bit;
+                }
+            }
+            Touch();
+        }
+
+        /// <summary>Bold on the selection (or the next typed text), off when it is all bold already.</summary>
+        public void ToggleBold() {
+            Style(Bold);
+        }
+
+        /// <summary>Italic, like ToggleBold.</summary>
+        public void ToggleItalic() {
+            Style(Italic);
+        }
+
+        /// <summary>Underline, like ToggleBold.</summary>
+        public void ToggleUnderline() {
+            Style(Underline);
+        }
+
+        /// <summary>Colours the selection (or the next typed text); -1 takes the control's colour.</summary>
+        public void SetColor(int rgb) {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                _pendColor = rgb;
+                return;
+            }
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                for (int c = from; c < to; c++) {
+                    p.Color[c] = rgb;
+                }
+            }
+            Touch();
+        }
+
+        /// <summary>Turns the paragraphs of the selection (or the caret's) into a bullet list, or back when all are items already.</summary>
+        public void ToggleBullet() {
+            ToggleList(false);
+        }
+
+        /// <summary>Like ToggleBullet for a numbered list.</summary>
+        public void ToggleNumbered() {
+            ToggleList(true);
+        }
+
+        /// <summary>The list kind of the paragraphs of the selection (or the caret's): on, or off again when all have it already.</summary>
+        void ToggleList(bool numbered) {
+            if (_level < RichLevel.Lists) {
+                return;
+            }
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                r0 = _row;
+                r1 = _row;
+            }
+            bool all = true;
+            for (int r = r0; r <= r1; r++) {
+                all = all && (numbered ? _pars[r].Number : _pars[r].Bullet) && !_pars[r].Table;
+            }
+            for (int r = r0; r <= r1; r++) {
+                if (_pars[r].Table) {
+                    continue;
+                }
+                _pars[r].Bullet = !all && !numbered;
+                _pars[r].Number = !all && numbered;
+            }
+            Touch();
+        }
+
+        /// <summary>Makes the selection a link to an address (null or empty removes the link); without a selection nothing happens.</summary>
+        public void SetLink(string url) {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                return;
+            }
+            int id = LinkId(url);
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = (p.Style[c] & 7) | (id << 8);
+                }
+            }
+            Touch();
+        }
+
+        /// <summary>The address of the link under the caret (null: none).</summary>
+        public string LinkAtCaret() {
+            Par p = _pars[_row];
+            int k = _col < p.Text.Length ? _col : _col - 1;
+            return k >= 0 && k < p.Text.Length ? LinkOf(p.Style[k]) : null;
+        }
+
+        /// <summary>Starts a table of rows by cols cells (a header row, a separator row and rows - 1 empty rows) below the caret's paragraph; Tables level.</summary>
+        public void InsertTable(int cols, int rows) {
+            if (_level < RichLevel.Tables) {
+                return;
+            }
+            cols = Math.Max(1, Math.Min(12, cols));
+            rows = Math.Max(1, Math.Min(100, rows));
+            int at = _row + 1;
+            for (int i = 0; i < rows + 1; i++) {
+                Par q = new Par();
+                q.Table = true;
+                string cell = i == 1 ? "---" : "   ";
+                string text = "|";
+                for (int c = 0; c < cols; c++) {
+                    text += (i == 1 ? "-" : " ") + cell + (i == 1 ? "-" : " ") + "|";
+                }
+                q.Text.Append(text);
+                for (int k = 0; k < text.Length; k++) {
+                    q.Style.Add(0);
+                    q.Color.Add(-1);
+                }
+                _pars.Insert(at + i, q);
+            }
+            _row = at;
+            _col = 2;
+            _ar = -1;
+            Touch();
+        }
+
+        /// <summary>Pads the cells of the table the caret is in to equal widths per column (separator rows with dashes).</summary>
+        public void AlignTable() {
+            if (!_pars[_row].Table) {
+                return;
+            }
+            int a = _row, b = _row;
+            while (a > 0 && _pars[a - 1].Table) {
+                a--;
+            }
+            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
+                b++;
+            }
+            int cols = 0;
+            for (int r = a; r <= b; r++) {
+                cols = Math.Max(cols, Bars(_pars[r]).Count - 1);
+            }
+            int[] width = new int[Math.Max(1, cols)];
+            for (int r = a; r <= b; r++) {
+                List<int> bars = Bars(_pars[r]);
+                for (int c = 0; c + 1 < bars.Count; c++) {
+                    width[c] = Math.Max(width[c], bars[c + 1] - bars[c] - 1);
+                }
+            }
+            for (int r = a; r <= b; r++) {
+                Par q = _pars[r];
+                List<int> bars = Bars(q);
+                bool sep = IsSeparator(q);
+                for (int c = bars.Count - 2; c >= 0; c--) {
+                    int need = width[c] - (bars[c + 1] - bars[c] - 1);
+                    for (int k = 0; k < need; k++) {
+                        q.Text.Insert(bars[c + 1], sep ? '-' : ' ');
+                        q.Style.Insert(bars[c + 1], 0);
+                        q.Color.Insert(bars[c + 1], -1);
+                    }
+                }
+            }
+            Touch();
+        }
+
+        /// <summary>The positions of the cell bars of a table row.</summary>
+        static List<int> Bars(Par q) {
+            List<int> l = new List<int>();
+            for (int i = 0; i < q.Text.Length; i++) {
+                if (q.Text[i] == '|') {
+                    l.Add(i);
+                }
+            }
+            return l;
+        }
+
+        /// <summary>True for a row of dashes (the line under a table's header).</summary>
+        static bool IsSeparator(Par q) {
+            string s = q.Text.ToString().Replace("|", "").Replace("-", "").Replace(":", "").Trim();
+            return s.Length == 0 && q.Text.ToString().Contains("-");
+        }
+
+        /// <summary>Moves the caret to the next cell of a table row (to the next row at the last one, a new row at the end of the table); false outside a table.</summary>
+        bool NextCell(bool back) {
+            Par q = _pars[_row];
+            if (!q.Table) {
+                return false;
+            }
+            List<int> bars = Bars(q);
+            if (back) {
+                for (int i = bars.Count - 1; i >= 0; i--) {
+                    if (bars[i] < _col - 1 && i > 0) {
+                        Go(_row, bars[i - 1] + 2 <= bars[i] ? bars[i - 1] + 1 : bars[i - 1] + 1, false, false);
+                        return true;
+                    }
+                }
+                if (_row > 0 && _pars[_row - 1].Table) {
+                    List<int> pb = Bars(_pars[_row - 1]);
+                    Go(_row - 1, pb.Count >= 2 ? pb[pb.Count - 2] + 1 : 0, false, false);
+                }
+                return true;
+            }
+            for (int i = 0; i < bars.Count; i++) {
+                if (bars[i] >= _col && i + 1 < bars.Count) {
+                    Go(_row, bars[i] + 1, false, false);
+                    return true;
+                }
+            }
+            if (_row + 1 < _pars.Count && _pars[_row + 1].Table) {
+                Go(_row + 1, Bars(_pars[_row + 1]).Count > 0 ? Bars(_pars[_row + 1])[0] + 1 : 0, false, false);
+            } else {
+                Par n = new Par();
+                n.Table = true;
+                string text = "|";
+                for (int c = 0; c + 1 < bars.Count; c++) {
+                    text += new string(' ', Math.Max(1, bars[c + 1] - bars[c] - 1)) + "|";
+                }
+                n.Text.Append(text);
+                for (int k = 0; k < text.Length; k++) {
+                    n.Style.Add(0);
+                    n.Color.Add(-1);
+                }
+                _pars.Insert(_row + 1, n);
+                Go(_row + 1, 1, false, false);
+                Touch();
+            }
+            return true;
+        }
+
+        /// <summary>The attributes at the caret (what typing adds): for a tool bar that shows them.</summary>
+        public void Pending(out bool bold, out bool italic, out bool underline, out int color) {
+            bold = (_pendStyle & Bold) != 0;
+            italic = (_pendStyle & Italic) != 0;
+            underline = (_pendStyle & Underline) != 0;
+            color = _pendColor;
+        }
+
+        /// <summary>The selected text.</summary>
+        public string SelectedText() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r];
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                if (r > r0) {
+                    sb.Append('\n');
+                }
+                sb.Append(p.Text.ToString(from, to - from));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Copies the selection (text to the clipboard, the attributes kept for a paste in a RichMemo).</summary>
+        void Copy() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                return;
+            }
+            _clipPars = new List<Par>();
+            for (int r = r0; r <= r1; r++) {
+                Par p = _pars[r], q = new Par();
+                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
+                q.Bullet = p.Bullet;
+                q.Number = p.Number;
+                q.Table = p.Table;
+                q.Text.Append(p.Text.ToString(from, to - from));
+                q.Style.AddRange(p.Style.GetRange(from, to - from));
+                q.Color.AddRange(p.Color.GetRange(from, to - from));
+                _clipPars.Add(q);
+            }
+            _clipText = SelectedText();
+            EditorWindow.SetClipboard(_clipText);
+        }
+
+        /// <summary>Pastes: with the attributes when the clipboard still holds what this control copied, else plain text.</summary>
+        void Paste(string text) {
+            text = text.Replace("\r", "");
+            if (_clipPars != null && text == _clipText) {
+                DeleteSelection();
+                for (int i = 0; i < _clipPars.Count; i++) {
+                    if (i > 0) {
+                        Split();
+                    }
+                    Par src = _clipPars[i], p = _pars[_row];
+                    p.Text.Insert(_col, src.Text.ToString());
+                    p.Style.InsertRange(_col, src.Style);
+                    p.Color.InsertRange(_col, src.Color);
+                    _col += src.Text.Length;
+                }
+                Touch();
+                return;
+            }
+            InsertText(text);
+        }
+
+        // ---- layout ----
+
+        /// <summary>Width in characters of the text of a paragraph (the bullet takes two).</summary>
+        int TextWidth(Par p) {
+            return Math.Max(1, W - 2 - Indent(p));
+        }
+
+        /// <summary>The visual lines: each paragraph wrapped at spaces to the width.</summary>
+        void Rewrap() {
+            if (_wrapW == W && _wrapVersion == _version) {
+                return;
+            }
+            _wrapW = W;
+            _wrapVersion = _version;
+            _lines.Clear();
+            for (int i = 0; i < _pars.Count; i++) {
+                Par p = _pars[i];
+                int w = TextWidth(p), n = p.Text.Length, at = 0;
+                int indent = Indent(p);
+                if (n == 0) {
+                    _lines.Add(new int[] { i, 0, 0, indent });
+                    continue;
+                }
+                while (at < n) {
+                    int end = Math.Min(n, at + w);
+                    if (end < n) {
+                        int sp = -1;
+                        for (int k = end; k > at; k--) {
+                            if (p.Text[k - 1] == ' ') {
+                                sp = k;
+                                break;
+                            }
+                        }
+                        if (sp > at) {
+                            end = sp;
+                        }
+                    }
+                    _lines.Add(new int[] { i, at, end - at, indent });
+                    at = end;
+                }
+            }
+        }
+
+        /// <summary>The visual line the caret is on.</summary>
+        int CaretLine() {
+            Rewrap();
+            for (int i = 0; i < _lines.Count; i++) {
+                int[] l = _lines[i];
+                if (l[0] == _row && _col >= l[1] && (_col < l[1] + l[2] || i + 1 >= _lines.Count || _lines[i + 1][0] != _row)) {
+                    return i;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>Puts the caret on visual line k at the column x (characters from the line's start).</summary>
+        void MoveToLine(int k, int x) {
+            Rewrap();
+            k = Math.Max(0, Math.Min(_lines.Count - 1, k));
+            int[] l = _lines[k];
+            bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
+            _row = l[0];
+            _col = l[1] + Math.Max(0, Math.Min(last ? l[2] : Math.Max(0, l[2] - 1), x));
+        }
+
+        /// <summary>Keeps the caret on the screen.</summary>
+        void Follow() {
+            int k = CaretLine(), rows = Math.Max(1, H);
+            if (k < _top) {
+                _top = k;
+            }
+            if (k >= _top + rows) {
+                _top = k - rows + 1;
+            }
+            _top = Math.Max(0, Math.Min(_top, Math.Max(0, _lines.Count - rows)));
+        }
+
+        /// <summary>The number of a numbered item: its place among the numbered paragraphs just above it.</summary>
+        int NumberOf(int par) {
+            int n = 1;
+            for (int i = par - 1; i >= 0 && _pars[i].Number; i--) {
+                n++;
+            }
+            return n;
+        }
+
+        // ---- drawing ----
+
+        /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            Rewrap();
+            Follow();
+            byte field = ReadOnly ? t.List : t.Input;
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), Math.Max(0, H)), ' ', field);
+            int r0, c0, r1, c1;
+            bool sel = Selection(out r0, out c0, out r1, out c1);
+            for (int y = 0; y < H; y++) {
+                int k = _top + y;
+                if (k >= _lines.Count) {
+                    break;
+                }
+                int[] l = _lines[k];
+                Par p = _pars[l[0]];
+                bool first = l[1] == 0;
+                if (p.Bullet && first) {
+                    s.Put(Bounds.X + 1, Bounds.Y + y, s.Ascii ? '*' : '•', field);
+                } else if (p.Number && first) {
+                    s.Text(Bounds.X + 1, Bounds.Y + y, NumberOf(l[0]) + ".", field);
+                }
+                for (int i = 0; i < l[2]; i++) {
+                    int c = l[1] + i;
+                    int x = Bounds.X + 1 + l[3] + i;
+                    bool inSel = sel && (l[0] > r0 || l[0] == r0 && c >= c0) && (l[0] < r1 || l[0] == r1 && c < c1);
+                    byte a = inSel ? t.EditSel : field;
+                    s.Put(x, Bounds.Y + y, p.Text[c], a);
+                    bool link = (p.Style[c] >> 8) > 0;
+                    s.SetStyle(x, Bounds.Y + y, (p.Style[c] & 7) | (link ? Screen.StyleUnderline : 0));
+                    if (!inSel && (p.Color[c] >= 0 || link)) {
+                        s.SetFgRgb(x, Bounds.Y + y, p.Color[c] >= 0 ? p.Color[c] : 0x5599FF);
+                    }
+                }
+            }
+            if (Focused && !ReadOnly) {
+                int k = CaretLine();
+                int[] l = _lines[k];
+                s.CursorX = Bounds.X + 1 + l[3] + (_col - l[1]);
+                s.CursorY = Bounds.Y + k - _top;
+                s.CursorBlock = false;
+            }
+            if (_lines.Count > H && W > 2) {
+                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, _lines.Count, _top, H);
+            }
+        }
+
+        // ---- keys ----
+
+        /// <summary>The start of the previous word before column c of a paragraph.</summary>
+        static int WordLeft(Par p, int c) {
+            while (c > 0 && p.Text[c - 1] == ' ') {
+                c--;
+            }
+            while (c > 0 && p.Text[c - 1] != ' ') {
+                c--;
+            }
+            return c;
+        }
+
+        /// <summary>The start of the next word after column c of a paragraph.</summary>
+        static int WordRight(Par p, int c) {
+            int n = p.Text.Length;
+            while (c < n && p.Text[c] != ' ') {
+                c++;
+            }
+            while (c < n && p.Text[c] == ' ') {
+                c++;
+            }
+            return c;
+        }
+
+        /// <summary>Moves the caret; with Shift the selection grows from where it was.</summary>
+        void Go(int row, int col, bool shift, bool keepWant) {
+            if (shift) {
+                if (_ar < 0) {
+                    _ar = _row;
+                    _ac = _col;
+                }
+            } else {
+                _ar = -1;
+            }
+            _row = row;
+            _col = col;
+            if (!keepWant) {
+                _wantX = -1;
+            }
+            TakePending();
+        }
+
+        /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
+        public override bool OnKey(KeyEvent e) {
+            Rewrap();
+            Par p = _pars[_row];
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
+                char c = char.ToUpperInvariant(e.Ch);
+                if (c == 'C') {
+                    Copy();
+                    return true;
+                }
+                if (c == 'A') {
+                    _ar = 0;
+                    _ac = 0;
+                    _row = _pars.Count - 1;
+                    _col = _pars[_row].Text.Length;
+                    return true;
+                }
+                if (ReadOnly) {
+                    return false;
+                }
+                switch (c) {
+                    case 'X':
+                        Copy();
+                        if (DeleteSelection()) {
+                            Touch();
+                        }
+                        return true;
+                    case 'V':
+                        Paste(EditorWindow.ClipboardText());
+                        return true;
+                    case 'B':
+                        ToggleBold();
+                        return true;
+                    case 'I':
+                        ToggleItalic();
+                        return true;
+                    case 'U':
+                        ToggleUnderline();
+                        return true;
+                    case 'L':
+                        ToggleBullet();
+                        return true;
+                    case 'K': {
+                        int rgb = ColorDialog.Ask(App, "Text color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
+                        if (rgb >= 0) {
+                            SetColor(rgb);
+                        }
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (e.Alt && !e.Ctrl && e.Code == KeyCode.Char && !ReadOnly) {
+                char a = char.ToLowerInvariant(e.Ch);
+                if (a == 'i') {
+                    ToggleItalic();             // Ctrl+I is the Tab key in a terminal
+                    return true;
+                }
+                if (a == 'k') {
+                    string url = App.InputBox("Link", "~A~ddress (empty: no link)", LinkAtCaret() ?? "");
+                    if (url != null) {
+                        SetLink(url.Trim());
+                    }
+                    return true;
+                }
+                if (a == 'l') {
+                    ToggleNumbered();
+                    return true;
+                }
+                if (a == 't' && _level >= RichLevel.Tables) {
+                    InsertTable(2, 2);
+                    return true;
+                }
+                if (a == 'a' && _level >= RichLevel.Tables) {
+                    AlignTable();
+                    return true;
+                }
+            }
+            if (e.Code == KeyCode.Tab && !ReadOnly && !e.Ctrl && !e.Alt && _pars[_row].Table) {
+                return NextCell(e.Shift);
+            }
+            if (e.Code == KeyCode.Tab && e.Shift && !ReadOnly && _pars[_row].Table) {
+                return NextCell(true);
+            }
+            if (e.Alt) {
+                return false;
+            }
+            switch (e.Code) {
+                case KeyCode.Char:
+                    if (ReadOnly) {
+                        return true;
+                    }
+                    InsertText(e.Ch.ToString());
+                    return true;
+                case KeyCode.Paste:
+                    if (!ReadOnly) {
+                        Paste(e.Text);
+                    }
+                    return true;
+                case KeyCode.Enter:
+                    if (ReadOnly) {
+                        return false;
+                    }
+                    if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
+                        p.Bullet = false;
+                        p.Number = false;
+                        Touch();
+                        return true;
+                    }
+                    if (p.Table) {                              // Enter in a table row goes to the same cell of the next row
+                        NextCell(false);
+                        return true;
+                    }
+                    InsertText("\n");
+                    return true;
+                case KeyCode.Backspace:
+                    if (ReadOnly) {
+                        return true;
+                    }
+                    if (DeleteSelection()) {
+                        Touch();
+                    } else if (_col == 0 && (p.Bullet || p.Number)) {
+                        p.Bullet = false;                       // at the start of an item it leaves the list first
+                        p.Number = false;
+                        Touch();
+                    } else if (_col > 0) {
+                        p.Text.Remove(_col - 1, 1);
+                        p.Style.RemoveAt(_col - 1);
+                        p.Color.RemoveAt(_col - 1);
+                        _col--;
+                        Touch();
+                    } else if (_row > 0) {
+                        Par a = _pars[_row - 1];
+                        _col = a.Text.Length;
+                        a.Text.Append(p.Text.ToString());
+                        a.Style.AddRange(p.Style);
+                        a.Color.AddRange(p.Color);
+                        _pars.RemoveAt(_row);
+                        _row--;
+                        Touch();
+                    }
+                    return true;
+                case KeyCode.Del:
+                    if (ReadOnly) {
+                        return true;
+                    }
+                    if (DeleteSelection()) {
+                        Touch();
+                    } else if (_col < p.Text.Length) {
+                        p.Text.Remove(_col, 1);
+                        p.Style.RemoveAt(_col);
+                        p.Color.RemoveAt(_col);
+                        Touch();
+                    } else if (_row + 1 < _pars.Count) {
+                        Par b = _pars[_row + 1];
+                        p.Text.Append(b.Text.ToString());
+                        p.Style.AddRange(b.Style);
+                        p.Color.AddRange(b.Color);
+                        _pars.RemoveAt(_row + 1);
+                        Touch();
+                    }
+                    return true;
+                case KeyCode.Left:
+                    if (e.Ctrl) {
+                        Go(_row, WordLeft(p, _col), e.Shift, false);
+                    } else if (_col > 0) {
+                        Go(_row, _col - 1, e.Shift, false);
+                    } else if (_row > 0) {
+                        Go(_row - 1, _pars[_row - 1].Text.Length, e.Shift, false);
+                    }
+                    return true;
+                case KeyCode.Right:
+                    if (e.Ctrl) {
+                        Go(_row, WordRight(p, _col), e.Shift, false);
+                    } else if (_col < p.Text.Length) {
+                        Go(_row, _col + 1, e.Shift, false);
+                    } else if (_row + 1 < _pars.Count) {
+                        Go(_row + 1, 0, e.Shift, false);
+                    }
+                    return true;
+                case KeyCode.Home:
+                    if (e.Ctrl) {
+                        Go(0, 0, e.Shift, false);
+                    } else {
+                        Go(_row, _lines[CaretLine()][1], e.Shift, false);
+                    }
+                    return true;
+                case KeyCode.End: {
+                    int k = CaretLine();
+                    int[] l = _lines[k];
+                    bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
+                    if (e.Ctrl) {
+                        Go(_pars.Count - 1, _pars[_pars.Count - 1].Text.Length, e.Shift, false);
+                    } else {
+                        Go(_row, l[1] + l[2] - (last || l[2] == 0 ? 0 : 1), e.Shift, false);
+                    }
+                    return true;
+                }
+                case KeyCode.Up:
+                case KeyCode.Down:
+                case KeyCode.PgUp:
+                case KeyCode.PgDn: {
+                    int k = CaretLine();
+                    if (_wantX < 0) {
+                        _wantX = _col - _lines[k][1];
+                    }
+                    int step = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : e.Code == KeyCode.PgUp ? -Math.Max(1, H - 1) : Math.Max(1, H - 1);
+                    int r = _row, c = _col;
+                    MoveToLine(k + step, _wantX);
+                    int nr = _row, nc = _col;
+                    _row = r;
+                    _col = c;
+                    Go(nr, nc, e.Shift, true);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Rewrap();
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - H), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
+                return true;
+            }
+            bool press = e.Mouse == MouseKind.Press && e.Button == 0;
+            if (!press && !(e.Mouse == MouseKind.Drag && App.Capture == this)) {
+                if (e.Mouse == MouseKind.Release && App.Capture == this) {
+                    App.Capture = null;
+                    return true;
+                }
+                return false;
+            }
+            int k = Math.Max(0, Math.Min(_lines.Count - 1, _top + e.Y - Bounds.Y));
+            int[] l = _lines[k];
+            bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
+            int x = e.X - Bounds.X - 1 - l[3];
+            int col = l[1] + Math.Max(0, Math.Min(last ? l[2] : Math.Max(0, l[2] - 1), x));
+            if (press) {
+                App.Capture = this;
+                if (e.Clicks >= 2) {
+                    Par p = _pars[l[0]];
+                    int a = col, b = col;
+                    while (a > 0 && p.Text[a - 1] != ' ') {
+                        a--;
+                    }
+                    while (b < p.Text.Length && p.Text[b] != ' ') {
+                        b++;
+                    }
+                    _ar = l[0];
+                    _ac = a;
+                    _row = l[0];
+                    _col = b;
+                    return true;
+                }
+                Go(l[0], col, e.Shift, false);
+                return true;
+            }
+            Go(l[0], col, true, false);
+            return true;
+        }
+    }
+}
