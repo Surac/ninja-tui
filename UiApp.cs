@@ -152,6 +152,7 @@ namespace NjTui {
 
         /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command; a key bound again takes the new command.</summary>
         public void Bind(string key, string command) {
+            _unbound.Remove(key);
             KeyBinding b = ParseKey(key);
             b.Command = command;
             // a key bound again takes the new command (programs rebind the standard keys of the workbench)
@@ -182,6 +183,57 @@ namespace NjTui {
                 }
             }
             return null;
+        }
+
+        /// <summary>True when a key runs a command: bound to it or to an alias of it, or a key no binding names (handled by a window) that was never unbound.</summary>
+        bool Runs(string key, string command) {
+            string other = CommandOfKey(key);
+            if (other == null) {
+                return !_unbound.Contains(key);
+            }
+            if (other == command) {
+                return true;
+            }
+            string alias;
+            return CommandAlias.TryGetValue(other, out alias) && Array.IndexOf(alias.Split('|'), command) >= 0;
+        }
+        readonly HashSet<string> _unbound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // keys taken away by Unbind
+
+        /// <summary>Removes the binding of a key such as "Ctrl+K" (nothing when it has none).</summary>
+        public void Unbind(string key) {
+            _unbound.Add(key);
+            KeyBinding b = ParseKey(key);
+            for (int i = _keys.Count - 1; i >= 0; i--) {
+                KeyBinding o = _keys[i];
+                if (o.Ctrl == b.Ctrl && o.Alt == b.Alt && o.Shift == b.Shift && o.Code == b.Code && o.Ch == b.Ch) {
+                    _keys.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>The name of a key event as Bind takes it ("Ctrl+Shift+F", "Alt+F3", "F5"); null for a key that only types or moves (a letter, Enter, an arrow without Ctrl or Alt).</summary>
+        public static string KeyName(KeyEvent e) {
+            string mods = (e.Ctrl ? "Ctrl+" : "") + (e.Alt ? "Alt+" : "") + (e.Shift ? "Shift+" : "");
+            bool fkey = e.Code >= KeyCode.F1 && e.Code <= KeyCode.F12;
+            if (e.Code == KeyCode.Char) {
+                if (!e.Ctrl && !e.Alt) {
+                    return null;
+                }
+                if (e.Ch == ' ') {
+                    return mods + "Space";
+                }
+                if (e.Ch <= ' ' || char.IsControl(e.Ch)) {
+                    return null;
+                }
+                return mods + char.ToUpperInvariant(e.Ch);
+            }
+            if (e.Code == KeyCode.None || e.Code == KeyCode.Mouse || e.Code == KeyCode.Paste) {
+                return null;
+            }
+            if (!fkey && !e.Ctrl && !e.Alt && e.Code != KeyCode.Ins && e.Code != KeyCode.Del) {
+                return null;            // Enter, Esc, Tab, Backspace, arrows, Home, End, PgUp, PgDn need Ctrl or Alt
+            }
+            return mods + e.Code;
         }
 
         /// <summary>A key binding without command from a text such as "Ctrl+F9".</summary>
@@ -880,8 +932,11 @@ namespace NjTui {
             UniqueHotLetters(m);
             for (int i = 0; i < m.Items.Count; i++) {
                 MenuItem it = m.Items[i];
-                if (it.Command != null && it.Command.Length > 0 && (it.KeyText == null || it.KeyText.Length == 0)) {
-                    it.KeyText = KeyOf(it.Command);
+                if (it.DefaultKey == null) {
+                    it.DefaultKey = it.KeyText ?? "";
+                }
+                if (it.Command != null && it.Command.Length > 0 && (it.DefaultKey.Length == 0 || !Runs(it.DefaultKey, it.Command))) {
+                    it.KeyText = KeyOf(it.Command);         // no key given, or the user moved it: the bound key
                 }
                 if (it.Command != null && it.Command.Length > 0 && Menus.IndexOf(m) < 0) {
                     MenuItem main = MainItem(it.Command);

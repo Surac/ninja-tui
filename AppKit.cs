@@ -296,23 +296,33 @@ namespace NjTui {
 
         // ---- keys and about ----
 
-        /// <summary>Help &gt; Keys: every key binding with what its command does (from the menus), filtered as you type, then KeyNotes.</summary>
-        public void ShowKeys() {
-            List<string> all = new List<string>();
-            List<KeyBinding> keys = _app.Bindings();
-            for (int i = 0; i < keys.Count; i++) {
-                if (keys[i].Text == null || !_app.HasCommand(keys[i].Command)) {
+        /// <summary>Applies the key changes of the settings (key.KEY=command, empty: removed); call it after the program bound its keys. The bindings before it are the defaults.</summary>
+        public void ApplyKeys() {
+            _defaults = _app.Bindings();
+            for (int i = 0; i < _order.Count; i++) {
+                if (!_order[i].StartsWith("key.", StringComparison.Ordinal)) {
                     continue;
                 }
-                all.Add(keys[i].Text.PadRight(16) + Describe(keys[i].Command));
+                string key = _order[i].Substring(4);
+                string cmd = _values[_order[i]];
+                if (cmd.Length == 0) {
+                    _app.Unbind(key);
+                } else {
+                    _app.Bind(key, cmd);
+                }
             }
-            all.Sort(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < KeyNotes.Count; i++) {
-                all.Add(KeyNotes[i]);
-            }
+        }
+        List<KeyBinding> _defaults;     // the bindings before ApplyKeys (Keys &gt; Defaults goes back to them)
+
+        /// <summary>Help &gt; Keys: every key binding with what its command does (from the menus), filtered as you type, then KeyNotes; Change, Remove and Defaults edit the bindings (kept in the settings).</summary>
+        public void ShowKeys() {
+            List<string> all = new List<string>();
+            List<KeyBinding> keyOf = new List<KeyBinding>();       // the binding of each entry of all (null: a note)
+            List<int> shown = new List<int>();                      // the entry of all on each line of the list
+            bool changed = false;
             Dialog d = new Dialog("Keys", 0, 0);
             int w = Math.Min(76, Dialog.MaxWidth(_app.Screen));
-            int h = Math.Min(Math.Max(10, all.Count + 7), Dialog.MaxHeight(_app.Screen));
+            int h = Math.Min(Math.Max(12, _app.Bindings().Count + KeyNotes.Count + 7), Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             InputLine filter = new InputLine(10, 2, w - 13, "");
             filter.Placeholder = "a key or a word";
@@ -320,23 +330,150 @@ namespace NjTui {
             d.Add(filter);
             ListBox list = new ListBox(2, 4, w - 4, h - 7);
             d.Add(list);
+            Action collect = delegate() {
+                all.Clear();
+                keyOf.Clear();
+                List<KeyBinding> keys = _app.Bindings();
+                List<KeyValuePair<string, KeyBinding>> rows = new List<KeyValuePair<string, KeyBinding>>();
+                for (int i = 0; i < keys.Count; i++) {
+                    if (keys[i].Text != null && _app.HasCommand(keys[i].Command)) {
+                        rows.Add(new KeyValuePair<string, KeyBinding>(keys[i].Text.PadRight(16) + Describe(keys[i].Command), keys[i]));
+                    }
+                }
+                rows.Sort(delegate(KeyValuePair<string, KeyBinding> a, KeyValuePair<string, KeyBinding> b) { return StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key); });
+                for (int i = 0; i < rows.Count; i++) {
+                    all.Add(rows[i].Key);
+                    keyOf.Add(rows[i].Value);
+                }
+                for (int i = 0; i < KeyNotes.Count; i++) {
+                    all.Add(KeyNotes[i]);
+                    keyOf.Add(null);
+                }
+            };
             Action fill = delegate() {
                 string f = filter.Text.Trim();
+                int keep = list.Selected;
                 list.Items.Clear();
+                shown.Clear();
                 for (int i = 0; i < all.Count; i++) {
                     if (f.Length == 0 || all[i].IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) {
                         list.Items.Add(all[i]);
+                        shown.Add(i);
                     }
                 }
-                list.Selected = list.Items.Count > 0 ? 0 : -1;
+                list.Selected = list.Items.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, list.Items.Count - 1));
             };
-            filter.Changed = fill;
+            Func<KeyBinding> current = delegate() {
+                int k = list.Selected;
+                return k >= 0 && k < shown.Count ? keyOf[shown[k]] : null;
+            };
+            filter.Changed = delegate() {
+                list.Selected = 0;
+                fill();
+            };
+            collect();
             fill();
-            Button ok = new Button(w / 2 - 4, h - 2, "O~K~", 1);
+            int by = h - 2;
+            Button ok = new Button(2, by, "O~K~", 1);
             ok.Default = true;
             d.Add(ok);
+            Button change = new Button(10, by, "~C~hange...", -1);
+            change.Action = delegate() {
+                KeyBinding b = current();
+                if (b != null && ChangeKey(b.Text, b.Command)) {
+                    changed = true;
+                    collect();
+                    fill();
+                }
+            };
+            d.Add(change);
+            Button remove = new Button(25, by, "~R~emove", -1);
+            remove.Action = delegate() {
+                KeyBinding b = current();
+                if (b != null) {
+                    _app.Unbind(b.Text);
+                    Set("key." + b.Text, "");
+                    changed = true;
+                    collect();
+                    fill();
+                }
+            };
+            d.Add(remove);
+            Button defaults = new Button(37, by, "~D~efaults", -1);
+            defaults.Action = delegate() {
+                ResetKeys();
+                changed = true;
+                collect();
+                fill();
+            };
+            d.Add(defaults);
             d.FocusOn(filter);
             _app.Exec(d);
+            if (changed) {
+                Save();                 // changed keys are kept at once
+            }
+        }
+
+        /// <summary>Asks for a new key for a binding (the key pressed is taken; a key of another command only after a question); true when it changed.</summary>
+        public bool ChangeKey(string oldKey, string command) {
+            Dialog d = new Dialog("Change Key", 0, 0);
+            string what = Describe(command);
+            int w = Math.Min(Math.Max(44, what.Length + 8), Dialog.MaxWidth(_app.Screen));
+            d.Center(w, 9, _app);
+            d.Add(new Label(2, 2, Cut("Press the new key for: " + what, w - 4), null));
+            d.Add(new Label(2, 3, "Now: " + oldKey + "   (Esc: cancel)", null));
+            KeyCatcher catcher = new KeyCatcher(d);
+            catcher.RX = 2;
+            catcher.RY = 5;
+            d.Add(catcher);
+            d.FocusOn(catcher);
+            _app.Exec(d);
+            string key = catcher.Name;
+            if (d.Result != 1 || key == null || key == oldKey) {
+                return false;
+            }
+            string other = _app.CommandOfKey(key);
+            if (other != null && other != command && _app.HasCommand(other)) {
+                if (_app.MessageBox("Change Key", key + " runs \"" + Describe(other) + "\" now.\nGive it to \"" + what + "\"?", "~G~ive it", "Cancel") != 0) {
+                    return false;
+                }
+            }
+            _app.Unbind(oldKey);
+            Set("key." + oldKey, "");
+            _app.Bind(key, command);
+            Set("key." + key, command);
+            _app.Message = key + ": " + what;
+            return true;
+        }
+
+        /// <summary>Back to the bindings before ApplyKeys; the key settings go.</summary>
+        public void ResetKeys() {
+            if (_defaults == null) {
+                return;
+            }
+            List<KeyBinding> now = _app.Bindings();
+            for (int i = 0; i < now.Count; i++) {
+                if (now[i].Text != null) {
+                    _app.Unbind(now[i].Text);
+                }
+            }
+            for (int i = 0; i < _defaults.Count; i++) {
+                if (_defaults[i].Text != null) {
+                    _app.Bind(_defaults[i].Text, _defaults[i].Command);
+                }
+            }
+            for (int i = _order.Count - 1; i >= 0; i--) {
+                if (_order[i].StartsWith("key.", StringComparison.Ordinal)) {
+                    _values.Remove(_order[i]);
+                    _order.RemoveAt(i);
+                }
+            }
+            _app.Message = "Keys: the defaults";
+        }
+
+        /// <summary>A text cut with "..." to a width.</summary>
+        static string Cut(string s, int w) {
+            return s.Length <= w ? s : s.Substring(0, Math.Max(0, w - 3)) + "...";
         }
 
         /// <summary>What a command does: its menu text and hint (the texts of the commands an alias runs), else its name in words.</summary>
@@ -456,6 +593,38 @@ namespace NjTui {
             _app.Bind("F1", "help.keys");
             _app.Bind("F4", "view.theme");
             _app.Bind("Alt+X", "exit");
+        }
+    }
+
+    /// <summary>A control that takes the next key with a name (UiApp.KeyName) and closes its dialog; Esc cancels.</summary>
+    sealed class KeyCatcher : Control {
+        readonly Dialog _dialog;
+        /// <summary>The key pressed (null: none yet).</summary>
+        public string Name;
+
+        /// <summary>Catcher for a dialog.</summary>
+        public KeyCatcher(Dialog d) {
+            _dialog = d;
+            W = 1;
+            H = 1;
+        }
+
+        /// <inheritdoc/>
+        public override void Draw(Screen s) {
+        }
+
+        /// <inheritdoc/>
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Esc && !e.Ctrl && !e.Alt) {
+                _dialog.Close(0);
+                return true;
+            }
+            string n = UiApp.KeyName(e);
+            if (n != null) {
+                Name = n;
+                _dialog.Close(1);
+            }
+            return true;
         }
     }
 }

@@ -1084,6 +1084,7 @@ namespace NjTui {
         public string Text;
         /// <summary>The key shown at the right ("F2").</summary>
         public string KeyText;
+        internal string DefaultKey;     // the key the program gave (null: not looked at yet); a changed binding shows the new one
         /// <summary>The command the entry runs.</summary>
         public string Command;
         /// <summary>Shown in the status line while the entry is selected.</summary>
