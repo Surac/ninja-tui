@@ -68,7 +68,7 @@ namespace NjTui {
             App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.SelectAll(); }); });
             App.Command("edit.insertchar", delegate() {
                 With(delegate(EditorWindow e) {
-                    string s = CharMapDialog.Ask(App);
+                    string s = CharMapDialog.Ask(App, e.Format.Encoding);
                     if (s != null) {
                         e.Paste(s);
                     }

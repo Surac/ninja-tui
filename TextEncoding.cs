@@ -452,6 +452,36 @@ namespace NjTui {
             }
         }
 
+        static readonly Dictionary<string, bool[]> _repertoire = new Dictionary<string, bool[]>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The characters of the Basic Multilingual Plane an encoding holds (index: the code point; a character that comes
+        /// back unchanged from its bytes), null for an encoding that holds them all (UTF-8, UTF-16, UTF-32, GB18030).
+        /// </summary>
+        public static bool[] Repertoire(string name) {
+            Entry e = Get(name);
+            if (e.CodePage == 65001 || e.CodePage == 1200 || e.CodePage == 1201 || e.CodePage == 12000 || e.CodePage == 12001 || e.CodePage == 54936) {
+                return null;
+            }
+            bool[] r;
+            if (_repertoire.TryGetValue(e.Name, out r)) {
+                return r;
+            }
+            r = new bool[0x10000];
+            char[] one = new char[1];
+            for (int c = 0; c < 0x10000; c++) {
+                if (c >= 0xD800 && c <= 0xDFFF) {
+                    continue;
+                }
+                one[0] = (char)c;
+                byte[] b = e.Enc.GetBytes(one);
+                string back = e.Enc.GetString(b);
+                r[c] = back.Length == 1 && back[0] == c;
+            }
+            _repertoire[e.Name] = r;
+            return r;
+        }
+
         /// <summary>The line end that most lines of a text have ("\n", "\r\n" or "\r"); "\n" when it has none.</summary>
         public static string DetectLineEnd(string text) {
             int crlf = 0;

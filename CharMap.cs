@@ -300,11 +300,18 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Shows the dialog over all of Unicode (see Ask(app, encoding)).</summary>
+        public static string Ask(UiApp app) {
+            return Ask(app, null);
+        }
+
         /// <summary>
         /// Shows the dialog; the text to insert (the collected characters, or the selected one when none were collected),
-        /// null when cancelled.
+        /// null when cancelled. With an encoding that does not hold all of Unicode (TextEncoding.Repertoire) the dialog
+        /// offers only its characters: first all of them, then the blocks that have some, and shows each one's bytes.
         /// </summary>
-        public static string Ask(UiApp app) {
+        public static string Ask(UiApp app, string encoding) {
+            bool[] rep = encoding == null ? null : TextEncoding.Repertoire(encoding);
             Dialog d = new Dialog("Insert Character", 0, 0);
             int w = Math.Min(68, app.Screen.Width);
             int h = Math.Min(22, Math.Max(16, app.Screen.Height - 2));
@@ -322,15 +329,26 @@ namespace NjTui {
             info.W = w - 4;
             InputLine text = new InputLine(12, 4 + body + 3, w - 15, "");
             d.Add(new Label(2, 4 + body + 3, "~T~ext", text));
-            List<int> shown = new List<int>();      // the block index of each list row (-1: Recently used)
+            List<int> shown = new List<int>();      // the block index of each list row (-1: Recently used, -3: the encoding)
+            Func<int, bool> takes = delegate(int cp) { return Offered(cp) && (rep == null || rep[cp]); };
             Action showBlock = delegate() {
                 grid.Chars.Clear();
                 int b = blocks.Selected >= 0 && blocks.Selected < shown.Count ? shown[blocks.Selected] : -2;
                 if (b == -1) {
-                    grid.Chars.AddRange(Recent);
+                    for (int i = 0; i < Recent.Count; i++) {
+                        if (takes(Recent[i])) {
+                            grid.Chars.Add(Recent[i]);
+                        }
+                    }
+                } else if (b == -3) {
+                    for (int cp = 0x20; cp <= 0xFFFD; cp++) {
+                        if (takes(cp)) {
+                            grid.Chars.Add(cp);
+                        }
+                    }
                 } else if (b >= 0) {
                     for (int cp = (int)Blocks[3 * b + 1]; cp <= (int)Blocks[3 * b + 2]; cp++) {
-                        if (Offered(cp)) {
+                        if (takes(cp)) {
                             grid.Chars.Add(cp);
                         }
                     }
@@ -340,12 +358,24 @@ namespace NjTui {
             Action<string> fill = delegate(string f) {
                 blocks.Items.Clear();
                 shown.Clear();
-                if (Recent.Count > 0 && f.Length == 0) {
+                if (rep != null && f.Length == 0) {
+                    shown.Add(-3);
+                    blocks.Items.Add("All of " + TextEncoding.Label(encoding));
+                }
+                bool recent = false;
+                for (int i = 0; i < Recent.Count; i++) {
+                    recent = recent || takes(Recent[i]);
+                }
+                if (recent && f.Length == 0) {
                     shown.Add(-1);
                     blocks.Items.Add("Recently used");
                 }
                 for (int i = 0; i < Blocks.Length / 3; i++) {
-                    if (f.Length == 0 || ((string)Blocks[3 * i]).IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    bool some = rep == null;
+                    for (int cp = (int)Blocks[3 * i + 1]; !some && cp <= (int)Blocks[3 * i + 2]; cp++) {
+                        some = takes(cp);
+                    }
+                    if (some && (f.Length == 0 || ((string)Blocks[3 * i]).IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0)) {
                         shown.Add(i);
                         blocks.Items.Add((string)Blocks[3 * i]);
                     }
@@ -356,11 +386,15 @@ namespace NjTui {
             grid.Changed = delegate(int i) {
                 int cp = i >= 0 && i < grid.Chars.Count ? grid.Chars[i] : -1;
                 info.Text = cp < 0 ? "" : "U+" + cp.ToString("X4", CultureInfo.InvariantCulture) + "  " + (char)cp + "  " + KindOf(cp);
+                if (cp >= 0 && rep != null) {
+                    byte[] b = TextEncoding.EncodeBody(((char)cp).ToString(), encoding);
+                    info.Text += "  " + TextEncoding.Label(encoding) + " " + BitConverter.ToString(b).Replace('-', ' ');
+                }
             };
             blocks.Changed = delegate(int i) { showBlock(); grid.Changed(grid.Selected); };
             search.Changed = delegate() {
                 int cp = CodeOf(search.Text);
-                int b = cp >= 0 ? BlockOf(cp) : -1;
+                int b = cp >= 0 && takes(cp) ? BlockOf(cp) : -1;
                 if (b < 0) {
                     fill(search.Text.Trim());
                     grid.Changed(grid.Selected);
