@@ -1,0 +1,384 @@
+// Typed property forms: a row per field (label and control) for text, whole numbers, fixed point numbers, xterm
+// colours, enum choices, switches and sliders. FormDialog.Ask shows them modal with live apply (a callback on every
+// change, Cancel restores what was there); PropertyPane is the same form in a docked window that follows the selection
+// (Photoshop's and draw.io's format panel): the program calls SetFields when the selection changes.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    /// <summary>The kind of a form field.</summary>
+    public enum FormKind {
+        /// <summary>a line of text (Text)</summary>
+        Text,
+        /// <summary>a whole number between Min and Max (Value), in steps of Step</summary>
+        Int,
+        /// <summary>a fixed point number with Decimals digits after the point: Value holds it times 10 to the power Decimals</summary>
+        Fixed,
+        /// <summary>an entry of the xterm 256 colour table (Value), chosen in a colour dialog</summary>
+        Color,
+        /// <summary>one of Items (Value is its index)</summary>
+        Combo,
+        /// <summary>a switch (Value 0 or 1)</summary>
+        Check,
+        /// <summary>a whole number on a slider between Min and Max (Value)</summary>
+        Slider
+    }
+
+    /// <summary>One field of a form: what it is called, its kind and its value.</summary>
+    public sealed class FormField {
+        /// <summary>The name the program knows the field by.</summary>
+        public string Name;
+        /// <summary>The label at the left ("~" marks a hot letter).</summary>
+        public string Label;
+        /// <summary>The kind of the field.</summary>
+        public FormKind Kind;
+        /// <summary>The text of a Text field.</summary>
+        public string Text = "";
+        /// <summary>The value of every other kind.</summary>
+        public int Value;
+        /// <summary>The smallest value of an Int, Fixed or Slider field.</summary>
+        public int Min;
+        /// <summary>The largest value of an Int, Fixed or Slider field.</summary>
+        public int Max = 100;
+        /// <summary>The step of the arrows and keys of an Int, Fixed or Slider field.</summary>
+        public int Step = 1;
+        /// <summary>The digits after the point of a Fixed field.</summary>
+        public int Decimals;
+        /// <summary>The choices of a Combo field.</summary>
+        public List<string> Items = new List<string>();
+
+        /// <summary>A field of a kind with a name, label and start value.</summary>
+        public FormField(FormKind kind, string name, string label, int value) {
+            Kind = kind;
+            Name = name;
+            Label = label;
+            Value = value;
+        }
+
+        /// <summary>A text field.</summary>
+        public static FormField TextLine(string name, string label, string text) {
+            FormField f = new FormField(FormKind.Text, name, label, 0);
+            f.Text = text ?? "";
+            return f;
+        }
+
+        /// <summary>A whole number field.</summary>
+        public static FormField Number(string name, string label, int value, int min, int max, int step) {
+            FormField f = new FormField(FormKind.Int, name, label, value);
+            f.Min = min;
+            f.Max = max;
+            f.Step = Math.Max(1, step);
+            return f;
+        }
+
+        /// <summary>A fixed point field; the value is the number times 10 to the power decimals.</summary>
+        public static FormField Decimal(string name, string label, int value, int decimals, int min, int max, int step) {
+            FormField f = Number(name, label, value, min, max, step);
+            f.Kind = FormKind.Fixed;
+            f.Decimals = Math.Max(0, Math.Min(6, decimals));
+            return f;
+        }
+
+        /// <summary>A colour field (xterm index).</summary>
+        public static FormField ColorIndex(string name, string label, int index) {
+            return new FormField(FormKind.Color, name, label, index);
+        }
+
+        /// <summary>A choice field.</summary>
+        public static FormField Choice(string name, string label, int selected, params string[] items) {
+            FormField f = new FormField(FormKind.Combo, name, label, selected);
+            f.Items.AddRange(items);
+            return f;
+        }
+
+        /// <summary>A switch.</summary>
+        public static FormField Switch(string name, string label, bool on) {
+            return new FormField(FormKind.Check, name, label, on ? 1 : 0);
+        }
+
+        /// <summary>A slider.</summary>
+        public static FormField Bar(string name, string label, int value, int min, int max) {
+            FormField f = new FormField(FormKind.Slider, name, label, value);
+            f.Min = min;
+            f.Max = max;
+            f.Step = 1;
+            return f;
+        }
+
+        /// <summary>The value of a Fixed field as text with its decimals.</summary>
+        public string Shown() {
+            if (Decimals == 0) {
+                return Value.ToString();
+            }
+            int scale = 1;
+            for (int i = 0; i < Decimals; i++) {
+                scale *= 10;
+            }
+            int a = Math.Abs(Value);
+            return (Value < 0 ? "-" : "") + (a / scale) + "." + (a % scale).ToString().PadLeft(Decimals, '0');
+        }
+
+        /// <summary>Reads a Fixed field's text ("12.5"); false when it is not a number.</summary>
+        public bool TryParse(string s, out int value) {
+            value = 0;
+            s = s.Trim().Replace(',', '.');
+            bool neg = s.StartsWith("-", StringComparison.Ordinal);
+            if (neg) {
+                s = s.Substring(1);
+            }
+            int dot = s.IndexOf('.');
+            string whole = dot < 0 ? s : s.Substring(0, dot);
+            string frac = dot < 0 ? "" : s.Substring(dot + 1);
+            if (whole.Length == 0 && frac.Length == 0) {
+                return false;
+            }
+            long v = 0;
+            foreach (char c in whole) {
+                if (c < '0' || c > '9') {
+                    return false;
+                }
+                v = v * 10 + (c - '0');
+                if (v > 1000000000) {
+                    return false;
+                }
+            }
+            for (int i = 0; i < Decimals; i++) {
+                char c = i < frac.Length ? frac[i] : '0';
+                if (c < '0' || c > '9') {
+                    return false;
+                }
+                v = v * 10 + (c - '0');
+            }
+            for (int i = Decimals; i < frac.Length; i++) {
+                if (frac[i] < '0' || frac[i] > '9') {
+                    return false;
+                }
+            }
+            if (v > int.MaxValue) {
+                return false;
+            }
+            value = (int)(neg ? -v : v);
+            return true;
+        }
+
+        /// <summary>A copy of the field's value (for Cancel).</summary>
+        internal FormField Copy() {
+            FormField f = (FormField)MemberwiseClone();
+            return f;
+        }
+    }
+
+    /// <summary>Builds the rows of a form on a control surface (a dialog or a pane).</summary>
+    static class FormRows {
+
+        /// <summary>Adds a row per field from row y0 on; width is the inner width. Returns the next free row.</summary>
+        public static int Build(ControlSurface surface, UiApp app, List<FormField> fields, int width, int y0, Action<FormField> live) {
+            int labelW = 6;
+            for (int i = 0; i < fields.Count; i++) {
+                labelW = Math.Max(labelW, Hot.Length(fields[i].Label) + 1);
+            }
+            labelW = Math.Min(labelW, Math.Max(6, width / 2 - 2));
+            int cx = 2 + labelW;
+            int cw = Math.Max(8, width - cx - 1);
+            int y = y0;
+            for (int i = 0; i < fields.Count; i++) {
+                FormField f = fields[i];
+                Control c = Make(surface, app, f, cx, y, cw, live);
+                if (f.Kind != FormKind.Check) {
+                    surface.Add(new Label(2, y, f.Label, c));
+                }
+                surface.Add(c);
+                y++;
+            }
+            return y;
+        }
+
+        /// <summary>The control of a field.</summary>
+        static Control Make(ControlSurface surface, UiApp app, FormField f, int x, int y, int w, Action<FormField> live) {
+            Action<FormField> tell = live;
+            switch (f.Kind) {
+                case FormKind.Int: {
+                    SpinBox sb = new SpinBox(x, y, Math.Min(w, 14), f.Value);
+                    sb.Min = f.Min;
+                    sb.Max = f.Max;
+                    sb.Step = f.Step;
+                    sb.Changed = delegate(int v) {
+                        f.Value = v;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return sb;
+                }
+                case FormKind.Slider: {
+                    Slider sl = new Slider(x, y, w);
+                    sl.Min = f.Min;
+                    sl.Max = f.Max;
+                    sl.Step = f.Step;
+                    sl.Value = f.Value;
+                    sl.Changed = delegate(int v) {
+                        f.Value = v;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return sl;
+                }
+                case FormKind.Combo: {
+                    ComboBox cb = new ComboBox(x, y, w);
+                    cb.Items.AddRange(f.Items);
+                    cb.Choose(f.Value);
+                    cb.Changed = delegate(int v) {
+                        f.Value = v;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return cb;
+                }
+                case FormKind.Check: {
+                    CheckGroup cg = new CheckGroup(2, y, w + x - 2, new string[] { f.Label }, false);
+                    cg.Checked[0] = f.Value != 0;
+                    cg.Changed = delegate(int v) {
+                        f.Value = cg.Checked[0] ? 1 : 0;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return cg;
+                }
+                case FormKind.Color: {
+                    Button b = new Button(x + 3, y, "", 0);
+                    ColorSwatch sw = new ColorSwatch(x, y, 2, 1);
+                    sw.Rgb = ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value)));
+                    b.Text = ColorText(f.Value);
+                    b.W = Hot.Length(b.Text) + 4;
+                    b.Action = delegate() {
+                        int rgb = ColorDialog.Ask(app, f.Label.Replace("~", ""), ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value))));
+                        if (rgb >= 0) {
+                            f.Value = ColorModels.Nearest(rgb);
+                            sw.Rgb = ColorModels.Xterm(f.Value);
+                            b.Text = ColorText(f.Value);
+                            b.W = Hot.Length(b.Text) + 4;
+                            if (tell != null) {
+                                tell(f);
+                            }
+                        }
+                    };
+                    surface.Add(sw);
+                    return b;
+                }
+                case FormKind.Fixed: {
+                    InputLine il = new InputLine(x, y, Math.Min(w, 14), f.Shown());
+                    il.Changed = delegate() {
+                        int v;
+                        if (f.TryParse(il.Text, out v)) {
+                            f.Value = Math.Max(f.Min, Math.Min(f.Max, v));
+                            if (tell != null) {
+                                tell(f);
+                            }
+                        }
+                    };
+                    return il;
+                }
+                default: {
+                    InputLine il = new InputLine(x, y, w, f.Text);
+                    il.Changed = delegate() {
+                        f.Text = il.Text;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return il;
+                }
+            }
+        }
+
+        /// <summary>The caption of a colour button: the xterm index and its colour.</summary>
+        static string ColorText(int index) {
+            index = Math.Max(0, Math.Min(255, index));
+            return "#" + ColorModels.Xterm(index).ToString("X6") + " (" + index + ")";
+        }
+    }
+
+    /// <summary>A modal form of typed fields with live apply.</summary>
+    public static class FormDialog {
+
+        /// <summary>
+        /// Shows the fields; true when OK ended it (the fields hold the new values). live runs on every change with the
+        /// changed field; on Cancel the old values are put back and live runs once for each field that had changed.
+        /// </summary>
+        public static bool Ask(UiApp app, string title, List<FormField> fields, Action<FormField> live) {
+            List<FormField> before = new List<FormField>();
+            for (int i = 0; i < fields.Count; i++) {
+                before.Add(fields[i].Copy());
+            }
+            Dialog d = new Dialog(title, 0, 0);
+            d.HelpContext = "dialog:" + title;
+            int w = 60;
+            int h = fields.Count + 6;
+            d.Center(w, h, app);
+            int y = FormRows.Build(d, app, fields, w, 2, live);
+            Button ok = new Button(w / 2 - 12, y + 1, "O~K~", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(w / 2 + 2, y + 1, "Cancel", 0));
+            app.Exec(d);
+            if (d.Result == 1) {
+                return true;
+            }
+            for (int i = 0; i < fields.Count; i++) {
+                FormField f = fields[i], o = before[i];
+                bool changed = f.Value != o.Value || f.Text != o.Text;
+                f.Value = o.Value;
+                f.Text = o.Text;
+                if (changed && live != null) {
+                    live(f);
+                }
+            }
+            return false;
+        }
+    }
+
+    /// <summary>A docked window with a form that follows the selection: SetFields shows the fields of what is selected now.</summary>
+    public class PropertyPane : DockingPane {
+        /// <summary>Runs on every change of a field.</summary>
+        public Action<FormField> Changed;
+        /// <summary>The text shown while there are no fields.</summary>
+        public string EmptyText = "Nothing selected";
+        List<FormField> _fields = new List<FormField>();
+
+        /// <summary>A pane with a title.</summary>
+        public PropertyPane(UiApp app, string title) : base(app, title, 36, 10) {
+            Site = DockSite.Right;
+        }
+
+        /// <summary>The fields shown now.</summary>
+        public List<FormField> Fields {
+            get { return _fields; }
+        }
+
+        /// <summary>Shows other fields (null or empty: the empty text); the controls are made again.</summary>
+        public void SetFields(List<FormField> fields) {
+            _fields = fields ?? new List<FormField>();
+            Controls.Clear();
+            Focus = null;
+            ScrollY = 0;
+            FormRows.Build(this, App, _fields, Math.Max(24, Inner.W), 1, delegate(FormField f) {
+                if (Changed != null) {
+                    Changed(f);
+                }
+            });
+        }
+
+        /// <summary>Draws the form, or the empty text while there are no fields.</summary>
+        public override void DrawContent(Screen s) {
+            base.DrawContent(s);
+            if (_fields.Count == 0) {
+                Rect r = Inner;
+                s.Text(r.X + 1, r.Y + 1, Hot.Shorten(EmptyText, Math.Max(0, r.W - 2)), App.Theme.Tool);
+            }
+        }
+    }
+}

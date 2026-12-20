@@ -521,14 +521,17 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Mouse && e.Mouse == MouseKind.Move) {
                 string before = Hover;
+                MoveDelivered = false;
                 Dispatch(e);
-                _quietMove = Hover == before;   // moving the pointer over nothing new needs no repaint
+                _quietMove = Hover == before && !MoveDelivered;   // moving the pointer over nothing new needs no repaint
                 return;
             }
             Dispatch(e);
         }
 
         bool _quietMove;
+        long _clickAt;                          // the last press: when, where, which button, how many in a row
+        int _clickX, _clickY, _clickButton = -1, _clicks;
         bool _skipped;                          // the last step did not redraw (more input was waiting)
         long _drawnAt;                          // when the screen was last sent
 
@@ -678,11 +681,24 @@ namespace NjTui {
 
         /// <summary>Mouse: captured view, menus, modal view, status line, windows.</summary>
         void DispatchMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.Press) {
+                long now = Environment.TickCount64;
+                bool again = e.Button == _clickButton && e.X == _clickX && e.Y == _clickY && now - _clickAt < 500 && _clicks < 3;
+                _clicks = again ? _clicks + 1 : 1;
+                _clickButton = e.Button;
+                _clickX = e.X;
+                _clickY = e.Y;
+                _clickAt = now;
+                e.Clicks = _clicks;
+            }
             if (e.Mouse == MouseKind.Move) {
                 Hover = _menu >= 0 || Modal.Count > 0 ? "" : HoverAt(e.X, e.Y);
                 PointerX = e.X;
                 PointerY = e.Y;
                 TooltipMoved();
+                if (_menu < 0 && Modal.Count == 0) {
+                    DeliverMove(e);
+                }
                 return;
             }
             if (e.Mouse == MouseKind.Press) {

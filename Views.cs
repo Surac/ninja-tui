@@ -941,6 +941,19 @@ namespace NjTui {
             return false;
         }
 
+        /// <summary>True when the window wants the pointer moves over it (no button down) in OnPointerMove; a tool needs them for its position and brush outline.</summary>
+        public virtual bool WantsMove {
+            get { return false; }
+        }
+
+        /// <summary>The pointer moved over the window with no button down (only when WantsMove is true).</summary>
+        public virtual void OnPointerMove(KeyEvent e) {
+        }
+
+        /// <summary>The pointer left the window (or went over another one) after OnPointerMove.</summary>
+        public virtual void OnPointerLeave() {
+        }
+
         /// <summary>Menu for a right click at a screen cell; null when the window has none of its own.</summary>
         public virtual Menu ContextMenu(int x, int y) {
             return null;

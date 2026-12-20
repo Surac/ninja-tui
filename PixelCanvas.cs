@@ -1,0 +1,684 @@
+// A window that shows a picture the program owns, zoomed, scrolled and edited with the mouse (art, katana's screen
+// and sprite viewer, dojo's font and atlas viewer): two pixels per cell with the half block, a checker board where
+// the picture is transparent, a grid, rulers with guides pulled out of them, frames over the picture (Overlay),
+// zoom in whole steps and the pointer events in picture pixels. The picture comes from IPixelDocument, so a document
+// with layers, effects or generated content can feed it; the canvas never owns a bitmap.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace NjTui {
+
+    /// <summary>What a PixelCanvas draws: a picture of Width x Height pixels the program supplies row by row.</summary>
+    public interface IPixelDocument {
+        /// <summary>Width in pixels.</summary>
+        int Width { get; }
+        /// <summary>Height in pixels.</summary>
+        int Height { get; }
+        /// <summary>Fills rgb (0xRRGGBB) and cover (0..255; below 128 the checker board shows through) with count pixels of row y from column x0.</summary>
+        void Row(int y, int x0, int count, int[] rgb, byte[] cover);
+        /// <summary>Raised when part of the picture changed (the canvas draws the whole picture again at the next paint anyway).</summary>
+        event Action<Rect> Changed;
+    }
+
+    /// <summary>A pointer event of a PixelCanvas in picture pixels.</summary>
+    public sealed class PixelPointer {
+        /// <summary>Picture column; negative left of the picture (floor division), also beyond its right edge while a button is held.</summary>
+        public int X;
+        /// <summary>Picture row; one cell holds two pixel rows at 100 %, the upper one is taken.</summary>
+        public int Y;
+        /// <summary>0 left, 1 middle, 2 right</summary>
+        public int Button;
+        /// <summary>Shift was held.</summary>
+        public bool Shift;
+        /// <summary>Ctrl was held.</summary>
+        public bool Ctrl;
+        /// <summary>Alt was held.</summary>
+        public bool Alt;
+        /// <summary>1 for a click, 2 for a double click, 3 for a triple click (Press only)</summary>
+        public int Clicks = 1;
+        /// <summary>The pixel lies inside the picture.</summary>
+        public bool Inside;
+    }
+
+    /// <summary>A window with a zoomable, scrollable picture of an IPixelDocument.</summary>
+    public class PixelCanvas : Window {
+        /// <summary>The zoom steps in percent: 100 is one pixel per column and half row; below 100 the picture is sampled.</summary>
+        public static readonly int[] ZoomSteps = { 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200 };
+        /// <summary>The picture; set it again after a new document was made.</summary>
+        public IPixelDocument Document;
+        /// <summary>The colour around and behind a small picture.</summary>
+        public int Surround = 0x1E1E1E;
+        /// <summary>Rulers along the top and left edge (pixel numbers every 10, 20 or 50 pixels, by the zoom).</summary>
+        public bool ShowRulers;
+        /// <summary>A grid at every GridStep pixels from the zoom GridMinZoom on.</summary>
+        public bool ShowGrid;
+        /// <summary>Distance of the grid lines in pixels.</summary>
+        public int GridStep = 1;
+        /// <summary>Column and row of a grid line (the others lie GridStep apart).</summary>
+        public int GridOriginX, GridOriginY;
+        /// <summary>The zoom in percent from which the grid shows.</summary>
+        public int GridMinZoom = 300;
+        /// <summary>Frames in picture pixels drawn over the picture with inverted colours (a selection, a tool outline).</summary>
+        public readonly List<Rect> Overlay = new List<Rect>();
+        /// <summary>Vertical guide lines (picture columns) pulled out of the left ruler; tools may snap to them.</summary>
+        public readonly List<int> GuidesX = new List<int>();
+        /// <summary>Horizontal guide lines (picture rows) pulled out of the top ruler.</summary>
+        public readonly List<int> GuidesY = new List<int>();
+        /// <summary>A button went down on the picture.</summary>
+        public Action<PixelPointer> Pressed;
+        /// <summary>The pointer moved with a button down (from the press on, also outside the picture).</summary>
+        public Action<PixelPointer> Dragged;
+        /// <summary>The button went up.</summary>
+        public Action<PixelPointer> Released;
+        /// <summary>The pointer moved over the picture with no button down.</summary>
+        public Action<PixelPointer> Hovered;
+        /// <summary>The pointer left the window.</summary>
+        public Action Left;
+        /// <summary>The view (zoom or position) changed: a navigator redraws.</summary>
+        public Action ViewChanged;
+        /// <summary>The middle button drags the picture (pan); false: it goes to Pressed like the others.</summary>
+        public bool MiddlePans = true;
+        /// <summary>The pixel under the pointer while it rests over the picture (HoverValid).</summary>
+        public int HoverX, HoverY;
+        /// <summary>The pointer is over the picture at HoverX, HoverY.</summary>
+        public bool HoverValid;
+        /// <summary>where the workbench docks the window</summary>
+        public DockSite Site = DockSite.Editor;
+
+        int _percent = 100;
+        int _viewX, _viewY;
+        int _held = -1;                 // the button that went down on the picture (events go to Dragged and Released)
+        bool _pan;
+        int _panX, _panY, _panViewX, _panViewY;
+        int _guideDrag;                 // 1: a vertical guide from the left ruler, 2: a horizontal one from the top ruler
+        int _guideIndex;
+        const int RulerW = 5;
+        int[] _rowRgb = new int[0];
+        byte[] _rowCover = new byte[0];
+
+        /// <summary>A canvas window with a title on a document.</summary>
+        public PixelCanvas(UiApp app, string title, IPixelDocument document) {
+            App = app;
+            Title = title;
+            Document = document;
+            ColorRole = "edit";
+            UseTheme(app.Theme);
+            HelpContext = "window:" + title.ToLowerInvariant();
+            VBar = true;
+            HBar = true;
+            BarsAlways = true;
+        }
+
+        /// <summary>The zoom in percent (one of ZoomSteps).</summary>
+        public int Zoom {
+            get { return _percent; }
+        }
+
+        /// <summary>The first visible picture column (negative while a small picture is centred).</summary>
+        public int ViewX {
+            get { return _viewX; }
+        }
+
+        /// <summary>The first visible picture row.</summary>
+        public int ViewY {
+            get { return _viewY; }
+        }
+
+        /// <summary>The number of picture columns that fit (rounded up).</summary>
+        public int ViewW {
+            get { return Math.Max(1, (CanvasRect.W * 100 + _percent - 1) / _percent); }
+        }
+
+        /// <summary>The number of picture rows that fit (rounded up).</summary>
+        public int ViewH {
+            get { return Math.Max(1, (CanvasRect.H * 200 + _percent - 1) / _percent); }
+        }
+
+        /// <summary>One row at the top for the ruler.</summary>
+        public override int InnerTop {
+            get { return ShowRulers ? 1 : 0; }
+        }
+
+        /// <summary>The cells the picture is drawn in: the inside without the rulers.</summary>
+        public Rect CanvasRect {
+            get {
+                Rect r = Inner;
+                int l = ShowRulers ? Math.Min(RulerW, Math.Max(0, r.W - 1)) : 0;
+                return new Rect(r.X + l, r.Y, Math.Max(1, r.W - l), Math.Max(1, r.H));
+            }
+        }
+
+        /// <summary>Sets the zoom (the nearest step) keeping the pixel (px, py) where it is on the screen.</summary>
+        public void SetZoom(int percent, int px, int py) {
+            int best = ZoomSteps[0];
+            for (int i = 0; i < ZoomSteps.Length; i++) {
+                if (Math.Abs(ZoomSteps[i] - percent) < Math.Abs(best - percent)) {
+                    best = ZoomSteps[i];
+                }
+            }
+            int sx = (px - _viewX) * _percent / 100;
+            int sy = (py - _viewY) * _percent / 100;
+            _percent = best;
+            _viewX = px - sx * 100 / _percent;
+            _viewY = py - sy * 100 / _percent;
+            Clamp();
+            Changed();
+        }
+
+        /// <summary>One zoom step in (+1) or out (-1) around the pixel (px, py); the centre of the view when px is negative.</summary>
+        public void ZoomBy(int direction, int px, int py) {
+            int at = 0;
+            for (int i = 0; i < ZoomSteps.Length; i++) {
+                if (ZoomSteps[i] <= _percent) {
+                    at = i;
+                }
+            }
+            at = Math.Max(0, Math.Min(ZoomSteps.Length - 1, at + direction));
+            if (px < 0) {
+                px = _viewX + ViewW / 2;
+                py = _viewY + ViewH / 2;
+            }
+            SetZoom(ZoomSteps[at], px, py);
+        }
+
+        /// <summary>The largest zoom at which the whole picture is visible.</summary>
+        public void Fit() {
+            Rect c = CanvasRect;
+            int best = ZoomSteps[0];
+            if (Document != null) {
+                for (int i = 0; i < ZoomSteps.Length; i++) {
+                    if ((long)Document.Width * ZoomSteps[i] / 100 <= c.W && (long)Document.Height * ZoomSteps[i] / 100 <= c.H * 2) {
+                        best = ZoomSteps[i];
+                    }
+                }
+            }
+            _percent = best;
+            _viewX = 0;
+            _viewY = 0;
+            Clamp();
+            Changed();
+        }
+
+        /// <summary>Zoom 100 %.</summary>
+        public void Actual() {
+            _percent = 100;
+            Clamp();
+            Changed();
+        }
+
+        /// <summary>Scrolls so that the pixel (x, y) is in the middle of the window.</summary>
+        public void CenterOn(int x, int y) {
+            _viewX = x - ViewW / 2;
+            _viewY = y - ViewH / 2;
+            Clamp();
+            Changed();
+        }
+
+        /// <summary>Sets the first visible pixel (the view is kept on the picture).</summary>
+        public void SetView(int x, int y) {
+            _viewX = x;
+            _viewY = y;
+            Clamp();
+            Changed();
+        }
+
+        /// <summary>Scrolls by pixels.</summary>
+        public void ScrollBy(int dx, int dy) {
+            SetView(_viewX + dx, _viewY + dy);
+        }
+
+        /// <summary>The view stays on the picture; a picture smaller than the window is centred.</summary>
+        void Clamp() {
+            int w = Document != null ? Document.Width : 0;
+            int h = Document != null ? Document.Height : 0;
+            int vw = ViewW, vh = ViewH;
+            _viewX = w <= vw ? -(vw - w) / 2 : Math.Max(0, Math.Min(w - vw, _viewX));
+            _viewY = h <= vh ? -(vh - h) / 2 : Math.Max(0, Math.Min(h - vh, _viewY));
+        }
+
+        /// <summary>Tells a navigator that the view moved.</summary>
+        void Changed() {
+            if (ViewChanged != null) {
+                ViewChanged();
+            }
+        }
+
+        /// <summary>Floor division (negative numbers round down).</summary>
+        static int FloorDiv(int a, int b) {
+            int q = a / b;
+            return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q;
+        }
+
+        /// <summary>The picture pixel under a screen cell (the upper pixel row of the cell).</summary>
+        public void PixelAt(int col, int row, out int px, out int py) {
+            Rect c = CanvasRect;
+            px = _viewX + FloorDiv((col - c.X) * 100, _percent);
+            py = _viewY + FloorDiv((row - c.Y) * 200, _percent);
+        }
+
+        /// <summary>The colour of a picture pixel (0xRRGGBB; -1 outside the picture).</summary>
+        public int ColorAt(int x, int y) {
+            if (Document == null || x < 0 || y < 0 || x >= Document.Width || y >= Document.Height) {
+                return -1;
+            }
+            int[] rgb = new int[1];
+            byte[] cover = new byte[1];
+            Document.Row(y, x, 1, rgb, cover);
+            return rgb[0];
+        }
+
+        /// <summary>Vertical scroll bar: the picture rows.</summary>
+        public override void VScroll(out int total, out int top, out int visible) {
+            total = Document != null ? Math.Max(1, Document.Height) : 1;
+            top = Math.Max(0, _viewY);
+            visible = Math.Min(total, ViewH);
+        }
+
+        /// <summary>Scrolls by the bar.</summary>
+        public override void SetVTop(int top) {
+            SetView(_viewX, top);
+        }
+
+        /// <summary>Horizontal scroll bar: the picture columns.</summary>
+        public override void HScroll(out int total, out int left, out int visible) {
+            total = Document != null ? Math.Max(1, Document.Width) : 1;
+            left = Math.Max(0, _viewX);
+            visible = Math.Min(total, ViewW);
+        }
+
+        /// <summary>Scrolls by the bar.</summary>
+        public override void SetHLeft(int left) {
+            SetView(left, _viewY);
+        }
+
+        /// <summary>The pixel under the pointer and its colour for the status line.</summary>
+        public override string StatusInfo() {
+            if (!HoverValid) {
+                return "Zoom " + _percent + "%";
+            }
+            int c = ColorAt(HoverX, HoverY);
+            return HoverX + "," + HoverY + (c >= 0 ? "  #" + c.ToString("X6") : "") + "  " + _percent + "%";
+        }
+
+        /// <summary>The right button goes to Pressed, Dragged and Released (an eraser, say) instead of opening the window's menu over the picture.</summary>
+        public bool TakesRightButton;
+
+        /// <inheritdoc/>
+        public override bool OwnsRightClick(int x, int y) {
+            return TakesRightButton && CanvasRect.Contains(x, y);
+        }
+
+        /// <inheritdoc/>
+        public override bool WantsMove {
+            get { return true; }
+        }
+
+        /// <inheritdoc/>
+        public override void OnPointerMove(KeyEvent e) {
+            Rect c = CanvasRect;
+            if (!c.Contains(e.X, e.Y)) {
+                if (HoverValid && Left != null) {
+                    Left();
+                }
+                HoverValid = false;
+                return;
+            }
+            PixelPointer p = Pointer(e);
+            HoverX = p.X;
+            HoverY = p.Y;
+            HoverValid = p.Inside;
+            if (Hovered != null) {
+                Hovered(p);
+            }
+        }
+
+        /// <inheritdoc/>
+        public override void OnPointerLeave() {
+            HoverValid = false;
+            if (Left != null) {
+                Left();
+            }
+        }
+
+        /// <summary>The pointer event of a mouse event.</summary>
+        PixelPointer Pointer(KeyEvent e) {
+            PixelPointer p = new PixelPointer();
+            PixelAt(e.X, e.Y, out p.X, out p.Y);
+            p.Button = e.Button;
+            p.Shift = e.Shift;
+            p.Ctrl = e.Ctrl;
+            p.Alt = e.Alt;
+            p.Clicks = e.Clicks;
+            p.Inside = Document != null && p.X >= 0 && p.Y >= 0 && p.X < Document.Width && p.Y < Document.Height;
+            return p;
+        }
+
+        /// <summary>Arrows scroll, + and - zoom, 0 shows 100 %, 9 fits the picture, Home goes to the top left.</summary>
+        public override bool OnKey(KeyEvent e) {
+            int step = Math.Max(1, 800 / _percent);
+            switch (e.Code) {
+                case KeyCode.Left: ScrollBy(-step, 0); return true;
+                case KeyCode.Right: ScrollBy(step, 0); return true;
+                case KeyCode.Up: ScrollBy(0, -step); return true;
+                case KeyCode.Down: ScrollBy(0, step); return true;
+                case KeyCode.PgUp: ScrollBy(0, -Math.Max(1, ViewH - 1)); return true;
+                case KeyCode.PgDn: ScrollBy(0, Math.Max(1, ViewH - 1)); return true;
+                case KeyCode.Home: SetView(0, 0); return true;
+            }
+            if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) {
+                if (e.Ch == '+' || e.Ch == '=') {
+                    ZoomBy(1, -1, -1);
+                    return true;
+                }
+                if (e.Ch == '-') {
+                    ZoomBy(-1, -1, -1);
+                    return true;
+                }
+                if (e.Ch == '0') {
+                    Actual();
+                    return true;
+                }
+                if (e.Ch == '9') {
+                    Fit();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The wheel scrolls (Ctrl or Shift: zooms at the pointer), the horizontal wheel scrolls sideways, a press, drag and release on the picture become pointer events, the middle button pans, the rulers pull out guides.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Rect c = CanvasRect;
+            int step = Math.Max(1, 1600 / _percent);
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                if (!Inner.Contains(e.X, e.Y)) {
+                    return base.OnMouse(e);
+                }
+                int dir = e.Mouse == MouseKind.WheelUp ? 1 : -1;
+                if (e.Ctrl || e.Shift) {
+                    int px, py;
+                    PixelAt(e.X, e.Y, out px, out py);
+                    ZoomBy(dir, px, py);
+                } else {
+                    ScrollBy(0, -dir * step);
+                }
+                return true;
+            }
+            if (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight) {
+                ScrollBy(e.Mouse == MouseKind.WheelLeft ? -step : step, 0);
+                return true;
+            }
+            if (e.Mouse == MouseKind.Press && !Dragging) {
+                if (ShowRulers && Inner.Contains(e.X, e.Y) && !c.Contains(e.X, e.Y) && e.Button == 0 && Document != null) {
+                    return BeginGuide(e, e.X < c.X ? 1 : 2);
+                }
+                if (ShowRulers && e.Y == Inner.Y - 1 && e.X >= c.X && e.X < c.X + c.W && e.Button == 0 && Document != null) {
+                    return BeginGuide(e, 2);
+                }
+                if (c.Contains(e.X, e.Y)) {
+                    if (e.Button == 1 && MiddlePans) {
+                        _pan = true;
+                        _panX = e.X;
+                        _panY = e.Y;
+                        _panViewX = _viewX;
+                        _panViewY = _viewY;
+                        App.Capture = this;
+                        return true;
+                    }
+                    _held = e.Button;
+                    App.Capture = this;
+                    if (Pressed != null) {
+                        Pressed(Pointer(e));
+                    }
+                    return true;
+                }
+            }
+            if (e.Mouse == MouseKind.Drag) {
+                if (_pan) {
+                    _viewX = _panViewX - (e.X - _panX) * 100 / _percent;
+                    _viewY = _panViewY - (e.Y - _panY) * 200 / _percent;
+                    Clamp();
+                    Changed();
+                    return true;
+                }
+                if (_guideDrag != 0) {
+                    MoveGuide(e);
+                    return true;
+                }
+                if (_held >= 0) {
+                    if (Dragged != null) {
+                        Dragged(Pointer(e));
+                    }
+                    return true;
+                }
+            }
+            if (e.Mouse == MouseKind.Release) {
+                if (_pan) {
+                    _pan = false;
+                    App.Capture = null;
+                    return true;
+                }
+                if (_guideDrag != 0) {
+                    EndGuide(e);
+                    return true;
+                }
+                if (_held >= 0) {
+                    _held = -1;
+                    App.Capture = null;
+                    if (Released != null) {
+                        Released(Pointer(e));
+                    }
+                    return true;
+                }
+            }
+            return base.OnMouse(e);
+        }
+
+        /// <summary>Starts pulling a guide out of a ruler (kind 1: vertical, from the left ruler; 2: horizontal, from the top).</summary>
+        bool BeginGuide(KeyEvent e, int kind) {
+            int px, py;
+            PixelAt(e.X, e.Y, out px, out py);
+            _guideDrag = kind;
+            List<int> list = kind == 1 ? GuidesX : GuidesY;
+            list.Add(kind == 1 ? px : py);
+            _guideIndex = list.Count - 1;
+            App.Capture = this;
+            return true;
+        }
+
+        /// <summary>The guide follows the pointer.</summary>
+        void MoveGuide(KeyEvent e) {
+            int px, py;
+            PixelAt(e.X, e.Y, out px, out py);
+            List<int> list = _guideDrag == 1 ? GuidesX : GuidesY;
+            if (_guideIndex < list.Count) {
+                list[_guideIndex] = _guideDrag == 1 ? px : py;
+            }
+        }
+
+        /// <summary>The guide stays where it was dropped; dropped on a ruler or outside the picture it is removed again.</summary>
+        void EndGuide(KeyEvent e) {
+            MoveGuide(e);
+            List<int> list = _guideDrag == 1 ? GuidesX : GuidesY;
+            Rect c = CanvasRect;
+            int at = list[_guideIndex];
+            int limit = _guideDrag == 1 ? Document.Width : Document.Height;
+            bool onRuler = _guideDrag == 1 ? e.X < c.X : e.Y < c.Y;
+            if (onRuler || at < 0 || at >= limit) {
+                list.RemoveAt(_guideIndex);
+            }
+            _guideDrag = 0;
+            App.Capture = null;
+        }
+
+        /// <summary>The half block cells: the picture, grid, guides and frames; the rulers.</summary>
+        public override void DrawContent(Screen s) {
+            Rect c = CanvasRect;
+            Clamp();
+            int cols = c.W, rows2 = c.H * 2;
+            int[] buf = new int[cols * rows2];
+            Fill(buf, cols, rows2);
+            if (ShowGrid && _percent >= GridMinZoom && GridStep > 0) {
+                Grid(buf, cols, rows2);
+            }
+            Marks(buf, cols, rows2);
+            for (int y = 0; y < c.H; y++) {
+                for (int x = 0; x < cols; x++) {
+                    int top = buf[2 * y * cols + x];
+                    int bottom = buf[(2 * y + 1) * cols + x];
+                    s.Put(c.X + x, c.Y + y, s.Ascii ? ' ' : '▀', BodyAttr);
+                    s.SetFgRgb(c.X + x, c.Y + y, top);
+                    s.SetBgRgb(c.X + x, c.Y + y, s.Ascii ? top : bottom);
+                }
+            }
+            if (ShowRulers) {
+                Rect clip = s.Clip;
+                s.Clip = new Rect(Inner.X, Inner.Y - 1, Inner.W, Inner.H + 1);      // the ruler row lies above the content's clip
+                Rulers(s, c);
+                s.Clip = clip;
+            }
+        }
+
+        /// <summary>The samples of the picture: pixel (sx, sy) of the sample grid lies at (sx * 100 / zoom, sy * 100 / zoom) from the view.</summary>
+        void Fill(int[] buf, int cols, int rows2) {
+            int w = Document != null ? Document.Width : 0;
+            int h = Document != null ? Document.Height : 0;
+            int lastY = int.MinValue;
+            int firstX = Math.Max(0, _viewX);
+            int count = Math.Max(0, Math.Min(w - firstX, (cols * 100 + _percent - 1) / _percent + 1));
+            if (_rowRgb.Length < count) {
+                _rowRgb = new int[count];
+                _rowCover = new byte[count];
+            }
+            for (int sy = 0; sy < rows2; sy++) {
+                int py = _viewY + FloorDiv(sy * 100, _percent);
+                bool have = py >= 0 && py < h && count > 0;
+                if (py != lastY && have) {
+                    Document.Row(py, firstX, count, _rowRgb, _rowCover);
+                }
+                lastY = py;
+                for (int sx = 0; sx < cols; sx++) {
+                    int px = _viewX + FloorDiv(sx * 100, _percent);
+                    int k = px - firstX;
+                    if (!have || px < 0 || px >= w || k < 0 || k >= count) {
+                        buf[sy * cols + sx] = Surround;
+                    } else if (_rowCover[k] < 128) {
+                        buf[sy * cols + sx] = ((px >> 2) + (py >> 2)) % 2 == 0 ? 0x999999 : 0x666666;
+                    } else {
+                        buf[sy * cols + sx] = _rowRgb[k];
+                    }
+                }
+            }
+        }
+
+        /// <summary>Samples where a new pixel starts, from the view's edge.</summary>
+        int Sample(int pixel, int origin) {
+            return (int)((long)(pixel - origin) * _percent / 100);
+        }
+
+        /// <summary>Grid lines: the first sample column and row of every GridStep-th pixel is shaded.</summary>
+        void Grid(int[] buf, int cols, int rows2) {
+            for (int sx = 0; sx < cols; sx++) {
+                int px = _viewX + FloorDiv(sx * 100, _percent);
+                int prev = _viewX + FloorDiv((sx - 1) * 100, _percent);
+                if (px != prev && ((px - GridOriginX) % GridStep + GridStep) % GridStep == 0) {
+                    for (int sy = 0; sy < rows2; sy++) {
+                        buf[sy * cols + sx] = Shade(buf[sy * cols + sx]);
+                    }
+                }
+            }
+            for (int sy = 0; sy < rows2; sy++) {
+                int py = _viewY + FloorDiv(sy * 100, _percent);
+                int prev = _viewY + FloorDiv((sy - 1) * 100, _percent);
+                if (py != prev && ((py - GridOriginY) % GridStep + GridStep) % GridStep == 0) {
+                    for (int sx = 0; sx < cols; sx++) {
+                        buf[sy * cols + sx] = Shade(buf[sy * cols + sx]);
+                    }
+                }
+            }
+        }
+
+        /// <summary>A colour pulled a quarter of the way towards white (dark colours) or black (light ones).</summary>
+        static int Shade(int rgb) {
+            int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+            int target = (r * 299 + g * 587 + b * 114) / 1000 < 128 ? 255 : 0;
+            r += (target - r) / 4;
+            g += (target - g) / 4;
+            b += (target - b) / 4;
+            return (r << 16) | (g << 8) | b;
+        }
+
+        /// <summary>The frames of Overlay and the guides, with inverted colours.</summary>
+        void Marks(int[] buf, int cols, int rows2) {
+            for (int i = 0; i < Overlay.Count; i++) {
+                Rect r = Overlay[i];
+                int x0 = Sample(r.X, _viewX), x1 = Sample(r.X + r.W, _viewX) - 1;
+                int y0 = Sample(r.Y, _viewY), y1 = Sample(r.Y + r.H, _viewY) - 1;
+                if (x1 < x0) {
+                    x1 = x0;
+                }
+                if (y1 < y0) {
+                    y1 = y0;
+                }
+                for (int x = x0; x <= x1; x++) {
+                    Invert(buf, cols, rows2, x, y0);
+                    Invert(buf, cols, rows2, x, y1);
+                }
+                for (int y = y0 + 1; y < y1; y++) {
+                    Invert(buf, cols, rows2, x0, y);
+                    Invert(buf, cols, rows2, x1, y);
+                }
+            }
+            for (int i = 0; i < GuidesX.Count; i++) {
+                int x = Sample(GuidesX[i], _viewX);
+                for (int y = 0; y < rows2; y += 2) {
+                    Invert(buf, cols, rows2, x, y);
+                }
+            }
+            for (int i = 0; i < GuidesY.Count; i++) {
+                int y = Sample(GuidesY[i], _viewY);
+                for (int x = 0; x < cols; x += 2) {
+                    Invert(buf, cols, rows2, x, y);
+                }
+            }
+        }
+
+        /// <summary>Inverts one sample when it lies inside the buffer.</summary>
+        static void Invert(int[] buf, int cols, int rows2, int x, int y) {
+            if (x >= 0 && y >= 0 && x < cols && y < rows2) {
+                buf[y * cols + x] ^= 0xFFFFFF;
+            }
+        }
+
+        /// <summary>The ruler numbers: columns along the top, rows along the left edge.</summary>
+        void Rulers(Screen s, Rect c) {
+            Theme t = App.Theme;
+            byte a = t.Tool;
+            int step = _percent >= 400 ? 10 : _percent >= 100 ? 20 : 50;
+            s.Fill(new Rect(Inner.X, c.Y - 1, Inner.W, 1), ' ', a);
+            s.Fill(new Rect(Inner.X, c.Y, c.X - Inner.X, c.H), ' ', a);
+            int nextFree = c.X;
+            for (int x = 0; x < c.W; x++) {
+                int px = _viewX + FloorDiv(x * 100, _percent);
+                int prev = _viewX + FloorDiv((x - 1) * 100, _percent);
+                if (px != prev && px >= 0 && px % step == 0 && c.X + x >= nextFree) {
+                    string n = px.ToString();
+                    s.Text(c.X + x, c.Y - 1, n, a);
+                    nextFree = c.X + x + n.Length + 1;
+                }
+            }
+            for (int y = 0; y < c.H; y++) {
+                int py = _viewY + FloorDiv(y * 200, _percent);
+                int prev = _viewY + FloorDiv((y - 1) * 200, _percent);
+                if (py != prev && py >= 0 && py % step == 0) {
+                    string n = py.ToString();
+                    if (n.Length > c.X - Inner.X) {
+                        n = n.Substring(n.Length - (c.X - Inner.X));
+                    }
+                    s.Text(c.X - n.Length, c.Y + y, n, a);
+                }
+            }
+        }
+    }
+}

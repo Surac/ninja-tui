@@ -968,6 +968,41 @@ namespace NjTui {
         }
 
         /// <summary>What the thing under the pointer in the workbench does: a button, a tab (its full title), an activity.</summary>
+        Window _moveOver;                       // the window that last got a pointer move
+        /// <summary>True when the last pointer move went to a window (the screen is drawn again then).</summary>
+        internal bool MoveDelivered;
+
+        /// <summary>Gives a pointer move (no button down) to the window under the pointer that asks for it (Window.WantsMove); the one left gets OnPointerLeave.</summary>
+        void DeliverMove(KeyEvent e) {
+            Window over = null;
+            for (int i = Windows.Count - 1; i >= 0 && over == null; i--) {
+                Window w = Windows[i];
+                if (w.Dock == DockSite.Float && w.Bounds.Contains(e.X, e.Y)) {
+                    over = w;
+                }
+            }
+            if (over == null && e.X >= ActivityWidth && e.Y > 0) {
+                List<DockArea> areas = Areas();
+                for (int i = 0; i < areas.Count && over == null; i++) {
+                    if (areas[i].Content.Contains(e.X, e.Y) && !IsCollapsed(areas[i].Site)) {
+                        over = FrontOf(areas[i].Site, areas[i].Group);
+                    }
+                }
+            }
+            if (over != null && !over.WantsMove) {
+                over = null;
+            }
+            if (_moveOver != null && _moveOver != over) {
+                _moveOver.OnPointerLeave();
+                MoveDelivered = true;
+            }
+            _moveOver = over;
+            if (over != null) {
+                MoveDelivered = true;
+                over.OnPointerMove(e);
+            }
+        }
+
         string WorkbenchHover(int x, int y) {
             for (int i = Windows.Count - 1; i >= 0; i--) {
                 Window w = Windows[i];

@@ -86,7 +86,11 @@ namespace NjTui {
         /// <summary>The wheel turned down.</summary>
         WheelDown,
         /// <summary>The pointer moved with no button down.</summary>
-        Move
+        Move,
+        /// <summary>The horizontal wheel turned left.</summary>
+        WheelLeft,
+        /// <summary>The horizontal wheel turned right.</summary>
+        WheelRight
     }
 
     /// <summary>One input event.</summary>
@@ -105,6 +109,8 @@ namespace NjTui {
         public MouseKind Mouse;
         /// <summary>0 left, 1 middle, 2 right</summary>
         public int Button;
+        /// <summary>Press: 1 for a first click, 2 for a double click, 3 for a triple click (same button and cell within half a second; set by UiApp)</summary>
+        public int Clicks = 1;
         /// <summary>mouse column, 0-based</summary>
         public int X;
         /// <summary>mouse row, 0-based</summary>
@@ -370,7 +376,7 @@ namespace NjTui {
             e.Ctrl = (b & 16) != 0;
             if ((b & 64) != 0) {
                 if ((b & 2) != 0) {
-                    e.Code = KeyCode.None;  // the horizontal wheel (buttons 6 and 7): not a vertical scroll
+                    e.Mouse = (b & 1) != 0 ? MouseKind.WheelRight : MouseKind.WheelLeft;    // the horizontal wheel (buttons 6 and 7)
                     return e;
                 }
                 e.Mouse = (b & 1) != 0 ? MouseKind.WheelDown : MouseKind.WheelUp;
