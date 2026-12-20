@@ -1,0 +1,321 @@
+// The data side of the debugger windows: a DebugSession is what a program gives the windows of DebugKit (registers,
+// disassembly, memory, call stack, variables, watches, breakpoints, threads, console). It is shaped like the Debug
+// Adapter Protocol but in the process: the program derives from it and answers from its own debugger (a simulator,
+// an emulator, a DAP client, a Forth system); the library knows no CPU, no language and no protocol. The windows ask
+// again after every Changed; a stop (Stopped) also marks what changed since the stop before.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    /// <summary>Where a debugged program is.</summary>
+    public enum DebugState {
+        /// <summary>no program runs</summary>
+        Idle,
+        /// <summary>the program runs</summary>
+        Running,
+        /// <summary>the program stands at a stop (breakpoint, step, pause)</summary>
+        Paused,
+        /// <summary>the program has ended</summary>
+        Ended
+    }
+
+    /// <summary>One frame of the call stack.</summary>
+    public sealed class DebugFrame {
+        /// <summary>the function, word or routine</summary>
+        public string Name = "";
+        /// <summary>the source file (null: none known)</summary>
+        public string File;
+        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        public int Line;
+        /// <summary>the code address of the frame (when HasAddress)</summary>
+        public ulong Address;
+        /// <summary>Address is known</summary>
+        public bool HasAddress;
+        /// <summary>the program's own data</summary>
+        public object Tag;
+    }
+
+    /// <summary>One thread (or core, or task) of the debugged program.</summary>
+    public sealed class DebugThread {
+        /// <summary>the program's number of the thread</summary>
+        public int Id;
+        /// <summary>its name</summary>
+        public string Name = "";
+        /// <summary>what it does now ("stopped at breakpoint", "running")</summary>
+        public string State = "";
+    }
+
+    /// <summary>A variable, a scope (Locals, Globals) or a member of a structured value.</summary>
+    public sealed class DebugVariable {
+        /// <summary>the name</summary>
+        public string Name = "";
+        /// <summary>the value as text</summary>
+        public string Value = "";
+        /// <summary>the type (null: none shown)</summary>
+        public string Type;
+        /// <summary>it has members (DebugSession.Variables gives them)</summary>
+        public bool HasChildren;
+        /// <summary>the value can be set (DebugSession.SetVariable)</summary>
+        public bool Editable;
+        /// <summary>the program's own data (a reference into its debugger)</summary>
+        public object Tag;
+    }
+
+    /// <summary>A register of the CPU (or of a device).</summary>
+    public sealed class DebugRegister {
+        /// <summary>the name</summary>
+        public string Name = "";
+        /// <summary>the value</summary>
+        public ulong Value;
+        /// <summary>the width in bits (the hex column shows Bits / 4 digits)</summary>
+        public int Bits = 32;
+        /// <summary>a text instead of the numbers (flags such as "NV-BDIZC"; null: hex and decimal)</summary>
+        public string Text;
+        /// <summary>the value can be set (DebugSession.SetRegister)</summary>
+        public bool Editable = true;
+    }
+
+    /// <summary>One disassembled instruction.</summary>
+    public sealed class DebugInstruction {
+        /// <summary>its address</summary>
+        public ulong Address;
+        /// <summary>its bytes</summary>
+        public byte[] Bytes = new byte[0];
+        /// <summary>the instruction as text ("ld a, (hl)")</summary>
+        public string Text = "";
+        /// <summary>a label that starts here (null: none)</summary>
+        public string Label;
+        /// <summary>the source file of the instruction (null: none)</summary>
+        public string File;
+        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        public int Line;
+    }
+
+    /// <summary>A breakpoint on a source line or on an address.</summary>
+    public sealed class DebugBreakpoint {
+        /// <summary>the source file (line breakpoints)</summary>
+        public string File;
+        /// <summary>the line in File, counted from 1</summary>
+        public int Line;
+        /// <summary>the address (address breakpoints)</summary>
+        public ulong Address;
+        /// <summary>an address breakpoint, not a line one</summary>
+        public bool IsAddress;
+        /// <summary>it stops the program (false: kept but off)</summary>
+        public bool Enabled = true;
+        /// <summary>stops only when this expression is true (null or empty: always)</summary>
+        public string Condition;
+        /// <summary>how often it was hit (the program counts)</summary>
+        public int Hits;
+        /// <summary>the debugger accepted it (false: shown as not bound)</summary>
+        public bool Verified = true;
+    }
+
+    /// <summary>
+    /// What the debugger windows read and what the debug commands call; a program derives from it. Every method has
+    /// a default that does nothing or knows nothing, so a debugger offers only what it has (a window shows
+    /// "not available" for a null answer).
+    /// </summary>
+    public abstract class DebugSession {
+        /// <summary>where the program is</summary>
+        public DebugState State = DebugState.Idle;
+        /// <summary>why it stopped ("breakpoint", "step", "pause", "exception: ...")</summary>
+        public string StopReason = "";
+        /// <summary>counts Changed calls; windows fetch again when it differs from what they have</summary>
+        public int Version;
+        /// <summary>counts stops; windows mark what changed since the stop before</summary>
+        public int Stops;
+        /// <summary>the selected thread (Threads; the frames are those of this thread)</summary>
+        public int Thread;
+        /// <summary>the selected frame, 0 is the top one (variables and watches are read in it)</summary>
+        public int Frame;
+        /// <summary>the program counter at the stop (when HasPc)</summary>
+        public ulong Pc;
+        /// <summary>Pc is known (the disassembly follows it)</summary>
+        public bool HasPc;
+        /// <summary>hex digits of an address (4 for a 16-bit CPU, 8 for 32 bits, 16 for 64 bits)</summary>
+        public int AddressDigits = 8;
+        /// <summary>the breakpoints (DebugKit hands its list over when the session is attached)</summary>
+        public List<DebugBreakpoint> Breakpoints = new List<DebugBreakpoint>();
+        /// <summary>called by Changed (DebugKit: the editors show the execution line, the windows repaint)</summary>
+        public Action Updated;
+
+        /// <summary>Tells the windows that something changed (state, frame, data).</summary>
+        public void Changed() {
+            Version++;
+            if (Updated != null) {
+                Updated();
+            }
+        }
+
+        /// <summary>The program stopped: sets State, StopReason and the top frame, counts the stop, tells the windows.</summary>
+        public void Stopped(string reason) {
+            State = DebugState.Paused;
+            StopReason = reason ?? "";
+            Frame = 0;
+            Stops++;
+            Changed();
+        }
+
+        /// <summary>The program runs again: sets State and tells the windows.</summary>
+        public void Resumed() {
+            State = DebugState.Running;
+            StopReason = "";
+            Changed();
+        }
+
+        /// <summary>The program ended: sets State and tells the windows.</summary>
+        public void Ended(string reason) {
+            State = DebugState.Ended;
+            StopReason = reason ?? "";
+            HasPc = false;
+            Changed();
+        }
+
+        /// <summary>Lets the program run to the next stop.</summary>
+        public virtual void Continue() {
+        }
+
+        /// <summary>Stops the running program.</summary>
+        public virtual void Pause() {
+        }
+
+        /// <summary>Ends the debugged program.</summary>
+        public virtual void Stop() {
+        }
+
+        /// <summary>Starts the debugged program again.</summary>
+        public virtual void Restart() {
+        }
+
+        /// <summary>One step into calls: one source line, or one instruction when instruction is set (the disassembly has the focus).</summary>
+        public virtual void StepInto(bool instruction) {
+        }
+
+        /// <summary>One step over calls: one source line, or one instruction when instruction is set.</summary>
+        public virtual void StepOver(bool instruction) {
+        }
+
+        /// <summary>Runs until the current function returns.</summary>
+        public virtual void StepOut() {
+        }
+
+        /// <summary>Runs to a source line (line counted from 1).</summary>
+        public virtual void RunToLine(string file, int line) {
+        }
+
+        /// <summary>Runs to an address.</summary>
+        public virtual void RunToAddress(ulong address) {
+        }
+
+        /// <summary>The breakpoint list changed (added, removed, enabled, condition): the program passes it on.</summary>
+        public virtual void BreakpointsChanged() {
+        }
+
+        /// <summary>The threads (null: the program has one).</summary>
+        public virtual List<DebugThread> Threads() {
+            return null;
+        }
+
+        /// <summary>The frames of the selected thread, the top one first (null: none known).</summary>
+        public virtual List<DebugFrame> Frames() {
+            return null;
+        }
+
+        /// <summary>The variables of the selected frame (parent null: its scopes or top variables), or the members of parent.</summary>
+        public virtual List<DebugVariable> Variables(DebugVariable parent) {
+            return null;
+        }
+
+        /// <summary>Sets a variable from a text; false when the debugger refuses.</summary>
+        public virtual bool SetVariable(DebugVariable v, string value) {
+            return false;
+        }
+
+        /// <summary>The value of an expression in the selected frame as text (watches, console); null: cannot be evaluated.</summary>
+        public virtual string Evaluate(string expression) {
+            return null;
+        }
+
+        /// <summary>The registers (null: none).</summary>
+        public virtual List<DebugRegister> Registers() {
+            return null;
+        }
+
+        /// <summary>Sets a register; false when the debugger refuses.</summary>
+        public virtual bool SetRegister(DebugRegister r, ulong value) {
+            return false;
+        }
+
+        /// <summary>Reads memory into buffer from address; returns how many bytes from the start could be read (0: none).</summary>
+        public virtual int ReadMemory(ulong address, byte[] buffer) {
+            return 0;
+        }
+
+        /// <summary>Writes bytes to memory; false when the debugger refuses.</summary>
+        public virtual bool WriteMemory(ulong address, byte[] data) {
+            return false;
+        }
+
+        /// <summary>
+        /// Disassembles around an address: up to before instructions that end at it, the one at it, then up to after
+        /// more, in address order (null: no disassembler).
+        /// </summary>
+        public virtual List<DebugInstruction> Disassemble(ulong address, int before, int after) {
+            return null;
+        }
+
+        /// <summary>The hex text of an address with AddressDigits digits.</summary>
+        public string Hex(ulong address) {
+            return address.ToString("X" + AddressDigits);
+        }
+
+        /// <summary>
+        /// Reads a number or an address typed by the user: hex with 0x, $ or a trailing h, decimal with a trailing . or
+        /// a leading #; other text is evaluated first (a register, a symbol, also one that looks like a hex number),
+        /// and read as hex digits when Evaluate has no answer. False when nothing fits.
+        /// </summary>
+        public bool ParseNumber(string text, out ulong value) {
+            value = 0;
+            if (text == null || text.Trim().Length == 0) {
+                return false;
+            }
+            string s = text.Trim();
+            bool marked = s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || s[0] == '$' || s[0] == '#' || s.EndsWith(".") || s.EndsWith("h", StringComparison.OrdinalIgnoreCase);
+            if (marked && Literal(s, out value)) {
+                return true;
+            }
+            string v = Evaluate(s);
+            if (v != null && Literal(v.Trim().Split(' ')[0], out value)) {
+                return true;
+            }
+            return Literal(s, out value);
+        }
+
+        /// <summary>A number in one of the forms of ParseNumber, without evaluation.</summary>
+        static bool Literal(string text, out ulong value) {
+            value = 0;
+            if (text == null) {
+                return false;
+            }
+            string s = text.Trim().Replace("_", "");
+            if (s.Length == 0) {
+                return false;
+            }
+            bool dec = false;
+            if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) {
+                s = s.Substring(2);
+            } else if (s[0] == '$') {
+                s = s.Substring(1);
+            } else if (s.EndsWith("h", StringComparison.OrdinalIgnoreCase)) {
+                s = s.Substring(0, s.Length - 1);
+            } else if (s.EndsWith(".") || s[0] == '#') {
+                s = s.Trim('.', '#');
+                dec = true;
+            }
+            System.Globalization.NumberStyles style = dec ? System.Globalization.NumberStyles.None : System.Globalization.NumberStyles.AllowHexSpecifier;
+            return s.Length > 0 && ulong.TryParse(s, style, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+    }
+}

@@ -151,8 +151,33 @@ namespace NjTui {
 
         /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command; a key bound again takes the new command.</summary>
         public void Bind(string key, string command) {
-            KeyBinding b = new KeyBinding();
+            KeyBinding b = ParseKey(key);
             b.Command = command;
+            // a key bound again takes the new command (programs rebind the standard keys of the workbench)
+            for (int i = _keys.Count - 1; i >= 0; i--) {
+                KeyBinding o = _keys[i];
+                if (o.Ctrl == b.Ctrl && o.Alt == b.Alt && o.Shift == b.Shift && o.Code == b.Code && o.Ch == b.Ch) {
+                    _keys.RemoveAt(i);
+                }
+            }
+            _keys.Add(b);
+        }
+
+        /// <summary>The command a key such as "F5" or "Ctrl+F8" runs now (null: none).</summary>
+        public string CommandOfKey(string key) {
+            KeyBinding b = ParseKey(key);
+            for (int i = _keys.Count - 1; i >= 0; i--) {
+                KeyBinding o = _keys[i];
+                if (o.Ctrl == b.Ctrl && o.Alt == b.Alt && o.Shift == b.Shift && o.Code == b.Code && o.Ch == b.Ch) {
+                    return o.Command;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>A key binding without command from a text such as "Ctrl+F9".</summary>
+        static KeyBinding ParseKey(string key) {
+            KeyBinding b = new KeyBinding();
             b.Text = key;
             string[] parts = key.Split('+');
             for (int i = 0; i < parts.Length - 1; i++) {
@@ -174,14 +199,7 @@ namespace NjTui {
             } else {
                 b.Code = (KeyCode)Enum.Parse(typeof(KeyCode), k);
             }
-            // a key bound again takes the new command (programs rebind the standard keys of the workbench)
-            for (int i = _keys.Count - 1; i >= 0; i--) {
-                KeyBinding o = _keys[i];
-                if (o.Ctrl == b.Ctrl && o.Alt == b.Alt && o.Shift == b.Shift && o.Code == b.Code && o.Ch == b.Ch) {
-                    _keys.RemoveAt(i);
-                }
-            }
-            _keys.Add(b);
+            return b;
         }
 
         /// <summary>Switches the color scheme and recolors the open windows.</summary>

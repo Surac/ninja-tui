@@ -1140,6 +1140,14 @@ namespace NjTui {
             AnchorL = -1;
             CurL = l;
             CurC = Math.Min(Math.Max(0, c), Lines[l].Length);
+            CenterCursor();
+            _centerAtDraw = true;       // a window not laid out yet (just opened) centers again at its first paint
+        }
+
+        bool _centerAtDraw;
+
+        /// <summary>Shows the cursor line near the middle when it is out of view, and the cursor column.</summary>
+        void CenterCursor() {
             Rect r = Inner;
             if (CurL < TopL || CurL >= TopL + r.H) {
                 TopL = Math.Max(0, CurL - r.H / 2);
@@ -3142,6 +3150,10 @@ namespace NjTui {
 
         /// <summary>Draws the visible lines with colors, selection and markers; with word wrap a line takes several rows.</summary>
         public override void DrawContent(Screen s) {
+            if (_centerAtDraw) {
+                _centerAtDraw = false;
+                CenterCursor();
+            }
             CheckFolds();
             CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));     // another view may have removed lines
             CurC = Math.Min(CurC, Lines[CurL].Length);
