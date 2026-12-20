@@ -107,6 +107,8 @@ namespace NjTui {
         public int CursorY;
         /// <summary>overwrite mode: block cursor</summary>
         public bool CursorBlock;
+        /// <summary>the terminal scrolls between left and right margins (DECLRMM): scrolling moves only the changed columns</summary>
+        internal bool Margins;
         /// <summary>frames with + - | instead of box characters</summary>
         public bool Ascii;
         static readonly int[] AnsiOf = { 0, 4, 2, 6, 1, 5, 3, 7 };
@@ -507,6 +509,8 @@ namespace NjTui {
                 return;
             }
             int H = Height;
+            int x1 = Margins ? minX : 0;        // the columns that move
+            int x2 = Margins ? maxX : Width - 1;
             // the shifts worth a look: changed rows whose cells in the changed columns equal those of a row of the
             // last frame vote for that distance
             long[] hNew = new long[H];
@@ -536,14 +540,14 @@ namespace NjTui {
             int[] gain = new int[H + 1];        // per row: cells won (minus cells lost) by taking row y + k of the last frame
             int[] same = new int[H + 1];        // per row: cells already right (lost when the row is scrolled in blank)
             for (int y = 0; y < H; y++) {
-                for (int x = 0; x < Width; x++) {
+                for (int x = x1; x <= x2; x++) {
                     if (Same(y * Width + x)) {
                         same[y + 1]++;
                     }
                 }
                 same[y + 1] += same[y];         // prefix sums
             }
-            int bestGain = Width * 2;           // at least two rows of cells, or the moves cost more than they save
+            int bestGain = Math.Max(16, (x2 - x1 + 1) * 2);    // at least two rows of cells, or the moves cost more
             int bestK = 0, bestT = 0, bestE = 0;
             for (int k = -(H - 2); k <= H - 2; k++) {
                 if (k == 0 || votes[k + H] < 2) {
@@ -554,7 +558,7 @@ namespace NjTui {
                     int src = y + k;
                     int g = 0;
                     if (src >= 0 && src < H) {
-                        for (int x = 0; x < Width; x++) {
+                        for (int x = x1; x <= x2; x++) {
                             int i = y * Width + x;
                             bool moved = SameAs(i, src * Width + x);
                             bool here = Same(i);
@@ -593,39 +597,50 @@ namespace NjTui {
             int n = Math.Abs(bestK);
             int top = bestK > 0 ? bestT : bestT - n;
             int bottom = bestK > 0 ? bestE + n : bestE;
+            bool part = x1 > 0 || x2 < Width - 1;
+            if (part) {
+                sb.Append("\u001b[?69h\u001b[").Append(x1 + 1).Append(';').Append(x2 + 1).Append('s');
+            }
             sb.Append("\u001b[").Append(top + 1).Append(';').Append(bottom + 1).Append('r');
+            int len = x2 - x1 + 1;
             if (bestK > 0) {
-                sb.Append("\u001b[").Append(bottom + 1).Append('H');
+                sb.Append("\u001b[").Append(bottom + 1).Append(';').Append(x1 + 1).Append('H');
                 for (int k = 0; k < n; k++) {
                     sb.Append('\n');
                 }
                 for (int y = bestT; y <= bestE; y++) {
-                    Array.Copy(_oldCh, (y + n) * Width, _oldCh, y * Width, Width);
-                    Array.Copy(_oldAt, (y + n) * Width, _oldAt, y * Width, Width);
-                    Array.Copy(_oldSt, (y + n) * Width, _oldSt, y * Width, Width);
-                    Array.Copy(_oldRgb, (y + n) * Width, _oldRgb, y * Width, Width);
-                    Array.Copy(_oldRgbB, (y + n) * Width, _oldRgbB, y * Width, Width);
+                    MoveOld((y + n) * Width + x1, y * Width + x1, len);
                 }
             } else {
-                sb.Append("\u001b[").Append(top + 1).Append('H');
+                sb.Append("\u001b[").Append(top + 1).Append(';').Append(x1 + 1).Append('H');
                 for (int k = 0; k < n; k++) {
                     sb.Append("\u001bM");
                 }
                 for (int y = bestE; y >= bestT; y--) {
-                    Array.Copy(_oldCh, (y - n) * Width, _oldCh, y * Width, Width);
-                    Array.Copy(_oldAt, (y - n) * Width, _oldAt, y * Width, Width);
-                    Array.Copy(_oldSt, (y - n) * Width, _oldSt, y * Width, Width);
-                    Array.Copy(_oldRgb, (y - n) * Width, _oldRgb, y * Width, Width);
-                    Array.Copy(_oldRgbB, (y - n) * Width, _oldRgbB, y * Width, Width);
+                    MoveOld((y - n) * Width + x1, y * Width + x1, len);
                 }
             }
             int blank = bestK > 0 ? bestE + 1 : top;
-            for (int i = blank * Width; i < (blank + n) * Width; i++) {
-                _oldCh[i] = '\uFFFF';           // came in blank in some colour: sent again
+            for (int y = blank; y < blank + n; y++) {
+                for (int x = x1; x <= x2; x++) {
+                    _oldCh[y * Width + x] = '\uFFFF';   // came in blank in some colour: sent again
+                }
+            }
+            if (part) {
+                sb.Append("\u001b[?69l");     // margins off: the full width again
             }
             sb.Append("\u001b[r");             // whole screen again; the cursor is at home
             _curX = 0;
             _curY = 0;
+        }
+
+        /// <summary>Moves len cells of the last frame from index from to index to (the terminal scrolled them).</summary>
+        void MoveOld(int from, int to, int len) {
+            Array.Copy(_oldCh, from, _oldCh, to, len);
+            Array.Copy(_oldAt, from, _oldAt, to, len);
+            Array.Copy(_oldSt, from, _oldSt, to, len);
+            Array.Copy(_oldRgb, from, _oldRgb, to, len);
+            Array.Copy(_oldRgbB, from, _oldRgbB, to, len);
         }
 
         /// <summary>True when cell i of this frame equals cell j of the last one.</summary>

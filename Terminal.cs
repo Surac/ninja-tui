@@ -390,15 +390,21 @@ namespace NjTui {
             return _buf[_bufPos++];
         }
 
+        string _answer;                 // the terminal's answer to DECRQM 69 and DA1 (null: not asked yet)
+
         /// <summary>
-        /// Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
-        /// consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        /// Asks once whether left and right margins can be set (DECRQM for DECLRMM, mode 69) and for the terminal
+        /// attributes (DA1, which every VT terminal answers, so the reading ends there).
         /// </summary>
-        public bool HasSixel() {
-            if (HasKeyRecords) {
-                return Environment.GetEnvironmentVariable("WT_SESSION") != null;
+        void Ask() {
+            if (_answer != null) {
+                return;
             }
-            Write("\x1b[c");
+            _answer = "";
+            if (HasKeyRecords) {
+                return;
+            }
+            Write("\x1b[?69$p\x1b[c");
             StringBuilder r = new StringBuilder();
             long end = Environment.TickCount64 + 500;
             while (Environment.TickCount64 < end) {
@@ -411,11 +417,33 @@ namespace NjTui {
                     break;
                 }
             }
-            string a = r.ToString();
-            int q = a.IndexOf('?');
+            _answer = r.ToString();
+        }
+
+        /// <summary>
+        /// True when the terminal can scroll a part of the rows between left and right margins (DECLRMM and DECSLRM,
+        /// VT420): it answered DECRQM for mode 69 with set (1) or reset (2), as xterm does.
+        /// </summary>
+        internal bool HasMargins() {
+            Ask();
+            return _answer.Contains("\x1b[?69;1$y") || _answer.Contains("\x1b[?69;2$y");
+        }
+
+        /// <summary>
+        /// Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
+        /// consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        /// </summary>
+        public bool HasSixel() {
+            if (HasKeyRecords) {
+                return Environment.GetEnvironmentVariable("WT_SESSION") != null;
+            }
+            Ask();
+            string a = _answer;
+            int q = a.LastIndexOf("\x1b[?", StringComparison.Ordinal);
             if (q < 0 || !a.EndsWith("c", StringComparison.Ordinal)) {
                 return false;
             }
+            q += 2;
             string[] p = a.Substring(q + 1, a.Length - q - 2).Split(';');
             for (int i = 1; i < p.Length; i++) {
                 if (p[i] == "4") {

@@ -275,6 +275,10 @@ namespace NjTui {
             Input = new InputDecoder(Term);
             Term.Enter();
             Screen = new Screen(Term.Width, Term.Height);
+            Terminal t = Term as Terminal;
+            if (t != null) {
+                Screen.Margins = t.HasMargins();
+            }
         }
 
         /// <summary>Leaves the UI and restores the terminal.</summary>
