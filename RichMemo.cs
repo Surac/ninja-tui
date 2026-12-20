@@ -982,9 +982,13 @@ namespace NjTui {
                         return true;
                     }
                 }
-                if (_row > 0 && _pars[_row - 1].Table) {
-                    List<int> pb = Bars(_pars[_row - 1]);
-                    Go(_row - 1, pb.Count >= 2 ? pb[pb.Count - 2] + 1 : 0, false, false);
+                int up = _row - 1;
+                if (up > 0 && _pars[up].Table && IsSeparator(_pars[up])) {
+                    up--;                   // the dash row has no cells
+                }
+                if (up >= 0 && _pars[up].Table) {
+                    List<int> pb = Bars(_pars[up]);
+                    Go(up, pb.Count >= 2 ? pb[pb.Count - 2] + 1 : 0, false, false);
                 }
                 return true;
             }
@@ -994,8 +998,12 @@ namespace NjTui {
                     return true;
                 }
             }
-            if (_row + 1 < _pars.Count && _pars[_row + 1].Table) {
-                Go(_row + 1, Bars(_pars[_row + 1]).Count > 0 ? Bars(_pars[_row + 1])[0] + 1 : 0, false, false);
+            int down = _row + 1;
+            if (down < _pars.Count && _pars[down].Table && IsSeparator(_pars[down])) {
+                down++;                     // the dash row has no cells
+            }
+            if (down < _pars.Count && _pars[down].Table) {
+                Go(down, Bars(_pars[down]).Count > 0 ? Bars(_pars[down])[0] + 1 : 0, false, false);
             } else {
                 Par n = new Par();
                 n.Table = true;
@@ -1008,8 +1016,8 @@ namespace NjTui {
                     n.Style.Add(0);
                     n.Color.Add(-1);
                 }
-                _pars.Insert(_row + 1, n);
-                Go(_row + 1, 1, false, false);
+                _pars.Insert(down, n);
+                Go(down, 1, false, false);
                 Touch();
             }
             return true;
