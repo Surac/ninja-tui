@@ -334,6 +334,9 @@ namespace NjTui.Testing {
 
         /// <summary>Runs until the time is up (or the replay ends, or a hang); returns the counts.</summary>
         public FuzzResult Run() {
+            if (FileGuard.Root == null) {
+                FileGuard.Root = Directory.GetCurrentDirectory();     // random keys save only in the fuzz folder
+            }
             Directory.CreateDirectory(_o.OutDir);
             FuzzGenerator gen = new FuzzGenerator(_o.Seed);
             List<FuzzEvent> replay = null;

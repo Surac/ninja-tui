@@ -118,6 +118,7 @@ namespace NjTui {
         /// <summary>Saves the bytes into the file; false (with a message box) when that fails.</summary>
         public bool Save() {
             try {
+                FileGuard.Check(FileName);
                 File.WriteAllBytes(FileName, Data.ToArray());
                 Modified = false;
                 return true;

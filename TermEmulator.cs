@@ -189,6 +189,14 @@ namespace NjTui {
         public bool Bell;
         /// <summary>A VT100 switched into its VT52 mode (DECANM reset); ESC &lt; leaves it.</summary>
         public bool Vt52Mode;
+        /// <summary>F1-F12 go to the host (F1-F4 as PF1-PF4, ESC O P..S; F5-F12 as ESC [ 15 ~ .. 24 ~ in ansi and xterm); off: they stay with the program.</summary>
+        public bool FunctionKeys = true;
+        /// <summary>xterm mouse tracking the host asked for: 0 off, 9 (X10), 1000 (press and release), 1002 (and drag), 1003 (all motion).</summary>
+        public int MouseMode;
+        /// <summary>Mouse reports in the SGR form (mode 1006) instead of the X10 bytes.</summary>
+        public bool SgrMouse;
+        /// <summary>Pasted text is framed by ESC [ 200 ~ and ESC [ 201 ~ (mode 2004).</summary>
+        public bool BracketedPaste;
         /// <summary>Rows changed since the window last drew (it resets it).</summary>
         public bool Dirty = true;
 
@@ -256,6 +264,9 @@ namespace NjTui {
             NewLineMode = false;
             CursorVisible = true;
             Vt52Mode = false;
+            MouseMode = 0;
+            SgrMouse = false;
+            BracketedPaste = false;
             _fg = -1;
             _bg = -1;
             _st = 0;
@@ -938,6 +949,16 @@ namespace NjTui {
                     break;
                 case 7: AutoWrap = on; break;
                 case 25: CursorVisible = on; break;
+                case 9:
+                case 1000:
+                case 1002:
+                case 1003:
+                    if (_emu == "xterm") {
+                        MouseMode = on ? m : 0;
+                    }
+                    break;
+                case 1006: SgrMouse = on && _emu == "xterm"; break;
+                case 2004: BracketedPaste = on && _emu == "xterm"; break;
                 case 47:
                 case 1047:
                 case 1049:
@@ -1044,6 +1065,46 @@ namespace NjTui {
         }
 
         /// <summary>
+        /// A mouse report for the host (null when it asked for none of this kind): button 0-2 (3 release in X10 form,
+        /// 64/65 wheel), col and row 0-based, kind of event; SGR or X10 form as the host chose.
+        /// </summary>
+        public string MouseReport(int button, int col, int row, MouseKind kind, bool shift, bool alt, bool ctrl) {
+            if (MouseMode == 0) {
+                return null;
+            }
+            if (kind == MouseKind.Move && MouseMode != 1003) {
+                return null;
+            }
+            if (kind == MouseKind.Drag && MouseMode < 1002) {
+                return null;
+            }
+            if (kind == MouseKind.Release && MouseMode == 9) {
+                return null;
+            }
+            int b = button;
+            if (kind == MouseKind.WheelUp) {
+                b = 64;
+            } else if (kind == MouseKind.WheelDown) {
+                b = 65;
+            } else if (kind == MouseKind.Drag || kind == MouseKind.Move) {
+                b = (kind == MouseKind.Move ? 3 : button) + 32;
+            }
+            if (MouseMode != 9) {
+                b |= (shift ? 4 : 0) | (alt ? 8 : 0) | (ctrl ? 16 : 0);
+            }
+            if (SgrMouse) {
+                return "\u001B[<" + b + ";" + (col + 1) + ";" + (row + 1) + (kind == MouseKind.Release ? "m" : "M");
+            }
+            if (kind == MouseKind.Release) {
+                b = 3 | (b & ~3 & ~32);
+            }
+            if (col > 222 || row > 222) {
+                return null;                    // the X10 form ends at column 223
+            }
+            return "\u001B[M" + (char)(32 + b) + (char)(33 + col) + (char)(33 + row);
+        }
+
+        /// <summary>
         /// What a key sends to the host in this emulation and its modes (null: the key sends nothing); backspaceDel picks
         /// DEL (0x7F) or BS for Backspace, newLine what Return sends (CR LF in line feed / new line mode).
         /// </summary>
@@ -1067,6 +1128,20 @@ namespace NjTui {
                 case KeyCode.Del: return ext ? "\u001B[3~" : "\u007F";
                 case KeyCode.PgUp: return ext ? "\u001B[5~" : null;
                 case KeyCode.PgDn: return ext ? "\u001B[6~" : null;
+            }
+            if (e.Code >= KeyCode.F1 && e.Code <= KeyCode.F12) {
+                int f = e.Code - KeyCode.F1;
+                if (!FunctionKeys || e.Ctrl || e.Alt || e.Shift || _emu == "tty") {
+                    return null;
+                }
+                if (f < 4) {
+                    return (vt52 ? "\u001B" : "\u001BO") + (char)('P' + f);     // PF1-PF4
+                }
+                if (!ext) {
+                    return null;
+                }
+                int[] codes = { 15, 17, 18, 19, 20, 21, 23, 24 };
+                return "\u001B[" + codes[f - 4] + "~";
             }
             if (e.Code != KeyCode.Char) {
                 return null;

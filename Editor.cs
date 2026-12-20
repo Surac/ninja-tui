@@ -570,6 +570,7 @@ namespace NjTui {
                 }
             }
             try {
+                FileGuard.Check(FileName);
                 File.WriteAllBytes(FileName, FileBytes());
             } catch (IOException ex) {
                 App.MessageBox("Error", "Cannot write " + FileName + ":\n" + ex.Message, "O~K~");

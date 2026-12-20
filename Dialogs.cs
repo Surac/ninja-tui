@@ -265,7 +265,7 @@ namespace NjTui {
         /// <summary>
         /// Name of a text icon (TextIcons.Names) shown at the left under the title; the dialog grows by its width and
         /// the controls move right (a dialog that gets too wide narrows as usual, its controls stay right of the icon).
-        /// In a dialog built by DialogBuilder the icon takes a column left of the layout tree. Null: no icon. Not shown on a screen too narrow for it.
+        /// In a dialog built by DialogBuilder the icon takes a column left of the layout tree. Null: no icon. Not shown on a screen too narrow for it, nor in a dialog with a TabControl.
         /// </summary>
         public string Icon;
         bool _iconPlaced;               // PlaceIcon ran (once, at the first Flow)
@@ -349,6 +349,11 @@ namespace NjTui {
             int extra = TextIcons.Width + 2;
             if (MaxWidth(App.Screen) - extra < 30) {
                 return;                         // no room: the dialog stays as it is
+            }
+            for (int i = 0; i < Controls.Count; i++) {
+                if (Controls[i] is TabControl) {
+                    return;                     // tab pages: only the front one is in the dialog, the others would not move
+                }
             }
             for (int i = 0; i < Controls.Count; i++) {
                 Controls[i].RX += extra;

@@ -1,7 +1,10 @@
 // Data links of the terminal window (TermWindow): a link sends bytes to a host and reports the bytes it receives on
-// its own thread. Built in: a loopback (what is sent comes back), a TCP connection and a program whose standard input
-// and output are the link. A program supplies its own (a serial port, a simulator's UART) by implementing ITermLink.
+// its own thread. Built in: a loopback (what is sent comes back), a raw TCP connection, Telnet (RFC 854 with the
+// options ECHO RFC 857, SUPPRESS-GO-AHEAD RFC 858, TERMINAL-TYPE RFC 1091 and NAWS RFC 1073), a program on pipes
+// (ProcessLink), a program in a pseudo terminal (PtyLink) and a serial port (SerialLink). A program supplies its own
+// (a simulator's UART) by implementing ITermLink; a link that wants the window size implements ITermSize.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
@@ -23,14 +26,107 @@ namespace NjTui {
         void Close();
     }
 
+    /// <summary>A link that learns the terminal's size and type (Telnet NAWS and TERMINAL-TYPE, a pseudo terminal).</summary>
+    public interface ITermSize {
+        /// <summary>The terminal has this many columns and rows; type is the emulation ("xterm", "vt100", ...).</summary>
+        void SetSize(int cols, int rows, string type);
+    }
+
+    /// <summary>Holds what a link receives (and its end) until the window has set its handlers, then passes it on.</summary>
+    sealed class LinkInbox {
+        readonly object _lock = new object();
+        Action<byte[]> _received;
+        Action<string> _closed;
+        List<byte[]> _early = new List<byte[]>();
+        string _endWhy;
+        bool _ended;
+
+        /// <summary>The handler of received bytes; setting it delivers what came before.</summary>
+        public Action<byte[]> Received {
+            get { return _received; }
+            set {
+                List<byte[]> early;
+                lock (_lock) {
+                    _received = value;
+                    early = value != null ? _early : null;
+                    if (early != null) {
+                        _early = new List<byte[]>();
+                    }
+                }
+                if (early != null) {
+                    for (int i = 0; i < early.Count; i++) {
+                        value(early[i]);
+                    }
+                }
+            }
+        }
+
+        /// <summary>The handler of the end; setting it reports an end that came before.</summary>
+        public Action<string> Closed {
+            get { return _closed; }
+            set {
+                string why = null;
+                lock (_lock) {
+                    _closed = value;
+                    if (value != null && _ended && _endWhy != null) {
+                        why = _endWhy;
+                        _endWhy = null;
+                    }
+                }
+                if (why != null) {
+                    value(why);
+                }
+            }
+        }
+
+        /// <summary>Passes received bytes on, or keeps them (at most 1000 parts) until there is a handler.</summary>
+        public void Deliver(byte[] data) {
+            Action<byte[]> r;
+            lock (_lock) {
+                r = _received;
+                if (r == null) {
+                    if (_early.Count < 1000) {
+                        _early.Add(data);
+                    }
+                    return;
+                }
+            }
+            r(data);
+        }
+
+        /// <summary>Reports the end once, or keeps it until there is a handler.</summary>
+        public void End(string why) {
+            Action<string> c;
+            lock (_lock) {
+                if (_ended) {
+                    return;
+                }
+                _ended = true;
+                c = _closed;
+                if (c == null) {
+                    _endWhy = why;
+                    return;
+                }
+            }
+            c(why);
+        }
+    }
+
     /// <summary>A link that sends every byte back (a test, or a modem in local echo).</summary>
     public sealed class LoopbackLink : ITermLink {
         /// <inheritdoc/>
         public string Name { get { return "loopback"; } }
+        readonly LinkInbox _inbox = new LinkInbox();
         /// <inheritdoc/>
-        public Action<byte[]> Received { get; set; }
+        public Action<byte[]> Received {
+            get { return _inbox.Received; }
+            set { _inbox.Received = value; }
+        }
         /// <inheritdoc/>
-        public Action<string> Closed { get; set; }
+        public Action<string> Closed {
+            get { return _inbox.Closed; }
+            set { _inbox.Closed = value; }
+        }
 
         /// <inheritdoc/>
         public void Send(byte[] data) {
@@ -59,10 +155,17 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public string Name { get { return _name; } }
+        readonly LinkInbox _inbox = new LinkInbox();
         /// <inheritdoc/>
-        public Action<byte[]> Received { get; set; }
+        public Action<byte[]> Received {
+            get { return _inbox.Received; }
+            set { _inbox.Received = value; }
+        }
         /// <inheritdoc/>
-        public Action<string> Closed { get; set; }
+        public Action<string> Closed {
+            get { return _inbox.Closed; }
+            set { _inbox.Closed = value; }
+        }
 
         /// <summary>Connects (throws when the host does not answer within the timeout).</summary>
         public TcpLink(string host, int port, int timeoutMs) {
@@ -91,10 +194,7 @@ namespace NjTui {
                     }
                     byte[] got = new byte[n];
                     Array.Copy(buf, got, n);
-                    Action<byte[]> r = Received;
-                    if (r != null) {
-                        r(got);
-                    }
+                    _inbox.Deliver(got);
                 }
             } catch (Exception ex) {
                 why = ex.Message;
@@ -108,10 +208,7 @@ namespace NjTui {
                 return;
             }
             _client.Dispose();
-            Action<string> c = Closed;
-            if (c != null) {
-                c(why);
-            }
+            _inbox.End(why);
         }
 
         /// <inheritdoc/>
@@ -138,10 +235,17 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public string Name { get { return _name; } }
+        readonly LinkInbox _inbox = new LinkInbox();
         /// <inheritdoc/>
-        public Action<byte[]> Received { get; set; }
+        public Action<byte[]> Received {
+            get { return _inbox.Received; }
+            set { _inbox.Received = value; }
+        }
         /// <inheritdoc/>
-        public Action<string> Closed { get; set; }
+        public Action<string> Closed {
+            get { return _inbox.Closed; }
+            set { _inbox.Closed = value; }
+        }
 
         /// <summary>Starts a command line (sh -c on Unix, cmd /c on Windows) in a folder.</summary>
         public ProcessLink(string command, string folder) {
@@ -178,10 +282,7 @@ namespace NjTui {
                         }
                         byte[] got = new byte[n];
                         Array.Copy(buf, got, n);
-                        Action<byte[]> r = Received;
-                        if (r != null) {
-                            r(got);
-                        }
+                        _inbox.Deliver(got);
                     }
                 } catch (Exception) {
                 }
@@ -204,10 +305,7 @@ namespace NjTui {
             if (Interlocked.Exchange(ref _closed, 1) != 0) {
                 return;
             }
-            Action<string> c = Closed;
-            if (c != null) {
-                c(why);
-            }
+            _inbox.End(why);
         }
 
         /// <inheritdoc/>
@@ -230,6 +328,185 @@ namespace NjTui {
             } catch (Exception) {
             }
             End("closed");
+        }
+    }
+
+    /// <summary>
+    /// A Telnet connection: commands from the host are answered (we take ECHO and SUPPRESS-GO-AHEAD from it, offer
+    /// TERMINAL-TYPE and NAWS, refuse the rest), data bytes 255 are doubled, a lone CR goes out as CR NUL (RFC 854).
+    /// </summary>
+    public sealed class TelnetLink : ITermLink, ITermSize {
+        const byte IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240;
+        const byte ECHO = 1, SGA = 3, TTYPE = 24, NAWS = 31;
+        readonly TcpLink _tcp;
+        int _state;                     // 0 data, 1 after IAC, 2 after IAC verb, 3 in SB, 4 IAC in SB
+        byte _verb;
+        readonly List<byte> _sb = new List<byte>();
+        bool _naws;
+        int _cols = 80, _rows = 24;
+        string _type = "VT100";
+
+        /// <inheritdoc/>
+        public string Name { get { return "telnet" + _tcp.Name.Substring(3); } }
+        readonly LinkInbox _inbox = new LinkInbox();
+        /// <inheritdoc/>
+        public Action<byte[]> Received {
+            get { return _inbox.Received; }
+            set { _inbox.Received = value; }
+        }
+        /// <inheritdoc/>
+        public Action<string> Closed {
+            get { return _tcp.Closed; }
+            set { _tcp.Closed = value; }
+        }
+
+        /// <summary>Connects to a Telnet server (port 23 as a rule).</summary>
+        public TelnetLink(string host, int port, int timeoutMs) {
+            _tcp = new TcpLink(host, port, timeoutMs);
+            _tcp.Received = Filter;
+        }
+
+        /// <summary>Takes the Telnet commands out of what arrives and answers them; passes the data on.</summary>
+        void Filter(byte[] data) {
+            List<byte> outData = new List<byte>(data.Length);
+            List<byte> answer = new List<byte>();
+            for (int i = 0; i < data.Length; i++) {
+                byte b = data[i];
+                switch (_state) {
+                    case 0:
+                        if (b == IAC) {
+                            _state = 1;
+                        } else {
+                            outData.Add(b);
+                        }
+                        break;
+                    case 1:
+                        if (b == IAC) {
+                            outData.Add(IAC);
+                            _state = 0;
+                        } else if (b == DO || b == DONT || b == WILL || b == WONT) {
+                            _verb = b;
+                            _state = 2;
+                        } else if (b == SB) {
+                            _sb.Clear();
+                            _state = 3;
+                        } else {
+                            _state = 0;         // NOP, GA, AYT and the like
+                        }
+                        break;
+                    case 2:
+                        Negotiate(_verb, b, answer);
+                        _state = 0;
+                        break;
+                    case 3:
+                        if (b == IAC) {
+                            _state = 4;
+                        } else if (_sb.Count < 256) {
+                            _sb.Add(b);
+                        }
+                        break;
+                    case 4:
+                        if (b == SE) {
+                            Sub(answer);
+                            _state = 0;
+                        } else {
+                            _sb.Add(b);
+                            _state = 3;
+                        }
+                        break;
+                }
+            }
+            if (answer.Count > 0) {
+                _tcp.Send(answer.ToArray());
+            }
+            if (outData.Count > 0) {
+                _inbox.Deliver(outData.ToArray());
+            }
+        }
+
+        /// <summary>The answer to DO, DONT, WILL or WONT for an option.</summary>
+        void Negotiate(byte verb, byte opt, List<byte> answer) {
+            if (verb == DO) {
+                bool ok = opt == TTYPE || opt == NAWS;
+                answer.Add(IAC);
+                answer.Add(ok ? WILL : WONT);
+                answer.Add(opt);
+                if (opt == NAWS) {
+                    _naws = true;
+                    AddSize(answer);
+                }
+            } else if (verb == WILL) {
+                answer.Add(IAC);
+                answer.Add(opt == ECHO || opt == SGA ? DO : DONT);
+                answer.Add(opt);
+            } else if (verb == DONT && opt == NAWS) {
+                _naws = false;
+            }
+        }
+
+        /// <summary>A subnegotiation: TERMINAL-TYPE SEND is answered with IS and the type.</summary>
+        void Sub(List<byte> answer) {
+            if (_sb.Count >= 2 && _sb[0] == TTYPE && _sb[1] == 1) {
+                answer.Add(IAC);
+                answer.Add(SB);
+                answer.Add(TTYPE);
+                answer.Add(0);
+                for (int i = 0; i < _type.Length; i++) {
+                    answer.Add((byte)_type[i]);
+                }
+                answer.Add(IAC);
+                answer.Add(SE);
+            }
+        }
+
+        /// <summary>IAC SB NAWS width height IAC SE (16-bit values, a 255 byte doubled).</summary>
+        void AddSize(List<byte> a) {
+            a.Add(IAC);
+            a.Add(SB);
+            a.Add(NAWS);
+            int[] v = { _cols >> 8, _cols & 255, _rows >> 8, _rows & 255 };
+            for (int i = 0; i < v.Length; i++) {
+                a.Add((byte)v[i]);
+                if (v[i] == IAC) {
+                    a.Add(IAC);
+                }
+            }
+            a.Add(IAC);
+            a.Add(SE);
+        }
+
+        /// <inheritdoc/>
+        public void SetSize(int cols, int rows, string type) {
+            _type = type.ToUpperInvariant();
+            if (cols == _cols && rows == _rows) {
+                return;
+            }
+            _cols = cols;
+            _rows = rows;
+            if (_naws) {
+                List<byte> a = new List<byte>();
+                AddSize(a);
+                _tcp.Send(a.ToArray());
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Send(byte[] data) {
+            List<byte> o = new List<byte>(data.Length + 8);
+            for (int i = 0; i < data.Length; i++) {
+                o.Add(data[i]);
+                if (data[i] == IAC) {
+                    o.Add(IAC);
+                } else if (data[i] == 13 && (i + 1 >= data.Length || data[i + 1] != 10)) {
+                    o.Add(0);
+                }
+            }
+            _tcp.Send(o.ToArray());
+        }
+
+        /// <inheritdoc/>
+        public void Close() {
+            _tcp.Close();
         }
     }
 }
