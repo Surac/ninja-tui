@@ -305,29 +305,50 @@ namespace NjTui {
                     sb.Append(NumberOf(i)).Append(". ");
                 }
                 List<RichRun> runs = Runs(i);
-                for (int k = 0; k < runs.Count; k++) {
-                    RichRun run = runs[k];
-                    string x = run.Text;
-                    string lead = x.Substring(0, x.Length - x.TrimStart().Length), trail = x.Substring(x.TrimEnd().Length < lead.Length ? lead.Length : x.TrimEnd().Length);
-                    string core = x.Trim();
-                    if (core.Length > 0) {
-                        if (run.Bold) {
-                            core = "**" + core + "**";
-                        }
-                        if (run.Italic) {
-                            core = "*" + core + "*";
-                        }
-                        if (run.Underline) {
-                            core = "<u>" + core + "</u>";
-                        }
-                        if (run.Link != null && _level >= RichLevel.Links) {
-                            core = "[" + core + "](" + run.Link + ")";
-                        }
+                int k = 0;
+                while (k < runs.Count) {
+                    int e = k + 1;
+                    while (e < runs.Count && runs[e].Color == runs[k].Color) {
+                        e++;
                     }
-                    sb.Append(lead).Append(core).Append(trail);
+                    StringBuilder grp = new StringBuilder();
+                    for (int g = k; g < e; g++) {
+                        grp.Append(RunMarkdown(runs[g]));
+                    }
+                    string gs = grp.ToString();
+                    if (runs[k].Color >= 0 && gs.Trim().Length > 0) {      // the colour wraps the words, not the blanks around them
+                        string core = gs.Trim();
+                        int lead = gs.IndexOf(core, StringComparison.Ordinal);
+                        gs = gs.Substring(0, lead) + "{c" + ColorModels.Nearest(runs[k].Color) + ":" + core + "}" + gs.Substring(lead + core.Length);
+                    }
+                    sb.Append(gs);
+                    k = e;
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>One run as Markdown without its colour: ** * &lt;u&gt; and [text](address) around the words, the blanks outside.</summary>
+        string RunMarkdown(RichRun run) {
+            string x = run.Text, core = x.Trim();
+            if (core.Length == 0) {
+                return x;
+            }
+            int lead = x.IndexOf(core, StringComparison.Ordinal);
+            string trail = x.Substring(lead + core.Length);
+            if (run.Bold) {
+                core = "**" + core + "**";
+            }
+            if (run.Italic) {
+                core = "*" + core + "*";
+            }
+            if (run.Underline) {
+                core = "<u>" + core + "</u>";
+            }
+            if (run.Link != null && _level >= RichLevel.Links) {
+                core = "[" + core + "](" + run.Link + ")";
+            }
+            return x.Substring(0, lead) + core + trail;
         }
 
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
@@ -358,7 +379,7 @@ namespace NjTui {
                         }
                     }
                 }
-                Inline(q, line, 0, null);
+                Inline(q, line, 0, null, -1);
                 _pars.Add(q);
             }
             if (_pars.Count == 0) {
@@ -380,37 +401,58 @@ namespace NjTui {
         }
 
         /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
-        void Inline(Par q, string s, int style, string link) {
+        void Inline(Par q, string s, int style, string link, int color) {
             int i = 0;
             while (i < s.Length) {
                 int close;
+                if (s[i] == '{' && i + 3 < s.Length && s[i + 1] == 'c' && char.IsDigit(s[i + 2])) {
+                    int d = i + 2, depth = 1, end = -1;
+                    while (d < s.Length && char.IsDigit(s[d])) {
+                        d++;
+                    }
+                    if (d < s.Length && s[d] == ':' && d - i - 2 <= 3) {
+                        for (int k = d + 1; k < s.Length; k++) {
+                            depth += s[k] == '{' ? 1 : s[k] == '}' ? -1 : 0;
+                            if (depth == 0) {
+                                end = k;
+                                break;
+                            }
+                        }
+                        int idx = int.Parse(s.Substring(i + 2, d - i - 2));
+                        if (end > 0 && idx <= 255) {
+                            Inline(q, s.Substring(d + 1, end - d - 1), style, link, ColorModels.Xterm(idx));
+                            i = end + 1;
+                            continue;
+                        }
+                    }
+                }
                 if (s[i] == '[' && _level >= RichLevel.Links) {
                     int mid = s.IndexOf("](", i, StringComparison.Ordinal);
                     int end = mid < 0 ? -1 : s.IndexOf(')', mid + 2);
                     if (mid > 0 && end > 0) {
-                        Inline(q, s.Substring(i + 1, mid - i - 1), style, s.Substring(mid + 2, end - mid - 2));
+                        Inline(q, s.Substring(i + 1, mid - i - 1), style, s.Substring(mid + 2, end - mid - 2), color);
                         i = end + 1;
                         continue;
                     }
                 }
                 if (s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link);
+                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link, color);
                     i = close + 2;
                     continue;
                 }
                 if ((s[i] == '*' || s[i] == '_') && i + 1 < s.Length && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
-                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link);
+                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
                     i = close + 1;
                     continue;
                 }
                 if (string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link);
+                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link, color);
                     i = close + 4;
                     continue;
                 }
                 q.Text.Append(s[i]);
                 q.Style.Add(style | (LinkId(link) << 8));
-                q.Color.Add(-1);
+                q.Color.Add(color);
                 i++;
             }
         }

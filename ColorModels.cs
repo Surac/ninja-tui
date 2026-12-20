@@ -123,10 +123,13 @@ namespace NjTui {
             return (((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114) / 1000;
         }
 
-        /// <summary>The colour of an entry 0..255 of the xterm 256 colour table (0..15 are the basic colours of ColorDialog.Basic).</summary>
+        /// <summary>The colour of an entry 0..255 of the xterm 256 colour table (0..15 are the basic colours in the ANSI order: 1 red, 2 green, 4 blue; the colours are those of ColorDialog.Basic).</summary>
         public static int Xterm(int i) {
-            return i < 16 ? ColorDialog.Basic[Math.Max(0, i)] : Screen.Rgb256(Math.Min(255, i));
+            return i < 16 ? ColorDialog.Basic[AnsiToDos[Math.Max(0, i)]] : Screen.Rgb256(Math.Min(255, i));
         }
+
+        /// <summary>The place of ANSI colour i (0 black, 1 red, 2 green, 3 yellow, 4 blue, ...) in ColorDialog.Basic (DOS order).</summary>
+        static readonly int[] AnsiToDos = { 0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15 };
 
         /// <summary>The entry (0..255) of the xterm 256 colour table nearest to a colour (squared distance in RGB; the lower index wins a tie).</summary>
         public static int Nearest(int rgb) {
