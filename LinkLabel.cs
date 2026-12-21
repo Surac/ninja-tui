@@ -13,19 +13,17 @@ namespace NjTui {
 
         /// <summary>runs when chosen and there is no Action</summary>
         public string Command;
-        /// <summary>Runs when the link is chosen.</summary>
-        public Action Action;
         /// <summary>Shown in the status line while the link has the focus.</summary>
         public string Hint = "";
 
         /// <summary>Link at a position with its text ("~O~pen the manual") and command.</summary>
         public LinkLabel(int x, int y, string text, string command) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text ?? "";
             Command = command;
-            W = Hot.Length(Text);
-            H = 1;
+            Width = Hot.Length(Text);
+            Height = 1;
         }
 
         /// <summary>Draws the text underlined in the link colour.</summary>
@@ -43,9 +41,7 @@ namespace NjTui {
 
         /// <summary>Runs the link.</summary>
         public void Run() {
-            if (Action != null) {
-                Action();
-            } else if (Command != null) {
+            if (!HasClick && Command != null) {
                 App.Execute(Command);
             }
         }
@@ -58,7 +54,7 @@ namespace NjTui {
         /// <summary>The hot letter chooses the link.</summary>
         public override void Press() {
             OnClick();
-            Owner.FocusOn(this);
+            Parent.FocusOn(this);
             Run();
         }
 

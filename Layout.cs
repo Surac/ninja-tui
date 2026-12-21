@@ -52,8 +52,8 @@ namespace NjTui {
         /// <summary>Leaf for a control; its size now is its preferred size (arranging changes the control, not the preference).</summary>
         public LLeaf(Control c) {
             C = c;
-            _w = c.W;
-            _h = c.H;
+            _w = c.Width;
+            _h = c.Height;
         }
 
         /// <summary>A leaf that stretches in width.</summary>
@@ -87,10 +87,10 @@ namespace NjTui {
 
         /// <summary>Sets the control's place and size.</summary>
         public override void Arrange(int x, int y, int w, int h) {
-            C.RX = x;
-            C.RY = y;
-            C.W = FillW ? w : Math.Min(PrefW, w);
-            C.H = FillH ? h : Math.Min(PrefH, h);
+            C.Left = x;
+            C.Top = y;
+            C.Width = FillW ? w : Math.Min(PrefW, w);
+            C.Height = FillH ? h : Math.Min(PrefH, h);
         }
 
         /// <summary>Adds the control.</summary>

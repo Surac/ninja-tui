@@ -18,15 +18,15 @@ namespace NjTui {
         /// <summary>Shows a time window: from a time, a number of time units wide.</summary>
         public void Show(long from, long span) {
             Render.T0 = from;
-            Render.UnitsPerCell = Math.Max(1e-3, (double)span / Math.Max(1, W - _name - 1));
+            Render.UnitsPerCell = Math.Max(1e-3, (double)span / Math.Max(1, Width - _name - 1));
         }
 
         /// <summary>A wave box on a dump; it shows all channels, rows beyond its height are cut.</summary>
         public WaveBox(int x, int y, int w, int h, WaveData data) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Render = new WaveRender(data);
             Cursor = data.Start;
             for (int i = 0; i < data.Channels.Count; i++) {
@@ -54,7 +54,7 @@ namespace NjTui {
         /// fit that way, else 1.
         /// </summary>
         int Pitch {
-            get { return Render.Order.Count > 0 && 2 * Render.Order.Count + 1 <= H ? 2 : 1; }
+            get { return Render.Order.Count > 0 && 2 * Render.Order.Count + 1 <= Height ? 2 : 1; }
         }
 
         /// <summary>The row of channel k inside the box (row 0 is the time ruler).</summary>
@@ -66,12 +66,12 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rect b = Bounds;
-            int cells = Math.Max(1, W - _name - 1);
+            int cells = Math.Max(1, Width - _name - 1);
             Render.Ascii = s.Ascii;
             s.Fill(b, ' ', t.EditText);
             s.Text(b.X + _name + 1, b.Y, Render.Ruler(cells, null), t.EditComment);
             int pitch = Pitch;
-            for (int k = 0; k < Render.Order.Count && RowOf(k, pitch) < H; k++) {
+            for (int k = 0; k < Render.Order.Count && RowOf(k, pitch) < Height; k++) {
                 WaveChannel c = Render.Order[k];
                 int y = b.Y + RowOf(k, pitch);
                 string val = c.TextAt(Cursor, Render.RadixOf(c));
@@ -84,7 +84,7 @@ namespace NjTui {
             if (cell >= 0 && cell < cells) {
                 // a thin cursor: the ruler cell in the selection colour with a marker, the traces below it in bold
                 s.Put(b.X + _name + 1 + cell, b.Y, s.Ascii ? 'v' : '▼', Focused ? t.EditSel : t.EditExec);
-                for (int y = 1; y < Math.Min(H, RowOf(Render.Order.Count - 1, pitch) + 1); y++) {
+                for (int y = 1; y < Math.Min(Height, RowOf(Render.Order.Count - 1, pitch) + 1); y++) {
                     s.SetStyle(b.X + _name + 1 + cell, b.Y + y, Screen.StyleBold);
                 }
             }
@@ -100,7 +100,7 @@ namespace NjTui {
             }
             WaveData d = Render.Data;
             long cellT = Math.Max(1, (long)Math.Round(Render.UnitsPerCell));
-            int cells = Math.Max(1, W - _name - 1);
+            int cells = Math.Max(1, Width - _name - 1);
             int cur = Math.Max(0, Math.Min(cells - 1, Render.CellOf(Cursor)));
             switch (e.Code) {
                 case KeyCode.Left: Cursor = Math.Max(d.Start, Cursor - cellT * (e.Ctrl ? 8 : 1)); break;
@@ -137,7 +137,7 @@ namespace NjTui {
 
         /// <summary>A click puts the cursor on that time; Ctrl+wheel zooms.</summary>
         public override bool OnMouse(KeyEvent e) {
-            int cells = Math.Max(1, W - _name - 1);
+            int cells = Math.Max(1, Width - _name - 1);
             int cell = Math.Max(0, Math.Min(cells - 1, e.X - Bounds.X - _name - 1));
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 Render.Zoom(e.Mouse == MouseKind.WheelUp ? 0.5 : 2, Render.TimeAt(cell), cell);

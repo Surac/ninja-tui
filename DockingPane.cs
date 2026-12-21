@@ -44,10 +44,10 @@ namespace NjTui {
 
         /// <summary>Adds a control; its position and size are those it has now (control coordinates: 1,1 is the first inner cell).</summary>
         public override Control Add(Control c) {
-            c.DesignRX = c.RX;
-            c.DesignRY = c.RY;
-            c.DesignW = c.W;
-            c.DesignH = c.H;
+            c.DesignRX = c.Left;
+            c.DesignRY = c.Top;
+            c.DesignW = c.Width;
+            c.DesignH = c.Height;
             return base.Add(c);
         }
 
@@ -70,8 +70,8 @@ namespace NjTui {
             int dy = _designH > 0 ? r.H - _designH : 0;
             for (int i = 0; i < Controls.Count; i++) {
                 Control c = Controls[i];
-                bool l = (c.Anchors & Anchor.Left) != 0, rt = (c.Anchors & Anchor.Right) != 0;
-                bool t = (c.Anchors & Anchor.Top) != 0, b = (c.Anchors & Anchor.Bottom) != 0;
+                bool l = (c.Anchor & Anchor.Left) != 0, rt = (c.Anchor & Anchor.Right) != 0;
+                bool t = (c.Anchor & Anchor.Top) != 0, b = (c.Anchor & Anchor.Bottom) != 0;
                 int x = c.DesignRX, y = c.DesignRY, w = c.DesignW, h = c.DesignH;
                 if (rt && l) {
                     w = Math.Max(1, w + dx);
@@ -83,10 +83,10 @@ namespace NjTui {
                 } else if (b) {
                     y += dy;
                 }
-                c.RX = x;
-                c.RY = y;
-                c.W = w;
-                c.H = h;
+                c.Left = x;
+                c.Top = y;
+                c.Width = w;
+                c.Height = h;
             }
         }
 

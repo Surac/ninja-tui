@@ -121,10 +121,10 @@ namespace NjTui {
 
         /// <summary>A terminal at a position with a size in cells.</summary>
         public TermBox(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
         }
 
         /// <summary>Received text for the upper stream, or (lower) for the lower one; any thread.</summary>
@@ -145,9 +145,9 @@ namespace NjTui {
 
         /// <summary>Sizes the emulators to the control and interprets the text that came in.</summary>
         public void Update() {
-            int w = Math.Max(2, W);
-            int low = Split ? Math.Max(1, Math.Min(H - 2, LowerRows > 0 ? LowerRows : H / 3)) : 0;
-            int up = Math.Max(1, H - (Split ? low + 1 : 0));
+            int w = Math.Max(2, Width);
+            int low = Split ? Math.Max(1, Math.Min(Height - 2, LowerRows > 0 ? LowerRows : Height / 3)) : 0;
+            int up = Math.Max(1, Height - (Split ? low + 1 : 0));
             if (Emu.Width != w || Emu.Height != up) {
                 Emu.Resize(w, up);
             }

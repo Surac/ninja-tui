@@ -264,10 +264,10 @@ namespace NjTui {
 
         /// <summary>A keyboard at a position with a size in cells.</summary>
         public KeyboardView(int x, int y, int w, int h, KeyboardLayout layout) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Keys = layout;
         }
 

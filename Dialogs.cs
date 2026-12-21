@@ -28,13 +28,13 @@ namespace NjTui {
     /// <summary>A control inside a dialog; positions are relative to the dialog's top-left corner.</summary>
     public partial class Control : View {
         /// <summary>Column relative to the dialog's top-left corner.</summary>
-        public int RX;
+        public int Left { get; set; }
         /// <summary>Row relative to the dialog's top-left corner.</summary>
-        public int RY;
+        public int Top { get; set; }
         /// <summary>Width in columns.</summary>
-        public int W = 1;
+        public int Width { get; set; } = 1;
         /// <summary>Height in rows.</summary>
-        public int H = 1;
+        public int Height { get; set; } = 1;
         /// <summary>The control can take the keyboard focus.</summary>
         public bool Focusable = true;
         /// <summary>True when the focus may go to the control now.</summary>
@@ -53,7 +53,7 @@ namespace NjTui {
             }
         }
         /// <summary>the dialog or pane that holds the control</summary>
-        public ControlSurface Owner;
+        public ControlSurface Parent;
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>
         public string Name;
         /// <summary>a window that shows this control alone (no dialog): focused while the window is active</summary>
@@ -61,11 +61,11 @@ namespace NjTui {
 
         /// <summary>True when this control has the focus.</summary>
         public bool Focused {
-            get { return Owner != null ? Owner.Focus == this && Owner.FocusShown : Host != null && Host.Active; }
+            get { return Parent != null ? Parent.Focus == this && Parent.FocusShown : Host != null && Host.Active; }
         }
 
         /// <summary>which window edges the control keeps its distance to when a DockingPane is resized</summary>
-        public Anchor Anchors = Anchor.Left | Anchor.Top;
+        public Anchor Anchor { get; set; } = Anchor.Left | Anchor.Top;
         /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
         public int DesignRX, DesignRY, DesignW, DesignH;
 
@@ -82,12 +82,12 @@ namespace NjTui {
 
         /// <summary>The rows the control needs when it may be width columns wide (wrapping controls grow; others keep H).</summary>
         public virtual int Measure(int width) {
-            return H;
+            return Height;
         }
 
         /// <summary>Screen position from the owner's position.</summary>
         public void Layout() {
-            Bounds = new Rect(Owner.Bounds.X + RX, Owner.Bounds.Y + RY - Owner.ScrollY, W, H);
+            Bounds = new Rect(Parent.Bounds.X + Left, Parent.Bounds.Y + Top - Parent.ScrollY, Width, Height);
         }
 
         /// <summary>Hot letter that moves the focus here (or presses the control).</summary>
@@ -118,7 +118,7 @@ namespace NjTui {
 
         /// <summary>Adds a control; the first focusable one gets the focus.</summary>
         public virtual Control Add(Control c) {
-            c.Owner = this;
+            c.Parent = this;
             c.App = App;
             Controls.Add(c);
             if (Focus == null && c.Focusable) {
@@ -155,7 +155,7 @@ namespace NjTui {
         protected int ContentRows() {
             int bottom = 1;
             for (int i = 0; i < Controls.Count; i++) {
-                bottom = Math.Max(bottom, Controls[i].RY + Controls[i].H);
+                bottom = Math.Max(bottom, Controls[i].Top + Controls[i].Height);
             }
             return bottom - 1;              // rows below the title row (RY 1 is the first content row)
         }
@@ -169,10 +169,10 @@ namespace NjTui {
             int max = Math.Max(0, ContentRows() - inner);
             if (Focus != null && Focus != _shownFocus) {
                 _shownFocus = Focus;
-                if (Focus.RY - 1 < ScrollY) {
-                    ScrollY = Focus.RY - 1;
-                } else if (Focus.RY + Math.Min(Focus.H, inner) - 1 > ScrollY + inner) {
-                    ScrollY = Focus.RY + Math.Min(Focus.H, inner) - 1 - inner;
+                if (Focus.Top - 1 < ScrollY) {
+                    ScrollY = Focus.Top - 1;
+                } else if (Focus.Top + Math.Min(Focus.Height, inner) - 1 > ScrollY + inner) {
+                    ScrollY = Focus.Top + Math.Min(Focus.Height, inner) - 1 - inner;
                 }
             }
             ScrollY = Math.Max(0, Math.Min(ScrollY, max));
@@ -284,7 +284,7 @@ namespace NjTui {
             if (ContentRows() > Bounds.H - 2 && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && inside) {
                 bool handled = false;
                 for (int i = 0; i < Controls.Count && !handled; i++) {   // a list under the pointer scrolls itself
-                    if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].H > 1 && Controls[i].CanFocus) {
+                    if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].Height > 1 && Controls[i].CanFocus) {
                         handled = Controls[i].MouseInput(e);
                     }
                 }
@@ -424,7 +424,7 @@ namespace NjTui {
                 }
             }
             for (int i = 0; i < Controls.Count; i++) {
-                Controls[i].RX += extra;
+                Controls[i].Left += extra;
             }
             Add(new IconControl(2, 1, Icon));
             int h = Math.Max(Bounds.H, TextIcons.Height + 2);
@@ -443,11 +443,11 @@ namespace NjTui {
             }
             for (int i = 0; i < Controls.Count; i++) {
                 Control c = Controls[i];
-                if (c.BaseRX < 0 || c.RX != c.FlowRX) {
-                    c.BaseRX = c.RX;
+                if (c.BaseRX < 0 || c.Left != c.FlowRX) {
+                    c.BaseRX = c.Left;
                 }
-                if (c.FlowW < 0 || c.W != c.FlowW) {
-                    c.BaseW = c.W;
+                if (c.FlowW < 0 || c.Width != c.FlowW) {
+                    c.BaseW = c.Width;
                 }
             }
             int least = 20;                                     // never narrower than its widest row of buttons
@@ -457,8 +457,8 @@ namespace NjTui {
                 }
                 int rowW = 3;                                   // the row ends one column before the frame and starts two after it
                 for (int k = 0; k < Controls.Count; k++) {
-                    if (Controls[k] is Button && Controls[k].RY == Controls[i].RY) {
-                        rowW += Controls[k].W + 2;
+                    if (Controls[k] is Button && Controls[k].Top == Controls[i].Top) {
+                        rowW += Controls[k].Width + 2;
                     }
                 }
                 least = Math.Max(least, rowW);
@@ -474,36 +474,36 @@ namespace NjTui {
             int left = 1;                                       // the first column the controls may scale into: right of an icon
             for (int i = 0; i < Controls.Count; i++) {
                 if (Controls[i] is IconControl) {
-                    left = Math.Max(left, Controls[i].RX + Controls[i].W + 1);
+                    left = Math.Max(left, Controls[i].Left + Controls[i].Width + 1);
                 }
             }
             for (int i = 0; i < Controls.Count; i++) {
                 Control c = Controls[i];
                 if (c is Button || c is IconControl || (c is GroupBox && ((GroupBox)c).Follows)) {
-                    c.FlowRX = c.RX;
-                    c.FlowW = c.W;
+                    c.FlowRX = c.Left;
+                    c.FlowW = c.Width;
                     continue;
                 }
                 if (w == _baseW) {
-                    c.RX = c.BaseRX;
-                    c.W = c.BaseW;
+                    c.Left = c.BaseRX;
+                    c.Width = c.BaseW;
                 } else {
                     int inner = Math.Max(1, _baseW - 1 - left);         // the columns inside the frame (right of an icon), scaled
                     int nInner = Math.Max(1, w - 1 - left);
                     int from = c.BaseRX >= left ? left : 1;
-                    c.RX = Math.Max(from, from + (c.BaseRX - from) * nInner / inner);
+                    c.Left = Math.Max(from, from + (c.BaseRX - from) * nInner / inner);
                     int nw = c.BaseW >= 8 ? c.BaseW * nInner / inner : c.BaseW;     // short controls keep their width
-                    c.W = Math.Max(1, Math.Min(nw, w - 1 - c.RX));
+                    c.Width = Math.Max(1, Math.Min(nw, w - 1 - c.Left));
                 }
-                c.FlowRX = c.RX;
-                c.FlowW = c.W;
+                c.FlowRX = c.Left;
+                c.FlowW = c.Width;
             }
             for (int i = 0; i < Controls.Count; i++) {            // a frame around members follows them
                 GroupBox g = Controls[i] as GroupBox;
                 if (g != null && g.Follows) {
                     g.Fit();
-                    g.FlowRX = g.RX;
-                    g.FlowW = g.W;
+                    g.FlowRX = g.Left;
+                    g.FlowW = g.Width;
                 }
             }
             if (w != Bounds.W) {
@@ -531,11 +531,11 @@ namespace NjTui {
             }
             for (int i = 0; i < Controls.Count; i++) {
                 Control c = Controls[i];
-                if (c.BaseRY < 0 || c.RY != c.FlowRY) {
-                    c.BaseRY = c.RY;
+                if (c.BaseRY < 0 || c.Top != c.FlowRY) {
+                    c.BaseRY = c.Top;
                 }
-                if (c.FlowH < 0 || c.H != c.FlowH) {
-                    c.BaseH = c.H;
+                if (c.FlowH < 0 || c.Height != c.FlowH) {
+                    c.BaseH = c.Height;
                 }
             }
             int extraRows = 0;                                  // a tall terminal: the biggest list takes the spare rows (at least 10, at most its own height)
@@ -561,17 +561,17 @@ namespace NjTui {
                 int right = Bounds.W - 2;                       // the last column inside the frame
                 for (int k = 0; k < Controls.Count; k++) {
                     Control o = Controls[k];
-                    if (o != c && o.RX > c.RX && o.BaseRY < c.BaseRY + c.BaseH && o.BaseRY + o.BaseH > c.BaseRY) {
-                        right = Math.Min(right, o.RX - 2);
+                    if (o != c && o.Left > c.Left && o.BaseRY < c.BaseRY + c.BaseH && o.BaseRY + o.BaseH > c.BaseRY) {
+                        right = Math.Min(right, o.Left - 2);
                     }
                 }
-                int need = c.Measure(Math.Max(1, right - c.RX + 1));
+                int need = c.Measure(Math.Max(1, right - c.Left + 1));
                 if (c == tall) {
                     need = Math.Max(need, c.BaseH + extraRows);
                 }
                 grow[i] = Math.Max(0, need - c.BaseH);
-                c.H = Math.Max(c.BaseH, need);
-                last[i] = grow[i] > 0 ? right : c.RX + Math.Max(1, c.W) - 1;
+                c.Height = Math.Max(c.BaseH, need);
+                last[i] = grow[i] > 0 ? right : c.Left + Math.Max(1, c.Width) - 1;
             }
             bool[] done = new bool[Controls.Count];
             int oldBottom = 0, newBottom = 0;
@@ -587,16 +587,16 @@ namespace NjTui {
                 int d = 0;
                 for (int k = 0; k < Controls.Count; k++) {      // only a control above in the same columns pushes, and only as far as it reaches
                     Control o = Controls[k];
-                    if (k != best && done[k] && o.BaseRY + o.BaseH <= c.BaseRY && o.RX <= last[best] && last[k] >= c.RX) {
+                    if (k != best && done[k] && o.BaseRY + o.BaseH <= c.BaseRY && o.Left <= last[best] && last[k] >= c.Left) {
                         int gap = Math.Min(1, c.BaseRY - (o.BaseRY + o.BaseH));
-                        d = Math.Max(d, o.RY + o.H + gap - c.BaseRY);
+                        d = Math.Max(d, o.Top + o.Height + gap - c.BaseRY);
                     }
                 }
-                c.RY = c.BaseRY + d;
+                c.Top = c.BaseRY + d;
                 oldBottom = Math.Max(oldBottom, c.BaseRY + c.BaseH);
-                newBottom = Math.Max(newBottom, c.RY + c.H);
-                c.FlowRY = c.RY;
-                c.FlowH = c.H;
+                newBottom = Math.Max(newBottom, c.Top + c.Height);
+                c.FlowRY = c.Top;
+                c.FlowH = c.Height;
             }
             int h = _baseH + Math.Max(0, newBottom - oldBottom);
             if (App != null && App.Screen != null) {
@@ -648,12 +648,12 @@ namespace NjTui {
             for (int i = 0; i < Controls.Count; i++) {
                 Controls[i].Layout();
                 if (Controls[i] != Focus) {
-                    s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Controls[i].GetType().Name + " " + Controls[i].RX + "," + Controls[i].RY : null;
+                    s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Controls[i].GetType().Name + " " + Controls[i].Left + "," + Controls[i].Top : null;
                     Controls[i].DrawState(s);
                 }
             }
             if (Focus != null) {
-                s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Focus.GetType().Name + " " + Focus.RX + "," + Focus.RY : null;
+                s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Focus.GetType().Name + " " + Focus.Left + "," + Focus.Top : null;
                 Focus.DrawState(s);
             }
             s.Context = null;
@@ -683,7 +683,7 @@ namespace NjTui {
                     bool alone = true;
                     bool first = true;
                     for (int j = 0; j < Controls.Count; j++) {
-                        if (Controls[j].RY != b.RY) {
+                        if (Controls[j].Top != b.Top) {
                             continue;
                         }
                         Button o = Controls[j] as Button;
@@ -699,12 +699,12 @@ namespace NjTui {
                     if (!first) {
                         continue;
                     }
-                    if (row.Count == 1 && (b.RightColumn || b.RX >= Bounds.W / 2)) {
+                    if (row.Count == 1 && (b.RightColumn || b.Left >= Bounds.W / 2)) {
                         b.RightColumn = true;
                         if (pass == 0) {
-                            loneW = Math.Max(loneW, b.W);
+                            loneW = Math.Max(loneW, b.Width);
                         } else {
-                            b.RX = Bounds.W - loneW - 3;
+                            b.Left = Bounds.W - loneW - 3;
                         }
                         continue;
                     }
@@ -726,7 +726,7 @@ namespace NjTui {
                     int gap = 2;
                     int width = 0;
                     for (int k = 0; k < row.Count; k++) {
-                        width += row[k].W + gap;
+                        width += row[k].Width + gap;
                     }
                     if (Bounds.W - width - 1 < 2) {             // a narrow screen: the buttons move closer together
                         gap = 1;
@@ -734,8 +734,8 @@ namespace NjTui {
                     }
                     int x = Math.Max(1, Bounds.W - width - 1);
                     for (int k = 0; k < row.Count; k++) {
-                        row[k].RX = x;
-                        x += row[k].W + gap;
+                        row[k].Left = x;
+                        x += row[k].Width + gap;
                     }
                 }
             }
@@ -748,20 +748,20 @@ namespace NjTui {
                 }
                 int right = 0;
                 for (int j = 0; j < Controls.Count; j++) {
-                    if (Controls[j] is Button && Controls[j].RY == b.RY) {
-                        right = Math.Max(right, Controls[j].RX + Controls[j].W);
+                    if (Controls[j] is Button && Controls[j].Top == b.Top) {
+                        right = Math.Max(right, Controls[j].Left + Controls[j].Width);
                     }
                 }
                 int over = right - (Bounds.W - 2);
                 if (over > 0) {
                     for (int j = 0; j < Controls.Count; j++) {
-                        if (Controls[j] is Button && Controls[j].RY == b.RY) {
-                            Controls[j].RX = Math.Max(1, Controls[j].RX - over);
+                        if (Controls[j] is Button && Controls[j].Top == b.Top) {
+                            Controls[j].Left = Math.Max(1, Controls[j].Left - over);
                         }
                     }
                 }
-                if (b.RX < 1) {                                 // made for a tiny screen: never left of the frame
-                    b.RX = 1;
+                if (b.Left < 1) {                                 // made for a tiny screen: never left of the frame
+                    b.Left = 1;
                 }
             }
         }
@@ -784,11 +784,11 @@ namespace NjTui {
 
         /// <summary>Label at a position.</summary>
         public Label(int x, int y, string text, Control link) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text;
             Link = link;
-            W = Hot.Length(text);
+            Width = Hot.Length(text);
             Focusable = false;
         }
 
@@ -805,7 +805,7 @@ namespace NjTui {
                 _rows.RemoveRange(MaxRows - 1, _rows.Count - MaxRows + 1);
                 _rows.Add(Hot.Length(last) >= width ? last.Substring(0, Math.Max(0, Math.Min(last.Length, width - 1))) + "…" : last + "…");
             }
-            W = Math.Min(Hot.Length(Text), width);
+            Width = Math.Min(Hot.Length(Text), width);
             return _rows.Count;
         }
 
@@ -830,7 +830,7 @@ namespace NjTui {
         /// <summary>Focuses the linked control.</summary>
         public override void Press() {
             if (Link != null && Link.Enabled && Link.Visible) {
-                Owner.FocusOn(Link);
+                Parent.FocusOn(Link);
             }
         }
     }
@@ -843,8 +843,6 @@ namespace NjTui {
         bool _selectAll = true;
         /// <summary>Earlier entries, shown with Up and Down (null: no history).</summary>
         public List<string> History;
-        /// <summary>called after the text changed</summary>
-        public Action Changed;
         /// <summary>a filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused</summary>
         public Control Steers;
         /// <summary>dim text in the empty line: what to type there</summary>
@@ -860,9 +858,9 @@ namespace NjTui {
 
         /// <summary>Input line with a width and initial text.</summary>
         public InputLine(int x, int y, int w, string text) {
-            RX = x;
-            RY = y;
-            W = w;
+            Left = x;
+            Top = y;
+            Width = w;
             Text = text ?? "";
             Pos = Text.Length;
         }
@@ -870,7 +868,7 @@ namespace NjTui {
         /// <summary>Draws the visible part of the text and the cursor.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
-            int vw = Math.Max(0, W - (Choices != null ? 4 : 2));    // visible text columns (a dialog squeezed by a tiny screen: none)
+            int vw = Math.Max(0, Width - (Choices != null ? 4 : 2));    // visible text columns (a dialog squeezed by a tiny screen: none)
             Pos = Math.Max(0, Math.Min(Pos, Text.Length));
             if (Pos < _scroll) {
                 _scroll = Pos;
@@ -879,14 +877,14 @@ namespace NjTui {
                 _scroll = Pos - vw;
             }
             byte field = ReadOnly ? t.List : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), 1), ' ', field);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1), ' ', field);
             string vis = _scroll < Text.Length ? Text.Substring(_scroll, Math.Min(vw, Text.Length - _scroll)) : "";
             if (Password) {
                 vis = new string(s.Ascii ? '*' : '•', vis.Length);
             }
             s.Text(Bounds.X + 1, Bounds.Y, vis, Focused && _selectAll && Text.Length > 0 ? t.InputSel : field);
             if (Text.Length == 0 && Placeholder.Length > 0) {
-                string ph = Placeholder.Length > W - 2 ? Placeholder.Substring(0, Math.Max(0, W - 3)) + (W > 2 ? "…" : "") : Placeholder;
+                string ph = Placeholder.Length > Width - 2 ? Placeholder.Substring(0, Math.Max(0, Width - 3)) + (Width > 2 ? "…" : "") : Placeholder;
                 s.Text(Bounds.X + 1, Bounds.Y, ph, Color.Attr(Color.DarkGray, (t.Input >> 4) & 15));
                 for (int i = 0; i < ph.Length; i++) {
                     s.SetFgRgb(Bounds.X + 1 + i, Bounds.Y, t.DisabledRgb >= 0 ? t.DisabledRgb : 0x808080);   // dim: a hint, not text
@@ -898,8 +896,8 @@ namespace NjTui {
             if (Text.Length - _scroll > vw) {
                 s.Put(Bounds.X + vw + 1, Bounds.Y, '>', t.Input);
             }
-            if (Choices != null && W >= 4) {
-                s.Put(Bounds.X + W - 2, Bounds.Y, s.Ascii ? 'v' : '▾', t.Input);
+            if (Choices != null && Width >= 4) {
+                s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', t.Input);
             }
             if (Focused) {
                 s.CursorX = Bounds.X + 1 + Pos - _scroll;
@@ -908,8 +906,29 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Editing keys; Changed runs when the text changed; a filter line gives the list keys to its list.</summary>
+        bool _editing;                  // several steps of one key: one TextChanged after them
+
+        /// <inheritdoc/>
+        protected override void OnTextChanged() {
+            if (!_editing) {
+                base.OnTextChanged();
+            }
+        }
+
+        /// <summary>Editing keys; TextChanged once when the text changed; a filter line gives the list keys to its list.</summary>
         public override bool OnKey(KeyEvent e) {
+            string before = Text;
+            _editing = true;
+            bool used = EditLine(e);
+            _editing = false;
+            if (before != Text) {
+                base.OnTextChanged();
+            }
+            return used;
+        }
+
+        /// <summary>The keys of the field.</summary>
+        bool EditLine(KeyEvent e) {
             if (Choices != null && ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4)) {
                 OpenChoices();
                 return true;
@@ -924,9 +943,6 @@ namespace NjTui {
             }
             string before = Text;
             bool r = EditKey(e);
-            if (Text != before && Changed != null) {
-                Changed();
-            }
             return r;
         }
 
@@ -1052,7 +1068,7 @@ namespace NjTui {
 
         /// <summary>Click sets the cursor.</summary>
         public override bool OnMouse(KeyEvent e) {
-            if (e.Mouse == MouseKind.Press && Choices != null && !ReadOnly && e.X >= Bounds.X + W - 3) {
+            if (e.Mouse == MouseKind.Press && Choices != null && !ReadOnly && e.X >= Bounds.X + Width - 3) {
                 OpenChoices();                  // the ▾ at the right end
                 return true;
             }
@@ -1076,9 +1092,6 @@ namespace NjTui {
                 Text = Choices[d.Result];
                 Pos = Text.Length;
                 _selectAll = true;
-                if (Text != before && Changed != null) {
-                    Changed();
-                }
             }
         }
     }
@@ -1098,15 +1111,13 @@ namespace NjTui {
         int _left;
         /// <summary>the rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
         public bool ReadOnly;
-        /// <summary>Runs after a key or paste changed the text.</summary>
-        public Action Changed;
 
         /// <summary>Field at a position with a size and an initial text ('\n' separates the rows).</summary>
         public Memo(int x, int y, int w, int h, string text) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Text = text;
         }
 
@@ -1117,6 +1128,7 @@ namespace NjTui {
                 Lines = new List<string>((value ?? "").Replace("\r", "").Split('\n'));
                 Row = Lines.Count - 1;
                 Col = Lines[Row].Length;
+                OnTextChanged();
             }
         }
 
@@ -1136,19 +1148,19 @@ namespace NjTui {
             if (Row < _top) {
                 _top = Row;
             }
-            if (Row >= _top + H) {
-                _top = Row - H + 1;
+            if (Row >= _top + Height) {
+                _top = Row - Height + 1;
             }
             if (Col < _left) {
                 _left = Col;
             }
-            int vw = Math.Max(0, W - 2);        // visible text columns
+            int vw = Math.Max(0, Width - 2);        // visible text columns
             if (Col - _left > vw) {
                 _left = Col - vw;
             }
             byte field = ReadOnly ? t.List : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), Math.Max(0, H)), ' ', field);
-            for (int i = 0; i < H; i++) {
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height)), ' ', field);
+            for (int i = 0; i < Height; i++) {
                 int k = _top + i;
                 if (k >= Lines.Count) {
                     break;
@@ -1179,10 +1191,10 @@ namespace NjTui {
 
         /// <summary>Editing and cursor keys; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
-            string before = Changed != null ? Text : null;
+            string before = HasTextChanged ? Text : null;
             bool used = EditKey(e);
             if (before != null && before != Text) {
-                Changed();
+                OnTextChanged();
             }
             return used;
         }
@@ -1268,11 +1280,11 @@ namespace NjTui {
                     Col = Lines[Row].Length;
                     return true;
                 case KeyCode.PgUp:
-                    Row = Math.Max(0, Row - H);
+                    Row = Math.Max(0, Row - Height);
                     Col = Math.Min(Col, Lines[Row].Length);
                     return true;
                 case KeyCode.PgDn:
-                    Row = Math.Min(Lines.Count - 1, Row + H);
+                    Row = Math.Min(Lines.Count - 1, Row + Height);
                     Col = Math.Min(Col, Lines[Row].Length);
                     return true;
             }
@@ -1301,28 +1313,26 @@ namespace NjTui {
         public int Result;
         /// <summary>The default button: Enter presses it.</summary>
         public bool Default;
-        /// <summary>Runs instead of ending the dialog (null: the button ends the dialog with Result).</summary>
-        public Action Action;
         /// <summary>ArrangeButtons put it into the column at the right edge (it stays there)</summary>
         public bool RightColumn;
 
         /// <summary>Button at a position.</summary>
         public Button(int x, int y, string text, int result) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text;
             Result = result;
-            W = Hot.Length(text) + 4;
+            Width = Hot.Length(text) + 4;
         }
 
         /// <summary>Draws the button as "[ Text ]" without a shadow; the focused button has its own color.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.ButtonFocus : t.Button;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, W, 1), ' ', a);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Width, 1), ' ', a);
             s.Put(Bounds.X, Bounds.Y, '[', a);
             s.HotText(Bounds.X + 2, Bounds.Y, Text, a, t.ButtonHot);
-            s.Put(Bounds.X + W - 1, Bounds.Y, ']', a);
+            s.Put(Bounds.X + Width - 1, Bounds.Y, ']', a);
         }
 
         /// <summary>Space or Enter presses the focused button.</summary>
@@ -1342,11 +1352,9 @@ namespace NjTui {
         /// <summary>Runs the action or closes the dialog.</summary>
         public override void Press() {
             OnClick();
-            if (Action != null) {
-                Action();
-                return;
+            if (!HasClick) {
+                Parent.Finish(Result);          // a button without a Click handler closes the dialog with Result
             }
-            Owner.Finish(Result);
         }
 
         /// <summary>Click presses the button.</summary>
@@ -1374,16 +1382,14 @@ namespace NjTui {
         public bool[] Mixed;
         /// <summary>radio: the chosen index</summary>
         public int Value;
-        /// <summary>called with the item after a toggle or choice</summary>
-        public Action<int> Changed;
         int _cur;
 
         /// <summary>Group at a position.</summary>
         public CheckGroup(int x, int y, int w, string[] items, bool radio) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = items.Length;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = items.Length;
             Items = items;
             Radio = radio;
             Checked = new bool[items.Length];
@@ -1399,7 +1405,7 @@ namespace NjTui {
         public event EventHandler SelectedIndexChanged;
 
         /// <summary>Raises CheckedChanged, for radio buttons also SelectedIndexChanged.</summary>
-        void OnToggled() {
+        internal void OnToggled() {
             if (CheckedChanged != null) {
                 CheckedChanged(this, EventArgs.Empty);
             }
@@ -1412,23 +1418,21 @@ namespace NjTui {
             get { return Items.Length; }
         }
 
-        int IChoiceControl.Selected {
-            get { return Radio ? Value : -1; }
+        /// <summary>Radio buttons: the chosen one (Value); check boxes: the item the cursor is on, the one last turned.</summary>
+        public int SelectedIndex {
+            get { return Radio ? Value : _cur; }
         }
 
         void IChoiceControl.Choose(int index) {
             if (Radio && index >= 0 && index < Items.Length && index != Value) {
                 Value = index;
                 OnToggled();
-                if (Changed != null) {
-                    Changed(Value);
-                }
             }
         }
 
         /// <summary>Rows of all items when each wraps to the group's own width (the text starts in column 5).</summary>
         public override int Measure(int width) {
-            int room = Math.Max(1, Math.Min(W, width) - 5);
+            int room = Math.Max(1, Math.Min(Width, width) - 5);
             _rows = new List<string>[Items.Length];
             _top = new int[Items.Length];
             int n = 0;
@@ -1437,8 +1441,8 @@ namespace NjTui {
                 _top[i] = n;
                 n += _rows[i].Count;
             }
-            if (width < W) {
-                W = Math.Max(6, width);
+            if (width < Width) {
+                Width = Math.Max(6, width);
             }
             return n;
         }
@@ -1447,7 +1451,7 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (_rows == null || _rows.Length != Items.Length) {
-                Measure(W);
+                Measure(Width);
             }
             for (int i = 0; i < Items.Length; i++) {
                 bool on = Radio ? Value == i : Checked[i];
@@ -1460,7 +1464,7 @@ namespace NjTui {
                 }
                 byte a = Focused && i == _cur ? t.ClusterFocus : t.List;
                 int y = Bounds.Y + _top[i];
-                s.Fill(new Rect(Bounds.X, y, W, _rows[i].Count), ' ', t.List);
+                s.Fill(new Rect(Bounds.X, y, Width, _rows[i].Count), ' ', t.List);
                 s.Text(Bounds.X + 1, y, box, a);
                 for (int r = 0; r < _rows[i].Count; r++) {
                     s.HotText(Bounds.X + 5, y + r, _rows[i][r], t.List, t.ClusterHot);
@@ -1492,9 +1496,6 @@ namespace NjTui {
                 if (Radio) {
                     Value = _cur;
                     OnToggled();
-                    if (Changed != null) {
-                        Changed(_cur);          // the arrows choose in a radio group: as a click does
-                    }
                 }
                 return true;
             }
@@ -1503,9 +1504,6 @@ namespace NjTui {
                 if (Radio) {
                     Value = _cur;
                     OnToggled();
-                    if (Changed != null) {
-                        Changed(_cur);          // the arrows choose in a radio group: as a click does
-                    }
                 }
                 return true;
             }
@@ -1559,9 +1557,6 @@ namespace NjTui {
                 Checked[i] = !Checked[i];
             }
             OnToggled();
-            if (Changed != null) {
-                Changed(i);
-            }
         }
 
         /// <summary>Click toggles the item under the pointer.</summary>
@@ -1577,7 +1572,7 @@ namespace NjTui {
         }
     }
 
-    /// <summary>A scrolling list; Enter or a double click runs Activate.</summary>
+    /// <summary>A scrolling list; Enter or a double click raises ItemActivate.</summary>
     public sealed class ListBox : Control, IChoiceControl {
         /// <summary>The item texts.</summary>
         public List<string> Items = new List<string>();
@@ -1593,8 +1588,8 @@ namespace NjTui {
         bool _show;                     // the selection was set from outside: bring it into view at the next paint
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
 
-        /// <summary>The selected item.</summary>
-        public int Selected {
+        /// <summary>The selected item (setting it raises nothing; Choose does).</summary>
+        public int SelectedIndex {
             get { return Nav.Selected; }
             set { Nav.Selected = value; _show = true; }
         }
@@ -1619,15 +1614,25 @@ namespace NjTui {
         }
 
         /// <summary>The first visible item.</summary>
-        public int Top {
+        public int TopIndex {
             get { return Nav.Top; }
             set { Nav.Top = value; }
         }
 
+        EventHandler _itemActivate;
+
         /// <summary>Enter or double click on an item.</summary>
-        public Action<int> Activate {
-            get { return Nav.Activate; }
-            set { Nav.Activate = value; }
+        public event EventHandler ItemActivate {
+            add {
+                _itemActivate += value;
+                Nav.Activate = delegate(int k) { _itemActivate(this, EventArgs.Empty); };
+            }
+            remove {
+                _itemActivate -= value;
+                if (_itemActivate == null) {
+                    Nav.Activate = null;        // Enter goes to the default button again
+                }
+            }
         }
 
         /// <summary>One click opens an item (else a double click).</summary>
@@ -1635,13 +1640,6 @@ namespace NjTui {
             get { return Nav.ClickActivates; }
             set { Nav.ClickActivates = value; }
         }
-
-        /// <summary>The selection moved.</summary>
-        public Action<int> Changed {
-            get { return _changed; }
-            set { _changed = value; }
-        }
-        Action<int> _changed;
 
         /// <summary>A tree: Right (true) opens, Left (false) closes the item's branch.</summary>
         public Action<int, bool> Fold {
@@ -1653,14 +1651,11 @@ namespace NjTui {
         public ListBox(int x, int y, int w, int h) {
             Nav.Changed = delegate(int i) {
                 OnSelectedIndexChanged();
-                if (_changed != null) {
-                    _changed(i);
-                }
             };
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Nav.Selected = 0;
             Nav.Label = delegate(int k) { return k < Items.Count ? Items[k] : null; };
         }
@@ -1668,7 +1663,7 @@ namespace NjTui {
         /// <summary>Brings the list's numbers up to date.</summary>
         void Sync() {
             Nav.Count = Items.Count;
-            Nav.Rows = H;
+            Nav.Rows = Height;
             while (Checked.Count < Items.Count) {
                 Checked.Add(false);
             }
@@ -1788,10 +1783,10 @@ namespace NjTui {
         /// <summary>True while the filter line that steers this list has the focus.</summary>
         bool SteeredFocus {
             get {
-                if (Owner == null || Owner.Focus == null) {
+                if (Parent == null || Parent.Focus == null) {
                     return false;
                 }
-                InputLine f = Owner.Focus as InputLine;
+                InputLine f = Parent.Focus as InputLine;
                 return f != null && f.Steers == this;
             }
         }
@@ -1801,7 +1796,7 @@ namespace NjTui {
 
         /// <summary>True when the items need the scroll lane.</summary>
         bool HasLane {
-            get { return Items.Count > H; }
+            get { return Items.Count > Height; }
         }
 
         /// <summary>Draws the visible items and the scroll lane.</summary>
@@ -1810,18 +1805,18 @@ namespace NjTui {
             Sync();
             Nav.Fit(_show);
             _show = false;
-            int tw = HasLane ? W - 1 : W;
+            int tw = HasLane ? Width - 1 : Width;
             int box = Multi ? BoxCols : 0;      // a Multi list has a fixed check column: "[X] " or "[ ] " before every item
             Columns(tw - 2 - box);
-            for (int i = 0; i < H; i++) {
-                int k = Top + i;
+            for (int i = 0; i < Height; i++) {
+                int k = TopIndex + i;
                 bool marked = Multi && k < Checked.Count && Checked[k];
-                byte a = ListNav.RowAttr(t, k == Selected && k < Items.Count, (Focused || SteeredFocus) && k == Selected, t.List);
+                byte a = ListNav.RowAttr(t, k == SelectedIndex && k < Items.Count, (Focused || SteeredFocus) && k == SelectedIndex, t.List);
                 s.Fill(new Rect(Bounds.X, Bounds.Y + i, tw, 1), ' ', a);
                 if (k < Items.Count) {
                     bool heading = Multi && IsHeading != null && IsHeading(k);
                     if (Multi && !heading) {
-                        byte ba = k == Selected ? a : (marked ? t.ListIdleSel : a);
+                        byte ba = k == SelectedIndex ? a : (marked ? t.ListIdleSel : a);
                         s.Text(Bounds.X + 1, Bounds.Y + i, marked ? "[X]" : "[ ]", ba);
                     }
                     s.Text(Bounds.X + 1 + (heading ? 0 : box), Bounds.Y + i, Row(Items[k], tw - 2 - (heading ? 0 : box)), a);
@@ -1833,7 +1828,7 @@ namespace NjTui {
                 }
             }
             if (HasLane) {
-                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, Items.Count, Top, H);
+                ScrollLane.DrawV(s, t, Bounds.X + Width - 1, Bounds.Y, Height, (t.List >> 4) & 15, Items.Count, TopIndex, Height);
             }
             if (Focused) {
                 s.CursorX = -1;
@@ -1854,12 +1849,12 @@ namespace NjTui {
             if (Items.Count == 0) {
                 return false;
             }
-            if (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt && Selected >= 0) {
-                if (IsHeading != null && IsHeading(Selected)) {
+            if (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt && SelectedIndex >= 0) {
+                if (IsHeading != null && IsHeading(SelectedIndex)) {
                     return true;
                 }
-                Checked[Selected] = !Checked[Selected];
-                _anchor = Selected;
+                Checked[SelectedIndex] = !Checked[SelectedIndex];
+                _anchor = SelectedIndex;
                 MarksChanged();
                 return true;
             }
@@ -1874,12 +1869,12 @@ namespace NjTui {
             bool move = e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn || e.Code == KeyCode.Home || e.Code == KeyCode.End;
             if (move && e.Shift) {
                 if (_anchor < 0) {
-                    _anchor = Math.Max(0, Selected);
+                    _anchor = Math.Max(0, SelectedIndex);
                 }
                 KeyEvent plain = new KeyEvent();
                 plain.Code = e.Code;
                 Nav.Key(plain);
-                MarkRange(_anchor, Selected);
+                MarkRange(_anchor, SelectedIndex);
                 return true;
             }
             if (move) {
@@ -1918,8 +1913,8 @@ namespace NjTui {
                     r.Add(i);
                 }
             }
-            if (r.Count == 0 && Selected >= 0 && Selected < Items.Count) {
-                r.Add(Selected);
+            if (r.Count == 0 && SelectedIndex >= 0 && SelectedIndex < Items.Count) {
+                r.Add(SelectedIndex);
             }
             return r;
         }
@@ -1937,20 +1932,20 @@ namespace NjTui {
         /// <summary>The list mouse (see ListNav); a click on the scroll lane moves the view.</summary>
         public override bool OnMouse(KeyEvent e) {
             Sync();
-            int top = Top;
-            if (_lane.Mouse(e, this, HasLane && e.X == Bounds.X + W - 1, e.Y - Bounds.Y, H, Items.Count, H, ref top)) {
-                Top = top;
+            int top = TopIndex;
+            if (_lane.Mouse(e, this, HasLane && e.X == Bounds.X + Width - 1, e.Y - Bounds.Y, Height, Items.Count, Height, ref top)) {
+                TopIndex = top;
                 Nav.Fit(false);
                 return true;
             }
             int row = e.Y - Bounds.Y;
             bool onBox = Multi && e.X >= Bounds.X && e.X <= Bounds.X + BoxCols - 1;     // a click on "[ ]" toggles that item
-            if (Multi && e.Mouse == MouseKind.Press && (e.Ctrl || e.Shift || onBox) && row >= 0 && row < H && Top + row < Items.Count) {
-                int k = Top + row;
+            if (Multi && e.Mouse == MouseKind.Press && (e.Ctrl || e.Shift || onBox) && row >= 0 && row < Height && TopIndex + row < Items.Count) {
+                int k = TopIndex + row;
                 if (e.Shift) {
-                    MarkRange(_anchor < 0 ? Math.Max(0, Selected) : _anchor, k);
+                    MarkRange(_anchor < 0 ? Math.Max(0, SelectedIndex) : _anchor, k);
                     if (_anchor < 0) {
-                        _anchor = Math.Max(0, Selected);
+                        _anchor = Math.Max(0, SelectedIndex);
                     }
                 } else if (IsHeading == null || !IsHeading(k)) {
                     Checked[k] = !Checked[k];
@@ -1995,10 +1990,10 @@ namespace NjTui {
         public Func<string> File;
 
         public FilePreview(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Focusable = false;
         }
 
@@ -2156,21 +2151,21 @@ namespace NjTui {
                     fb.Masks = FileBrowser.SplitMasks(name.Text);
                     fb.Load(fb.Dir);
                     filesLabel.Text = "~F~iles (" + name.Text.Replace(";", " ") + ")";
-                    filesLabel.W = Hot.Length(filesLabel.Text);
+                    filesLabel.Width = Hot.Length(filesLabel.Text);
                 }
                 tree.Items.Clear();
                 for (int i = 0; i < fb.Folders.Count; i++) {
                     tree.Items.Add(fb.FolderText(i));
                 }
-                tree.Selected = fb.CurrentIndex;
-                tree.Top = Math.Max(0, tree.Selected - rows / 2);
+                tree.SelectedIndex = fb.CurrentIndex;
+                tree.TopIndex = Math.Max(0, tree.SelectedIndex - rows / 2);
                 list.Items.Clear();
                 list.Items.AddRange(fb.Files);
-                list.Selected = 0;
-                list.Top = 0;
+                list.SelectedIndex = 0;
+                list.TopIndex = 0;
                 string dir = fb.Dir + (fb.Error != null ? "  (" + fb.Error + ")" : "");
                 dirLabel.Text = dir.Length > w - 4 ? "…" + dir.Substring(dir.Length - Math.Max(0, Math.Min(dir.Length, w - 5))) : dir;
-                dirLabel.W = dirLabel.Text.Length;
+                dirLabel.Width = dirLabel.Text.Length;
             };
             Action goUp = delegate() {
                 if (fb.Up()) {
@@ -2183,12 +2178,13 @@ namespace NjTui {
                     kind.Items.Add(o.Types[i].Name + " (" + o.Types[i].Mask.Replace(";", " ") + ")");
                 }
                 kind.Choose(o.Type);
-                kind.Changed = delegate(int v) {
+                kind.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                    int v = ((NjTui.ComboBox)sender).SelectedIndex;
                     o.Type = v;
                     fb.Masks = FileBrowser.SplitMasks(o.Types[v].Mask);
                     fb.Load(fb.Dir);
                     filesLabel.Text = "~F~iles";
-                    filesLabel.W = Hot.Length(filesLabel.Text);
+                    filesLabel.Width = Hot.Length(filesLabel.Text);
                     if (save) {
                         name.Text = WithExtension(name.Text, o);
                         name.Pos = name.Text.Length;
@@ -2282,7 +2278,8 @@ namespace NjTui {
                 result = folder ? fb.Dir : full;
                 return true;
             };
-            tree.Activate = delegate(int i) {
+            tree.ItemActivate += delegate(object sender, System.EventArgs args) {
+                int i = ((NjTui.ListBox)sender).SelectedIndex;
                 if (i >= 0 && i < fb.Folders.Count) {
                     fb.Load(fb.Folders[i].Path);
                     fill();
@@ -2290,34 +2287,40 @@ namespace NjTui {
             };
             tree.Nav.Fold = delegate(int i, bool open) {
                 if (open) {
-                    tree.Activate(i);           // Right: into the selected folder, Left: up (as the emulator's picker)
+                    tree.SelectedIndex = i;
+                    tree.Nav.Activate(i);       // Right: into the selected folder, Left: up (as the emulator's picker)
                 } else {
                     goUp();
                 }
             };
-            list.Changed = delegate(int i) {
+            list.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                int i = ((NjTui.ListBox)sender).SelectedIndex;
                 if (i >= 0 && i < list.Items.Count) {
                     name.Text = list.Items[i];
                     name.Pos = name.Text.Length;
                 }
             };
-            list.Activate = delegate(int i) {
+            list.ItemActivate += delegate(object sender, System.EventArgs args) {
+                int i = ((NjTui.ListBox)sender).SelectedIndex;
                 if (i >= 0 && i < list.Items.Count && accept(list.Items[i])) {
                     d.Close(1);
                 }
             };
-            up.Action = goUp;
-            name.Changed = delegate() {
+            up.Click += delegate(object sender, System.EventArgs args) { goUp(); };
+            name.TextChanged += delegate(object sender, System.EventArgs args) {
                 string t = name.Text;
                 if (t.Length == 0 || t.IndexOfAny(new char[] { '*', '?', '/', '\\' }) >= 0) {
                     return;
                 }
+                if (list.SelectedIndex >= 0 && list.SelectedIndex < list.Items.Count && list.Items[list.SelectedIndex] == t) {
+                    return;                 // the name came from the list: the selection stays
+                }
                 for (int k = 0; k < list.Items.Count; k++) {
                     if (list.Items[k].StartsWith(t, StringComparison.OrdinalIgnoreCase)) {
-                        list.Selected = k;
-                        list.Top = Math.Max(0, Math.Min(list.Top, k));
-                        if (k >= list.Top + list.H) {
-                            list.Top = k - list.H + 1;
+                        list.SelectedIndex = k;
+                        list.TopIndex = Math.Max(0, Math.Min(list.TopIndex, k));
+                        if (k >= list.TopIndex + list.Height) {
+                            list.TopIndex = k - list.Height + 1;
                         }
                         break;
                     }
@@ -2342,7 +2345,7 @@ namespace NjTui {
                 }
                 return false;
             };
-            ok.Action = delegate() {
+            ok.Click += delegate(object sender, System.EventArgs args) {
                 if (folder && d.Focus != tree && d.Focus != list) {
                     if (accept(name.Text.Trim())) {
                         d.Close(1);
@@ -2350,11 +2353,11 @@ namespace NjTui {
                     return;
                 }
                 if (d.Focus == tree && tree.Items.Count > 0) {
-                    tree.Activate(tree.Selected);
+                    tree.Nav.Activate(tree.SelectedIndex);
                     return;
                 }
                 if (d.Focus == list && list.Items.Count > 0) {
-                    if (accept(list.Items[list.Selected])) {
+                    if (accept(list.Items[list.SelectedIndex])) {
                         d.Close(1);
                     }
                     return;

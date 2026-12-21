@@ -545,12 +545,12 @@ namespace NjTui {
                         list.Items.Add(n);
                     }
                 }
-                list.Selected = shown.Count > 0 ? sel : -1;
+                list.SelectedIndex = shown.Count > 0 ? sel : -1;
             };
             fill();
-            filter.Changed = fill;
+            filter.TextChanged += delegate(object sender, System.EventArgs args) { fill(); };
             filter.Steers = list;
-            list.Activate = delegate(int i) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
             d.Add(list);
             Button ok = new Button(10, h - 3, "OK", 1);
             ok.Default = true;
@@ -558,8 +558,8 @@ namespace NjTui {
             d.Add(new Button(24, h - 3, "Cancel", 0));
             d.FocusOn(filter);
             app.Exec(d);
-            if (d.Result == 1 && list.Selected >= 0 && list.Selected < shown.Count) {
-                return shown[list.Selected];
+            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
+                return shown[list.SelectedIndex];
             }
             return null;
         }
@@ -594,12 +594,12 @@ namespace NjTui {
                         list.Items.Add(disp);
                     }
                 }
-                list.Selected = shown.Count > 0 ? sel : -1;
+                list.SelectedIndex = shown.Count > 0 ? sel : -1;
             };
             fill();
-            filter.Changed = fill;
+            filter.TextChanged += delegate(object sender, System.EventArgs args) { fill(); };
             filter.Steers = list;
-            list.Activate = delegate(int i) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
             d.Add(list);
             Button ok = new Button(12, h - 3, "OK", 1);
             ok.Default = true;
@@ -607,8 +607,8 @@ namespace NjTui {
             d.Add(new Button(26, h - 3, "Cancel", 0));
             d.FocusOn(filter);
             app.Exec(d);
-            if (d.Result == 1 && list.Selected >= 0 && list.Selected < shown.Count) {
-                return shown[list.Selected];
+            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
+                return shown[list.SelectedIndex];
             }
             return null;
         }

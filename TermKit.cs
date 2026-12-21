@@ -38,8 +38,8 @@ namespace NjTui {
             InputLine addr = new InputLine(30, 4, fw, "");
             Label lAddr = new Label(29, 3, "~A~ddress", addr);
             Label hint = new Label(30, 5, "", null);
-            hint.W = fw;
-            hint.H = 2;
+            hint.Width = fw;
+            hint.Height = 2;
             InputLine name = new InputLine(30, 9, fw, "");
             Label lName = new Label(29, 8, "Sess~i~on name", name);
             tabs.AddPage("Co~n~nection", lKind, kind, lAddr, addr, hint, lName, name);
@@ -63,7 +63,7 @@ namespace NjTui {
             flow.Items.AddRange(new string[] { "none", "rtscts", "xonxoff" });
             CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR on", "RT~S~ on (not with rtscts)" }, false);
             Label serialHint = new Label(3, 12, "Takes effect on Connect; DTR, RTS and break also from the right-click menu.", null);
-            serialHint.W = w - 6;
+            serialHint.Width = w - 6;
             tabs.AddPage("Se~r~ial line",
                 new Label(2, 4, "~P~ort", port), port, new Label(2, 6, "~B~aud", baud), baud,
                 new Label(2, 8, "Data b~i~ts", bits), bits, new Label(2, 10, "P~a~rity", parity), parity,
@@ -76,9 +76,9 @@ namespace NjTui {
             }
             string encoding = start.Encoding;
             Label encName = new Label(15, 5, "", null);
-            encName.W = 30;
+            encName.Width = 30;
             Button encButton = new Button(47, 5, "~S~elect...", 0);
-            encButton.Action = delegate() {
+            encButton.Click += delegate(object sender, System.EventArgs args) {
                 string e = EncodingDialog.Ask(app, "Terminal Encoding", encoding);
                 if (e != null) {
                     encoding = e;
@@ -103,7 +103,7 @@ namespace NjTui {
             CheckGroup bs = new CheckGroup(32, 4, 24, new string[] { "~D~EL (0x7F)", "~B~S (0x08)" }, true);
             CheckGroup fkeys = new CheckGroup(3, 9, w - 6, new string[] { "F1-F12 go to the ~h~ost (else they stay with this program)" }, false);
             Label keyHint = new Label(3, 11, "Shift+Ins pastes, Ctrl+Ins copies, Shift+PgUp/PgDn scroll back.", null);
-            keyHint.W = w - 6;
+            keyHint.Width = w - 6;
             tabs.AddPage("~K~eyboard", new Label(2, 3, "Return sends", ret), ret, new Label(31, 3, "Backspace sends", bs), bs, fkeys, keyHint);
 
             // Saved sessions
@@ -124,24 +124,24 @@ namespace NjTui {
                             list.Items.Add(Path.GetFileNameWithoutExtension(f[i]));
                         }
                     }
-                    list.Selected = Math.Min(Math.Max(0, list.Selected), list.Items.Count - 1);
+                    list.SelectedIndex = Math.Min(Math.Max(0, list.SelectedIndex), list.Items.Count - 1);
                 };
                 reload();
                 TermProfile cur = start.Clone();
                 Action fillLater = null;
-                load.Action = delegate() {
-                    if (list.Selected < 0 || list.Selected >= list.Items.Count) {
+                load.Click += delegate(object sender, System.EventArgs args) {
+                    if (list.SelectedIndex < 0 || list.SelectedIndex >= list.Items.Count) {
                         return;
                     }
                     try {
-                        cur = TermProfile.Load(Path.Combine(sessions, list.Items[list.Selected] + ".term"));
+                        cur = TermProfile.Load(Path.Combine(sessions, list.Items[list.SelectedIndex] + ".term"));
                         fillLater();
                         app.Message = "Loaded " + cur.Name;
                     } catch (Exception ex) {
                         app.MessageBox("Load Session", ex.Message, "O~K~");
                     }
                 };
-                save.Action = delegate() {
+                save.Click += delegate(object sender, System.EventArgs args) {
                     TermProfile p = Read();
                     string n = p.Name.Length > 0 ? p.Name : app.InputBox("Save Session", "~N~ame", "");
                     if (n == null || n.Trim().Length == 0) {
@@ -155,17 +155,17 @@ namespace NjTui {
                         Directory.CreateDirectory(sessions);
                         p.Save(Path.Combine(sessions, n + ".term"));
                         reload();
-                        list.Selected = list.Items.IndexOf(n);
+                        list.SelectedIndex = list.Items.IndexOf(n);
                         app.Message = "Saved session " + n;
                     } catch (Exception ex) {
                         app.MessageBox("Save Session", ex.Message, "O~K~");
                     }
                 };
-                del.Action = delegate() {
-                    if (list.Selected < 0 || list.Selected >= list.Items.Count) {
+                del.Click += delegate(object sender, System.EventArgs args) {
+                    if (list.SelectedIndex < 0 || list.SelectedIndex >= list.Items.Count) {
                         return;
                     }
-                    string n = list.Items[list.Selected];
+                    string n = list.Items[list.SelectedIndex];
                     if (app.MessageBox("Delete Session", "Delete the session " + n + "?", "~D~elete", "Cancel") != 0) {
                         return;
                     }
@@ -177,7 +177,7 @@ namespace NjTui {
                         app.MessageBox("Delete Session", ex.Message, "O~K~");
                     }
                 };
-                list.Activate = delegate(int i) { load.Action(); };
+                list.ItemActivate += delegate(object sender, System.EventArgs args) { load.Press(); };
                 fillLater = delegate() { Fill(cur); };
             }
 
@@ -192,7 +192,7 @@ namespace NjTui {
             };
             int lastKind = -1;
             List<string> distros = null;
-            kind.Changed = delegate(int i) {
+            kind.CheckedChanged += delegate(object sender, System.EventArgs args) {
                 hint.Text = hints[Math.Max(0, Math.Min(hints.Length - 1, kind.Value))];
                 if (kind.Value == 6 && distros == null) {
                     distros = PtyLink.WslDistributions();
@@ -208,7 +208,7 @@ namespace NjTui {
             void Fill(TermProfile p) {
                 kind.Value = Math.Max(0, Array.IndexOf(TermProfile.Kinds, p.Kind));
                 lastKind = -1;
-                kind.Changed(kind.Value);
+                kind.OnToggled();
                 addr.Text = p.Address;
                 addr.Pos = addr.Text.Length;
                 name.Text = p.Name;
@@ -245,16 +245,16 @@ namespace NjTui {
                 p.Serial.Port = port.Text.Trim();
                 int b;
                 p.Serial.Baud = int.TryParse(baud.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out b) && b > 0 ? b : start.Serial.Baud;
-                p.Serial.DataBits = 5 + Math.Max(0, bits.Selected);
-                p.Serial.Parity = "NOEMS"[Math.Max(0, parity.Selected)];
-                p.Serial.StopBits = stop.Selected == 1 ? 15 : stop.Selected == 2 ? 2 : 1;
-                p.Serial.Flow = flow.Selected < 0 ? "none" : flow.Items[flow.Selected];
+                p.Serial.DataBits = 5 + Math.Max(0, bits.SelectedIndex);
+                p.Serial.Parity = "NOEMS"[Math.Max(0, parity.SelectedIndex)];
+                p.Serial.StopBits = stop.SelectedIndex == 1 ? 15 : stop.SelectedIndex == 2 ? 2 : 1;
+                p.Serial.Flow = flow.SelectedIndex < 0 ? "none" : flow.Items[flow.SelectedIndex];
                 p.Serial.Dtr = lines.Checked[0];
                 p.Serial.Rts = lines.Checked[1];
-                p.Emulation = TermEmulator.Emulations[Math.Max(0, emu.Selected)];
+                p.Emulation = TermEmulator.Emulations[Math.Max(0, emu.SelectedIndex)];
                 p.Encoding = encoding;
-                p.G0 = TermEmulator.SetFinals[Math.Max(0, g0.Selected)][0];
-                p.G1 = TermEmulator.SetFinals[Math.Max(0, g1.Selected)][0];
+                p.G0 = TermEmulator.SetFinals[Math.Max(0, g0.SelectedIndex)][0];
+                p.G1 = TermEmulator.SetFinals[Math.Max(0, g1.SelectedIndex)][0];
                 p.LineMode = modes.Checked[0];
                 p.LocalEcho = modes.Checked[1];
                 p.HexDisplay = modes.Checked[2];
@@ -392,7 +392,7 @@ namespace NjTui {
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);
             list.Items.AddRange(names);
-            list.Activate = delegate(int i) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
             d.Add(list);
             Button open = new Button(w / 2 - 12, h - 3, "~O~pen", 1);
             open.Default = true;
@@ -400,11 +400,11 @@ namespace NjTui {
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result != 1 || list.Selected < 0 || list.Selected >= names.Count) {
+            if (d.Result != 1 || list.SelectedIndex < 0 || list.SelectedIndex >= names.Count) {
                 return;
             }
             try {
-                Target().Connect(TermProfile.Load(Path.Combine(SessionFolder, names[list.Selected] + ".term")));
+                Target().Connect(TermProfile.Load(Path.Combine(SessionFolder, names[list.SelectedIndex] + ".term")));
             } catch (Exception ex) {
                 _app.MessageBox("Sessions", ex.Message, "O~K~");
             }

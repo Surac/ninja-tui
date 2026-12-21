@@ -29,10 +29,10 @@ namespace NjTui {
 
         /// <summary>A lamp at a position.</summary>
         public Lamp(int x, int y, string text) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text;
-            W = text.Length + 2;
+            Width = text.Length + 2;
             Focusable = false;
         }
 
@@ -54,39 +54,43 @@ namespace NjTui {
             get { return true; }
         }
 
-        /// <summary>The switch is on.</summary>
-        public bool On;
-        /// <summary>The user turned the switch.</summary>
+        bool _checked;
+
+        /// <summary>The switch is on; another value raises CheckedChanged.</summary>
+        public bool Checked {
+            get { return _checked; }
+            set {
+                if (_checked != value) {
+                    _checked = value;
+                    if (CheckedChanged != null) {
+                        CheckedChanged(this, EventArgs.Empty);
+                    }
+                }
+            }
+        }
+        /// <summary>Checked is another one.</summary>
         public event EventHandler CheckedChanged;
-        /// <summary>The user turned it.</summary>
-        public Action<bool> Changed;
         /// <summary>The background (-1: the dialog's).</summary>
         public int BackRgb = -1;
 
         /// <summary>A switch at a position.</summary>
         public Switch(int x, int y, string text) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text;
-            W = text.Length + 6;
+            Width = text.Length + 6;
         }
 
         /// <summary>Turns the switch and reports it.</summary>
         void Toggle() {
-            On = !On;
+            Checked = !Checked;
             OnClick();
-            if (CheckedChanged != null) {
-                CheckedChanged(this, EventArgs.Empty);
-            }
-            if (Changed != null) {
-                Changed(On);
-            }
         }
 
         /// <inheritdoc/>
         public override void Draw(Screen s) {
             Rect b = Bounds;
-            string knob = s.Ascii ? (On ? "[ #]" : "[# ]") : (On ? "[─█]" : "[█─]");
+            string knob = s.Ascii ? (Checked ? "[ #]" : "[# ]") : (Checked ? "[─█]" : "[█─]");
             DevicePaint.Text(s, b.X, b.Y, b.W, knob + " " + Text, Focused ? App.Theme.ButtonFocus : App.Theme.Dialog, Focused ? -1 : BackRgb);
             if (Focused) {
                 s.CursorX = -1;
@@ -121,16 +125,16 @@ namespace NjTui {
         /// <summary>Held down now.</summary>
         public bool IsDown;
         /// <summary>It went down.</summary>
-        public Action Down;
+        public event EventHandler Down;
         /// <summary>It was let go.</summary>
-        public Action Up;
+        public event EventHandler Up;
 
         /// <summary>A button at a position.</summary>
         public HoldButton(int x, int y, string text) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Text = text;
-            W = text.Length + 4;
+            Width = text.Length + 4;
         }
 
         /// <summary>Moves the button and reports it.</summary>
@@ -142,9 +146,9 @@ namespace NjTui {
             if (!down) {
                 OnClick();
             }
-            Action a = down ? Down : Up;
+            EventHandler a = down ? Down : Up;
             if (a != null) {
-                a();
+                a(this, EventArgs.Empty);
             }
         }
 
@@ -208,23 +212,23 @@ namespace NjTui {
     public sealed class HotPad : Control {
         /// <summary>What is held now.</summary>
         public PadKeys Held;
-        /// <summary>Held changed.</summary>
-        public Action<PadKeys> Changed;
+        /// <summary>Held is another one.</summary>
+        public event EventHandler HeldChanged;
 
         /// <summary>A pad at a position: 9 columns and 3 rows.</summary>
         public HotPad(int x, int y) {
-            RX = x;
-            RY = y;
-            W = 9;
-            H = 3;
+            Left = x;
+            Top = y;
+            Width = 9;
+            Height = 3;
         }
 
         /// <summary>Sets the held keys and reports a change.</summary>
         void Set(PadKeys k) {
             if (k != Held) {
                 Held = k;
-                if (Changed != null) {
-                    Changed(k);
+                if (HeldChanged != null) {
+                    HeldChanged(this, EventArgs.Empty);
                 }
             }
         }
@@ -320,17 +324,17 @@ namespace NjTui {
         /// <summary>Folded or unfolded by the user.</summary>
         public Action FoldChanged;
         /// <summary>Rows scrolled away above.</summary>
-        public int Top;
+        public int TopIndex;
         readonly Dialog _surface = new Dialog("", 0, 0);       // gives the focused card control its focus look
         readonly List<Control> _shown = new List<Control>();   // the controls of the last paint that lie in the view
         int _focus;                     // among the focusable controls of all cards
 
         /// <summary>A card list at a position with a size in cells.</summary>
         public CardList(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
         }
 
         /// <summary>The focusable controls of all cards.</summary>
@@ -348,7 +352,7 @@ namespace NjTui {
 
         /// <summary>Keeps Top within the cards.</summary>
         void Clamp() {
-            Top = Math.Max(0, Math.Min(Cards.Count * CardHeight - H, Top));
+            TopIndex = Math.Max(0, Math.Min(Cards.Count * CardHeight - Height, TopIndex));
         }
 
         /// <inheritdoc/>
@@ -379,7 +383,7 @@ namespace NjTui {
             s.Fill(view, ' ', t.Dialog);
             for (int i = 0; i < Cards.Count; i++) {
                 Card c = Cards[i];
-                int y = view.Y + i * CardHeight - Top;
+                int y = view.Y + i * CardHeight - TopIndex;
                 if (y + CardHeight <= view.Y || y >= view.Y + view.H) {
                     continue;
                 }
@@ -409,8 +413,8 @@ namespace NjTui {
                 for (int k = 0; k < c.Controls.Count; k++) {
                     Control o = c.Controls[k];
                     o.App = App;
-                    o.Owner = _surface;
-                    o.Bounds = new Rect(inner.X + o.RX, inner.Y + o.RY, o.W, o.H);
+                    o.Parent = _surface;
+                    o.Bounds = new Rect(inner.X + o.Left, inner.Y + o.Top, o.Width, o.Height);
                     o.DrawState(s);
                     if (o.Bounds.Y + o.Bounds.H > view.Y && o.Bounds.Y < view.Y + view.H) {
                         _shown.Add(o);
@@ -422,7 +426,7 @@ namespace NjTui {
             if (bar) {
                 int x = b.X + b.W - 1, total = Cards.Count * CardHeight;
                 int track = Math.Max(1, b.H - 2), size = Math.Max(1, track * b.H / total);
-                int at = (track - size) * Top / Math.Max(1, total - b.H);
+                int at = (track - size) * TopIndex / Math.Max(1, total - b.H);
                 for (int y = 0; y < b.H; y++) {
                     char ch = y == 0 ? '▲' : y == b.H - 1 ? '▼' : y - 1 >= at && y - 1 < at + size ? '█' : '░';
                     if (s.Ascii) {
@@ -440,7 +444,7 @@ namespace NjTui {
                 return false;
             }
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                Top += e.Mouse == MouseKind.WheelUp ? -2 : 2;
+                TopIndex += e.Mouse == MouseKind.WheelUp ? -2 : 2;
                 Clamp();
                 return true;
             }
@@ -456,7 +460,7 @@ namespace NjTui {
             }
             if (e.X == b.X + b.W - 1 && Cards.Count * CardHeight > b.H) {
                 int half = b.Y + b.H / 2;
-                Top += e.Y == b.Y ? -1 : e.Y == b.Y + b.H - 1 ? 1 : e.Y < half ? -b.H : b.H;
+                TopIndex += e.Y == b.Y ? -1 : e.Y == b.Y + b.H - 1 ? 1 : e.Y < half ? -b.H : b.H;
                 Clamp();
                 return true;
             }
@@ -492,14 +496,14 @@ namespace NjTui {
                 _focus = to;
                 for (int i = 0; i < Cards.Count; i++) {
                     if (Cards[i].Controls.Contains(stops[to])) {
-                        Top = Math.Max((i + 1) * CardHeight - H, Math.Min(i * CardHeight, Top));
+                        TopIndex = Math.Max((i + 1) * CardHeight - Height, Math.Min(i * CardHeight, TopIndex));
                     }
                 }
                 Clamp();
                 return true;
             }
             if (e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) {
-                Top += e.Code == KeyCode.PgUp ? -H : H;
+                TopIndex += e.Code == KeyCode.PgUp ? -Height : Height;
                 Clamp();
                 return true;
             }

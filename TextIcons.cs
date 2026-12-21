@@ -139,17 +139,17 @@ namespace NjTui {
 
         /// <summary>Icon control at a position, showing the icon of that name (TextIcons.Names).</summary>
         public IconControl(int x, int y, string name) {
-            RX = x;
-            RY = y;
-            W = TextIcons.Width;
-            H = TextIcons.Height;
+            Left = x;
+            Top = y;
+            Width = TextIcons.Width;
+            Height = TextIcons.Height;
             Focusable = false;
             Icon = TextIcons.IndexOf(name);
         }
 
         /// <inheritdoc/>
         public override void Draw(Screen s) {
-            byte back = Owner != null ? Owner.BodyAttr : App.Theme.Dialog;
+            byte back = Parent != null ? Parent.BodyAttr : App.Theme.Dialog;
             TextIcons.Draw(s, Bounds.X, Bounds.Y, Icon, back);
         }
     }

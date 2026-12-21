@@ -11,10 +11,10 @@ namespace NjTui {
 
         /// <summary>Bar at a position with a width; it reads the job on every draw.</summary>
         public ProgressBar(int x, int y, int w, IJobProgress job) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = 2;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = 2;
             Job = job;
             Focusable = false;
         }
@@ -29,13 +29,13 @@ namespace NjTui {
                 phase = "Cancelling...";
             }
             string pct = "";
-            int barW = W;
+            int barW = Width;
             if (total > 0) {
                 long p = Math.Min(100, done * 100 / total);
                 pct = " " + p.ToString().PadLeft(3) + "%";
-                barW = W - pct.Length;
+                barW = Width - pct.Length;
             }
-            s.Text(Bounds.X, Bounds.Y, phase.Length > W ? phase.Substring(0, W) : phase.PadRight(W), t.Dialog);
+            s.Text(Bounds.X, Bounds.Y, phase.Length > Width ? phase.Substring(0, Width) : phase.PadRight(Width), t.Dialog);
             char full = s.Ascii ? '#' : '█';
             char empty = s.Ascii ? '.' : '░';
             char[] bar = new char[Math.Max(0, barW)];

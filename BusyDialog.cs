@@ -70,7 +70,7 @@ namespace NjTui {
             d.Add(new ProgressBar(2, 2, w - 4, job));
             Button cancel = new Button(w / 2 - 6, 5, "Cancel", 0);
             cancel.Default = true;
-            cancel.Action = delegate() { job._cancel = true; };
+            cancel.Click += delegate(object sender, System.EventArgs args) { job._cancel = true; };
             d.Add(cancel);
             Exception failed = null;
             Thread t = new Thread(delegate() {

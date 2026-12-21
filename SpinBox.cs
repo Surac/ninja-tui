@@ -12,10 +12,10 @@ namespace NjTui {
 
         /// <summary>Spin box at a position, w columns wide (with the arrows), and its first value.</summary>
         public SpinBox(int x, int y, int w, int value) {
-            RX = x;
-            RY = y;
-            W = Math.Max(4, w);
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = Math.Max(4, w);
+            Height = 1;
             Current = value;
         }
 
@@ -51,7 +51,7 @@ namespace NjTui {
                 Commit();
             }
             string text = _typed != null ? _typed : Current.ToString();
-            int fw = Math.Max(1, W - 2);                // a narrow dialog can cut the box below its own minimum
+            int fw = Math.Max(1, Width - 2);                // a narrow dialog can cut the box below its own minimum
             if (text.Length > fw - 1) {
                 text = text.Substring(text.Length - (fw - 1));
             }
@@ -71,7 +71,7 @@ namespace NjTui {
             if (e.Ctrl || e.Alt || e.Code == KeyCode.Left || e.Code == KeyCode.Right) {
                 return false;
             }
-            if (e.Code == KeyCode.Char && (char.IsDigit(e.Ch) || (e.Ch == '-' && Min < 0 && (_typed == null || _typed.Length == 0)))) {
+            if (e.Code == KeyCode.Char && (char.IsDigit(e.Ch) || (e.Ch == '-' && Minimum < 0 && (_typed == null || _typed.Length == 0)))) {
                 _typed = (_typed ?? "") + e.Ch;
                 return true;
             }
@@ -92,10 +92,10 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             Commit();
             if (!Wheel(e) && e.Mouse == MouseKind.Press && e.Button == 0) {
-                if (e.X == Bounds.X + W - 2) {
-                    Value = Current + Step;
-                } else if (e.X == Bounds.X + W - 1) {
-                    Value = Current - Step;
+                if (e.X == Bounds.X + Width - 2) {
+                    Value = Current + SmallChange;
+                } else if (e.X == Bounds.X + Width - 1) {
+                    Value = Current - SmallChange;
                 }
             }
             return true;

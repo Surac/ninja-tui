@@ -26,17 +26,17 @@ namespace NjTui {
         public ListViewWindow(UiApp app, string title, Func<List<ListViewItem>> source, params string[] columns) : base(app, title, 1, 1) {
             Source = source;
             List.Mode = ListViewMode.Details;
-            List.Anchors = Anchor.All;
+            List.Anchor = Anchor.All;
             for (int i = 0; i < columns.Length; i++) {
                 List.Columns.Add(columns[i]);
             }
             Add(List);
         }
 
-        /// <summary>Enter or double click on an item.</summary>
-        public Action<ListViewItem> Activate {
-            get { return List.Activate; }
-            set { List.Activate = value; }
+        /// <summary>Enter or double click on an item; the sender is List (its SelectedItem).</summary>
+        public event EventHandler ItemActivate {
+            add { List.ItemActivate += value; }
+            remove { List.ItemActivate -= value; }
         }
 
         /// <summary>Fetches the items again; the selection keeps its row.</summary>
@@ -44,8 +44,8 @@ namespace NjTui {
             if (Source != null) {
                 List.Items = Source();
             }
-            if (List.Selected >= List.Items.Count) {
-                List.Selected = Math.Max(0, List.Items.Count - 1);
+            if (List.SelectedIndex >= List.Items.Count) {
+                List.SelectedIndex = Math.Max(0, List.Items.Count - 1);
             }
         }
 
@@ -84,7 +84,7 @@ namespace NjTui {
             ListViewItem item = null;
             int k = List.IndexAt(x, y);
             if (k >= 0) {
-                List.Selected = k;
+                List.SelectedIndex = k;
                 item = List.SelectedItem;
             }
             return ItemMenu(item);

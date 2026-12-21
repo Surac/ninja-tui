@@ -62,16 +62,14 @@ namespace NjTui {
         public ListViewMode Mode = ListViewMode.Details;
         /// <summary>Several items can be marked.</summary>
         public bool Multi;
-        /// <summary>Enter or a double click on an item.</summary>
-        public Action<ListViewItem> Activate;
-        /// <summary>The selected item changed.</summary>
-        public Action<ListViewItem> SelectionChanged;
+        /// <summary>Enter or a double click on an item (SelectedItem).</summary>
+        public event EventHandler ItemActivate;
         /// <summary>-1: in the order of Items</summary>
         public int SortColumn = -1;
         /// <summary>Sort descending.</summary>
         public bool SortDown;
         /// <summary>index in the shown order</summary>
-        public int Selected;
+        public int SelectedIndex { get; set; }
         int _top;                       // first shown row (details, icons) or column (list)
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane
         int _drag = -1;                 // details: the column whose right edge is dragged
@@ -123,17 +121,17 @@ namespace NjTui {
 
         /// <summary>List view at a position with a size.</summary>
         public ListView(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
         }
 
         /// <summary>The selected item, or null.</summary>
         public ListViewItem SelectedItem {
             get {
                 Order();
-                return Selected >= 0 && Selected < _shown.Count ? _shown[Selected] : null;
+                return SelectedIndex >= 0 && SelectedIndex < _shown.Count ? _shown[SelectedIndex] : null;
             }
         }
 
@@ -163,11 +161,11 @@ namespace NjTui {
                     SortShown(c);
                 }
             }
-            if (Selected >= _shown.Count) {
-                Selected = _shown.Count - 1;
+            if (SelectedIndex >= _shown.Count) {
+                SelectedIndex = _shown.Count - 1;
             }
-            if (Selected < 0 && _shown.Count > 0) {
-                Selected = 0;
+            if (SelectedIndex < 0 && _shown.Count > 0) {
+                SelectedIndex = 0;
             }
         }
 
@@ -217,23 +215,23 @@ namespace NjTui {
         }
 
         /// <summary>Width of column c.</summary>
-        int Width(int c) {
+        int ColumnWidth(int c) {
             return c < Widths.Count ? Widths[c] : 12;
         }
 
         /// <summary>Items per column in the list view, per row in the icon view.</summary>
         int PerColumn {
-            get { return Math.Max(1, ListLane ? H - 1 : H); }
+            get { return Math.Max(1, ListLane ? Height - 1 : Height); }
         }
 
         /// <summary>List mode: the columns do not fit, a horizontal scroll lane takes the last row.</summary>
         bool ListLane {
             get {
-                if (Mode != ListViewMode.List || H < 3) {
+                if (Mode != ListViewMode.List || Height < 3) {
                     return false;
                 }
-                int cols = Math.Max(1, W / ListColWidth());
-                return (_shown.Count + H - 1) / Math.Max(1, H) > cols;
+                int cols = Math.Max(1, Width / ListColWidth());
+                return (_shown.Count + Height - 1) / Math.Max(1, Height) > cols;
             }
         }
 
@@ -241,11 +239,11 @@ namespace NjTui {
         bool RowLane {
             get {
                 if (Mode == ListViewMode.Details) {
-                    return H >= 4 && _shown.Count > H - 1;
+                    return Height >= 4 && _shown.Count > Height - 1;
                 }
                 if (Mode == ListViewMode.Icons) {
-                    int per = Math.Max(1, W / IconCell);
-                    return H >= 3 && (_shown.Count + per - 1) / per > Math.Max(1, H / CellRows);
+                    int per = Math.Max(1, Width / IconCell);
+                    return Height >= 3 && (_shown.Count + per - 1) / per > Math.Max(1, Height / CellRows);
                 }
                 return false;
             }
@@ -255,26 +253,26 @@ namespace NjTui {
         bool Lane(out int x, out int y, out int len, out int total, out int visible) {
             x = y = len = total = visible = 0;
             if (RowLane) {
-                x = Bounds.X + W - 1;
+                x = Bounds.X + Width - 1;
                 if (Mode == ListViewMode.Details) {
                     y = Bounds.Y + 1;
-                    len = H - 1;
+                    len = Height - 1;
                     total = _shown.Count;
-                    visible = H - 1;
+                    visible = Height - 1;
                 } else {
                     y = Bounds.Y;
-                    len = H;
+                    len = Height;
                     total = (_shown.Count + PerRow - 1) / PerRow;
-                    visible = Math.Max(1, H / CellRows);
+                    visible = Math.Max(1, Height / CellRows);
                 }
                 return true;
             }
             if (ListLane) {
                 x = Bounds.X;
-                y = Bounds.Y + H - 1;
-                len = W;
+                y = Bounds.Y + Height - 1;
+                len = Width;
                 total = (_shown.Count + PerColumn - 1) / PerColumn;
-                visible = Math.Max(1, W / ListColWidth());
+                visible = Math.Max(1, Width / ListColWidth());
                 return true;
             }
             return false;
@@ -282,14 +280,14 @@ namespace NjTui {
 
         /// <summary>Width for the items: without the column of a vertical scroll lane.</summary>
         int ItemW {
-            get { return RowLane ? W - 1 : W; }
+            get { return RowLane ? Width - 1 : Width; }
         }
 
         /// <summary>Width of a list-view column: the longest name plus room for the icon and a gap.</summary>
         int ListColWidth() {
             Stats();
             int m = Math.Max(4, _longest + 4 + (Multi ? 4 : 0));     // a Multi view: room for "[X] "
-            return Math.Min(m, Math.Max(4, W - 1));
+            return Math.Min(m, Math.Max(4, Width - 1));
         }
 
         /// <summary>Rows of one cell of the icon view: the icon (one row, or the text icon's height) and the name below it.</summary>
@@ -305,17 +303,17 @@ namespace NjTui {
         /// <summary>Keeps the selection in view.</summary>
         void Fit() {
             if (Mode == ListViewMode.Details) {
-                int rows = Math.Max(1, H - 1);
-                if (Selected < _top) {
-                    _top = Selected;
+                int rows = Math.Max(1, Height - 1);
+                if (SelectedIndex < _top) {
+                    _top = SelectedIndex;
                 }
-                if (Selected >= _top + rows) {
-                    _top = Selected - rows + 1;
+                if (SelectedIndex >= _top + rows) {
+                    _top = SelectedIndex - rows + 1;
                 }
                 _top = Math.Max(0, Math.Min(_top, Math.Max(0, _shown.Count - rows)));
             } else if (Mode == ListViewMode.List) {
-                int cols = Math.Max(1, W / ListColWidth());
-                int col = Math.Max(0, Selected) / PerColumn;
+                int cols = Math.Max(1, Width / ListColWidth());
+                int col = Math.Max(0, SelectedIndex) / PerColumn;
                 if (col < _top) {
                     _top = col;
                 }
@@ -323,8 +321,8 @@ namespace NjTui {
                     _top = col - cols + 1;
                 }
             } else {
-                int rows = Math.Max(1, H / CellRows);
-                int row = Math.Max(0, Selected) / PerRow;
+                int rows = Math.Max(1, Height / CellRows);
+                int row = Math.Max(0, SelectedIndex) / PerRow;
                 if (row < _top) {
                     _top = row;
                 }
@@ -340,7 +338,7 @@ namespace NjTui {
             Theme t = App.Theme;
             Order();
             Fit();
-            s.Fill(new Rect(Bounds.X, Bounds.Y, W, H), ' ', t.List);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Width, Height), ' ', t.List);
             if (Mode == ListViewMode.Details) {
                 DrawDetails(s, t);
             } else if (Mode == ListViewMode.List) {
@@ -369,7 +367,7 @@ namespace NjTui {
         /// </summary>
         byte ItemAttr(Theme t, int k) {
             bool marked = Multi && _shown[k].Marked && Mode == ListViewMode.Icons;
-            return ListNav.RowAttr(t, k == Selected || marked, Focused && k == Selected, t.List);
+            return ListNav.RowAttr(t, k == SelectedIndex || marked, Focused && k == SelectedIndex, t.List);
         }
 
         /// <summary>The check column of a Multi view ("[X] " or "[ ] "), else "".</summary>
@@ -392,21 +390,21 @@ namespace NjTui {
         void DrawDetails(Screen s, Theme t) {
             int ncol = Math.Max(1, Columns.Count);
             int x = Bounds.X;
-            for (int c = 0; c < ncol && x < Bounds.X + W; c++) {
-                int w = c == ncol - 1 ? Bounds.X + W - x : Width(c);
+            for (int c = 0; c < ncol && x < Bounds.X + Width; c++) {
+                int w = c == ncol - 1 ? Bounds.X + Width - x : ColumnWidth(c);
                 string head = c < Columns.Count ? Columns[c] : "";
                 if (c == SortColumn) {
                     head += SortDown ? (s.Ascii ? " v" : " ▾") : (s.Ascii ? " ^" : " ▴");
                 }
-                s.Fill(new Rect(x, Bounds.Y, Math.Min(w, Bounds.X + W - x), 1), ' ', t.Tab);
+                s.Fill(new Rect(x, Bounds.Y, Math.Min(w, Bounds.X + Width - x), 1), ' ', t.Tab);
                 s.Text(x + 1, Bounds.Y, Cut(head, w - 2), t.Tab);
-                if (c < ncol - 1 && x + w - 1 < Bounds.X + W) {
+                if (c < ncol - 1 && x + w - 1 < Bounds.X + Width) {
                     s.Put(x + w - 1, Bounds.Y, s.Ascii ? '|' : '│', t.Tab);
                 }
                 x += w;
             }
             int iw = ItemW;
-            int rows = H - 1;
+            int rows = Height - 1;
             for (int i = 0; i < rows; i++) {
                 int k = _top + i;
                 if (k >= _shown.Count) {
@@ -416,7 +414,7 @@ namespace NjTui {
                 s.Fill(new Rect(Bounds.X, Bounds.Y + 1 + i, iw, 1), ' ', a);
                 x = Bounds.X;
                 for (int c = 0; c < ncol && x < Bounds.X + iw; c++) {
-                    int w = c == ncol - 1 ? Bounds.X + iw - x : Width(c);
+                    int w = c == ncol - 1 ? Bounds.X + iw - x : ColumnWidth(c);
                     string cell = _shown[k].Cell(c);
                     if (c == 0) {
                         cell = Multi ? " " + Box(k) + cell : (_shown[k].Changed ? (s.Ascii ? '*' : '•') : ' ') + cell;
@@ -437,14 +435,14 @@ namespace NjTui {
             for (int k = _top * per; k < _shown.Count; k++) {
                 int col = k / per - _top;
                 int x = Bounds.X + col * cw;
-                if (x + cw > Bounds.X + W + 1) {
+                if (x + cw > Bounds.X + Width + 1) {
                     break;
                 }
                 int y = Bounds.Y + k % per;
                 byte a = ItemAttr(t, k);
                 string text = Box(k) + _shown[k].Icon + " " + _shown[k].Text;
-                s.Fill(new Rect(x, y, Math.Min(cw - 1, Bounds.X + W - x), 1), ' ', a);
-                s.Text(x + 1, y, Cut(text, Math.Min(cw - 2, Bounds.X + W - x - 1)), a);
+                s.Fill(new Rect(x, y, Math.Min(cw - 1, Bounds.X + Width - x), 1), ' ', a);
+                s.Text(x + 1, y, Cut(text, Math.Min(cw - 2, Bounds.X + Width - x - 1)), a);
             }
         }
 
@@ -453,7 +451,7 @@ namespace NjTui {
             int per = PerRow;
             int cr = CellRows;
             int cell = IconCell;
-            int rows = Math.Max(1, H / cr);
+            int rows = Math.Max(1, Height / cr);
             for (int k = _top * per; k < _shown.Count; k++) {
                 int row = k / per - _top;
                 if (row >= rows) {
@@ -466,11 +464,11 @@ namespace NjTui {
                 int ty = y + cr - 1;
                 int icon = _shown[k].TextIcon != null ? TextIcons.IndexOf(_shown[k].TextIcon) : -1;
                 if (icon >= 0) {
-                    byte back = k == Selected ? a : t.List;
+                    byte back = k == SelectedIndex ? a : t.List;
                     s.Fill(new Rect(x + 1, y, cell - 2, cr - 1), ' ', back);
                     TextIcons.Draw(s, x + 1, y, icon, back);
                 } else {
-                    s.Put(x + cell / 2 - 1, y + (cr - 2) / 2, _shown[k].Icon, k == Selected ? a : t.List);
+                    s.Put(x + cell / 2 - 1, y + (cr - 2) / 2, _shown[k].Icon, k == SelectedIndex ? a : t.List);
                 }
                 s.Fill(new Rect(x + 1, ty, cell - 2, 1), ' ', a);
                 s.Text(x + 1 + (cell - 2 - name.Length) / 2, ty, name, a);
@@ -479,10 +477,6 @@ namespace NjTui {
 
         int IChoiceControl.Count {
             get { return _shown.Count; }
-        }
-
-        int IChoiceControl.Selected {
-            get { return Selected; }
         }
 
         void IChoiceControl.Choose(int index) {
@@ -504,14 +498,11 @@ namespace NjTui {
             if (_shown.Count == 0) {
                 return;
             }
-            int old = Selected;
-            Selected = Math.Max(0, Math.Min(_shown.Count - 1, k));
+            int old = SelectedIndex;
+            SelectedIndex = Math.Max(0, Math.Min(_shown.Count - 1, k));
             Fit();
-            if (old != Selected) {
+            if (old != SelectedIndex) {
                 OnSelectedIndexChanged();
-            }
-            if (old != Selected && SelectionChanged != null) {
-                SelectionChanged(_shown[Selected]);
             }
         }
 
@@ -526,7 +517,7 @@ namespace NjTui {
             }
             Order();
             if (keep != null) {
-                Selected = _shown.IndexOf(keep);
+                SelectedIndex = _shown.IndexOf(keep);
             }
         }
 
@@ -534,7 +525,7 @@ namespace NjTui {
         public override bool OnKey(KeyEvent e) {
             Order();
             int side = Mode == ListViewMode.Details ? 0 : (Mode == ListViewMode.List ? PerColumn : 1);
-            int page = Mode == ListViewMode.Details ? Math.Max(1, H - 2) : Mode == ListViewMode.List ? PerColumn * Math.Max(1, W / ListColWidth()) : PerRow * Math.Max(1, H / CellRows);
+            int page = Mode == ListViewMode.Details ? Math.Max(1, Height - 2) : Mode == ListViewMode.List ? PerColumn * Math.Max(1, Width / ListColWidth()) : PerRow * Math.Max(1, Height / CellRows);
             if (Multi && e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'A' || e.Ch == 'a')) {
                 bool all = true;
                 for (int i = 0; i < Items.Count; i++) {
@@ -549,27 +540,27 @@ namespace NjTui {
                 return false;
             }
             switch (e.Code) {
-                case KeyCode.Up: Move(Selected - (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
-                case KeyCode.Down: Move(Selected + (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
+                case KeyCode.Up: Move(SelectedIndex - (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
+                case KeyCode.Down: Move(SelectedIndex + (Mode == ListViewMode.Icons ? PerRow : 1)); return true;
                 case KeyCode.Left:
                     if (side == 0) {
                         return false;
                     }
-                    Move(Selected - side);
+                    Move(SelectedIndex - side);
                     return true;
                 case KeyCode.Right:
                     if (side == 0) {
                         return false;
                     }
-                    Move(Selected + side);
+                    Move(SelectedIndex + side);
                     return true;
-                case KeyCode.PgUp: Move(Selected - page); return true;
-                case KeyCode.PgDn: Move(Selected + page); return true;
+                case KeyCode.PgUp: Move(SelectedIndex - page); return true;
+                case KeyCode.PgDn: Move(SelectedIndex + page); return true;
                 case KeyCode.Home: Move(0); return true;
                 case KeyCode.End: Move(_shown.Count - 1); return true;
                 case KeyCode.Enter:
-                    if (Activate != null && SelectedItem != null) {
-                        Activate(SelectedItem);
+                    if (ItemActivate != null && SelectedItem != null) {
+                        ItemActivate(this, EventArgs.Empty);
                         return true;
                     }
                     return false;
@@ -597,7 +588,7 @@ namespace NjTui {
             }
             int first = _typed.Length > 1 ? 0 : 1;
             for (int n = first; n < _shown.Count + first; n++) {
-                int k = (Selected + n) % Math.Max(1, _shown.Count);
+                int k = (SelectedIndex + n) % Math.Max(1, _shown.Count);
                 if (_shown[k].Text.StartsWith(_typed, StringComparison.OrdinalIgnoreCase)) {
                     Move(k);
                     return;
@@ -616,7 +607,7 @@ namespace NjTui {
             int cx = x - Bounds.X;
             int cy = y - Bounds.Y;
             int k;
-            if (cx < 0 || cy < 0 || cx >= W || cy >= H) {
+            if (cx < 0 || cy < 0 || cx >= Width || cy >= Height) {
                 return -1;                      // outside the view (a captured drag)
             }
             if (Mode == ListViewMode.Details) {
@@ -640,7 +631,7 @@ namespace NjTui {
             int x = 0;
             int ncol = Math.Max(1, Columns.Count);
             for (int c = 0; c < ncol; c++) {
-                int w = c == ncol - 1 ? W - x : Width(c);
+                int w = c == ncol - 1 ? Width - x : ColumnWidth(c);
                 if (cx >= x && cx < x + w) {
                     edge = c < ncol - 1 && cx == x + w - 1;
                     return c;
@@ -664,7 +655,7 @@ namespace NjTui {
             }
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 _top = Math.Max(0, _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
-                int max = Mode == ListViewMode.Details ? Math.Max(0, _shown.Count - (H - 1)) : _shown.Count;
+                int max = Mode == ListViewMode.Details ? Math.Max(0, _shown.Count - (Height - 1)) : _shown.Count;
                 _top = Math.Min(_top, max);
                 return true;
             }
@@ -680,7 +671,7 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Drag && _drag >= 0) {
                 int x0 = Bounds.X;
                 for (int c = 0; c < _drag; c++) {
-                    x0 += Width(c);
+                    x0 += ColumnWidth(c);
                 }
                 while (Widths.Count <= _drag) {
                     Widths.Add(12);
@@ -712,8 +703,8 @@ namespace NjTui {
                 return true;
             }
             Move(k);
-            if (k == _lastItem && (DateTime.Now - _lastClick).TotalMilliseconds < 500 && Activate != null) {
-                Activate(_shown[k]);
+            if (k == _lastItem && (DateTime.Now - _lastClick).TotalMilliseconds < 500 && ItemActivate != null) {
+                ItemActivate(this, EventArgs.Empty);
             }
             _lastItem = k;
             _lastClick = DateTime.Now;

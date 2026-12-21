@@ -15,11 +15,9 @@ namespace NjTui {
         /// <summary>The characters shown (code points of the Basic Multilingual Plane).</summary>
         public List<int> Chars = new List<int>();
         /// <summary>The selected index in Chars (-1: none).</summary>
-        public int Selected = -1;
-        /// <summary>The selection moved.</summary>
-        public Action<int> Changed;
-        /// <summary>Enter or a double click on a character.</summary>
-        public Action<int> Activate;
+        public int SelectedIndex { get; set; } = -1;
+        /// <summary>Enter or a double click.</summary>
+        public event EventHandler ItemActivate;
         int _top;                       // first visible row
         bool _show = true;              // bring the selection into view at the next paint
         DateTime _lastClick;
@@ -28,15 +26,15 @@ namespace NjTui {
 
         /// <summary>Grid at a position.</summary>
         public CharGrid(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
         }
 
         /// <summary>Characters in a row (two columns each, the last column is the scroll lane).</summary>
         public int Cols {
-            get { return Math.Max(1, (W - 2) / 2); }
+            get { return Math.Max(1, (Width - 2) / 2); }
         }
 
         /// <summary>Rows of the whole grid.</summary>
@@ -46,15 +44,11 @@ namespace NjTui {
 
         /// <summary>The selected character as a string ("" for none).</summary>
         public string SelectedText {
-            get { return Selected >= 0 && Selected < Chars.Count ? ((char)Chars[Selected]).ToString() : ""; }
+            get { return SelectedIndex >= 0 && SelectedIndex < Chars.Count ? ((char)Chars[SelectedIndex]).ToString() : ""; }
         }
 
         int IChoiceControl.Count {
             get { return Chars.Count; }
-        }
-
-        int IChoiceControl.Selected {
-            get { return Selected; }
         }
 
         void IChoiceControl.Choose(int index) {
@@ -65,7 +59,7 @@ namespace NjTui {
         public event EventHandler SelectedIndexChanged;
 
         /// <summary>Raises SelectedIndexChanged.</summary>
-        void OnSelectedIndexChanged() {
+        internal void OnSelectedIndexChanged() {
             if (SelectedIndexChanged != null) {
                 SelectedIndexChanged(this, EventArgs.Empty);
             }
@@ -73,31 +67,28 @@ namespace NjTui {
 
         /// <summary>Selects an index (clamped) and scrolls it into view.</summary>
         public void Select(int i) {
-            int old = Selected;
-            Selected = Chars.Count == 0 ? -1 : Math.Max(0, Math.Min(Chars.Count - 1, i));
+            int old = SelectedIndex;
+            SelectedIndex = Chars.Count == 0 ? -1 : Math.Max(0, Math.Min(Chars.Count - 1, i));
             _show = true;
-            if (old != Selected) {
+            if (old != SelectedIndex) {
                 OnSelectedIndexChanged();
-            }
-            if (old != Selected && Changed != null) {
-                Changed(Selected);
             }
         }
 
         /// <summary>Keeps the first row in range and, when asked, the selection in view.</summary>
         void Fit() {
             int c = Cols;
-            if (_show && Selected >= 0) {
-                int row = Selected / c;
+            if (_show && SelectedIndex >= 0) {
+                int row = SelectedIndex / c;
                 if (row < _top) {
                     _top = row;
                 }
-                if (row >= _top + H) {
-                    _top = row - H + 1;
+                if (row >= _top + Height) {
+                    _top = row - Height + 1;
                 }
             }
             _show = false;
-            _top = Math.Max(0, Math.Min(_top, Math.Max(0, RowCount - H)));
+            _top = Math.Max(0, Math.Min(_top, Math.Max(0, RowCount - Height)));
         }
 
         /// <summary>Draws the characters; the selected one in the selection colours.</summary>
@@ -105,14 +96,14 @@ namespace NjTui {
             Theme t = App.Theme;
             Fit();
             int c = Cols;
-            for (int y = 0; y < H; y++) {
-                s.Fill(new Rect(Bounds.X, Bounds.Y + y, W - 1, 1), ' ', t.List);
+            for (int y = 0; y < Height; y++) {
+                s.Fill(new Rect(Bounds.X, Bounds.Y + y, Width - 1, 1), ' ', t.List);
                 for (int x = 0; x < c; x++) {
                     int k = (_top + y) * c + x;
                     if (k >= Chars.Count) {
                         break;
                     }
-                    bool sel = k == Selected;
+                    bool sel = k == SelectedIndex;
                     byte a = ListNav.RowAttr(t, sel, Focused, t.List);
                     int cx = Bounds.X + 1 + 2 * x;
                     if (sel) {
@@ -122,7 +113,7 @@ namespace NjTui {
                     s.Put(cx, Bounds.Y + y, (char)Chars[k], a);
                 }
             }
-            ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, RowCount, _top, H, true);
+            ScrollLane.DrawV(s, t, Bounds.X + Width - 1, Bounds.Y, Height, (t.List >> 4) & 15, RowCount, _top, Height, true);
             if (Focused) {
                 s.CursorX = -1;
             }
@@ -131,19 +122,19 @@ namespace NjTui {
         /// <summary>Arrows, Page Up/Down, Home/End move; Enter picks the character.</summary>
         public override bool OnKey(KeyEvent e) {
             int c = Cols;
-            int from = Math.Max(0, Selected);
+            int from = Math.Max(0, SelectedIndex);
             switch (e.Code) {
                 case KeyCode.Left: Select(from - 1); return true;
                 case KeyCode.Right: Select(from + 1); return true;
                 case KeyCode.Up: Select(from - c); return true;
                 case KeyCode.Down: Select(from + c); return true;
-                case KeyCode.PgUp: Select(from - c * Math.Max(1, H - 1)); return true;
-                case KeyCode.PgDn: Select(from + c * Math.Max(1, H - 1)); return true;
+                case KeyCode.PgUp: Select(from - c * Math.Max(1, Height - 1)); return true;
+                case KeyCode.PgDn: Select(from + c * Math.Max(1, Height - 1)); return true;
                 case KeyCode.Home: Select(e.Ctrl ? 0 : from - from % c); return true;
                 case KeyCode.End: Select(e.Ctrl ? Chars.Count - 1 : from - from % c + c - 1); return true;
                 case KeyCode.Enter:
-                    if (Activate != null && Selected >= 0) {
-                        Activate(Selected);
+                    if (ItemActivate != null && SelectedIndex >= 0) {
+                        ItemActivate(this, EventArgs.Empty);
                         return true;
                     }
                     return false;
@@ -155,7 +146,7 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             Fit();
             int top = _top;
-            if (_lane.Mouse(e, this, e.X == Bounds.X + W - 1, e.Y - Bounds.Y, H, RowCount, H, ref top)) {
+            if (_lane.Mouse(e, this, e.X == Bounds.X + Width - 1, e.Y - Bounds.Y, Height, RowCount, Height, ref top)) {
                 _top = top;
                 return true;
             }
@@ -175,9 +166,9 @@ namespace NjTui {
             Select(k);
             _lastClick = DateTime.Now;
             _lastClickItem = k;
-            if (dbl && Activate != null) {
+            if (dbl && ItemActivate != null) {
                 _lastClickItem = -1;
-                Activate(k);
+                ItemActivate(this, EventArgs.Empty);
             }
             return true;
         }
@@ -351,14 +342,14 @@ namespace NjTui {
             ListBox blocks = new ListBox(2, 4, listW, body);
             CharGrid grid = new CharGrid(gridX, 4, gridW, body);
             Label info = new Label(2, 4 + body + 1, "", null);
-            info.W = w - 4;
+            info.Width = w - 4;
             InputLine text = new InputLine(12, 4 + body + 3, w - 15, "");
             d.Add(new Label(2, 4 + body + 3, "~T~ext", text));
             List<int> shown = new List<int>();      // the block index of each list row (-1: Recently used, -3: the encoding)
             Func<int, bool> takes = delegate(int cp) { return Offered(cp) && (rep == null || rep[cp]); };
             Action showBlock = delegate() {
                 grid.Chars.Clear();
-                int b = blocks.Selected >= 0 && blocks.Selected < shown.Count ? shown[blocks.Selected] : -2;
+                int b = blocks.SelectedIndex >= 0 && blocks.SelectedIndex < shown.Count ? shown[blocks.SelectedIndex] : -2;
                 if (b == -1) {
                     for (int i = 0; i < Recent.Count; i++) {
                         if (takes(Recent[i])) {
@@ -405,10 +396,11 @@ namespace NjTui {
                         blocks.Items.Add((string)Blocks[3 * i]);
                     }
                 }
-                blocks.Selected = shown.Count > 0 ? 0 : -1;
+                blocks.SelectedIndex = shown.Count > 0 ? 0 : -1;
                 showBlock();
             };
-            grid.Changed = delegate(int i) {
+            grid.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                int i = ((NjTui.CharGrid)sender).SelectedIndex;
                 int cp = i >= 0 && i < grid.Chars.Count ? grid.Chars[i] : -1;
                 info.Text = cp < 0 ? "" : "U+" + cp.ToString("X4", CultureInfo.InvariantCulture) + "  " + (char)cp + "  " + KindOf(cp);
                 if (cp >= 0 && rep != null) {
@@ -416,28 +408,28 @@ namespace NjTui {
                     info.Text += "  " + TextEncoding.Label(encoding) + " " + BitConverter.ToString(b).Replace('-', ' ');
                 }
             };
-            blocks.Changed = delegate(int i) { showBlock(); grid.Changed(grid.Selected); };
-            search.Changed = delegate() {
+            blocks.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { showBlock(); grid.OnSelectedIndexChanged(); };
+            search.TextChanged += delegate(object sender, System.EventArgs args) {
                 int cp = CodeOf(search.Text);
                 int b = cp >= 0 && takes(cp) ? BlockOf(cp) : -1;
                 if (b < 0) {
                     fill(search.Text.Trim());
-                    grid.Changed(grid.Selected);
+                    grid.OnSelectedIndexChanged();
                     return;
                 }
                 fill("");
-                blocks.Selected = shown.IndexOf(b);
+                blocks.SelectedIndex = shown.IndexOf(b);
                 showBlock();
                 grid.Select(Math.Max(0, grid.Chars.IndexOf(cp)));
-                grid.Changed(grid.Selected);
+                grid.OnSelectedIndexChanged();
             };
-            grid.Activate = delegate(int i) {
+            grid.ItemActivate += delegate(object sender, System.EventArgs args) {
                 text.Text += grid.SelectedText;
                 text.Pos = text.Text.Length;
             };
             search.Steers = blocks;
             fill("");
-            grid.Changed(grid.Selected);
+            grid.OnSelectedIndexChanged();
             d.Add(blocks);
             d.Add(grid);
             d.Add(info);

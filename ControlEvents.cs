@@ -31,11 +31,6 @@ namespace NjTui {
         /// <summary>Taking the focus from another control validates that one first (false: a Cancel or Help button).</summary>
         public bool CausesValidation = true;
 
-        /// <summary>The dialog or pane that holds the control (Owner).</summary>
-        public ControlSurface Parent {
-            get { return Owner; }
-        }
-
         /// <summary>A control that is not enabled is drawn grey and takes no focus, keys, mouse or hot letter.</summary>
         public bool Enabled {
             get { return _enabled; }
@@ -80,6 +75,16 @@ namespace NjTui {
         /// <summary>True for controls that raise Click themselves when they are used.</summary>
         internal virtual bool ClicksItself {
             get { return false; }
+        }
+
+        /// <summary>True when something is subscribed to Click.</summary>
+        internal bool HasClick {
+            get { return Click != null; }
+        }
+
+        /// <summary>True when something is subscribed to TextChanged.</summary>
+        internal bool HasTextChanged {
+            get { return TextChanged != null; }
         }
 
         /// <summary>Raises Click.</summary>

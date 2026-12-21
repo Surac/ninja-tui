@@ -24,7 +24,7 @@ namespace NjTui {
         /// <summary>Tree pane with a title and a function that builds the roots.</summary>
         public TreeWindow(UiApp app, string title, Func<List<TreeNode>> build) : base(app, title, 1, 1) {
             Build = build;
-            Tree.Anchors = Anchor.All;
+            Tree.Anchor = Anchor.All;
             Tree.Fold = delegate(TreeNode n, bool open) {
                 if (Fold != null) {
                     Fold(n, open);

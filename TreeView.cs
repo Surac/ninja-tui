@@ -79,10 +79,10 @@ namespace NjTui {
         public List<TreeNode> Roots = new List<TreeNode>();
         /// <summary>Selection and scrolling of the visible rows.</summary>
         public readonly ListNav Nav = new ListNav();
-        /// <summary>Enter or a double click on a node without children (or any node with ActivateBranches)</summary>
-        public Action<TreeNode> Activate;
-        /// <summary>The selected node changed.</summary>
-        public Action<TreeNode> SelectionChanged;
+        /// <summary>Enter or a double click on a node (SelectedNode).</summary>
+        public event EventHandler ItemActivate;
+        /// <summary>Another node is selected (SelectedNode).</summary>
+        public event EventHandler AfterSelect;
         /// <summary>a node opens: a chance to fill its children</summary>
         public Action<TreeNode> Expanding;
         /// <summary>Enter on a branch activates it instead of opening it</summary>
@@ -107,15 +107,15 @@ namespace NjTui {
 
         /// <summary>Tree at a position with a size.</summary>
         public TreeView(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Nav.Selected = 0;
             Nav.Label = delegate(int k) { return k < _rows.Count ? _rows[k].Text : null; };
             Nav.Changed = delegate(int k) {
-                if (SelectionChanged != null && k >= 0 && k < _rows.Count) {
-                    SelectionChanged(_rows[k]);
+                if (AfterSelect != null && k >= 0 && k < _rows.Count) {
+                    AfterSelect(this, EventArgs.Empty);
                 }
             };
             Nav.Activate = delegate(int k) { ActivateRow(k); };
@@ -131,7 +131,7 @@ namespace NjTui {
         }
 
         /// <summary>The selected node, or null.</summary>
-        public TreeNode Selected {
+        public TreeNode SelectedNode {
             get {
                 Rebuild();
                 return Nav.Selected >= 0 && Nav.Selected < _rows.Count ? _rows[Nav.Selected] : null;
@@ -156,7 +156,7 @@ namespace NjTui {
         void Rebuild() {
             if (_builtRoots == Roots && _builtCount == Roots.Count && _builtVersion == TreeNode.Version) {
                 Nav.Count = _rows.Count;
-                Nav.Rows = H;
+                Nav.Rows = Height;
                 return;
             }
             _builtRoots = Roots;
@@ -167,7 +167,7 @@ namespace NjTui {
                 AddRows(Roots[i]);
             }
             Nav.Count = _rows.Count;
-            Nav.Rows = H;
+            Nav.Rows = Height;
         }
 
         /// <summary>A node and, when open, its visible children.</summary>
@@ -229,8 +229,8 @@ namespace NjTui {
                 SetOpen(n, !n.Open);
                 return;
             }
-            if (Activate != null) {
-                Activate(n);
+            if (ItemActivate != null) {
+                ItemActivate(this, EventArgs.Empty);
             }
         }
 
@@ -255,9 +255,9 @@ namespace NjTui {
             Theme t = App.Theme;
             Rebuild();
             Nav.Fit(true);
-            bool lane = _rows.Count > H;
-            int tw = lane ? W - 1 : W;
-            for (int i = 0; i < H; i++) {
+            bool lane = _rows.Count > Height;
+            int tw = lane ? Width - 1 : Width;
+            for (int i = 0; i < Height; i++) {
                 int k = Nav.Top + i;
                 byte a = ListNav.RowAttr(t, k == Nav.Selected && k < _rows.Count, Focused || SteeredFocus, t.List);
                 s.Fill(new Rect(Bounds.X, Bounds.Y + i, tw, 1), ' ', a);
@@ -274,7 +274,7 @@ namespace NjTui {
                 }
             }
             if (lane) {
-                ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.List >> 4) & 15, _rows.Count, Nav.Top, H);
+                ScrollLane.DrawV(s, t, Bounds.X + Width - 1, Bounds.Y, Height, (t.List >> 4) & 15, _rows.Count, Nav.Top, Height);
             }
             if (Focused) {
                 s.CursorX = -1;
@@ -284,10 +284,10 @@ namespace NjTui {
         /// <summary>True while the filter line that steers this tree has the focus.</summary>
         bool SteeredFocus {
             get {
-                if (Owner == null || Owner.Focus == null) {
+                if (Parent == null || Parent.Focus == null) {
                     return false;
                 }
-                InputLine f = Owner.Focus as InputLine;
+                InputLine f = Parent.Focus as InputLine;
                 return f != null && f.Steers == this;
             }
         }
@@ -295,7 +295,7 @@ namespace NjTui {
         /// <summary>Tree keys: + - * besides the list keys.</summary>
         public override bool OnKey(KeyEvent e) {
             Rebuild();
-            TreeNode n = Selected;
+            TreeNode n = SelectedNode;
             if (n != null && e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) {
                 if (e.Ch == '+') {
                     SetOpen(n, true);
@@ -318,13 +318,13 @@ namespace NjTui {
             Rebuild();
             int row = e.Y - Bounds.Y;
             int top = Nav.Top;
-            if (_lane.Mouse(e, this, _rows.Count > H && e.X == Bounds.X + W - 1, row, H, _rows.Count, H, ref top)) {
+            if (_lane.Mouse(e, this, _rows.Count > Height && e.X == Bounds.X + Width - 1, row, Height, _rows.Count, Height, ref top)) {
                 Nav.Top = top;
                 Nav.Fit(false);
                 return true;
             }
             int k = Nav.Top + row;
-            if (e.Mouse == MouseKind.Press && row >= 0 && row < H && k < _rows.Count) {
+            if (e.Mouse == MouseKind.Press && row >= 0 && row < Height && k < _rows.Count) {
                 TreeNode n = _rows[k];
                 int markX = Bounds.X + 1 + n.Depth * 2;
                 if (n.Branch && e.X == markX) {

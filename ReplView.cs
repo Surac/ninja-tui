@@ -95,11 +95,11 @@ namespace NjTui {
             s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
             s.Text(r.X + 1, y, Prompt, App.Theme.HelpHeading);
             int cx = r.X + 1 + Prompt.Length;
-            Input.W = Math.Max(4, r.X + r.W - cx - 1);
-            Input.Bounds = new Rect(cx, y, Input.W, 1);
+            Input.Width = Math.Max(4, r.X + r.W - cx - 1);
+            Input.Bounds = new Rect(cx, y, Input.Width, 1);
             Dialog fake = new Dialog("", 0, 0);
             fake.Focus = Active && App.Modal.Count == 0 && !App.MenuActive ? Input : null;
-            Input.Owner = fake;
+            Input.Parent = fake;
             Input.Draw(s);
         }
 

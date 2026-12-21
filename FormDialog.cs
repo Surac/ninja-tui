@@ -238,10 +238,11 @@ namespace NjTui {
             switch (f.Kind) {
                 case FormKind.Int: {
                     SpinBox sb = new SpinBox(x, y, Math.Min(w, 14), f.Value);
-                    sb.Min = f.Min;
-                    sb.Max = f.Max;
-                    sb.Step = f.Step;
-                    sb.Changed = delegate(int v) {
+                    sb.Minimum = f.Min;
+                    sb.Maximum = f.Max;
+                    sb.SmallChange = f.Step;
+                    sb.ValueChanged += delegate(object sender, System.EventArgs args) {
+                        int v = ((NjTui.RangeControl)sender).Value;
                         f.Value = v;
                         if (tell != null) {
                             tell(f);
@@ -251,11 +252,12 @@ namespace NjTui {
                 }
                 case FormKind.Slider: {
                     Slider sl = new Slider(x, y, w);
-                    sl.Min = f.Min;
-                    sl.Max = f.Max;
-                    sl.Step = f.Step;
+                    sl.Minimum = f.Min;
+                    sl.Maximum = f.Max;
+                    sl.SmallChange = f.Step;
                     sl.Value = f.Value;
-                    sl.Changed = delegate(int v) {
+                    sl.ValueChanged += delegate(object sender, System.EventArgs args) {
+                        int v = ((NjTui.RangeControl)sender).Value;
                         f.Value = v;
                         if (tell != null) {
                             tell(f);
@@ -267,7 +269,8 @@ namespace NjTui {
                     ComboBox cb = new ComboBox(x, y, w);
                     cb.Items.AddRange(f.Items);
                     cb.Choose(f.Value);
-                    cb.Changed = delegate(int v) {
+                    cb.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                        int v = ((NjTui.ComboBox)sender).SelectedIndex;
                         f.Value = v;
                         if (tell != null) {
                             tell(f);
@@ -278,7 +281,7 @@ namespace NjTui {
                 case FormKind.Check: {
                     CheckGroup cg = new CheckGroup(2, y, w + x - 2, new string[] { f.Label }, false);
                     cg.Checked[0] = f.Value != 0;
-                    cg.Changed = delegate(int v) {
+                    cg.CheckedChanged += delegate(object sender, System.EventArgs args) {
                         f.Value = cg.Checked[0] ? 1 : 0;
                         if (tell != null) {
                             tell(f);
@@ -289,21 +292,17 @@ namespace NjTui {
                 case FormKind.File: {
                     InputLine il = new InputLine(x, y, Math.Max(4, w - 6), f.Text);
                     Button browse = new Button(x + Math.Max(4, w - 6) + 1, y, "…", 0);
-                    il.Changed = delegate() {
+                    il.TextChanged += delegate(object sender, System.EventArgs args) {
                         f.Text = il.Text;
                         if (tell != null) {
                             tell(f);
                         }
                     };
-                    browse.Action = delegate() {
+                    browse.Click += delegate(object sender, System.EventArgs args) {
                         string p = FileDialog.Ask(app, f.Label.Replace("~", ""), f.Mask, f.Save, null, f.Text.Length > 0 ? f.Text : null, false);
                         if (p != null) {
                             il.Text = p;
-                            il.Pos = p.Length;
-                            f.Text = p;
-                            if (tell != null) {
-                                tell(f);
-                            }
+                            il.Pos = p.Length;      // TextChanged tells the program
                         }
                     };
                     surface.Add(il);        // before the button: Tab goes text, then browse
@@ -311,7 +310,7 @@ namespace NjTui {
                 }
                 case FormKind.Lines: {
                     Memo m = new Memo(x, y, w, f.Rows, f.Text);
-                    m.Changed = delegate() {
+                    m.TextChanged += delegate(object sender, System.EventArgs args) {
                         f.Text = m.Text;
                         if (tell != null) {
                             tell(f);
@@ -328,16 +327,16 @@ namespace NjTui {
                         none = new Button(x, y, "None", 0);
                     }
                     b.Text = ColorText(f.Value);
-                    b.W = Hot.Length(b.Text) + 4;
-                    b.Action = delegate() {
+                    b.Width = Hot.Length(b.Text) + 4;
+                    b.Click += delegate(object sender, System.EventArgs args) {
                         int rgb = ColorDialog.DropDown(app, f.Label.Replace("~", ""), b.Bounds, ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value))));
                         if (rgb >= 0) {
                             f.Value = ColorModels.Nearest(rgb);
                             sw.Rgb = ColorModels.Xterm(f.Value);
                             b.Text = ColorText(f.Value);
-                            b.W = Hot.Length(b.Text) + 4;
+                            b.Width = Hot.Length(b.Text) + 4;
                             if (none != null) {
-                                none.RX = b.RX + b.W + 1;
+                                none.Left = b.Left + b.Width + 1;
                             }
                             if (tell != null) {
                                 tell(f);
@@ -348,13 +347,13 @@ namespace NjTui {
                     if (none == null) {
                         return b;
                     }
-                    none.RX = b.RX + b.W + 1;
-                    none.Action = delegate() {
+                    none.Left = b.Left + b.Width + 1;
+                    none.Click += delegate(object sender, System.EventArgs args) {
                         f.Value = -1;
                         sw.Rgb = ColorModels.Xterm(0);
                         b.Text = ColorText(-1);
-                        b.W = Hot.Length(b.Text) + 4;
-                        none.RX = b.RX + b.W + 1;
+                        b.Width = Hot.Length(b.Text) + 4;
+                        none.Left = b.Left + b.Width + 1;
                         if (tell != null) {
                             tell(f);
                         }
@@ -364,7 +363,7 @@ namespace NjTui {
                 }
                 case FormKind.Fixed: {
                     InputLine il = new InputLine(x, y, Math.Min(w, 14), f.Shown());
-                    il.Changed = delegate() {
+                    il.TextChanged += delegate(object sender, System.EventArgs args) {
                         int v;
                         if (f.TryParse(il.Text, out v)) {
                             f.Value = Math.Max(f.Min, Math.Min(f.Max, v));
@@ -377,7 +376,7 @@ namespace NjTui {
                 }
                 default: {
                     InputLine il = new InputLine(x, y, w, f.Text);
-                    il.Changed = delegate() {
+                    il.TextChanged += delegate(object sender, System.EventArgs args) {
                         f.Text = il.Text;
                         if (tell != null) {
                             tell(f);
@@ -433,7 +432,7 @@ namespace NjTui {
             Action show = delegate() {
                 if (reason != null) {
                     reason.Text = Hot.Shorten(wrong() ?? "", w - 4);
-                    reason.W = Hot.Length(reason.Text);
+                    reason.Width = Hot.Length(reason.Text);
                 }
             };
             int y = FormRows.Build(d, app, fields, w, 2, delegate(FormField f) {
@@ -450,7 +449,7 @@ namespace NjTui {
             }
             Button ok = new Button(w / 2 - 12, y + 1, "O~K~", 1);
             ok.Default = true;
-            ok.Action = delegate() {
+            ok.Click += delegate(object sender, System.EventArgs args) {
                 if (wrong() == null) {
                     d.Close(1);
                 }

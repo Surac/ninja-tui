@@ -183,10 +183,10 @@ namespace NjTui {
 
         /// <summary>Picture box at a position with a size in cells.</summary>
         public PictureBox(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Focusable = false;
         }
 
@@ -415,8 +415,8 @@ namespace NjTui {
                     App.Capture = this;
                     _lastX = e.X;
                     _lastY = e.Y;
-                    if (Owner != null) {
-                        Owner.Focus = this;
+                    if (Parent != null) {
+                        Parent.Focus = this;
                     }
                     return true;
                 }

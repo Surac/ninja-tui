@@ -129,8 +129,6 @@ namespace NjTui {
         static string _clipText = "";
         static List<Par> _clipPars;
 
-        /// <summary>Runs after every change of the text or its attributes (a program reads Runs).</summary>
-        public Action Changed;
         /// <summary>The control is for reading and copying only.</summary>
         public bool ReadOnly;
         /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
@@ -138,7 +136,7 @@ namespace NjTui {
 
         /// <summary>The rows the text has (the control without its button row).</summary>
         int Rows {
-            get { return Math.Max(1, H - (Bar != RichBar.None ? 1 : 0)); }
+            get { return Math.Max(1, Height - (Bar != RichBar.None ? 1 : 0)); }
         }
 
         /// <summary>The screen row of the first text row.</summary>
@@ -148,7 +146,7 @@ namespace NjTui {
 
         /// <summary>The screen row of the buttons.</summary>
         int BarY {
-            get { return Bar == RichBar.Top ? Bounds.Y : Bounds.Y + H - 1; }
+            get { return Bar == RichBar.Top ? Bounds.Y : Bounds.Y + Height - 1; }
         }
 
         /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 colour, 4 bullets, 5 numbers, 6 link, 7 table, 8 align).</summary>
@@ -236,12 +234,12 @@ namespace NjTui {
         void DrawBar(Screen s) {
             Theme t = App.Theme;
             int y = BarY;
-            s.Fill(new Rect(Bounds.X, y, Math.Max(0, W), 1), ' ', t.Menu);
+            s.Fill(new Rect(Bounds.X, y, Math.Max(0, Width), 1), ' ', t.Menu);
             string[] labels;
             List<int[]> b = Buttons(out labels);
             int x = Bounds.X + 1;
             for (int i = 0; i < b.Count; i++) {
-                if (x + b[i][1] > Bounds.X + W) {
+                if (x + b[i][1] > Bounds.X + Width) {
                     break;
                 }
                 bool on = ButtonOn(b[i][0]);
@@ -342,10 +340,10 @@ namespace NjTui {
 
         /// <summary>A rich text field at a position with a size.</summary>
         public RichMemo(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             _pars.Add(new Par());
         }
 
@@ -752,9 +750,7 @@ namespace NjTui {
         /// <summary>Tells the program and the layout that something changed.</summary>
         void Touch() {
             _version++;
-            if (Changed != null) {
-                Changed();
-            }
+            OnTextChanged();
         }
 
         /// <summary>The ends of the selection in order; false when nothing is selected.</summary>
@@ -1080,7 +1076,7 @@ namespace NjTui {
                 o.Find = text;
                 o.CaseSensitive = caseSensitive;
                 o.Backward = backward;
-                return LayPage(Math.Max(1, W - 2)).FindNext(o, false, PageRect);
+                return LayPage(Math.Max(1, Width - 2)).FindNext(o, false, PageRect);
             }
             StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int n = _pars.Count;
@@ -1135,7 +1131,7 @@ namespace NjTui {
         /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
         public List<string> Headings() {
             if (ReadOnly) {
-                return new List<string>(LayPage(Math.Max(1, W - 2)).Headings);
+                return new List<string>(LayPage(Math.Max(1, Width - 2)).Headings);
             }
             List<string> l = new List<string>();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1149,7 +1145,7 @@ namespace NjTui {
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
             if (ReadOnly) {
-                return LayPage(Math.Max(1, W - 2)).GoToAnchor(anchor);
+                return LayPage(Math.Max(1, Width - 2)).GoToAnchor(anchor);
             }
             string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
@@ -1261,7 +1257,7 @@ namespace NjTui {
 
         /// <summary>Where a read-only text is drawn: the last column is left for the scroll bar.</summary>
         Rect PageRect {
-            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, W - 1), Math.Max(0, H)); }
+            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1), Math.Max(0, Height)); }
         }
 
         /// <summary>Shows Markdown lines as they are (the help window's topics), from the top.</summary>
@@ -1294,19 +1290,19 @@ namespace NjTui {
         /// <summary>A read-only text: the page, with a scroll bar when it is longer than the control.</summary>
         void DrawReadOnly(Screen s) {
             Theme t = App.Theme;
-            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
             p.Draw(s, PageRect);
-            if (W > 2) {
-                s.Fill(new Rect(Bounds.X + W - 1, Bounds.Y, 1, Math.Max(0, H)), ' ', t.Tool);
-                if (p.LineCount > H) {
-                    ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.Tool >> 4) & 15, p.LineCount, p.Top, H);
+            if (Width > 2) {
+                s.Fill(new Rect(Bounds.X + Width - 1, Bounds.Y, 1, Math.Max(0, Height)), ' ', t.Tool);
+                if (p.LineCount > Height) {
+                    ScrollLane.DrawV(s, t, Bounds.X + Width - 1, Bounds.Y, Height, (t.Tool >> 4) & 15, p.LineCount, p.Top, Height);
                 }
             }
         }
 
         /// <summary>The keys of a page: scrolling, Tab between links, Enter follows, Ctrl+F or / finds, F3 goes on.</summary>
         bool PageKey(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
             if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
                 return false;                   // the dialog's next field
             }
@@ -1343,7 +1339,7 @@ namespace NjTui {
 
         /// <summary>Wheel and clicks of a page.</summary>
         bool PageMouse(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 p.ScrollTo(PageRect, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
                 return true;
@@ -1455,15 +1451,15 @@ namespace NjTui {
 
         /// <summary>Width in characters of the text of a paragraph (the bullet takes two).</summary>
         int TextWidth(Par p) {
-            return Math.Max(1, W - 2 - Indent(p));
+            return Math.Max(1, Width - 2 - Indent(p));
         }
 
         /// <summary>The visual lines: each paragraph wrapped at spaces to the width.</summary>
         void Rewrap() {
-            if (_wrapW == W && _wrapVersion == _version) {
+            if (_wrapW == Width && _wrapVersion == _version) {
                 return;
             }
-            _wrapW = W;
+            _wrapW = Width;
             _wrapVersion = _version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1552,7 +1548,7 @@ namespace NjTui {
             Rewrap();
             Follow();
             byte field = ReadOnly ? t.List : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), Math.Max(0, H)), ' ', field);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height)), ' ', field);
             if (Bar != RichBar.None) {
                 DrawBar(s);
             }
@@ -1567,7 +1563,7 @@ namespace NjTui {
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
                 if (p.Kind == 8) {
-                    for (int rx = 1; rx < W - 1; rx++) {
+                    for (int rx = 1; rx < Width - 1; rx++) {
                         s.Put(Bounds.X + rx, TextY + y, s.Ascii ? '-' : '─', field);
                     }
                     continue;
@@ -1576,7 +1572,7 @@ namespace NjTui {
                     s.Put(Bounds.X + 1, TextY + y, s.Ascii ? '|' : '│', field);
                 }
                 if (p.Kind == 9) {
-                    for (int rx = 1; rx < W - 1; rx++) {
+                    for (int rx = 1; rx < Width - 1; rx++) {
                         s.SetBgRgb(Bounds.X + rx, TextY + y, 0x262626);
                     }
                 }
@@ -1621,8 +1617,8 @@ namespace NjTui {
                 s.CursorY = TextY + k - _top;
                 s.CursorBlock = false;
             }
-            if (_lines.Count > Rows && W > 2) {
-                ScrollLane.DrawV(s, t, Bounds.X + W - 1, TextY, Rows, (t.List >> 4) & 15, _lines.Count, _top, Rows);
+            if (_lines.Count > Rows && Width > 2) {
+                ScrollLane.DrawV(s, t, Bounds.X + Width - 1, TextY, Rows, (t.List >> 4) & 15, _lines.Count, _top, Rows);
             }
         }
 

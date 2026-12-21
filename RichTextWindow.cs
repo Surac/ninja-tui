@@ -20,8 +20,8 @@ namespace NjTui {
             Site = DockSite.Editor;
             Memo.Features = features;
             Memo.Bar = RichBar.Bottom;
-            Memo.Anchors = Anchor.All;
-            Memo.Changed = delegate() { Modified = true; };
+            Memo.Anchor = Anchor.All;
+            Memo.TextChanged += delegate(object sender, System.EventArgs args) { Modified = true; };
             Add(Memo);
         }
 

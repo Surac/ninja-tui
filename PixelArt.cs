@@ -15,8 +15,8 @@ namespace NjTui {
 
         /// <summary>Art of w x h pixels (0xRRGGBB, row by row) at a position.</summary>
         public PixelArt(int x, int y, int[] px, int w, int h) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Set(px, w, h);
             Focusable = false;
         }
@@ -24,13 +24,13 @@ namespace NjTui {
         /// <summary>Another picture of w x h pixels; the control takes its size.</summary>
         public void Set(int[] px, int w, int h) {
             _w = Math.Max(0, w);
-            W = _w;
-            H = (Math.Max(0, h) + 1) / 2;
+            Width = _w;
+            Height = (Math.Max(0, h) + 1) / 2;
             _rows = Math.Max(0, h);
             _px = px ?? new int[0];
-            BaseW = DesignW = W;            // the new size is the one a dialog's layout keeps
-            BaseH = DesignH = H;
-            Bounds = new Rect(Bounds.X, Bounds.Y, W, H);
+            BaseW = DesignW = Width;            // the new size is the one a dialog's layout keeps
+            BaseH = DesignH = Height;
+            Bounds = new Rect(Bounds.X, Bounds.Y, Width, Height);
         }
 
         /// <summary>A pixel, or -1 where nothing is drawn.</summary>

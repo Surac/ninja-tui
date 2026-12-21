@@ -11,23 +11,23 @@ namespace NjTui {
 
         /// <summary>Slider at a position, w columns long.</summary>
         public Slider(int x, int y, int w) {
-            RX = x;
-            RY = y;
-            W = Math.Max(3, w);
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = Math.Max(3, w);
+            Height = 1;
         }
 
         /// <summary>The column of the knob within the slider.</summary>
         int KnobAt() {
-            int range = Math.Max(1, Max - Min);
-            return (int)((long)(Current - Min) * (W - 1) / range);
+            int range = Math.Max(1, Maximum - Minimum);
+            return (int)((long)(Current - Minimum) * (Width - 1) / range);
         }
 
         /// <summary>The value at a column within the slider.</summary>
         int ValueAt(int col) {
-            col = Math.Max(0, Math.Min(W - 1, col));
-            int range = Max - Min;
-            return Min + (int)Math.Round((double)range * col / Math.Max(1, W - 1));
+            col = Math.Max(0, Math.Min(Width - 1, col));
+            int range = Maximum - Minimum;
+            return Minimum + (int)Math.Round((double)range * col / Math.Max(1, Width - 1));
         }
 
         /// <summary>Draws the line and the knob; the knob in the focus colour while focused.</summary>
@@ -37,7 +37,7 @@ namespace NjTui {
             byte line = Color.Attr(t.ScrollThumb & 15, body);
             byte knob = Focused ? t.ListFocusSel : line;
             int k = KnobAt();
-            for (int i = 0; i < W; i++) {
+            for (int i = 0; i < Width; i++) {
                 char c = i == k ? (s.Ascii ? 'O' : '●') : i < k ? (s.Ascii ? '=' : '━') : (s.Ascii ? '-' : '─');
                 s.Put(Bounds.X + i, Bounds.Y, c, i == k ? knob : line);
             }

@@ -23,10 +23,10 @@ namespace NjTui {
         /// <summary>A frame at a fixed place (dialog coordinates), without members.</summary>
         public GroupBox(int x, int y, int w, int h, string title) {
             Title = title ?? "";
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Focusable = false;
         }
 
@@ -43,15 +43,15 @@ namespace NjTui {
             int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
             for (int i = 0; i < Members.Count; i++) {
                 Control c = Members[i];
-                x0 = Math.Min(x0, c.RX);
-                y0 = Math.Min(y0, c.RY);
-                x1 = Math.Max(x1, c.RX + c.W);
-                y1 = Math.Max(y1, c.RY + c.H);
+                x0 = Math.Min(x0, c.Left);
+                y0 = Math.Min(y0, c.Top);
+                x1 = Math.Max(x1, c.Left + c.Width);
+                y1 = Math.Max(y1, c.Top + c.Height);
             }
-            RX = x0 - 1;
-            RY = y0 - 1;
-            W = x1 - x0 + 2;
-            H = y1 - y0 + 2;
+            Left = x0 - 1;
+            Top = y0 - 1;
+            Width = x1 - x0 + 2;
+            Height = y1 - y0 + 2;
         }
 
         /// <summary>
@@ -59,7 +59,7 @@ namespace NjTui {
         /// and the frame follows them when it is drawn.
         /// </summary>
         public override int Measure(int width) {
-            return H;
+            return Height;
         }
 
         /// <summary>The frame and the title; the title is shown in the focus color while a member has the focus.</summary>
@@ -68,14 +68,14 @@ namespace NjTui {
             Layout();
             Theme t = App.Theme;
             s.RoundFrame(Bounds, t.Dialog);
-            if (Title.Length > 0 && W > 4) {
+            if (Title.Length > 0 && Width > 4) {
                 bool f = false;
                 for (int i = 0; i < Members.Count; i++) {
                     f = f || Members[i].Focused;
                 }
                 string text = " " + Title + " ";
-                if (Hot.Length(text) > W - 2) {
-                    text = Hot.Shorten(text, W - 2);
+                if (Hot.Length(text) > Width - 2) {
+                    text = Hot.Shorten(text, Width - 2);
                 }
                 s.HotText(Bounds.X + 1, Bounds.Y, text, f ? t.LabelFocus : t.Dialog, t.DialogHot);
             }
@@ -90,7 +90,7 @@ namespace NjTui {
         public override void Press() {
             for (int i = 0; i < Members.Count; i++) {
                 if (Members[i].CanFocus) {
-                    Owner.FocusOn(Members[i]);
+                    Parent.FocusOn(Members[i]);
                     return;
                 }
             }
@@ -102,10 +102,10 @@ namespace NjTui {
 
         /// <summary>A line at a row from a column over a width.</summary>
         public Rule(int x, int y, int w, string text) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = 1;
             Text = text ?? "";
             Focusable = false;
         }
@@ -114,11 +114,11 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             char c = s.Ascii ? '-' : '─';
-            for (int i = 0; i < W; i++) {
+            for (int i = 0; i < Width; i++) {
                 s.Put(Bounds.X + i, Bounds.Y, c, t.Dialog);
             }
-            if (Text.Length > 0 && W > 6) {
-                s.Text(Bounds.X + 2, Bounds.Y, " " + (Text.Length > W - 6 ? Text.Substring(0, W - 7) + "…" : Text) + " ", t.Dialog);
+            if (Text.Length > 0 && Width > 6) {
+                s.Text(Bounds.X + 2, Bounds.Y, " " + (Text.Length > Width - 6 ? Text.Substring(0, Width - 7) + "…" : Text) + " ", t.Dialog);
             }
         }
     }

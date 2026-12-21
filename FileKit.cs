@@ -714,29 +714,29 @@ namespace NjTui {
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);
             Action fill = delegate() {
-                int keep = list.Selected;
+                int keep = list.SelectedIndex;
                 list.Items.Clear();
                 for (int i = 0; i < Favorites.Count; i++) {
                     list.Items.Add(Directory.Exists(Favorites[i]) ? Favorites[i] : Favorites[i] + "  (missing)");
                 }
-                list.Selected = Favorites.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, Favorites.Count - 1));
+                list.SelectedIndex = Favorites.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, Favorites.Count - 1));
             };
             fill();
-            list.Activate = delegate(int i) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
             d.Add(list);
             Button open = new Button(2, h - 3, "~O~pen", 1);
             open.Default = true;
             d.Add(open);
             Button add = new Button(13, h - 3, "~A~dd root", -1);
-            add.Action = delegate() {
+            add.Click += delegate(object sender, System.EventArgs args) {
                 AddFavorite(Tree.Root);
                 fill();
             };
             d.Add(add);
             Button remove = new Button(28, h - 3, "~R~emove", -1);
-            remove.Action = delegate() {
-                if (list.Selected >= 0 && list.Selected < Favorites.Count) {
-                    Favorites.RemoveAt(list.Selected);
+            remove.Click += delegate(object sender, System.EventArgs args) {
+                if (list.SelectedIndex >= 0 && list.SelectedIndex < Favorites.Count) {
+                    Favorites.RemoveAt(list.SelectedIndex);
                     fill();
                 }
             };
@@ -744,8 +744,8 @@ namespace NjTui {
             d.Add(new Button(w - 14, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result == 1 && list.Selected >= 0 && list.Selected < Favorites.Count) {
-                SetRoot(Favorites[list.Selected]);
+            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < Favorites.Count) {
+                SetRoot(Favorites[list.SelectedIndex]);
             }
         }
 

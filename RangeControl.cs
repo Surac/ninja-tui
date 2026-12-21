@@ -7,15 +7,13 @@ namespace NjTui {
     /// <summary>A control with a number between Min and Max: the base of SpinBox, Slider and ScrollBar.</summary>
     public abstract class RangeControl : Control {
         /// <summary>Smallest value.</summary>
-        public int Min;
+        public int Minimum { get; set; }
         /// <summary>Largest value.</summary>
-        public int Max = 100;
+        public int Maximum { get; set; } = 100;
         /// <summary>Change of an arrow key and of the wheel.</summary>
-        public int Step = 1;
+        public int SmallChange { get; set; } = 1;
         /// <summary>Change of PgUp/PgDn.</summary>
-        public int Page = 10;
-        /// <summary>Called with the new value.</summary>
-        public Action<int> Changed;
+        public int LargeChange { get; set; } = 10;
         /// <summary>The value as it is, without what a subclass may still have to take over.</summary>
         protected int Current;
 
@@ -33,13 +31,10 @@ namespace NjTui {
         public virtual int Value {
             get { return Current; }
             set {
-                int v = Math.Max(Min, Math.Min(Max, value));
+                int v = Math.Max(Minimum, Math.Min(Maximum, value));
                 if (v != Current) {
                     Current = v;
                     OnValueChanged();
-                    if (Changed != null) {
-                        Changed(v);
-                    }
                 }
             }
         }
@@ -55,14 +50,14 @@ namespace NjTui {
                 return false;
             }
             switch (e.Code) {
-                case KeyCode.Left: Value = Current - Step; return true;
-                case KeyCode.Right: Value = Current + Step; return true;
-                case KeyCode.Up: Value = Current + UpSign * Step; return true;
-                case KeyCode.Down: Value = Current - UpSign * Step; return true;
-                case KeyCode.PgUp: Value = Current + UpSign * Math.Max(1, Page); return true;
-                case KeyCode.PgDn: Value = Current - UpSign * Math.Max(1, Page); return true;
-                case KeyCode.Home: Value = Min; return true;
-                case KeyCode.End: Value = Max; return true;
+                case KeyCode.Left: Value = Current - SmallChange; return true;
+                case KeyCode.Right: Value = Current + SmallChange; return true;
+                case KeyCode.Up: Value = Current + UpSign * SmallChange; return true;
+                case KeyCode.Down: Value = Current - UpSign * SmallChange; return true;
+                case KeyCode.PgUp: Value = Current + UpSign * Math.Max(1, LargeChange); return true;
+                case KeyCode.PgDn: Value = Current - UpSign * Math.Max(1, LargeChange); return true;
+                case KeyCode.Home: Value = Minimum; return true;
+                case KeyCode.End: Value = Maximum; return true;
             }
             return false;
         }
@@ -70,9 +65,9 @@ namespace NjTui {
         /// <summary>Steps for a turn of the wheel; false for another mouse event.</summary>
         protected bool Wheel(KeyEvent e) {
             if (e.Mouse == MouseKind.WheelUp) {
-                Value = Current + UpSign * Step;
+                Value = Current + UpSign * SmallChange;
             } else if (e.Mouse == MouseKind.WheelDown) {
-                Value = Current - UpSign * Step;
+                Value = Current - UpSign * SmallChange;
             } else {
                 return false;
             }
@@ -85,7 +80,7 @@ namespace NjTui {
         /// <summary>The number of items.</summary>
         int Count { get; }
         /// <summary>The chosen item (-1: none).</summary>
-        int Selected { get; }
+        int SelectedIndex { get; }
         /// <summary>Chooses an item and reports it like a choice of the user.</summary>
         void Choose(int index);
     }

@@ -117,11 +117,11 @@ namespace NjTui {
             Rect c = ContentRect;
             if (Content != null) {
                 Content.App = App;
-                Content.Owner = Owner;
+                Content.Parent = Parent;
                 Content.Host = Host;
                 Content.Bounds = c;
-                Content.W = c.W;
-                Content.H = c.H;
+                Content.Width = c.W;
+                Content.Height = c.H;
                 Content.Draw(s);
             } else if (DrawContent != null) {
                 DrawContent(s, c);

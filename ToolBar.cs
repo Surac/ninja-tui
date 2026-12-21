@@ -25,10 +25,10 @@ namespace NjTui {
 
         /// <summary>Tool bar at a position with a width (one row).</summary>
         public ToolBar(int x, int y, int w) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = 1;
             Focusable = false;
         }
 
@@ -57,7 +57,7 @@ namespace NjTui {
                 Buttons[i].X = -1;
             }
             int count = Buttons.Count;
-            while (count > 0 && Gap + Needed(count) > W) {
+            while (count > 0 && Gap + Needed(count) > Width) {
                 int k = count - 1;
                 while (k > 0 && !Buttons[k].Group) {
                     k--;
@@ -67,7 +67,7 @@ namespace NjTui {
             if (count == 0) {
                 return;
             }
-            int x = AlignRight ? Bounds.X + W - Needed(count) : Bounds.X;
+            int x = AlignRight ? Bounds.X + Width - Needed(count) : Bounds.X;
             for (int i = 0; i < count; i++) {
                 ToolButton b = Buttons[i];
                 if (i > 0) {
@@ -170,14 +170,14 @@ namespace NjTui {
         /// <summary>segments get a blank on both sides and one column between them</summary>
         public bool Padded = true;
         /// <summary>a click on an item (null: the item's command runs)</summary>
-        public new Action<StatusItem> Click;
+        public Action<StatusItem> ItemClicked;
 
         /// <summary>Status bar at a position with a width (one row).</summary>
         public StatusBar(int x, int y, int w) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = 1;
             Focusable = false;
         }
 
@@ -216,7 +216,7 @@ namespace NjTui {
             for (int i = 0; i < Items.Count && i < KeepKeys && Text.Length == 0; i++) {
                 keys += Step(Items[i]);
             }
-            for (int i = Segments.Count - 1; i >= 0 && SegmentsLength() > W - 2 - keys; i--) {
+            for (int i = Segments.Count - 1; i >= 0 && SegmentsLength() > Width - 2 - keys; i--) {
                 if (Segments[i].Optional) {
                     Segments[i].Hidden = true;
                 }
@@ -228,19 +228,19 @@ namespace NjTui {
             Theme t = App.Theme;
             byte bar = BarAttr(t);
             int y = Bounds.Y;
-            s.Fill(new Rect(Bounds.X, y, W, 1), ' ', bar);
+            s.Fill(new Rect(Bounds.X, y, Width, 1), ' ', bar);
             FitSegments();
             int right = SegmentsLength();
             if (Text.Length > 0) {
                 string txt = Text;
-                if (right > 0 && txt.Length >= W - right - 3) {
-                    txt = txt.Substring(0, Math.Min(txt.Length, Math.Max(0, W - 2)));
+                if (right > 0 && txt.Length >= Width - right - 3) {
+                    txt = txt.Substring(0, Math.Min(txt.Length, Math.Max(0, Width - 2)));
                 }
                 s.Text(Bounds.X + 1, y, txt, TextAttr != 0 ? TextAttr : (Blocks ? t.StatusBarHot : t.StatusHot));
             } else {
                 int x = Bounds.X + 1;
                 for (int i = 0; i < Items.Count; i++) {
-                    if (right > 0 && x + Step(Items[i]) >= Bounds.X + W - right - 2) {
+                    if (right > 0 && x + Step(Items[i]) >= Bounds.X + Width - right - 2) {
                         break;
                     }
                     if (Blocks) {
@@ -271,7 +271,7 @@ namespace NjTui {
 
         /// <summary>The segments from the right edge leftwards; those that do not fit are left out.</summary>
         void DrawSegments(Screen s) {
-            int x = Bounds.X + W - 1;
+            int x = Bounds.X + Width - 1;
             for (int i = 0; i < Segments.Count; i++) {
                 StatusSegment g = Segments[i];
                 g.X0 = -1;
@@ -334,8 +334,8 @@ namespace NjTui {
             if (it == null) {
                 return false;
             }
-            if (Click != null) {
-                Click(it);
+            if (ItemClicked != null) {
+                ItemClicked(it);
             } else if (it.Command != null) {
                 App.Execute(it.Command);
             }

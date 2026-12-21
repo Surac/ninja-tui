@@ -8,8 +8,8 @@ namespace NjTui {
 
         /// <summary>Preview control (not focusable).</summary>
         public ThemePreview(int w, int h) {
-            W = w;
-            H = h;
+            Width = w;
+            Height = h;
             Focusable = false;
         }
 
@@ -19,37 +19,37 @@ namespace NjTui {
             int x = Bounds.X;
             int y = Bounds.Y;
             s.Fill(Bounds, ' ', t.EditText);
-            s.Fill(new Rect(x, y, W, 1), ' ', t.Menu);
+            s.Fill(new Rect(x, y, Width, 1), ' ', t.Menu);
             s.Text(x + 1, y, "File  Edit  Search  View  Help", t.Menu);
-            if (H > 2) {
+            if (Height > 2) {
                 s.Text(x + 2, y + 2, "// sample", t.EditComment);
             }
-            if (H > 3) {
+            if (Height > 3) {
                 s.Text(x + 2, y + 3, "#define", t.EditDirective);
                 s.Text(x + 10, y + 3, "SIZE", t.EditText);
                 s.Text(x + 15, y + 3, "0x1000", t.EditNumber);
             }
-            if (H > 4) {
+            if (Height > 4) {
                 s.Text(x + 2, y + 4, "return", t.EditKeyword);
                 s.Text(x + 9, y + 4, "self", t.EditRegister);
                 s.Text(x + 14, y + 4, "\"text\"", t.EditString);
             }
-            if (H > 5 && W > 40) {
-                int dw = Math.Min(30, W - 30);
-                int dh = Math.Min(5, H - 3);
+            if (Height > 5 && Width > 40) {
+                int dw = Math.Min(30, Width - 30);
+                int dh = Math.Min(5, Height - 3);
                 if (dw >= 20 && dh >= 4) {
-                    Rect r = new Rect(x + W - dw - 2, y + 2, dw, dh);
+                    Rect r = new Rect(x + Width - dw - 2, y + 2, dw, dh);
                     s.Fill(r, ' ', t.Dialog);
                     s.RoundFrame(r, t.DialogFrame);
                     s.Text(r.X + 2, r.Y + 1, "[X] Sample check box", t.Dialog);
                     s.Text(r.X + 2, r.Y + 2, "[ OK ]", t.Button);
                 }
             }
-            if (H > 7) {
-                for (int i = 0; i < 16 && 2 + i * 3 + 3 <= W; i++) {
-                    s.Fill(new Rect(x + 2 + i * 3, y + H - 2, 3, 1), ' ', Color.Attr(i, i));
+            if (Height > 7) {
+                for (int i = 0; i < 16 && 2 + i * 3 + 3 <= Width; i++) {
+                    s.Fill(new Rect(x + 2 + i * 3, y + Height - 2, 3, 1), ' ', Color.Attr(i, i));
                 }
-                s.Text(x + 2, y + H - 1, "the 16 colour slots of the theme", t.EditComment);
+                s.Text(x + 2, y + Height - 1, "the 16 colour slots of the theme", t.EditComment);
             }
             s.CursorX = -1;
         }

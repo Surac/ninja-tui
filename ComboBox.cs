@@ -11,14 +11,12 @@ namespace NjTui {
     public sealed class ComboBox : Control, IChoiceControl {
         /// <summary>The choices of the drop-down list.</summary>
         public List<string> Items = new List<string>();
-        /// <summary>the choice changed (the item's index)</summary>
-        public Action<int> Changed;
         /// <summary>the open list's most rows</summary>
         public int MaxRows = 10;
         int _selected = -1;
 
         /// <summary>The chosen item (-1: none).</summary>
-        public int Selected {
+        public int SelectedIndex {
             get { return _selected; }
             set { _selected = value < -1 || value >= Items.Count ? -1 : value; }
         }
@@ -30,10 +28,10 @@ namespace NjTui {
 
         /// <summary>A drop-down at a position, one row high.</summary>
         public ComboBox(int x, int y, int w) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = 1;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = 1;
         }
 
         int IChoiceControl.Count {
@@ -50,7 +48,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Chooses an item and tells Changed when it is another one.</summary>
+        /// <summary>Chooses an item and raises SelectedIndexChanged when it is another one.</summary>
         public void Choose(int index) {
             if (index < 0 || index >= Items.Count) {
                 return;
@@ -58,24 +56,21 @@ namespace NjTui {
             bool other = index != _selected;
             _selected = index;
             if (other) { OnSelectedIndexChanged(); }
-            if (other && Changed != null) {
-                Changed(index);
-            }
         }
 
         /// <summary>The chosen text, cut with "…", and the ▾ mark at the right.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.InputSel : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, W), 1), ' ', a);
-            int room = Math.Max(0, W - 4);
+            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1), ' ', a);
+            int room = Math.Max(0, Width - 4);
             string text = Text;
             if (text.Length > room) {
                 text = room > 0 ? text.Substring(0, room - 1) + "…" : "";
             }
             s.Text(Bounds.X + 1, Bounds.Y, text, a);
-            if (W >= 3) {
-                s.Put(Bounds.X + W - 2, Bounds.Y, s.Ascii ? 'v' : '▾', a);
+            if (Width >= 3) {
+                s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', a);
             }
             if (Focused) {
                 s.CursorX = -1;
@@ -132,8 +127,8 @@ namespace NjTui {
 
         /// <summary>The hot key of the label that names this control opens the list too.</summary>
         public override void Press() {
-            if (Owner != null) {
-                Owner.FocusOn(this);
+            if (Parent != null) {
+                Parent.FocusOn(this);
             }
         }
 
@@ -180,7 +175,8 @@ namespace NjTui {
             Bounds = new Rect(x, y, w, h);
             _list = new ListBox(1, 1, w - 2, rows);
             _list.ClickActivates = true;
-            _list.Activate = delegate(int k) {
+            _list.ItemActivate += delegate(object sender, System.EventArgs args) {
+                int k = ((NjTui.ListBox)sender).SelectedIndex;
                 if (k >= 0 && k < _map.Count) {
                     Close(_map[k]);
                 }
@@ -189,7 +185,7 @@ namespace NjTui {
             Refill();
             for (int k = 0; k < _map.Count; k++) {
                 if (_map[k] == selected) {
-                    _list.Selected = k;
+                    _list.SelectedIndex = k;
                 }
             }
         }
@@ -204,8 +200,8 @@ namespace NjTui {
                     _list.Items.Add(_items[i]);
                 }
             }
-            _list.Selected = 0;
-            _list.Top = 0;
+            _list.SelectedIndex = 0;
+            _list.TopIndex = 0;
         }
 
         /// <summary>A thin frame with the filter in its top line, and the list.</summary>
@@ -231,7 +227,7 @@ namespace NjTui {
                 return true;
             }
             if (e.Code == KeyCode.Enter) {
-                int k = _list.Selected;
+                int k = _list.SelectedIndex;
                 Close(k >= 0 && k < _map.Count ? _map[k] : -1);
                 return true;
             }

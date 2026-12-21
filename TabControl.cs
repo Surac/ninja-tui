@@ -13,8 +13,6 @@ namespace NjTui {
         public List<string> Titles = new List<string>();
         /// <summary>The controls of each page.</summary>
         public List<List<Control>> Pages = new List<List<Control>>();
-        /// <summary>the front tab changed (its index)</summary>
-        public Action<int> Changed;
         /// <summary>no frame: the titles in the top row, a line under them (a tab control that fills a dialog)</summary>
         public bool Flat;
         int _front;
@@ -23,10 +21,10 @@ namespace NjTui {
 
         /// <summary>Tab control at a position with a size (the frame; page controls go inside it).</summary>
         public TabControl(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
         }
 
         /// <summary>Adds a tab with its page's controls (dialog coordinates); returns its index.</summary>
@@ -38,10 +36,6 @@ namespace NjTui {
 
         int IChoiceControl.Count {
             get { return Titles.Count; }
-        }
-
-        int IChoiceControl.Selected {
-            get { return _front; }
         }
 
         void IChoiceControl.Choose(int index) {
@@ -61,8 +55,9 @@ namespace NjTui {
         }
 
         /// <summary>The front tab.</summary>
-        public int Front {
+        public int SelectedIndex {
             get { return _front; }
+            set { Show(value); }
         }
 
         /// <summary>Puts the control and its first page into a dialog and hooks the dialog's tab keys.</summary>
@@ -70,7 +65,7 @@ namespace NjTui {
             d.Add(this);
             for (int i = 0; i < Pages.Count; i++) {
                 for (int k = 0; k < Pages[i].Count; k++) {
-                    Pages[i][k].Owner = d;
+                    Pages[i][k].Parent = d;
                     Pages[i][k].App = d.App;
                 }
             }
@@ -106,7 +101,7 @@ namespace NjTui {
                 for (int i = 0; i < Titles.Count; i++) {
                     if (Hot.Letter(Titles[i]) == c) {
                         Show(i);
-                        Owner.FocusOn(this);
+                        Parent.FocusOn(this);
                         return true;
                     }
                 }
@@ -119,7 +114,7 @@ namespace NjTui {
             if (i < 0 || i >= Pages.Count || i == _front) {
                 return;
             }
-            ControlSurface d = Owner;
+            ControlSurface d = Parent;
             bool lost = false;
             List<Control> old = Pages[_front];
             for (int k = 0; k < old.Count; k++) {
@@ -135,16 +130,13 @@ namespace NjTui {
                 d.FocusOn(this);
             }
             OnSelectedIndexChanged();
-            if (Changed != null) {
-                Changed(i);
-            }
         }
 
         /// <summary>Draws the frame with the titles in its top line; the front title opens the line like a workbench tab.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             if (Flat) {
-                for (int k = 0; k < W; k++) {
+                for (int k = 0; k < Width; k++) {
                     s.Put(Bounds.X + k, Bounds.Y + 1, s.Ascii ? '-' : '─', t.Dialog);
                 }
             } else {
@@ -161,7 +153,7 @@ namespace NjTui {
                     total += Math.Min(Hot.Length(Titles[i]), i == _front ? 40 : cap) + 4;
                 }
                 maxLen = cap;
-                if (total <= W - 1) {
+                if (total <= Width - 1) {
                     break;
                 }
             }
@@ -174,7 +166,7 @@ namespace NjTui {
                 for (int i = 0; i < Titles.Count; i++) {
                     total += Hot.Length(Titles[i]) + 4;
                 }
-                int avail = W - 5;
+                int avail = Width - 5;
                 last = _front;
                 int used = Hot.Length(Titles[_front]) + 4;
                 first = _front;
@@ -198,7 +190,7 @@ namespace NjTui {
                     s.Put(Bounds.X + 1, Bounds.Y, s.Ascii ? '<' : '◄', t.DialogHot);
                 }
                 if (last < Titles.Count - 1) {
-                    s.Put(Bounds.X + W - 2, Bounds.Y, s.Ascii ? '>' : '►', t.DialogHot);
+                    s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? '>' : '►', t.DialogHot);
                 }
                 x = 3;
             }
@@ -207,7 +199,7 @@ namespace NjTui {
                     _len[i] = 0;
                     continue;
                 }
-                int room = Math.Min(W - x - 3, i == _front ? 40 : maxLen);
+                int room = Math.Min(Width - x - 3, i == _front ? 40 : maxLen);
                 string text = Hot.Length(Titles[i]) > room ? Hot.Shorten(Hot.Plain(Titles[i]), Math.Max(0, room)) : Titles[i];
                 int len = Hot.Length(text);
                 if (len < 1) {
@@ -273,7 +265,7 @@ namespace NjTui {
             if (e.Mouse != MouseKind.Press || e.Y != Bounds.Y || _x == null) {
                 return false;
             }
-            if (e.X == Bounds.X + W - 2 && e.X > Bounds.X && Titles.Count > 1 && _len.Length > 0 && _len[Titles.Count - 1] == 0 && Bounds.Y == e.Y) {
+            if (e.X == Bounds.X + Width - 2 && e.X > Bounds.X && Titles.Count > 1 && _len.Length > 0 && _len[Titles.Count - 1] == 0 && Bounds.Y == e.Y) {
                 Show(Math.Min(Titles.Count - 1, _front + 1));      // the ► at the right: the next tab
                 return true;
             }

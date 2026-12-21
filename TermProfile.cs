@@ -251,8 +251,8 @@ namespace NjTui {
             d.Add(new Label(rx, 3, "~A~ddress", addr));
             d.Add(addr);
             Label hint = new Label(rx, 5, "", null);
-            hint.W = rw;
-            hint.H = 2;
+            hint.Width = rw;
+            hint.Height = 2;
             d.Add(hint);
             InputLine port = new InputLine(9, 11, 18, p.Serial.Port);
             port.Choices = SerialLink.Ports();
@@ -307,7 +307,7 @@ namespace NjTui {
                 addr.Choices = kind.Value == 6 && distros.Count > 0 ? distros : null;
             };
             int lastKind = kind.Value;
-            kind.Changed = delegate(int i) {
+            kind.CheckedChanged += delegate(object sender, System.EventArgs args) {
                 if (kind.Value != lastKind) {
                     lastKind = kind.Value;
                     emu.Choose(Math.Max(0, Array.IndexOf(TermEmulator.Emulations, kind.Value == 1 || kind.Value == 2 ? "vt100" : "xterm")));
@@ -333,7 +333,7 @@ namespace NjTui {
             }
             TermProfile.ParseFrame(frame.Text, p.Serial);
             p.Serial.Flow = flow.Text;
-            p.Emulation = TermEmulator.Emulations[Math.Max(0, emu.Selected)];
+            p.Emulation = TermEmulator.Emulations[Math.Max(0, emu.SelectedIndex)];
             return p;
         }
     }

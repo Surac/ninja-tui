@@ -1479,8 +1479,8 @@ namespace NjTui {
                 }
                 return;
             }
-            tb.W = Math.Max(0, right - x);
-            tb.Bounds = new Rect(x, 0, tb.W, 1);
+            tb.Width = Math.Max(0, right - x);
+            tb.Bounds = new Rect(x, 0, tb.Width, 1);
             tb.Draw(s);
         }
 
@@ -1593,7 +1593,7 @@ namespace NjTui {
                 _footer = new StatusBar(0, 0, 1);
                 _footer.App = this;
             }
-            _footer.W = s.Width;
+            _footer.Width = s.Width;
             _footer.Bounds = new Rect(0, s.Height - 1, s.Width, 1);
             return _footer;
         }

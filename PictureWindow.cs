@@ -14,7 +14,7 @@ namespace NjTui {
 
         /// <summary>Pane with a title.</summary>
         public PictureWindow(UiApp app, string title) : base(app, title, 1, 1) {
-            Picture.Anchors = Anchor.All;
+            Picture.Anchor = Anchor.All;
             Add(Picture);
         }
 

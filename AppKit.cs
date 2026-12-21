@@ -230,8 +230,9 @@ namespace NjTui {
             for (int i = 0; i < names.Count; i++) {
                 list.Items.Add(TitleOf(names[i]));
             }
-            list.Selected = Math.Max(0, names.IndexOf(before.Name));
-            list.Changed = delegate(int i) {
+            list.SelectedIndex = Math.Max(0, names.IndexOf(before.Name));
+            list.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                int i = ((NjTui.ListBox)sender).SelectedIndex;
                 Theme th = i >= 0 && i < names.Count ? ThemeOf(names[i]) : null;
                 if (th != null) {
                     _app.SetTheme(th);
@@ -239,14 +240,14 @@ namespace NjTui {
             };
             d.Add(list);
             ThemePreview preview = new ThemePreview(Math.Max(10, w - lw - 7), h - 6);
-            preview.RX = lw + 4;
-            preview.RY = 2;
+            preview.Left = lw + 4;
+            preview.Top = 2;
             d.Add(preview);
             Button ok = new Button(w - 39, h - 3, "O~K~", 1);
             ok.Default = true;
             d.Add(ok);
             Button copy = new Button(w - 30, h - 3, "~S~ave copy...", -1);
-            copy.Action = delegate() {
+            copy.Click += delegate(object sender, System.EventArgs args) {
                 string name = SaveThemeCopy();
                 if (name != null && names.IndexOf(name) < 0) {
                     names.Add(name);
@@ -353,7 +354,7 @@ namespace NjTui {
             };
             Action fill = delegate() {
                 string f = filter.Text.Trim();
-                int keep = list.Selected;
+                int keep = list.SelectedIndex;
                 list.Items.Clear();
                 shown.Clear();
                 for (int i = 0; i < all.Count; i++) {
@@ -362,14 +363,14 @@ namespace NjTui {
                         shown.Add(i);
                     }
                 }
-                list.Selected = list.Items.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, list.Items.Count - 1));
+                list.SelectedIndex = list.Items.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, list.Items.Count - 1));
             };
             Func<KeyBinding> current = delegate() {
-                int k = list.Selected;
+                int k = list.SelectedIndex;
                 return k >= 0 && k < shown.Count ? keyOf[shown[k]] : null;
             };
-            filter.Changed = delegate() {
-                list.Selected = 0;
+            filter.TextChanged += delegate(object sender, System.EventArgs args) {
+                list.SelectedIndex = 0;
                 fill();
             };
             collect();
@@ -379,7 +380,7 @@ namespace NjTui {
             ok.Default = true;
             d.Add(ok);
             Button change = new Button(10, by, "~C~hange...", -1);
-            change.Action = delegate() {
+            change.Click += delegate(object sender, System.EventArgs args) {
                 KeyBinding b = current();
                 if (b != null && ChangeKey(b.Text, b.Command)) {
                     changed = true;
@@ -389,7 +390,7 @@ namespace NjTui {
             };
             d.Add(change);
             Button remove = new Button(25, by, "~R~emove", -1);
-            remove.Action = delegate() {
+            remove.Click += delegate(object sender, System.EventArgs args) {
                 KeyBinding b = current();
                 if (b != null) {
                     _app.UserKey(b.Text);
@@ -402,7 +403,7 @@ namespace NjTui {
             };
             d.Add(remove);
             Button defaults = new Button(37, by, "~D~efaults", -1);
-            defaults.Action = delegate() {
+            defaults.Click += delegate(object sender, System.EventArgs args) {
                 ResetKeys();
                 changed = true;
                 collect();
@@ -425,8 +426,8 @@ namespace NjTui {
             d.Add(new Label(2, 2, Cut("Press the new key for: " + what, w - 4), null));
             d.Add(new Label(2, 3, "Now: " + oldKey + "   (Esc: cancel)", null));
             KeyCatcher catcher = new KeyCatcher(d);
-            catcher.RX = 2;
-            catcher.RY = 5;
+            catcher.Left = 2;
+            catcher.Top = 5;
             d.Add(catcher);
             d.FocusOn(catcher);
             _app.Exec(d);
@@ -559,8 +560,8 @@ namespace NjTui {
             for (int i = 0; i < Recent.Count; i++) {
                 list.Items.Add(File.Exists(Recent[i]) ? Recent[i] : Recent[i] + "  (missing)");
             }
-            list.Selected = 0;
-            list.Activate = delegate(int i) { d.Close(1); };
+            list.SelectedIndex = 0;
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
             d.Add(list);
             Button open = new Button(w / 2 - 12, h - 3, "~O~pen", 1);
             open.Default = true;
@@ -568,8 +569,8 @@ namespace NjTui {
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result == 1 && list.Selected >= 0 && list.Selected < Recent.Count) {
-                string p = Recent[list.Selected];
+            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < Recent.Count) {
+                string p = Recent[list.SelectedIndex];
                 AddRecent(p);
                 OpenRecent(p);
             }
@@ -619,8 +620,8 @@ namespace NjTui {
         /// <summary>Catcher for a dialog.</summary>
         public KeyCatcher(Dialog d) {
             _dialog = d;
-            W = 1;
-            H = 1;
+            Width = 1;
+            Height = 1;
         }
 
         /// <inheritdoc/>

@@ -14,11 +14,11 @@ namespace NjTui {
 
         /// <summary>Bar at a position; len is its width (horizontal) or height (vertical).</summary>
         public ScrollBar(int x, int y, int len, bool vertical) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Vertical = vertical;
-            W = vertical ? 1 : len;
-            H = vertical ? len : 1;
+            Width = vertical ? 1 : len;
+            Height = vertical ? len : 1;
         }
 
         /// <inheritdoc/>
@@ -28,15 +28,15 @@ namespace NjTui {
 
         /// <summary>Length of the bar in cells.</summary>
         int Len {
-            get { return Vertical ? H : W; }
+            get { return Vertical ? Height : Width; }
         }
 
         /// <summary>Thumb start and length within the track (the cells between the arrows).</summary>
         void ThumbOf(out int start, out int len) {
             int track = Math.Max(0, Len - 2);
-            int range = Math.Max(0, Max - Min);
-            int page = Math.Max(1, Page);
-            ScrollLane.Thumb(track, range + page, Current - Min, page, out start, out len);
+            int range = Math.Max(0, Maximum - Minimum);
+            int page = Math.Max(1, LargeChange);
+            ScrollLane.Thumb(track, range + page, Current - Minimum, page, out start, out len);
         }
 
         /// <summary>Draws arrows, track and thumb; the thumb in the focus colour while focused.</summary>
@@ -93,20 +93,20 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Drag && _grab >= 0) {
                 int track = Math.Max(1, Len - 2 - len);
                 int pos = Math.Max(0, Math.Min(track, i - 1 - _grab));
-                Value = Min + (int)((long)(Max - Min) * pos / track);
+                Value = Minimum + (int)((long)(Maximum - Minimum) * pos / track);
                 return true;
             }
             if (e.Mouse != MouseKind.Press) {
                 return true;
             }
             if (i <= 0) {
-                Value = Current - Step;
+                Value = Current - SmallChange;
             } else if (i >= Len - 1) {
-                Value = Current + Step;
+                Value = Current + SmallChange;
             } else if (i - 1 < start) {
-                Value = Current - Math.Max(1, Page);
+                Value = Current - Math.Max(1, LargeChange);
             } else if (i - 1 >= start + len) {
-                Value = Current + Math.Max(1, Page);
+                Value = Current + Math.Max(1, LargeChange);
             } else {
                 _grab = i - 1 - start;
                 App.Capture = this;

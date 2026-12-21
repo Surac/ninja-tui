@@ -15,28 +15,26 @@ namespace NjTui {
         /// <summary>Width of one cell in columns.</summary>
         public int CellW = 3;
         /// <summary>Index of the chosen cell (-1: none).</summary>
-        public int Selected = -1;
-        /// <summary>a cell was chosen (its index)</summary>
-        public Action<int> Changed;
-        /// <summary>Enter or a double click</summary>
-        public Action Activate;
+        public int SelectedIndex { get; set; } = -1;
+        /// <summary>Enter or a double click.</summary>
+        public event EventHandler ItemActivate;
         /// <summary>One click activates (a drop-down).</summary>
         public bool ClickActivates;
 
         /// <summary>Grid at a position with a column count and cell width; its height follows the colours.</summary>
         public ColorGrid(int x, int y, int cols, int cellW, List<int> colors) {
-            RX = x;
-            RY = y;
+            Left = x;
+            Top = y;
             Cols = Math.Max(1, cols);
             CellW = Math.Max(1, cellW);
             Colors = colors;
-            W = Cols * CellW;
-            H = (colors.Count + Cols - 1) / Cols;
+            Width = Cols * CellW;
+            Height = (colors.Count + Cols - 1) / Cols;
         }
 
         /// <summary>Selects the cell of a colour (or none).</summary>
         public void SelectColor(int rgb) {
-            Selected = Colors.IndexOf(rgb);
+            SelectedIndex = Colors.IndexOf(rgb);
         }
 
         /// <summary>Draws each cell in its colour; the chosen one with brackets (bold while focused).</summary>
@@ -49,7 +47,7 @@ namespace NjTui {
                     s.Put(x + k, y, ' ', t.List);
                     s.SetBgRgb(x + k, y, Colors[i]);
                 }
-                if (i == Selected) {
+                if (i == SelectedIndex) {
                     int c = Colors[i];
                     int lum = ((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255);
                     int fg = lum > 1280 ? 0x000000 : 0xFFFFFF;
@@ -79,10 +77,6 @@ namespace NjTui {
             get { return Colors.Count; }
         }
 
-        int IChoiceControl.Selected {
-            get { return Selected; }
-        }
-
         /// <summary>The chosen item is another one.</summary>
         public event EventHandler SelectedIndexChanged;
 
@@ -98,11 +92,8 @@ namespace NjTui {
             if (Colors.Count == 0) {
                 return;
             }
-            Selected = Math.Max(0, Math.Min(Colors.Count - 1, i));
+            SelectedIndex = Math.Max(0, Math.Min(Colors.Count - 1, i));
             OnSelectedIndexChanged();
-            if (Changed != null) {
-                Changed(Selected);
-            }
         }
 
         /// <summary>Arrows move the choice, Home/End go to the first and last cell, Enter activates.</summary>
@@ -110,10 +101,10 @@ namespace NjTui {
             if (e.Ctrl || e.Alt) {
                 return false;
             }
-            int cur = Selected < 0 ? 0 : Selected;
+            int cur = SelectedIndex < 0 ? 0 : SelectedIndex;
             switch (e.Code) {
                 case KeyCode.Left: Choose(cur - 1); return true;
-                case KeyCode.Right: Choose(Selected < 0 ? 0 : cur + 1); return true;
+                case KeyCode.Right: Choose(SelectedIndex < 0 ? 0 : cur + 1); return true;
                 case KeyCode.Up: Choose(cur - Cols >= 0 ? cur - Cols : cur); return true;
                 case KeyCode.Down: Choose(cur + Cols < Colors.Count ? cur + Cols : cur); return true;
                 case KeyCode.PgUp: Choose(cur % Cols); return true;
@@ -121,8 +112,8 @@ namespace NjTui {
                 case KeyCode.Home: Choose(0); return true;
                 case KeyCode.End: Choose(Colors.Count - 1); return true;
                 case KeyCode.Enter:
-                    if (Activate != null) {
-                        Activate();
+                    if (ItemActivate != null) {
+                        ItemActivate(this, EventArgs.Empty);
                         return true;
                     }
                     return false;
@@ -140,7 +131,7 @@ namespace NjTui {
         /// <summary>A click chooses the cell under the pointer, a double click also activates.</summary>
         public override bool OnMouse(KeyEvent e) {
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                Choose((Selected < 0 ? 0 : Selected) + (e.Mouse == MouseKind.WheelUp ? -1 : 1));
+                Choose((SelectedIndex < 0 ? 0 : SelectedIndex) + (e.Mouse == MouseKind.WheelUp ? -1 : 1));
                 return true;
             }
             if (e.Mouse != MouseKind.Press) {
@@ -153,8 +144,8 @@ namespace NjTui {
                 return true;
             }
             Choose(i);
-            if (Activate != null && (ClickActivates || (i == _lastCell && (DateTime.Now - _lastClick).TotalMilliseconds < 500))) {
-                Activate();
+            if (ItemActivate != null && (ClickActivates || (i == _lastCell && (DateTime.Now - _lastClick).TotalMilliseconds < 500))) {
+                ItemActivate(this, EventArgs.Empty);
             }
             _lastCell = i;
             _lastClick = DateTime.Now;
@@ -169,17 +160,17 @@ namespace NjTui {
 
         /// <summary>Swatch at a position with a size.</summary>
         public ColorSwatch(int x, int y, int w, int h) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Focusable = false;
         }
 
         /// <summary>Fills the field with the colour.</summary>
         public override void Draw(Screen s) {
-            for (int y = 0; y < H; y++) {
-                for (int x = 0; x < W; x++) {
+            for (int y = 0; y < Height; y++) {
+                for (int x = 0; x < Width; x++) {
                     s.Put(Bounds.X + x, Bounds.Y + y, ' ', App.Theme.List);
                     s.SetBgRgb(Bounds.X + x, Bounds.Y + y, Rgb);
                 }
@@ -205,14 +196,14 @@ namespace NjTui {
             _grid = new ColorGrid(1, 1, 36, 1, ColorDialog.Palette256().GetRange(0, 240));
             _grid.SelectColor(rgb);
             _grid.ClickActivates = true;
-            _grid.Activate = delegate() {
-                if (_grid.Selected >= 0) {
-                    Rgb = _grid.Colors[_grid.Selected];
+            _grid.ItemActivate += delegate(object sender, System.EventArgs args) {
+                if (_grid.SelectedIndex >= 0) {
+                    Rgb = _grid.Colors[_grid.SelectedIndex];
                     Close(1);
                 }
             };
             _more = new Button(1, 8, "~M~ore", 0);
-            _more.Action = delegate() { Close(2); };
+            _more.Click += delegate(object sender, System.EventArgs args) { Close(2); };
             Add(_grid);
             Add(_more);
             FocusOn(_grid);
@@ -318,10 +309,10 @@ namespace NjTui {
                 pal.SelectColor(c);
                 gray.SelectColor(c);
             };
-            basic.Changed = delegate(int i) { text.Text = Hex(basic.Colors[i]); show(basic.Colors[i]); };
-            pal.Changed = delegate(int i) { text.Text = Hex(pal.Colors[i]); show(pal.Colors[i]); };
-            gray.Changed = delegate(int i) { text.Text = Hex(gray.Colors[i]); show(gray.Colors[i]); };
-            text.Changed = delegate() {
+            basic.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { int i = ((NjTui.ColorGrid)sender).SelectedIndex; text.Text = Hex(basic.Colors[i]); show(basic.Colors[i]); };
+            pal.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { int i = ((NjTui.ColorGrid)sender).SelectedIndex; text.Text = Hex(pal.Colors[i]); show(pal.Colors[i]); };
+            gray.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { int i = ((NjTui.ColorGrid)sender).SelectedIndex; text.Text = Hex(gray.Colors[i]); show(gray.Colors[i]); };
+            text.TextChanged += delegate(object sender, System.EventArgs args) {
                 int c = Parse(text.Text);
                 if (c >= 0) {
                     show(c);
@@ -329,9 +320,9 @@ namespace NjTui {
             };
             show(rgb);
             Action done = delegate() { d.Close(1); };
-            basic.Activate = done;
-            pal.Activate = done;
-            gray.Activate = done;
+            basic.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
+            pal.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
+            gray.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
             d.Add(new Label(2, 2, "~B~asic colors", basic));
             d.Add(basic);
             d.Add(new Label(41, 2, "Preview", null));

@@ -394,11 +394,11 @@ namespace NjTui {
                 int y = r.Y + r.H - 1;
                 s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
                 s.Text(r.X, y, ">", App.Theme.HelpHeading);
-                Line.W = Math.Max(4, r.W - 2);
-                Line.Bounds = new Rect(r.X + 2, y, Line.W, 1);
+                Line.Width = Math.Max(4, r.W - 2);
+                Line.Bounds = new Rect(r.X + 2, y, Line.Width, 1);
                 Dialog fake = new Dialog("", 0, 0);
                 fake.Focus = Active && App.Modal.Count == 0 && !App.MenuActive ? Line : null;
-                Line.Owner = fake;
+                Line.Parent = fake;
                 Line.Draw(s);
             }
         }
@@ -874,8 +874,8 @@ namespace NjTui {
                 g0.Items.Add(TermEmulator.SetNames[i]);
                 g1.Items.Add(TermEmulator.SetNames[i]);
             }
-            g0.Selected = Math.Max(0, TermEmulator.SetIndex(Emu.G0));
-            g1.Selected = Math.Max(0, TermEmulator.SetIndex(Emu.G1));
+            g0.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G0));
+            g1.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G1));
             d.Add(new Label(2, 2, "G~0~ (normal)", g0));
             d.Add(new Label(4 + lw, 2, "G~1~ (after SO)", g1));
             d.Add(g0);
@@ -893,7 +893,7 @@ namespace NjTui {
                 return;
             }
             Emu.HostSets = host.Checked[0];
-            Emu.SetCharsets(TermEmulator.SetFinals[Math.Max(0, g0.Selected)][0], TermEmulator.SetFinals[Math.Max(0, g1.Selected)][0]);
+            Emu.SetCharsets(TermEmulator.SetFinals[Math.Max(0, g0.SelectedIndex)][0], TermEmulator.SetFinals[Math.Max(0, g1.SelectedIndex)][0]);
         }
 
         /// <summary>Empties the screen, the scrollback and the hex display.</summary>

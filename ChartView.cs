@@ -90,10 +90,10 @@ namespace NjTui {
 
         /// <summary>A chart on data.</summary>
         public ChartView(int x, int y, int w, int h, ChartData data) {
-            RX = x;
-            RY = y;
-            W = w;
-            H = h;
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
             Data = data;
         }
 
@@ -160,7 +160,7 @@ namespace NjTui {
             }
             int top = Data.Title.Length > 0 ? 1 : 0;
             if (top == 1) {
-                s.Text(b.X + Math.Max(0, (W - Data.Title.Length) / 2), b.Y, Data.Title, t.DialogHot);
+                s.Text(b.X + Math.Max(0, (Width - Data.Title.Length) / 2), b.Y, Data.Title, t.DialogHot);
             }
             int legendW = 0;
             if (Legend) {
@@ -172,17 +172,17 @@ namespace NjTui {
                         legendW = Math.Max(legendW, Data.Categories[i].Length + 3);
                     }
                 }
-                legendW = Math.Min(legendW + 1, W / 3);
+                legendW = Math.Min(legendW + 1, Width / 3);
             }
             double min, max;
             Data.Range(out min, out max);
-            double step = NiceStep(max - min, Math.Max(2, (H - 3) / 3));
+            double step = NiceStep(max - min, Math.Max(2, (Height - 3) / 3));
             double top2 = Math.Ceiling(max / step) * step;
             double bot2 = min < 0 ? Math.Floor(min / step) * step : 0;
             int labelW = Kind == ChartKind.Pie ? 0 : Math.Max(Num(top2).Length, Num(bot2).Length) + 1;
             int px0 = b.X + labelW;
-            _cw = Math.Max(1, W - labelW - legendW);
-            _ch = Math.Max(1, H - top - (Kind == ChartKind.Pie ? 0 : 1));
+            _cw = Math.Max(1, Width - labelW - legendW);
+            _ch = Math.Max(1, Height - top - (Kind == ChartKind.Pie ? 0 : 1));
             _mask = new int[_cw * _ch];
             _who = new int[_cw * _ch];
             _bar = new int[_cw];
@@ -246,14 +246,14 @@ namespace NjTui {
                 }
             }
             if (Legend) {
-                int lx = b.X + W - legendW + 1;
+                int lx = b.X + Width - legendW + 1;
                 if (Kind == ChartKind.Pie) {
-                    for (int i = 0; i < Data.Categories.Count && top + i < H; i++) {
+                    for (int i = 0; i < Data.Categories.Count && top + i < Height; i++) {
                         s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
                         s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Categories[i], legendW - 3), body);
                     }
                 } else {
-                    for (int i = 0; i < Data.Series.Count && top + i < H; i++) {
+                    for (int i = 0; i < Data.Series.Count && top + i < Height; i++) {
                         s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
                         s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Series[i].Name, legendW - 3), body);
                     }

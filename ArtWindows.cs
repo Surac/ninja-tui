@@ -867,15 +867,15 @@ namespace NjTui {
             Add(_back);
             Add(_fore);
             _which = new Button(14, 1, "~E~dit: fore", 0);
-            _which.Action = delegate() {
+            _which.Click += delegate(object sender, System.EventArgs args) {
                 _editBack = !_editBack;
                 _which.Text = _editBack ? "~E~dit: back" : "~E~dit: fore";
-                _which.W = Hot.Length(_which.Text) + 4;
+                _which.Width = Hot.Length(_which.Text) + 4;
                 Show();
             };
             Add(_which);
             Button swap = new Button(14, 2, "S~w~ap", 0);
-            swap.Action = delegate() {
+            swap.Click += delegate(object sender, System.EventArgs args) {
                 int t = Fore;
                 Fore = Back;
                 Back = t;
@@ -884,7 +884,7 @@ namespace NjTui {
             };
             Add(swap);
             Button reset = new Button(24, 2, "Rese~t~", 0);
-            reset.Action = delegate() {
+            reset.Click += delegate(object sender, System.EventArgs args) {
                 Fore = 0x000000;
                 Back = 0xFFFFFF;
                 Show();
@@ -892,7 +892,7 @@ namespace NjTui {
             };
             Add(reset);
             _grid = new ColorGrid(2, 4, 16, 2, all);
-            _grid.Changed = delegate(int i) { Set(all[i]); };
+            _grid.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { int i = ((NjTui.ColorGrid)sender).SelectedIndex; Set(all[i]); };
             Add(_grid);
             _r = Spin(2, 21, 0, 255);
             _g = Spin(13, 21, 0, 255);
@@ -900,15 +900,15 @@ namespace NjTui {
             _h = Spin(2, 22, 0, 359);
             _s = Spin(13, 22, 0, 255);
             _v = Spin(24, 22, 0, 255);
-            _r.Changed = delegate(int x) { FromRgb(); };
-            _g.Changed = delegate(int x) { FromRgb(); };
-            _b.Changed = delegate(int x) { FromRgb(); };
-            _h.Changed = delegate(int x) { FromHsv(); };
-            _s.Changed = delegate(int x) { FromHsv(); };
-            _v.Changed = delegate(int x) { FromHsv(); };
-            _hex.RY = 23;
-            _hex.RX = 6;
-            _hex.Changed = delegate() {
+            _r.ValueChanged += delegate(object sender, System.EventArgs args) { FromRgb(); };
+            _g.ValueChanged += delegate(object sender, System.EventArgs args) { FromRgb(); };
+            _b.ValueChanged += delegate(object sender, System.EventArgs args) { FromRgb(); };
+            _h.ValueChanged += delegate(object sender, System.EventArgs args) { FromHsv(); };
+            _s.ValueChanged += delegate(object sender, System.EventArgs args) { FromHsv(); };
+            _v.ValueChanged += delegate(object sender, System.EventArgs args) { FromHsv(); };
+            _hex.Top = 23;
+            _hex.Left = 6;
+            _hex.TextChanged += delegate(object sender, System.EventArgs args) {
                 if (_busy) {
                     return;
                 }
@@ -920,7 +920,7 @@ namespace NjTui {
             Add(new Label(2, 23, "~#~", _hex));
             Add(_hex);
             _recent = new ColorGrid(2, 25, 16, 2, Recent);
-            _recent.Changed = delegate(int i) { Set(Recent[i]); };
+            _recent.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { int i = ((NjTui.ColorGrid)sender).SelectedIndex; Set(Recent[i]); };
             Add(_recent);
             Show();
         }
@@ -928,8 +928,8 @@ namespace NjTui {
         /// <summary>A spin box with its label letter.</summary>
         SpinBox Spin(int x, int y, int min, int max) {
             SpinBox sb = new SpinBox(x + 2, y, 8, 0);
-            sb.Min = min;
-            sb.Max = max;
+            sb.Minimum = min;
+            sb.Maximum = max;
             Add(sb);
             return sb;
         }

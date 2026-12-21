@@ -22,7 +22,7 @@ namespace NjTui {
             List.Widths.Add(10);
             List.Widths.Add(12);
             AutoRefresh = true;
-            Activate = delegate(ListViewItem it) { Edit(it.Tag as DebugRegister); };
+            ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem; Edit(it.Tag as DebugRegister); };
             ItemMenu = Menu;
         }
 
@@ -110,7 +110,7 @@ namespace NjTui {
             Source = Items;
             List.Widths.Add(18);
             AutoRefresh = true;
-            Activate = delegate(ListViewItem it) { _kit.SelectFrame((int)it.Tag); };
+            ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem; _kit.SelectFrame((int)it.Tag); };
         }
 
         /// <summary>Fetches the frames again when the session changed.</summary>
@@ -153,7 +153,7 @@ namespace NjTui {
             List.Widths.Add(8);
             List.Widths.Add(14);
             AutoRefresh = true;
-            Activate = delegate(ListViewItem it) {
+            ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem;
                 DebugSession s = _kit.Session;
                 if (s != null) {
                     s.Thread = (int)it.Tag;
@@ -209,7 +209,7 @@ namespace NjTui {
                 _kit.Watches.RemoveAt((int)it.Tag);
                 _kit.Touch();
             };
-            Activate = delegate(ListViewItem it) { Edit((int)it.Tag); };
+            ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem; Edit((int)it.Tag); };
         }
 
         /// <summary>Fetches the values again when the session or the list changed.</summary>
@@ -282,7 +282,7 @@ namespace NjTui {
                 _kit.Breakpoints.Remove(it.Tag as DebugBreakpoint);
                 _kit.BreakpointsChanged();
             };
-            Activate = delegate(ListViewItem it) { _kit.ShowBreakpoint(it.Tag as DebugBreakpoint); };
+            ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem; _kit.ShowBreakpoint(it.Tag as DebugBreakpoint); };
             ItemMenu = Menu;
         }
 
