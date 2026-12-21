@@ -57,6 +57,8 @@ namespace NjTui {
         /// way to it); a row whose Tag is a FileInfo (a file from anywhere) opens it. The rows have no path (PathOf gives null).
         /// </summary>
         public Func<List<TreeNode>> HeaderRows;
+        /// <summary>The root folder and its files below the header rows; false: the header rows only (a project view). Call Refresh after a change.</summary>
+        public bool ShowRoot = true;
         /// <summary>Enter or a double click on a header row.</summary>
         public Action<TreeNode> HeaderActivated;
         /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
@@ -329,6 +331,9 @@ namespace NjTui {
                     AddHeader(h[i]);
                     roots.Add(h[i]);
                 }
+            }
+            if (!ShowRoot) {
+                return roots;
             }
             TreeNode root = new TreeNode(Path.GetFileName(Root.TrimEnd(Path.DirectorySeparatorChar)));
             if (root.Text.Length == 0) {
