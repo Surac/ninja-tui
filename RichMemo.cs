@@ -579,6 +579,9 @@ namespace NjTui {
         /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
         internal static int MatchBracket(string s, int i) {
             int depth = 0;
+            if (s.IndexOf(']', i) < 0) {
+                return -1;                  // a line full of "[" is not scanned once per bracket
+            }
             for (int k = i; k < s.Length; k++) {
                 depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
                 if (depth == 0) {
@@ -1370,16 +1373,11 @@ namespace NjTui {
                 return;
             }
             string s = _page.Source[line];
-            int at = s.IndexOf("[ ]", StringComparison.Ordinal);
-            string box = "[x]";
-            if (at < 0) {
-                at = s.IndexOf("[x]", StringComparison.OrdinalIgnoreCase);
-                box = "[ ]";
-            }
-            if (at < 0) {
+            int at = s.IndexOf('[');           // the box is the first bracket of the item; later ones are its text
+            if (at < 0 || at + 3 > s.Length) {
                 return;
             }
-            _page.Source[line] = s.Substring(0, at) + box + s.Substring(at + 3);
+            _page.Source[line] = s.Substring(0, at) + (s[at + 1] == ' ' ? "[x]" : "[ ]") + s.Substring(at + 3);
             SetMarkdown(string.Join("\n", _page.Source));
             Touch();
         }

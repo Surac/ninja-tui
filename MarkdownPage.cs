@@ -36,6 +36,7 @@ namespace NjTui {
         public string PendingAnchor;    // heading to scroll to once the page is laid out
         public int HitLine = -1, HitX, HitLen;      // the last match on the page (shown selected)
         List<PageLine> _lines = new List<PageLine>();
+        int _widest;                    // the length of the longest rendered line
         List<PageLink> _links = new List<PageLink>();
         Dictionary<string, int> _anchors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         readonly List<string> _headings = new List<string>();
@@ -78,6 +79,10 @@ namespace NjTui {
             _headings.Clear();
             HitLine = -1;
             RenderLines(width);
+            _widest = 0;
+            for (int i = 0; i < _lines.Count; i++) {
+                _widest = Math.Max(_widest, _lines[i].Text.Length);
+            }
             if (PendingAnchor != null) {
                 int at;
                 if (_anchors.TryGetValue(PendingAnchor, out at)) {
@@ -102,11 +107,7 @@ namespace NjTui {
 
         /// <summary>The width of the widest rendered line, plus one.</summary>
         public int WidestLine() {
-            int w = 0;
-            for (int i = 0; i < _lines.Count; i++) {
-                w = Math.Max(w, _lines[i].Text.Length);
-            }
-            return w + 1;
+            return _widest + 1;
         }
 
         /// <summary>Draws the visible part; the selected link and the search match are highlighted.</summary>
@@ -432,13 +433,14 @@ namespace NjTui {
                     text = text.Substring(dot + 2);
                 }
                 i++;
+                StringBuilder joined = new StringBuilder(text);    // a paragraph of thousands of lines joins in one pass
                 while (i < src.Count && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
                        && !src[i].TrimStart().StartsWith("- ", StringComparison.Ordinal) && !src[i].TrimStart().StartsWith("* ", StringComparison.Ordinal)
                        && !src[i].StartsWith("```", StringComparison.Ordinal) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
-                    text += " " + src[i].Trim();
+                    joined.Append(' ').Append(src[i].Trim());
                     i++;
                 }
-                Paragraph(bullet, indent, text, width);
+                Paragraph(bullet, indent, joined.ToString(), width);
             }
         }
 
@@ -488,19 +490,22 @@ namespace NjTui {
                 _lines.Add(head);
             }
             // paragraphs of the quote: consecutive lines join, empty lines separate
-            string para = "";
+            StringBuilder para = new StringBuilder();
             for (int k = 0; k <= body.Count; k++) {
                 string b = k < body.Count ? body[k].Trim() : "";
                 if (b.Length > 0) {
-                    para = para.Length > 0 ? para + " " + b : b;
+                    if (para.Length > 0) {
+                        para.Append(' ');
+                    }
+                    para.Append(b);
                     continue;
                 }
                 if (para.Length > 0) {
                     _quoteBar = bar;
                     _quoteOn = true;
-                    Paragraph("", "", para, width - 2, text);
+                    Paragraph("", "", para.ToString(), width - 2, text);
                     _quoteOn = false;
-                    para = "";
+                    para.Clear();
                 }
             }
             return i;
