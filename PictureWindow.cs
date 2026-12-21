@@ -37,6 +37,8 @@ namespace NjTui {
             Entry(m, "~A~uto (half blocks)", delegate() { Picture.Mode = PictureMode.Auto; }, delegate() { return Picture.Mode == PictureMode.Auto; });
             Entry(m, "~B~lock graphics", delegate() { Picture.Mode = PictureMode.Blocks; }, delegate() { return Picture.Mode == PictureMode.Blocks; });
             Entry(m, "~S~ixel", delegate() { Picture.Mode = PictureMode.Sixel; }, delegate() { return Picture.Mode == PictureMode.Sixel; });
+            Entry(m, "~K~itty graphics", delegate() { Picture.Mode = PictureMode.Kitty; }, delegate() { return Picture.Mode == PictureMode.Kitty; });
+            Entry(m, "~W~hole-number scaling", delegate() { Picture.WholeScale = !Picture.WholeScale; }, delegate() { return Picture.WholeScale; });
             Entry(m, "~H~alf blocks", delegate() { Picture.Cells = PictureCells.Half; }, delegate() { return Picture.Cells == PictureCells.Half; });
             Entry(m, "~Q~uadrants", delegate() { Picture.Cells = PictureCells.Quadrant; }, delegate() { return Picture.Cells == PictureCells.Quadrant; });
             Entry(m, "Se~x~tants", delegate() { Picture.Cells = PictureCells.Sextant; }, delegate() { return Picture.Cells == PictureCells.Sextant; });

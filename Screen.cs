@@ -95,6 +95,7 @@ namespace NjTui {
         public bool GraphicsAllowed = true;
         readonly List<ScreenGraphic> _graphics = new List<ScreenGraphic>();     // this frame's pictures (Sixel)
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
+        readonly StringBuilder _gone = new StringBuilder();                     // removals of kitty images to send
         /// <summary>check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
         public HashSet<string> Overflows;
         /// <summary>what is drawing now, for Overflows (null: not recorded)</summary>
@@ -848,7 +849,13 @@ namespace NjTui {
         /// or text was drawn into its cells.
         /// </summary>
         public void AddGraphic(int x, int y, int cols, int rows, string data, long key) {
+            AddGraphic(x, y, cols, rows, data, key, null);
+        }
+
+        /// <summary>AddGraphic for pictures that text does not erase: gone is sent when the picture leaves its place.</summary>
+        public void AddGraphic(int x, int y, int cols, int rows, string data, long key, string gone) {
             ScreenGraphic g = new ScreenGraphic();
+            g.Gone = gone;
             g.X = x;
             g.Y = y;
             g.Cols = cols;
@@ -865,12 +872,16 @@ namespace NjTui {
                 bool kept = false;
                 for (int k = 0; k < _graphics.Count; k++) {
                     ScreenGraphic g = _graphics[k];
-                    if (g.X == old.X && g.Y == old.Y && g.Cols == old.Cols && g.Rows == old.Rows) {
+                    // a kitty image is its id (in Gone), and one at the same place with another id does not replace it
+                    if (g.X == old.X && g.Y == old.Y && g.Cols == old.Cols && g.Rows == old.Rows && g.Gone == old.Gone) {
                         kept = true;
                     }
                 }
                 if (kept) {
                     continue;
+                }
+                if (old.Gone != null) {
+                    _gone.Append(old.Gone);
                 }
                 for (int y = old.Y; y < old.Y + old.Rows && y < Height; y++) {
                     for (int x = old.X; x < old.X + old.Cols && x < Width; x++) {
@@ -894,7 +905,9 @@ namespace NjTui {
 
         /// <summary>Sends the pictures that are new, changed, moved or drawn over (true when it sent one); then the list starts empty for the next frame.</summary>
         bool AppendGraphics(StringBuilder sb, bool full) {
-            bool sent = false;
+            bool sent = _gone.Length > 0;
+            sb.Append(_gone);
+            _gone.Clear();
             for (int i = 0; i < _graphics.Count; i++) {
                 ScreenGraphic g = _graphics[i];
                 bool same = false;
@@ -983,6 +996,7 @@ namespace NjTui {
         public int X, Y, Cols, Rows;
         public string Data;
         public long Key;
+        public string Gone;
         public bool Touched;
     }
 }

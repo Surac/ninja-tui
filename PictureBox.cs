@@ -6,6 +6,8 @@
 // centred in the control. SetPicture may be called from any thread; PixelAt maps a cell to a picture pixel.
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 
 namespace NjTui {
@@ -17,7 +19,9 @@ namespace NjTui {
         /// <summary>Block characters with colors.</summary>
         Blocks,
         /// <summary>Sixel graphics.</summary>
-        Sixel
+        Sixel,
+        /// <summary>The kitty graphics protocol (PictureBox only; kitty, Ghostty and others that know it).</summary>
+        Kitty
     }
 
     /// <summary>The characters of block mode.</summary>
@@ -129,6 +133,9 @@ namespace NjTui {
         public bool Stretch;
         /// <summary>the colour around the picture</summary>
         public int Background = 0x000000;
+        /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel and kitty, half cells in half
+        /// blocks); a picture too big for that is fitted as usual.</summary>
+        public bool WholeScale;
         /// <summary>a mouse event on the picture: its pixel</summary>
         public Action<int, int, KeyEvent> PictureMouse;
 
@@ -142,9 +149,15 @@ namespace NjTui {
         long _version;
         readonly object _lock = new object();
         Rect _drawn;                        // the cells the picture took when last drawn
-        int _sixelKey = -1;
-        string _sixel;
-        long _sixelVersion = -1;
+        readonly List<Strip> _strips = new List<Strip>();   // the Sixel or kitty data by rows of cells
+        static int _lastImage = 0x4E4A00;                  // kitty image ids of this program's strips
+
+        /// <summary>One strip of the graphics picture: what it shows and its data.</summary>
+        sealed class Strip {
+            public long Key;
+            public string Data;
+            public int Image;
+        }
 
         /// <summary>Picture box at a position with a size in cells.</summary>
         public PictureBox(int x, int y, int w, int h) {
@@ -193,6 +206,13 @@ namespace NjTui {
             if (Stretch) {
                 return b;
             }
+            if (WholeScale && Mode != PictureMode.Sixel && Mode != PictureMode.Kitty) {
+                int k = Factor(b.W, b.H * 2, w, h, aspect);
+                if (k > 0) {
+                    int cw2 = Math.Min(b.W, (int)Math.Round(w * k * aspect)), ch2 = Math.Min(b.H, (h * k + 1) / 2);
+                    return new Rect(b.X + (b.W - cw2) / 2, b.Y + (b.H - ch2) / 2, cw2, ch2);
+                }
+            }
             double picW = w * aspect;           // in square pixel units
             double picH = h;
             double cellsW = b.W;                // a cell is 1 wide and 2 high
@@ -229,7 +249,9 @@ namespace NjTui {
                 return;
             }
             if (UsesSixel(s)) {
-                DrawSixel(s, r, px, w, h, version);
+                DrawGraphics(s, r, px, w, h, false);
+            } else if (Mode == PictureMode.Kitty && s.GraphicsAllowed) {
+                DrawGraphics(s, r, px, w, h, true);
             } else {
                 DrawBlocks(s, r, px, w, h);
             }
@@ -245,34 +267,72 @@ namespace NjTui {
         /// <summary>Block characters as Cells says, each pixel part the nearest picture pixel.</summary>
         void DrawBlocks(Screen s, Rect r, int[] px, int w, int h) {
             int nx = BlockCells.Across(Cells), ny = BlockCells.Down(Cells);
+            // an odd number of pixel rows in whole scaling: the last half cell keeps the background
+            int whole = WholeScale && Cells == PictureCells.Half && !Stretch ? Factor(Bounds.W, Bounds.H * 2, w, h, _aspect) : 0;
             int[] q = new int[6];
             for (int y = 0; y < r.H; y++) {
                 for (int x = 0; x < r.W; x++) {
                     for (int k = 0; k < nx * ny; k++) {
-                        q[k] = Sample(px, w, h, nx * x + k % nx, ny * y + k / nx, nx * r.W, ny * r.H);
+                        int gy = ny * y + k / nx;
+                        q[k] = whole > 0 ? (gy < h * whole ? Sample(px, w, h, x, gy, r.W, h * whole) : Background)
+                            : Sample(px, w, h, nx * x + k % nx, gy, nx * r.W, ny * r.H);
                     }
                     BlockCells.Draw(s, r.X + x, r.Y + y, q, Cells, App.Theme.Dialog);
                 }
             }
         }
 
-        /// <summary>Sixel: the picture scaled to the cells' pixels (CellPixelW x CellPixelH each) in the graphics layer.</summary>
-        void DrawSixel(Screen s, Rect r, int[] px, int w, int h, long version) {
-            int pw = r.W * App.CellPixelW;
-            int ph = r.H * App.CellPixelH;
-            int key = (int)(version * 31 + r.W * 7919 + r.H);
-            if (_sixel == null || _sixelVersion != version || _sixelKey != key) {
-                int[] q = new int[pw * ph];
-                for (int y = 0; y < ph; y++) {
+        /// <summary>The largest whole factor at which w x h pixels of an aspect fit into areaW x areaH (0: none).</summary>
+        static int Factor(int areaW, int areaH, int w, int h, double aspect) {
+            return Math.Max(0, (int)Math.Min(areaW / (w * aspect), (double)areaH / h));
+        }
+
+        /// <summary>
+        /// Sixel or kitty: the picture in screen pixels (CellPixelW x CellPixelH each cell), sent in strips of cell rows so
+        /// that only the strips that changed go to the terminal again.
+        /// </summary>
+        void DrawGraphics(Screen s, Rect r, int[] px, int w, int h, bool kitty) {
+            int cellW = Math.Max(1, App.CellPixelW), cellH = Math.Max(1, App.CellPixelH);
+            int areaW = r.W * cellW, areaH = r.H * cellH;
+            int pw = areaW, ph = areaH;
+            int k = WholeScale ? Factor(Bounds.W * cellW, Bounds.H * cellH, w, h, _aspect) : 0;
+            if (k > 0 && !Stretch) {
+                pw = Math.Max(1, (int)Math.Round(w * k * _aspect));
+                ph = h * k;
+                int cols = Math.Min(Bounds.W, (pw + cellW - 1) / cellW), rows = Math.Min(Bounds.H, (ph + cellH - 1) / cellH);
+                r = new Rect(Bounds.X + (Bounds.W - cols) / 2, Bounds.Y + (Bounds.H - rows) / 2, cols, rows);
+                _drawn = r;
+            }
+            int step = 1;                       // cell rows of a strip: Sixel bands are 6 pixels high
+            while (!kitty && step < 6 && step * cellH % 6 != 0) {
+                step++;
+            }
+            int count = 0;
+            for (int row = 0; row < r.H && row * cellH < ph; row += step, count++) {
+                int rows = Math.Min(step, r.H - row);
+                int high = Math.Min(rows * cellH, ph - row * cellH);
+                int[] q = new int[pw * high];
+                long key = unchecked(pw * 31L + high * 7919L + (kitty ? 1 : 0));
+                for (int y = 0; y < high; y++) {
                     for (int x = 0; x < pw; x++) {
-                        q[y * pw + x] = Sample(px, w, h, x, y, pw, ph);
+                        int c = Sample(px, w, h, x, row * cellH + y, pw, ph);
+                        q[y * pw + x] = c;
+                        key = unchecked(key * 1099511628211L ^ c);
                     }
                 }
-                _sixel = SixelCodec.Encode(q, pw, ph);
-                _sixelVersion = version;
-                _sixelKey = key;
+                if (count == _strips.Count) {
+                    _strips.Add(new Strip());
+                }
+                Strip st = _strips[count];
+                if (st.Data == null || st.Key != key) {
+                    if (kitty && st.Image == 0) {
+                        st.Image = ++_lastImage;
+                    }
+                    st.Data = kitty ? KittyCodec.Encode(q, pw, high, st.Image) : SixelCodec.Encode(q, pw, high);
+                    st.Key = key;
+                }
+                s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key, kitty ? KittyCodec.Delete(st.Image) : null);
             }
-            s.AddGraphic(r.X, r.Y, r.W, r.H, _sixel, ((long)key << 20) ^ version);
         }
 
         /// <summary>The picture pixel under a cell; false outside the picture.</summary>
@@ -300,6 +360,41 @@ namespace NjTui {
                 return true;
             }
             return false;
+        }
+    }
+
+    /// <summary>The kitty graphics protocol (https://sw.kovidgoyal.net/kitty/graphics-protocol/): RGB data, zlib compressed.</summary>
+    public static class KittyCodec {
+
+        /// <summary>The APC sequences that show w x h pixels (0xRRGGBB, row by row) at the cursor under an image id; the
+        /// cursor stays (C=1), the terminal does not answer (q=2). An image of the same id is replaced.</summary>
+        public static string Encode(int[] px, int w, int h, int image) {
+            byte[] rgb = new byte[w * h * 3];
+            for (int i = 0; i < w * h; i++) {
+                rgb[3 * i] = (byte)(px[i] >> 16);
+                rgb[3 * i + 1] = (byte)(px[i] >> 8);
+                rgb[3 * i + 2] = (byte)px[i];
+            }
+            MemoryStream packed = new MemoryStream();
+            using (ZLibStream z = new ZLibStream(packed, CompressionLevel.Fastest, true)) {
+                z.Write(rgb, 0, rgb.Length);
+            }
+            string data = Convert.ToBase64String(packed.ToArray());
+            StringBuilder s = new StringBuilder();
+            for (int at = 0; at < data.Length; at += 4096) {
+                bool more = at + 4096 < data.Length;
+                s.Append("\u001b_G");
+                if (at == 0) {
+                    s.Append("a=T,f=24,o=z,C=1,q=2,i=").Append(image).Append(",s=").Append(w).Append(",v=").Append(h).Append(',');
+                }
+                s.Append("m=").Append(more ? '1' : '0').Append(';').Append(data, at, Math.Min(4096, data.Length - at)).Append("\u001b\\");
+            }
+            return s.ToString();
+        }
+
+        /// <summary>The sequence that removes an image and frees its data.</summary>
+        public static string Delete(int image) {
+            return "\u001b_Ga=d,d=I,q=2,i=" + image + "\u001b\\";
         }
     }
 
