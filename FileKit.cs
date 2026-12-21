@@ -16,6 +16,8 @@ namespace NjTui {
         public string Suffix;
         /// <summary>A character before the name ('\0': the folder or file icon of the tree).</summary>
         public char Marker;
+        /// <summary>The program's own value for the line (TreeNode.Data).</summary>
+        public object Data;
     }
 
     /// <summary>A tree of a root folder's folders and files in a pane, watched for changes, with file operations on its lines.</summary>
@@ -27,6 +29,7 @@ namespace NjTui {
         readonly HashSet<string> _seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         readonly HashSet<TreeNode> _header = new HashSet<TreeNode>();
         readonly Dictionary<TreeNode, int> _rgb = new Dictionary<TreeNode, int>();
+        readonly Dictionary<string, bool> _headerOpen = new Dictionary<string, bool>();  // header rows the user opened or closed
 
         /// <summary>The folder at the root of the tree.</summary>
         public string Root { get; private set; }
@@ -46,7 +49,11 @@ namespace NjTui {
         public Action<string> Changed;
         /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
         public Action<string, WatcherChangeTypes> EntryChanged;
-        /// <summary>Lines of the program above the root folder (a title, commands, a ".." line); null: none. Asked at every build; the nodes have no path (PathOf gives null).</summary>
+        /// <summary>
+        /// Lines of the program above the root folder (a title, commands, a project view); null: none. Asked at every build.
+        /// A row may have children (set Open for its first state; the user's opening and closing is kept by the texts on the
+        /// way to it); a row whose Tag is a FileInfo (a file from anywhere) opens it. The rows have no path (PathOf gives null).
+        /// </summary>
         public Func<List<TreeNode>> HeaderRows;
         /// <summary>Enter or a double click on a header row.</summary>
         public Action<TreeNode> HeaderActivated;
@@ -68,6 +75,11 @@ namespace NjTui {
             Build = BuildTree;
             Closable = false;
             Fold = delegate(TreeNode n, bool open) {
+                if (_header.Contains(n)) {
+                    _headerOpen[HeaderKey(n)] = open;
+                    n.Open = open;
+                    return;
+                }
                 string dir = n.Tag as string;
                 if (dir == null) {
                     return;
@@ -86,7 +98,13 @@ namespace NjTui {
             Activate = delegate(int k) {
                 FileInfo f = Node(k) != null ? Node(k).Tag as FileInfo : null;
                 if (Node(k) != null && _header.Contains(Node(k))) {
-                    if (HeaderActivated != null) {
+                    if (f != null) {
+                        if (OpenFile != null) {
+                            OpenFile(f.FullName);
+                        }
+                    } else if (Node(k).Branch) {
+                        SetOpen(k, !IsOpen(k));
+                    } else if (HeaderActivated != null) {
                         HeaderActivated(Node(k));
                     }
                 } else if (f != null) {
@@ -236,7 +254,7 @@ namespace NjTui {
             if (HeaderRows != null) {
                 List<TreeNode> h = HeaderRows();
                 for (int i = 0; h != null && i < h.Count; i++) {
-                    _header.Add(h[i]);
+                    AddHeader(h[i]);
                     roots.Add(h[i]);
                 }
             }
@@ -249,6 +267,23 @@ namespace NjTui {
             FillFolder(root, Root);
             roots.Add(root);
             return roots;
+        }
+
+        /// <summary>Notes a header row and the rows below it, with the open state the user chose before.</summary>
+        void AddHeader(TreeNode n) {
+            _header.Add(n);
+            bool open;
+            if (n.Children.Count > 0 && _headerOpen.TryGetValue(HeaderKey(n), out open)) {
+                n.Open = open;
+            }
+            for (int i = 0; i < n.Children.Count; i++) {
+                AddHeader(n.Children[i]);
+            }
+        }
+
+        /// <summary>The texts from the top header row down to this one.</summary>
+        static string HeaderKey(TreeNode n) {
+            return n.Parent == null ? n.Text : HeaderKey(n.Parent) + "\n" + n.Text;
         }
 
         /// <summary>A folder node's open state and, when open, its children (an unreadable folder stays empty).</summary>
@@ -304,6 +339,7 @@ namespace NjTui {
             if (look.Rgb >= 0) {
                 _rgb[n] = look.Rgb;
             }
+            n.Data = look.Data;
         }
 
         /// <summary>False for names in HiddenNames and, without ShowDotFiles, names that start with a dot.</summary>

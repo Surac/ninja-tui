@@ -35,6 +35,8 @@ namespace NjTui {
         public TreeNode Parent;
         /// <summary>the program's own data</summary>
         public object Tag;
+        /// <summary>A second value of the program (a FileTreeWindow keeps the file in Tag and FileLook.Data here).</summary>
+        public object Data;
 
         /// <summary>Node with a text.</summary>
         public TreeNode(string text) {
