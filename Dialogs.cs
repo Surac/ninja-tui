@@ -1832,6 +1832,59 @@ namespace NjTui {
         }
     }
 
+    /// <summary>One entry of a file dialog's type list: a name and its mask ("PNG image", "*.png"; several: "*.c;*.h").</summary>
+    public sealed class FileType {
+        /// <summary>What the list shows before the mask.</summary>
+        public string Name;
+        /// <summary>The masks, separated by ';'.</summary>
+        public string Mask;
+
+        /// <summary>A type with its name and mask.</summary>
+        public FileType(string name, string mask) {
+            Name = name;
+            Mask = mask;
+        }
+    }
+
+    /// <summary>Extras of a file dialog: a list of file types and a preview of the chosen file.</summary>
+    public sealed class FileDialogOptions {
+        /// <summary>The types to choose from; the chosen mask filters the list, and in a save dialog sets the extension.</summary>
+        public List<FileType> Types = new List<FileType>();
+        /// <summary>The chosen type (index into Types); holds the last choice after the dialog.</summary>
+        public int Type;
+        /// <summary>Draws a preview of the chosen file into a rectangle beside the list (null: no preview).</summary>
+        public Action<Screen, Rect, string> Preview;
+    }
+
+    /// <summary>The preview field of a file dialog: the program draws the chosen file.</summary>
+    sealed class FilePreview : Control {
+        public Action<Screen, Rect, string> Paint;
+        public Func<string> File;
+
+        public FilePreview(int x, int y, int w, int h) {
+            RX = x;
+            RY = y;
+            W = w;
+            H = h;
+            Focusable = false;
+        }
+
+        /// <summary>Draws the file through the program's painter; a failing painter shows why.</summary>
+        public override void Draw(Screen s) {
+            Rect r = Bounds;
+            s.Fill(r, ' ', App.Theme.List);
+            string f = File();
+            if (f == null) {
+                return;
+            }
+            try {
+                Paint(s, r, f);
+            } catch (Exception ex) {
+                s.Text(r.X, r.Y, Hot.Shorten(ex.Message, r.W), App.Theme.List);
+            }
+        }
+    }
+
     /// <summary>
     /// File open/save dialog, the same in the whole IDE: name line, folder tree on the left (the path from the drive down
     /// to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
@@ -1882,6 +1935,44 @@ namespace NjTui {
         /// the dialog says that it does not exist and stays open (a file to read, such as a dump or a ROM).
         /// </summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create) {
+            return Run(app, title, mask, save, start, preset, folder, okText, create, null);
+        }
+
+        /// <summary>An open or save dialog with a list of file types and an optional preview (options).</summary>
+        public static string Ask(UiApp app, string title, bool save, string start, string preset, FileDialogOptions options) {
+            string mask = "*";
+            if (options.Types.Count > 0) {
+                options.Type = Math.Max(0, Math.Min(options.Types.Count - 1, options.Type));
+                mask = options.Types[options.Type].Mask;
+            }
+            return Run(app, title, mask, save, start, preset, false, null, false, options);
+        }
+
+        /// <summary>A save name with the extension of a type whose first mask is "*.ext": added, or set instead of another type's.</summary>
+        static string WithExtension(string name, FileDialogOptions o) {
+            string ext = Extension(o.Types[o.Type].Mask);
+            if (ext == null || name.Length == 0 || name.IndexOfAny(new char[] { '*', '?' }) >= 0 || name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) {
+                return name;
+            }
+            string have = Path.GetExtension(name);
+            for (int i = 0; i < o.Types.Count; i++) {
+                if (have.Length > 0 && string.Equals(Extension(o.Types[i].Mask), have, StringComparison.OrdinalIgnoreCase)) {
+                    return name.Substring(0, name.Length - have.Length) + ext;
+                }
+            }
+            return have.Length == 0 ? name + ext : name;
+        }
+
+        /// <summary>".ext" of a mask that starts with "*.ext", else null.</summary>
+        static string Extension(string mask) {
+            string m = mask.Split(';')[0].Trim();
+            return m.Length > 2 && m.StartsWith("*.", StringComparison.Ordinal) && m.IndexOfAny(new char[] { '*', '?' }, 1) < 0 ? m.Substring(1) : null;
+        }
+
+        /// <summary>The dialog behind every Ask.</summary>
+        static string Run(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create, FileDialogOptions o) {
+            bool types = o != null && o.Types.Count > 0;
+            bool preview = o != null && o.Preview != null;
             if (preset != null && start == null) {
                 string pd = Path.GetDirectoryName(Path.GetFullPath(preset));
                 if (pd != null && Directory.Exists(pd)) {
@@ -1890,21 +1981,23 @@ namespace NjTui {
                 preset = Path.GetFileName(preset);
             }
             Dialog d = new Dialog(title, 0, 0);
-            int w = Math.Min(90, Math.Max(76, app.Screen.Width - 4));     // planned for at least 80x24: on a smaller terminal the
+            int w = Math.Min(preview ? 120 : 90, Math.Max(76, app.Screen.Width - 4));     // planned for at least 80x24: on a smaller terminal the
             int h = Math.Min(24, Math.Max(22, app.Screen.Height - 2));    // dialog shrinks with it and grows back later
             d.Center(w, h, app);
             d.HelpContext = "dialog:" + title;
             int listW = w - 18;
-            int treeW = Math.Max(16, listW * 9 / 20);
-            int filesW = listW - treeW - 1;
+            int viewW = preview ? listW * 7 / 20 : 0;
+            int treeW = Math.Max(16, (listW - viewW) * 9 / 20);
+            int filesW = listW - treeW - 1 - (preview ? viewW + 1 : 0);
             InputLine name = new InputLine(3, 3, listW, preset ?? "");
             name.Pos = name.Text.Length;
             name.Placeholder = folder ? "a folder name, or choose one below" : "a file name; a mask such as *.txt shows only those files";
             d.Add(new Label(2, 2, "~N~ame", name));
             d.Add(name);
             // the file list comes first in the Tab order (Name, Files, Folders), the folder tree stands left of it
-            ListBox tree = new ListBox(3, 6, treeW, h - 9);
-            ListBox list = new ListBox(3 + treeW + 1, 6, filesW, h - 9);
+            int rows = h - 9 - (types ? 1 : 0);
+            ListBox tree = new ListBox(3, 6, treeW, rows);
+            ListBox list = new ListBox(3 + treeW + 1, 6, filesW, rows);
             tree.ClickActivates = true;
             string shown = mask == "*" || mask == "*.*" ? "" : " (" + mask.Replace(";", " ") + ")";
             if (shown.Length > filesW - 6) {
@@ -1937,7 +2030,7 @@ namespace NjTui {
                     tree.Items.Add(fb.FolderText(i));
                 }
                 tree.Selected = fb.CurrentIndex;
-                tree.Top = Math.Max(0, tree.Selected - (h - 9) / 2);
+                tree.Top = Math.Max(0, tree.Selected - rows / 2);
                 list.Items.Clear();
                 list.Items.AddRange(fb.Files);
                 list.Selected = 0;
@@ -1951,6 +2044,39 @@ namespace NjTui {
                     fill();
                 }
             };
+            if (types) {
+                ComboBox kind = new ComboBox(11, 6 + rows, listW - 8);
+                for (int i = 0; i < o.Types.Count; i++) {
+                    kind.Items.Add(o.Types[i].Name + " (" + o.Types[i].Mask.Replace(";", " ") + ")");
+                }
+                kind.Choose(o.Type);
+                kind.Changed = delegate(int v) {
+                    o.Type = v;
+                    fb.Masks = FileBrowser.SplitMasks(o.Types[v].Mask);
+                    fb.Load(fb.Dir);
+                    filesLabel.Text = "~F~iles";
+                    filesLabel.W = Hot.Length(filesLabel.Text);
+                    if (save) {
+                        name.Text = WithExtension(name.Text, o);
+                        name.Pos = name.Text.Length;
+                    }
+                    fill();
+                };
+                d.Add(new Label(2, 6 + rows, "~T~ype", kind));
+                d.Add(kind);
+            }
+            if (preview) {
+                FilePreview view = new FilePreview(3 + treeW + 1 + filesW + 1, 6, viewW, rows);
+                view.Paint = o.Preview;
+                view.File = delegate() {
+                    if (name.Text.Length == 0 || name.Text.IndexOfAny(Path.GetInvalidPathChars()) >= 0) {
+                        return null;
+                    }
+                    string f = Path.IsPathRooted(name.Text) ? name.Text : Path.Combine(fb.Dir, name.Text);
+                    return File.Exists(f) ? f : null;
+                };
+                d.Add(view);
+            }
             Func<string, bool> accept = delegate(string entry) {
                 if (entry == ".." || entry == "../" || entry == "..\\") {
                     goUp();
@@ -1972,6 +2098,9 @@ namespace NjTui {
                     return false;
                 }
                 string full = Path.IsPathRooted(entry) ? entry : Path.Combine(fb.Dir, entry);
+                if (types && save && !Directory.Exists(full)) {
+                    full = WithExtension(full, o);
+                }
                 if (Directory.Exists(full)) {
                     if (folder && d.Focus != list) {
                         result = Path.GetFullPath(full);
