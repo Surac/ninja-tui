@@ -188,6 +188,7 @@ namespace NjTui {
     /// <summary>The registry of language modules.</summary>
     public static class SourceKinds {
         static readonly List<SourceKind> _all = new List<SourceKind>();
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SourceKind> _byExtension = new System.Collections.Concurrent.ConcurrentDictionary<string, SourceKind>();     // Of(): extension -> module, cleared by Register
         /// <summary>Plain text: no colors, no symbols.</summary>
         public static readonly SourceKind Plain = new SourceKind("text", Lang.Plain, "", null, false);
 
@@ -218,6 +219,7 @@ namespace NjTui {
         /// <summary>Adds a module.</summary>
         public static void Register(SourceKind k) {
             _all.Add(k);
+            _byExtension.Clear();
         }
 
         /// <summary>All modules in the order of registration.</summary>
@@ -242,12 +244,19 @@ namespace NjTui {
                 return Plain;
             }
             string e = System.IO.Path.GetExtension(file).ToLowerInvariant();
+            SourceKind found;
+            if (_byExtension.TryGetValue(e, out found)) {
+                return found;
+            }
+            found = Plain;
             for (int i = _all.Count - 1; i >= 0; i--) {
                 if (Array.IndexOf(_all[i].Extensions, e) >= 0) {
-                    return _all[i];
+                    found = _all[i];
+                    break;
                 }
             }
-            return Plain;
+            _byExtension[e] = found;
+            return found;
         }
 
         /// <summary>
