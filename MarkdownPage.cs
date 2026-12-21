@@ -331,6 +331,13 @@ namespace NjTui {
             int i = 0;
             while (i < src.Count) {
                 string l = src[i];
+                if (!fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim() == "njart") {
+                    int after = Picture(src, i);
+                    if (after > i) {
+                        i = after;
+                        continue;
+                    }
+                }
                 if (l.StartsWith("```", StringComparison.Ordinal)) {
                     fence = !fence;
                     if (fence) {
@@ -445,6 +452,46 @@ namespace NjTui {
         }
 
         /// <summary>One line of a code block in the editor's colors, syntax colored when the block names a language.</summary>
+        /// <summary>
+        /// A njart block from line at: its picture in half blocks (two pixels per cell, transparent ones show the page),
+        /// an empty line around it. Returns the line after the block, or at when it holds no picture (shown as code).
+        /// </summary>
+        int Picture(List<string> src, int at) {
+            StringBuilder data = new StringBuilder();
+            int i = at + 1;
+            while (i < src.Count && !src[i].StartsWith("```", StringComparison.Ordinal)) {
+                data.Append(src[i]).Append('\n');
+                i++;
+            }
+            if (i >= src.Count) {
+                return at;
+            }
+            NjArtPicture p = NjArtPicture.Decode(data.ToString());
+            if (p == null) {
+                return at;
+            }
+            _lines.Add(new PageLine());
+            int w = Math.Min(p.W, MaxPicture), h = Math.Min(p.H, 2 * MaxPicture);
+            for (int y = 0; y < h; y += 2) {
+                PageLine line = new PageLine();
+                for (int x = 0; x < w; x++) {
+                    int top = y * p.W + x, low = top + p.W;
+                    bool up = p.Cover[top] >= 128, down = y + 1 < p.H && p.Cover[low] >= 128;
+                    int style = up ? (p.Index[top] + 1) << FgShift : down ? (p.Index[low] + 1) << FgShift : 0;
+                    if (up && down) {
+                        style |= (p.Index[low] + 1) << BgShift;
+                    }
+                    Append(line, up ? "▀" : down ? "▄" : " ", Th.Tool, style);
+                }
+                _lines.Add(line);
+            }
+            _lines.Add(new PageLine());
+            return i + 1;
+        }
+
+        const int MaxPicture = 512;     // columns and rows of a shown picture
+
+        /// <summary>A line of a code block.</summary>
         PageLine CodeLine(string code, SourceKind lang, ref int state, int width) {
             Theme t = Th;
             string s = code.Replace("\t", "    ");
