@@ -403,82 +403,10 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The palette slot (CGA order) of an ANSI colour 0-15.</summary>
-        static int Slot(int ansi) {
-            int[] map = { 0, 4, 2, 6, 1, 5, 3, 7 };
-            return ansi < 8 ? map[ansi] : 8 + map[ansi - 8];
-        }
-
-        /// <summary>The RGB of a colour of the xterm 256 palette (16-255) or of an RGB colour.</summary>
-        static int Rgb(int c) {
-            if (c >= 0x1000000) {
-                return c & 0xFFFFFF;
-            }
-            if (c >= 232) {
-                int g = 8 + 10 * (c - 232);
-                return (g << 16) | (g << 8) | g;
-            }
-            int k = c - 16;
-            int[] level = { 0, 95, 135, 175, 215, 255 };
-            return (level[k / 36] << 16) | (level[k / 6 % 6] << 8) | level[k % 6];
-        }
-
-        /// <summary>The emulator's rows (or scrollback rows above them), with colours and styles; the cursor when live.</summary>
+        /// <summary>The emulator's screen, scrolled back by _back rows; the cursor when live.</summary>
         void DrawScreen(Screen s, Rect r) {
-            int rows = ScreenRows;
             _back = Math.Max(0, Math.Min(_back, Emu.Scrollback.Count));
-            int defFg = 7;
-            int defBg = 0;
-            for (int y = 0; y < rows; y++) {
-                int k = y - _back;              // below 0: a scrollback row
-                TermRow row = k >= 0 ? (k < Emu.Height ? Emu.Rows[k] : null) : Emu.Scrollback[Emu.Scrollback.Count + k];
-                for (int x = 0; x < r.W; x++) {
-                    if (row == null || x >= row.Ch.Length) {
-                        s.Put(r.X + x, r.Y + y, ' ', (byte)((defBg << 4) | defFg));
-                        continue;
-                    }
-                    int fg = row.Fg[x];
-                    int bg = row.Bg[x];
-                    byte st = row.St[x];
-                    if ((st & TermEmulator.Reverse) != 0) {
-                        int f = fg < 0 ? defFg : fg;
-                        fg = bg < 0 ? defBg : bg;
-                        bg = f;
-                    }
-                    if (fg >= 0 && fg < 8 && (st & TermEmulator.Bold) != 0) {
-                        fg += 8;                // bold brightens the eight base colours, as the DEC and PC terminals did
-                    }
-                    int f16 = fg < 0 ? defFg : fg < 16 ? Slot(fg) : 7;
-                    int b16 = bg < 0 ? defBg : bg < 16 ? Slot(bg) : 0;
-                    byte a = (byte)((b16 << 4) | f16);
-                    bool sel = Selected(Emu.Scrollback.Count + k, x);
-                    if (sel) {
-                        a = (byte)((a << 4) | (a >> 4));
-                    }
-                    if ((fg >= 16) || (bg >= 16)) {
-                        int frgb = fg >= 16 ? Rgb(fg) : 0xC0C0C0;
-                        int brgb = bg >= 16 ? Rgb(bg) : 0;
-                        if (sel) {
-                            int sw = frgb;
-                            frgb = brgb;
-                            brgb = sw;
-                        }
-                        s.PutRgb(r.X + x, r.Y + y, row.Ch[x], frgb, brgb, a);
-                    } else {
-                        s.Put(r.X + x, r.Y + y, row.Ch[x], a);
-                    }
-                    int bits = 0;
-                    if ((st & (TermEmulator.Bold | TermEmulator.Blink)) != 0) {
-                        bits |= Screen.StyleBold;
-                    }
-                    if ((st & TermEmulator.Underline) != 0) {
-                        bits |= Screen.StyleUnderline;
-                    }
-                    if (bits != 0) {
-                        s.SetStyle(r.X + x, r.Y + y, bits);
-                    }
-                }
-            }
+            TermPaint.Rows(s, r, Emu, ScreenRows, _back, Selected);
             if (Active && !LineMode && _back == 0 && Emu.CursorVisible && App.Modal.Count == 0 && !App.MenuActive) {
                 s.CursorX = r.X + Emu.CursorX;
                 s.CursorY = r.Y + Emu.CursorY;
