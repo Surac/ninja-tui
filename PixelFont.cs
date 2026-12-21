@@ -1,5 +1,6 @@
-// Fixed bitmap fonts for pixel pictures: six sizes of the Windows-1250 characters, built into the library
-// (Fonts/pixel-fonts.bin, made by tools/import-console-fonts.cs from the Terminus console fonts, SIL OFL 1.1).
+// Fixed bitmap fonts for pixel pictures: seven sizes of the Windows-1250 characters, built into the library
+// (Fonts/pixel-fonts.bin, made by tools/import-console-fonts.cs: 4x6 drawn for nj-tui, the others from the Terminus
+// console fonts, SIL OFL 1.1).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,7 +8,7 @@ using System.Reflection;
 
 namespace NjTui {
 
-    /// <summary>A fixed bitmap font (6x12, 8x14, 8x16, 10x20, 12x24, 16x32) with the Windows-1250 characters.</summary>
+    /// <summary>A fixed bitmap font (4x6, 6x12, 8x14, 8x16, 10x20, 12x24, 16x32) with the Windows-1250 characters.</summary>
     public sealed class PixelFont {
         /// <summary>Pixel columns of every character.</summary>
         public readonly int Width;
@@ -25,7 +26,7 @@ namespace NjTui {
             _index = index;
         }
 
-        /// <summary>The six fonts, smallest first.</summary>
+        /// <summary>The seven fonts, smallest first.</summary>
         public static IReadOnlyList<PixelFont> All {
             get { return Load(); }
         }
