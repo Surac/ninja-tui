@@ -1,4 +1,4 @@
-// Online help: topics from the manuals next to the program (docs/manual/*.md and docs/design/*.md, every heading is a topic) plus generated topics,
+// Online help: topics from manual pages (Markdown, every heading is a topic) plus generated topics,
 // an index from headings and the first column of tables, full-text search, and the help window with links.
 using System;
 using System.Collections.Generic;
