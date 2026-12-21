@@ -165,6 +165,7 @@ namespace NjTui {
         int _w, _h;
         double _aspect = 1.0;
         long _version;
+        volatile bool _woken;               // a redraw is asked for and not yet run
         readonly object _lock = new object();
         Rect _drawn;                        // the cells the picture took when last drawn
         readonly List<Strip> _strips = new List<Strip>();   // the Sixel or kitty data by rows of cells
@@ -194,6 +195,11 @@ namespace NjTui {
                 _h = Math.Max(0, h);
                 _aspect = aspect > 0 ? aspect : 1.0;
                 _version++;
+            }
+            UiApp app = App;
+            if (app != null && !_woken) {
+                _woken = true;
+                app.Post(delegate() { _woken = false; });     // draws now, not at the next idle turn
             }
         }
 
@@ -370,13 +376,13 @@ namespace NjTui {
             return true;
         }
 
-        /// <summary>ReleaseKey lets a captured pointer go.</summary>
+        /// <summary>ReleaseKey lets a captured pointer go; Tab and Esc stay with the captured box.</summary>
         public override bool OnKey(KeyEvent e) {
             if (Captured && e.Code == ReleaseKey) {
                 App.Capture = null;
                 return true;
             }
-            return false;
+            return Captured && (e.Code == KeyCode.Tab || e.Code == KeyCode.Esc);
         }
 
         /// <summary>Mouse events on the picture go to PictureMouse with the pixel.</summary>

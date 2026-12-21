@@ -499,9 +499,8 @@ namespace NjTui {
                 Guarded(d);
             }
             Modal.Remove(d);
-            Control held = Capture as Control;
-            if (held != null && held.Owner == d) {
-                Capture = null;         // a control of the closed dialog held the mouse
+            if (Capture is Control) {
+                Capture = null;         // a control of the closed dialog held the mouse (maybe on a card)
             }
             if (!d.Done) {
                 d.Result = 0;
@@ -690,7 +689,7 @@ namespace NjTui {
 
         /// <summary>A release of the key after the target's ReleaseAfterMs; a repeat of the key starts the time again.</summary>
         void ArmRelease(View target, KeyEvent e) {
-            string name = ((int)e.Code) + ":" + (int)char.ToLowerInvariant(e.Ch);
+            string name = target.GetHashCode() + ":" + (int)e.Code + ":" + (int)char.ToLowerInvariant(e.Ch);
             UiTimer old;
             if (_releases.TryGetValue(name, out old)) {
                 old.Stop();
@@ -972,7 +971,7 @@ namespace NjTui {
             }
             Windows.Remove(w);
             _tabOrder.Remove(w);
-            if (Capture == w) {
+            if (Capture == w || Capture is Control) {
                 Capture = null;         // a window closed while it held the mouse (a drag) gets no more events
             }
             if (_tabDrag == w) {

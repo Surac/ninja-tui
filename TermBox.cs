@@ -111,6 +111,7 @@ namespace NjTui {
         public string NewLine = "\r";
         readonly object _lock = new object();
         readonly StringBuilder _upper = new StringBuilder(), _lower = new StringBuilder();
+        volatile bool _woken;           // a redraw is asked for and not yet run
         int _back;                      // rows scrolled into the scrollback of the upper stream
         const int MostPending = 1 << 20;    // characters kept until the next paint
 
@@ -130,6 +131,11 @@ namespace NjTui {
                 if (b.Length > MostPending) {
                     b.Remove(0, b.Length - MostPending);
                 }
+            }
+            UiApp app = App;
+            if (app != null && !_woken) {
+                _woken = true;
+                app.Post(delegate() { _woken = false; });     // draws now, not at the next idle turn
             }
         }
 
