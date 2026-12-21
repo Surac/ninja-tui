@@ -10,24 +10,33 @@ namespace NjTui {
         public int Transparent = -1;
         /// <summary>The background where one half of a cell is transparent (-1: the dialog's).</summary>
         public int BackRgb = -1;
-        readonly int[] _px;
-        readonly int _rows;
+        int[] _px;
+        int _w, _rows;
 
         /// <summary>Art of w x h pixels (0xRRGGBB, row by row) at a position.</summary>
         public PixelArt(int x, int y, int[] px, int w, int h) {
             RX = x;
             RY = y;
-            W = Math.Max(0, w);
+            Set(px, w, h);
+            Focusable = false;
+        }
+
+        /// <summary>Another picture of w x h pixels; the control takes its size.</summary>
+        public void Set(int[] px, int w, int h) {
+            _w = Math.Max(0, w);
+            W = _w;
             H = (Math.Max(0, h) + 1) / 2;
             _rows = Math.Max(0, h);
             _px = px ?? new int[0];
-            Focusable = false;
+            BaseW = DesignW = W;            // the new size is the one a dialog's layout keeps
+            BaseH = DesignH = H;
+            Bounds = new Rect(Bounds.X, Bounds.Y, W, H);
         }
 
         /// <summary>A pixel, or -1 where nothing is drawn.</summary>
         int At(int x, int y) {
-            int i = y * W + x;
-            int c = y < _rows && i < _px.Length ? _px[i] : -1;
+            int i = y * _w + x;
+            int c = x < _w && y < _rows && i < _px.Length ? _px[i] : -1;
             return c == Transparent ? -1 : c;
         }
 

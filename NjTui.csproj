@@ -23,5 +23,7 @@
     <EmbeddedResource Include="Icons/*" LogicalName="nj-tui/icons/%(Filename)%(Extension)" />
     <!-- the built-in snippets (Snippets.cs), one file per language id, written by hand -->
     <EmbeddedResource Include="Snippets/*.snippets" LogicalName="nj-tui/snippets/%(Filename)%(Extension)" />
+    <!-- the bitmap fonts (PixelFont.cs) from tools/import-console-fonts.cs -->
+    <EmbeddedResource Include="Fonts/*.bin" LogicalName="nj-tui/fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
