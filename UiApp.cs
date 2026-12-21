@@ -31,6 +31,24 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A tab in the menu bar (UiApp.MenuTabs).</summary>
+    public sealed class MenuTab {
+        /// <summary>The tab's caption.</summary>
+        public string Text;
+        /// <summary>True while it is the current one (drawn highlighted and never folded away).</summary>
+        public Func<bool> Selected;
+        /// <summary>A click on it, or its entry behind "+N".</summary>
+        public Action Run;
+        internal int X = -1;
+
+        /// <summary>A tab with a caption.</summary>
+        public MenuTab(string text, Func<bool> selected, Action run) {
+            Text = text;
+            Selected = selected;
+            Run = run;
+        }
+    }
+
     /// <summary>The running UI.</summary>
     public partial class UiApp {
         /// <summary>The terminal the UI runs on.</summary>
@@ -82,6 +100,13 @@ namespace NjTui {
         /// <summary>The command MenuRight runs on a click.</summary>
         public string MenuRightCommand = "";
         bool _menuRightShown;           // MenuRight was drawn (it gives way to the tool bar on a narrow screen)
+        /// <summary>Tabs in the menu bar between the menus and the tool bar; those that do not fit fold into "+N".</summary>
+        public readonly List<MenuTab> MenuTabs = new List<MenuTab>();
+        /// <summary>The text of the block left of the menus ("": AppName); it is shortened first when the bar gets narrow.</summary>
+        public string MenuTitle = "";
+        readonly List<MenuTab> _foldedTabs = new List<MenuTab>();    // behind "+N"
+        int _moreX = -1, _moreW;        // the "+N" of the last drawing
+
         /// <summary>buttons in the menu bar after the titles (workbench)</summary>
         public List<ToolButton> ToolBar = new List<ToolButton>();
         /// <summary>where the pointer is (moves without a button)</summary>
@@ -831,6 +856,9 @@ namespace NjTui {
                 }
                 return;
             }
+            if (e.Y == 0 && e.Mouse == MouseKind.Press && e.Button == 0 && Modal.Count == 0 && ClickMenuTab(e.X)) {
+                return;
+            }
             if (e.Y == 0 && e.Mouse == MouseKind.Press && Modal.Count == 0) {
                 for (int i = 0; i < Menus.Count; i++) {
                     if (e.X >= Menus[i].X && e.X < Menus[i].X + Menus[i].W) {
@@ -1279,23 +1307,36 @@ namespace NjTui {
             for (int i = 0; i < Menus.Count; i++) {
                 titles += Hot.Length(Menus[i].Title) + 1;
             }
-            bool logo = AppName.Length > 0;
+            string name = MenuTitle.Length > 0 ? MenuTitle : AppName;
+            bool logo = name.Length > 0;
+            bool shorten = MenuTitle.Length > 0 || MenuTabs.Count > 0;
+            int tabs = TabsWidth();
             int pad = 2;
             // the tool bar needs room: with less than that, the titles move closer together first
-            if (ToolBarWidth() > 0 && 1 + (logo ? AppName.Length + 2 : 0) + titles + Menus.Count + 2 + ToolBarWidth() > s.Width) {
+            if (ToolBarWidth() > 0 && 1 + (logo ? name.Length + 2 : 0) + titles + Menus.Count + tabs + 2 + ToolBarWidth() > s.Width) {
                 pad = 1;
             }
-            if (1 + (logo ? AppName.Length + 2 : 0) + titles + Menus.Count > s.Width) {
+            if (shorten) {
+                // narrow: the title is cut first, then tool bar groups go, then tabs fold
+                int room = s.Width - 1 - titles - (pad - 1) * Menus.Count - tabs - (ToolBarWidth() > 0 ? ToolBarWidth() + 2 : 0) - 2;
+                if (logo && name.Length > room) {
+                    if (room >= 3) {
+                        name = name.Substring(0, room - 1) + (s.Ascii ? "~" : "\u2026");
+                    } else {
+                        logo = false;
+                    }
+                }
+            } else if (1 + (logo ? name.Length + 2 : 0) + titles + Menus.Count > s.Width) {
                 pad = 1;
-                if (1 + (logo ? AppName.Length + 2 : 0) + titles > s.Width) {
+                if (1 + (logo ? name.Length + 2 : 0) + titles > s.Width) {
                     logo = false;
                 }
             }
             int x = 1;
             if (logo) {
                 // the program's name as an accent block
-                s.Text(0, 0, " " + AppName + " ", Theme.TabActive);
-                x = AppName.Length + 3;
+                s.Text(0, 0, " " + name + " ", Theme.TabActive);
+                x = name.Length + 3;
             }
             int right = s.Width;
             _menuRightShown = false;
@@ -1308,7 +1349,15 @@ namespace NjTui {
                 right = s.Width - MenuRight.Length - 2;
                 _menuRightShown = true;
             }
-            DrawToolBar(s, used, right);
+            DrawToolBar(s, used + tabs, right);
+            int tabsFrom = x + titles + (pad - 1) * Menus.Count;
+            int tabsTo = right;
+            for (int i = 0; i < ToolBar.Count; i++) {
+                if (ToolBar[i].X >= 0) {
+                    tabsTo = Math.Min(tabsTo, ToolBar[i].X - 1);
+                }
+            }
+            DrawMenuTabs(s, tabsFrom, tabsTo);
             for (int i = 0; i < Menus.Count; i++) {
                 Menu m = Menus[i];
                 m.X = x;
@@ -1322,6 +1371,88 @@ namespace NjTui {
                     x++;
                 }
             }
+        }
+
+        /// <summary>Columns all menu bar tabs need, with the gap before them.</summary>
+        int TabsWidth() {
+            int w = MenuTabs.Count > 0 ? 1 : 0;
+            for (int i = 0; i < MenuTabs.Count; i++) {
+                w += MenuTabs[i].Text.Length + 3;
+            }
+            return w;
+        }
+
+        /// <summary>The tabs from column x to before right; those that do not fit go behind "+N", the selected one stays.</summary>
+        void DrawMenuTabs(Screen s, int x, int right) {
+            _foldedTabs.Clear();
+            _moreX = -1;
+            int sel = -1;
+            for (int i = 0; i < MenuTabs.Count; i++) {
+                MenuTabs[i].X = -1;
+                if (MenuTabs[i].Selected != null && MenuTabs[i].Selected()) {
+                    sel = i;
+                }
+            }
+            if (MenuTabs.Count == 0) {
+                return;
+            }
+            x++;
+            int room = right - x;
+            int count = MenuTabs.Count;
+            if (TabsWidth() - 1 > room) {
+                room -= 4 + (MenuTabs.Count > 9 ? 1 : 0);        // "+N" as a tab of its own
+                int used = sel >= 0 ? MenuTabs[sel].Text.Length + 3 : 0;
+                for (count = 0; count < MenuTabs.Count; count++) {
+                    int w = count == sel ? 0 : MenuTabs[count].Text.Length + 3;
+                    if (used + w > room) {
+                        break;
+                    }
+                    used += w;
+                }
+            }
+            for (int i = 0; i < MenuTabs.Count; i++) {
+                MenuTab t = MenuTabs[i];
+                int w = t.Text.Length + 2;
+                if (i >= count && i != sel || x + w > right) {
+                    _foldedTabs.Add(t);
+                    continue;
+                }
+                bool hover = PointerY == 0 && PointerX >= x && PointerX < x + w;
+                s.Text(x, 0, " " + t.Text + " ", i == sel ? Theme.TabActive : hover ? Theme.Hover : Theme.ToolSel);
+                t.X = x;
+                x += w + 1;
+            }
+            string more = " +" + _foldedTabs.Count + " ";
+            if (_foldedTabs.Count > 0 && x + more.Length <= right) {
+                s.Text(x, 0, more, Theme.ToolSel);
+                _moreX = x;
+                _moreW = more.Length;
+            }
+        }
+
+        /// <summary>A press on a menu bar tab or on "+N"; false when there is none at column x.</summary>
+        bool ClickMenuTab(int x) {
+            for (int i = 0; i < MenuTabs.Count; i++) {
+                MenuTab t = MenuTabs[i];
+                if (t.X >= 0 && x >= t.X && x < t.X + t.Text.Length + 2) {
+                    _menu = -1;
+                    if (t.Run != null) {
+                        t.Run();
+                    }
+                    return true;
+                }
+            }
+            if (_moreX < 0 || x < _moreX || x >= _moreX + _moreW) {
+                return false;
+            }
+            Menu m = new Menu("Tabs");
+            for (int i = 0; i < _foldedTabs.Count; i++) {
+                MenuTab t = _foldedTabs[i];
+                m.Add(t.Text, "", null, "");
+                m.All[m.All.Count - 1].Run = t.Run ?? delegate() { };
+            }
+            OpenPopup(m, _moreX, 0, true);
+            return true;
         }
 
         NjTui.ToolBar _toolBar;     // the control that draws ToolBar in the menu bar
