@@ -34,6 +34,34 @@ namespace NjTui {
     static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
+        static readonly string[] Texts = { "~A~uto (Sixel where the terminal has it)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
+
+        /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 sextant, 4 Sixel.</summary>
+        public static int Kind(PictureMode mode, PictureCells cells) {
+            return mode == PictureMode.Auto ? 0 : mode == PictureMode.Sixel ? 4 : 1 + (int)cells;
+        }
+
+        /// <summary>Sets mode and blocks of a kind (the blocks stay for Auto and Sixel).</summary>
+        public static void SetKind(int kind, ref PictureMode mode, ref PictureCells cells) {
+            mode = kind == 0 ? PictureMode.Auto : kind == 4 ? PictureMode.Sixel : PictureMode.Blocks;
+            if (kind > 0 && kind < 4) {
+                cells = (PictureCells)(kind - 1);
+            }
+        }
+
+        /// <summary>A menu with one checked entry per kind.</summary>
+        public static Menu KindMenu(string title, Func<int> get, Action<int> set) {
+            Menu m = new Menu(title);
+            for (int i = 0; i < Texts.Length; i++) {
+                int kind = i;
+                m.Add(Texts[i], "", null, "");
+                MenuItem it = m.All[m.All.Count - 1];
+                it.Run = delegate() { set(kind); };
+                it.Checked = delegate() { return get() == kind; };
+            }
+            return m;
+        }
+
         /// <summary>Pixels per cell, side by side.</summary>
         public static int Across(PictureCells kind) {
             return kind == PictureCells.Half ? 1 : 2;

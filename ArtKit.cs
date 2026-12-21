@@ -259,6 +259,7 @@ namespace NjTui {
             App.Command("art.actual", delegate() { Canvas.Actual(); });
             App.Command("art.rulers", delegate() { Canvas.ShowRulers = !Canvas.ShowRulers; });
             App.Command("art.grid", delegate() { Canvas.ShowGrid = !Canvas.ShowGrid; });
+            App.Command("art.display", delegate() { App.OpenPopup(Canvas.DisplayMenu(), App.Screen.Width / 2 - 20, App.Screen.Height / 4); });
             App.Command("art.smooth", delegate() { Canvas.Smooth = !Canvas.Smooth; });
             App.Command("art.clearguides", delegate() {
                 Canvas.GuidesX.Clear();
@@ -302,6 +303,7 @@ namespace NjTui {
              .Separator()
              .Add("~R~ulers", "", "art.rulers", "Pixel rulers along the top and left edge").Check(delegate() { return Canvas.ShowRulers; })
              .Add("~G~rid", "", "art.grid", "A grid between the pixels from zoom 300 % on").Check(delegate() { return Canvas.ShowGrid; })
+             .Add("~P~ixel display...", "", "art.display", "Sixel, half, quadrant or sextant blocks")
              .Add("~S~mooth zoom out", "", "art.smooth", "Below 100 % every shown pixel is the average of the pixels it covers").Check(delegate() { return Canvas.Smooth; })
              .Add("Clear gui~d~es", "", "art.clearguides", "Remove the guides pulled out of the rulers")
              .Separator()
@@ -370,6 +372,8 @@ namespace NjTui {
                     Canvas.ShowRulers = v == "1";
                 } else if (k == "grid") {
                     Canvas.ShowGrid = v == "1";
+                } else if (k == "display" && num && n >= 0 && n <= 4) {
+                    BlockCells.SetKind(n, ref Canvas.Mode, ref Canvas.Cells);
                 } else if (k == "smooth") {
                     Canvas.Smooth = v == "1";
                 } else if (k == "gridstep" && num && n > 0 && n < 1000) {
@@ -388,6 +392,7 @@ namespace NjTui {
             StringBuilder sb = new StringBuilder();
             sb.Append("rulers=").Append(Canvas.ShowRulers ? 1 : 0).Append('\n');
             sb.Append("grid=").Append(Canvas.ShowGrid ? 1 : 0).Append('\n');
+            sb.Append("display=").Append(BlockCells.Kind(Canvas.Mode, Canvas.Cells)).Append('\n');
             sb.Append("smooth=").Append(Canvas.Smooth ? 1 : 0).Append('\n');
             sb.Append("gridstep=").Append(Canvas.GridStep).Append('\n');
             sb.Append("zoom=").Append(Canvas.Zoom).Append('\n');

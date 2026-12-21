@@ -502,15 +502,12 @@ namespace NjTui {
 
         /// <summary>The place in KindNames of how the picture is drawn.</summary>
         int Kind() {
-            return Mode == PictureMode.Auto ? 0 : Mode == PictureMode.Sixel ? 4 : 1 + (int)Cells;
+            return BlockCells.Kind(Mode, Cells);
         }
 
         /// <summary>Draws the picture as KindNames[kind] says.</summary>
         void SetKind(int kind) {
-            Mode = kind == 0 ? PictureMode.Auto : kind == 4 ? PictureMode.Sixel : PictureMode.Blocks;
-            if (kind > 0 && kind < 4) {
-                Cells = (PictureCells)(kind - 1);
-            }
+            BlockCells.SetKind(kind, ref Mode, ref Cells);
         }
 
         /// <summary>One row when the buttons, the zoom and the kind fit side by side, else two.</summary>
@@ -523,16 +520,7 @@ namespace NjTui {
             if (!Inner.Contains(x, y)) {
                 return null;
             }
-            Menu m = new Menu("Navigator");
-            string[] texts = { "~A~uto (Sixel where the terminal has it)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
-            for (int i = 0; i < texts.Length; i++) {
-                int kind = i;
-                m.Add(texts[i], "", null, "");
-                MenuItem it = m.All[m.All.Count - 1];
-                it.Run = delegate() { SetKind(kind); };
-                it.Checked = delegate() { return Kind() == kind; };
-            }
-            return m;
+            return BlockCells.KindMenu("Navigator", Kind, SetKind);
         }
 
         /// <summary>Draws the picture reduced to the room, the frame and the buttons.</summary>

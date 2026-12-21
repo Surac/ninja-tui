@@ -96,6 +96,23 @@ namespace NjTui {
         public int Surround = 0x1E1E1E;
         /// <summary>Below 100 % a shown pixel is the average of the picture pixels it covers (false: one of them, sharp).</summary>
         public bool Smooth = true;
+        /// <summary>Sixel where the terminal has it (Auto), always, or block characters. Texts are drawn in blocks.</summary>
+        public PictureMode Mode = PictureMode.Auto;
+        /// <summary>The block characters where there is no Sixel: half, quadrant (2 x 2) or sextant (2 x 3) blocks.</summary>
+        public PictureCells Cells = PictureCells.Half;
+        int _kx = 1, _ky = 2;           // samples per cell of the frame being drawn
+        string _sixel;
+        int _sixelHash;
+
+        /// <summary>A menu that chooses Mode and Cells.</summary>
+        public Menu DisplayMenu() {
+            return BlockCells.KindMenu("Display", delegate() { return BlockCells.Kind(Mode, Cells); }, delegate(int k) { BlockCells.SetKind(k, ref Mode, ref Cells); });
+        }
+
+        /// <summary>Right click (where it does not paint): how the picture is drawn.</summary>
+        public override Menu ContextMenu(int x, int y) {
+            return CanvasRect.Contains(x, y) && !TakesRightButton ? DisplayMenu() : null;
+        }
         /// <summary>Rulers along the top and left edge (pixel numbers every 10, 20 or 50 pixels, by the zoom).</summary>
         public bool ShowRulers;
         /// <summary>A grid at every GridStep pixels from the zoom GridMinZoom on.</summary>
@@ -638,29 +655,99 @@ namespace NjTui {
         public override void DrawContent(Screen s) {
             Rect c = CanvasRect;
             Clamp();
-            int cols = c.W, rows2 = c.H * 2;
-            int[] buf = new int[cols * rows2];
-            Fill(buf, cols, rows2);
-            if (ShowGrid && _percent >= GridMinZoom && GridStep > 0) {
-                Grid(buf, cols, rows2);
+            // Sixel would paint over characters on the picture and over floating windows: blocks then
+            bool sixel = (Mode == PictureMode.Sixel || Mode == PictureMode.Auto && App.HasSixel) && s.GraphicsAllowed && Texts.Count == 0 && !Covered(c);
+            PictureCells cells = s.Ascii ? PictureCells.Half : Cells;
+            DrawBlocks(s, c, cells);
+            if (sixel) {
+                DrawSixel(s, c);
+            } else {
+                Grips(s, c);
             }
-            Marks(buf, cols, rows2);
-            for (int y = 0; y < c.H; y++) {
-                for (int x = 0; x < cols; x++) {
-                    int top = buf[2 * y * cols + x];
-                    int bottom = buf[(2 * y + 1) * cols + x];
-                    s.Put(c.X + x, c.Y + y, s.Ascii ? ' ' : '▀', BodyAttr);
-                    s.SetFgRgb(c.X + x, c.Y + y, top);
-                    s.SetBgRgb(c.X + x, c.Y + y, s.Ascii ? top : bottom);
-                }
-            }
-            Grips(s, c);
             if (ShowRulers) {
                 Rect clip = s.Clip;
                 s.Clip = new Rect(Inner.X, Inner.Y - 1, Inner.W, Inner.H + 1);      // the ruler row lies above the content's clip
                 Rulers(s, c);
                 s.Clip = clip;
             }
+        }
+
+        /// <summary>True when a floating window lies over these cells.</summary>
+        bool Covered(Rect c) {
+            for (int i = 0; i < App.Windows.Count; i++) {
+                Window w = App.Windows[i];
+                Rect b = w.Bounds;
+                if (w != this && w.Dock == DockSite.Float && b.X < c.X + c.W && c.X < b.X + b.W && b.Y < c.Y + c.H && c.Y < b.Y + b.H) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The picture with grid and marks as kx x ky samples per cell (1 x 2: one per half cell).</summary>
+        int[] Render(Rect c, int kx, int ky) {
+            _kx = kx;
+            _ky = ky;
+            int cols = c.W * kx, rows = c.H * ky;
+            int[] buf = new int[cols * rows];
+            Fill(buf, cols, rows);
+            if (ShowGrid && _percent >= GridMinZoom && GridStep > 0) {
+                Grid(buf, cols, rows);
+            }
+            // frames, paths and guides are one column by half a row thick whatever the samples are
+            int[] mask = new int[c.W * c.H * 2];
+            Marks(mask, c.W, c.H * 2);
+            for (int y = 0; y < rows; y++) {
+                for (int x = 0; x < cols; x++) {
+                    if (mask[(int)((long)y * 2 / ky) * c.W + x / kx] != 0) {
+                        buf[y * cols + x] ^= 0xFFFFFF;
+                    }
+                }
+            }
+            return buf;
+        }
+
+        /// <summary>The picture in block characters.</summary>
+        void DrawBlocks(Screen s, Rect c, PictureCells cells) {
+            int nx = BlockCells.Across(cells), ny = BlockCells.Down(cells);
+            int[] buf = Render(c, nx, ny);
+            int[] q = new int[6];
+            for (int y = 0; y < c.H; y++) {
+                for (int x = 0; x < c.W; x++) {
+                    for (int k = 0; k < nx * ny; k++) {
+                        q[k] = buf[(y * ny + k / nx) * c.W * nx + x * nx + k % nx];
+                    }
+                    BlockCells.Draw(s, c.X + x, c.Y + y, q, cells, BodyAttr);
+                }
+            }
+        }
+
+        /// <summary>The picture as Sixel over the block cells, the grips as squares of one cell.</summary>
+        void DrawSixel(Screen s, Rect c) {
+            int cw = Math.Max(1, App.CellPixelW), ch = Math.Max(1, App.CellPixelH);
+            int[] px = Render(c, cw, ch);
+            int w = c.W * cw, h = c.H * ch;
+            for (int i = 0; i < Handles.Count; i++) {
+                int x = Sample(Handles[i].X, _viewX), y = Sample(Handles[i].Y, _viewY);
+                if (x < 0 || x >= c.W || y < 0 || y / 2 >= c.H) {
+                    continue;
+                }
+                for (int gy = y / 2 * ch; gy < (y / 2 + 1) * ch; gy++) {
+                    for (int gx = x * cw; gx < (x + 1) * cw; gx++) {
+                        bool edge = gy < y / 2 * ch + ch / 4 || gy >= (y / 2 + 1) * ch - ch / 4 || gx < x * cw + cw / 4 || gx >= (x + 1) * cw - cw / 4;
+                        px[gy * w + gx] = edge ? 0x000000 : Handles[i].Rgb;
+                    }
+                }
+            }
+            int hash = w * 31 + h;
+            for (int i = 0; i < px.Length; i++) {
+                hash = unchecked(hash * 16777619 ^ px[i]);
+            }
+            if (_sixel == null || hash != _sixelHash) {
+                _sixel = SixelCodec.Encode(px, w, h);
+                _sixelHash = hash;
+            }
+            s.AddGraphic(c.X, c.Y, c.W, c.H, _sixel, (long)hash << 1);
         }
 
         /// <summary>The samples of the picture: pixel (sx, sy) of the sample grid lies at (sx * 100 / zoom, sy * 100 / zoom) from the view.</summary>
@@ -673,20 +760,20 @@ namespace NjTui {
             int h = Document != null ? Document.Height : 0;
             int lastY = int.MinValue;
             int firstX = Math.Max(0, _viewX);
-            int count = Math.Max(0, Math.Min(w - firstX, (cols * 100 + _percent - 1) / _percent + 1));
+            int count = Math.Max(0, Math.Min(w - firstX, (cols * 100 + _percent * _kx - 1) / (_percent * _kx) + 1));
             if (_rowRgb.Length < count) {
                 _rowRgb = new int[count];
                 _rowCover = new byte[count];
             }
             for (int sy = 0; sy < rows2; sy++) {
-                int py = _viewY + FloorDiv(sy * 100, _percent);
+                int py = PictureRow(sy);
                 bool have = py >= 0 && py < h && count > 0;
                 if (py != lastY && have) {
                     Document.Row(py, firstX, count, _rowRgb, _rowCover);
                 }
                 lastY = py;
                 for (int sx = 0; sx < cols; sx++) {
-                    int px = _viewX + FloorDiv(sx * 100, _percent);
+                    int px = PictureColumn(sx);
                     int k = px - firstX;
                     if (!have || px < 0 || px >= w || k < 0 || k >= count) {
                         buf[sy * cols + sx] = Surround;
@@ -704,15 +791,15 @@ namespace NjTui {
             int w = Document != null ? Document.Width : 0;
             int h = Document != null ? Document.Height : 0;
             int firstX = Math.Max(0, _viewX);
-            int count = Math.Max(0, Math.Min(w - firstX, FloorDiv(cols * 100, _percent) + 1));
+            int count = Math.Max(0, Math.Min(w - firstX, FloorDiv(cols * 100, _percent * _kx) + 1));
             if (_rowRgb.Length < count) {
                 _rowRgb = new int[count];
                 _rowCover = new byte[count];
             }
             int[] red = new int[cols], green = new int[cols], blue = new int[cols], n = new int[cols];
             for (int sy = 0; sy < rows2; sy++) {
-                int py0 = Math.Max(0, _viewY + FloorDiv(sy * 100, _percent));
-                int py1 = Math.Min(h, _viewY + FloorDiv((sy + 1) * 100, _percent));
+                int py0 = Math.Max(0, PictureRow(sy));
+                int py1 = Math.Min(h, Math.Max(PictureRow(sy) + 1, PictureRow(sy + 1)));
                 Array.Clear(red);
                 Array.Clear(green);
                 Array.Clear(blue);
@@ -720,8 +807,8 @@ namespace NjTui {
                 for (int py = py0; py < py1 && count > 0; py++) {
                     Document.Row(py, firstX, count, _rowRgb, _rowCover);
                     for (int sx = 0; sx < cols; sx++) {
-                        int k0 = Math.Max(0, _viewX + FloorDiv(sx * 100, _percent) - firstX);
-                        int k1 = Math.Min(count, _viewX + FloorDiv((sx + 1) * 100, _percent) - firstX);
+                        int k0 = Math.Max(0, PictureColumn(sx) - firstX);
+                        int k1 = Math.Min(count, Math.Max(PictureColumn(sx) + 1, PictureColumn(sx + 1)) - firstX);
                         for (int k = k0; k < k1; k++) {
                             int c = _rowCover[k] >= 128 ? _rowRgb[k] : (((firstX + k) >> 2) + (py >> 2)) % 2 == 0 ? 0x999999 : 0x666666;
                             red[sx] += (c >> 16) & 255;
@@ -737,6 +824,16 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The picture column of a sample column.</summary>
+        int PictureColumn(int sx) {
+            return _viewX + FloorDiv(sx * 100, _percent * _kx);
+        }
+
+        /// <summary>The picture row of a sample row (a cell row is two picture rows at 100 %).</summary>
+        int PictureRow(int sy) {
+            return _viewY + FloorDiv(sy * 200, _percent * _ky);
+        }
+
         /// <summary>Samples where a new pixel starts, from the view's edge.</summary>
         int Sample(int pixel, int origin) {
             return (int)((long)(pixel - origin) * _percent / 100);
@@ -745,8 +842,8 @@ namespace NjTui {
         /// <summary>Grid lines: the first sample column and row of every GridStep-th pixel is shaded.</summary>
         void Grid(int[] buf, int cols, int rows2) {
             for (int sx = 0; sx < cols; sx++) {
-                int px = _viewX + FloorDiv(sx * 100, _percent);
-                int prev = _viewX + FloorDiv((sx - 1) * 100, _percent);
+                int px = PictureColumn(sx);
+                int prev = PictureColumn(sx - 1);
                 if (px != prev && ((px - GridOriginX) % GridStep + GridStep) % GridStep == 0) {
                     for (int sy = 0; sy < rows2; sy++) {
                         buf[sy * cols + sx] = Shade(buf[sy * cols + sx]);
@@ -754,8 +851,8 @@ namespace NjTui {
                 }
             }
             for (int sy = 0; sy < rows2; sy++) {
-                int py = _viewY + FloorDiv(sy * 100, _percent);
-                int prev = _viewY + FloorDiv((sy - 1) * 100, _percent);
+                int py = PictureRow(sy);
+                int prev = PictureRow(sy - 1);
                 if (py != prev && ((py - GridOriginY) % GridStep + GridStep) % GridStep == 0) {
                     for (int sx = 0; sx < cols; sx++) {
                         buf[sy * cols + sx] = Shade(buf[sy * cols + sx]);
