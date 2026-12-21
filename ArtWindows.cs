@@ -42,6 +42,16 @@ namespace NjTui {
         int Active { get; }
     }
 
+    /// <summary>A layer model with groups that open and close (LayersWindow): the rows below a group row with a greater Depth are its content.</summary>
+    public interface ILayerFolds {
+        /// <summary>Group row i is closed: its content is not shown.</summary>
+        bool Folded(int i);
+        /// <summary>Opens or closes group row i.</summary>
+        void SetFolded(int i, bool folded);
+        /// <summary>A row was dropped on a group row: put it (and its own content) into the group.</summary>
+        void Into(int from, int group);
+    }
+
     /// <summary>The undo steps of a document.</summary>
     public interface IHistory {
         /// <summary>The number of steps.</summary>
@@ -104,6 +114,7 @@ namespace NjTui {
         /// <summary>Screen rows of a layer (1..4); from 2 on the rows have a larger small picture, the name over opacity and mode, and alternating backgrounds.</summary>
         public int RowsPerLayer = 1;
         int _from = -1;
+        readonly List<int> _rows = new List<int>();     // the model row of each shown row (folded content is left out)
         int _seen = -1;                 // tall rows: the active layer at the last drawing, a change brings it into view
 
         /// <summary>A layers window on a model.</summary>
@@ -116,12 +127,44 @@ namespace NjTui {
         /// <summary>The rows: eye, lock, indented name, opacity and mode.</summary>
         List<string> Build() {
             List<string> l = new List<string>();
-            for (int i = 0; i < Model.Count; i++) {
+            Shown();
+            for (int k = 0; k < _rows.Count; k++) {
+                int i = _rows[k];
                 string indent = new string(' ', 2 * Model.Depth(i));
-                l.Add((Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  ") + (Model is ILayerThumbs ? "    " : "") + indent + (Model.IsGroup(i) ? "▾ " : "") + Model.Name(i)
+                l.Add((Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  ") + (Model is ILayerThumbs ? "    " : "") + indent + Mark(i) + Model.Name(i)
                       + "  " + Model.Opacity(i) + "% " + Model.Mode(i));
             }
             return l;
+        }
+
+        /// <summary>Lists the model rows that are shown: the content of closed groups is left out.</summary>
+        void Shown() {
+            ILayerFolds folds = Model as ILayerFolds;
+            _rows.Clear();
+            int closed = int.MaxValue;          // the depth of the closed group whose content is skipped
+            for (int i = 0; i < Model.Count; i++) {
+                if (Model.Depth(i) > closed) {
+                    continue;
+                }
+                closed = folds != null && Model.IsGroup(i) && folds.Folded(i) ? Model.Depth(i) : int.MaxValue;
+                _rows.Add(i);
+            }
+        }
+
+        /// <summary>The sign in front of a group's name.</summary>
+        string Mark(int i) {
+            ILayerFolds folds = Model as ILayerFolds;
+            return !Model.IsGroup(i) ? "" : folds != null && folds.Folded(i) ? "▸ " : "▾ ";
+        }
+
+        /// <summary>Opens or closes a group; closing one makes it the active row when the active row was inside.</summary>
+        void Fold(int i, bool folded) {
+            ILayerFolds folds = (ILayerFolds)Model;
+            folds.SetFolded(i, folded);
+            Shown();
+            if (folded && !_rows.Contains(Model.Active)) {
+                Model.Select(i);
+            }
         }
 
         /// <summary>Screen rows of one layer.</summary>
@@ -137,8 +180,8 @@ namespace NjTui {
         /// <summary>The layer under a screen row (-1: none).</summary>
         int RowAt(int y) {
             Rect r = Inner;
-            int i = y < r.Y || y >= r.Y + r.H ? -1 : Top + (y - r.Y) / Each;
-            return i >= 0 && i < Model.Count ? i : -1;
+            int k = y < r.Y || y >= r.Y + r.H ? -1 : Top + (y - r.Y) / Each;
+            return k >= 0 && k < _rows.Count ? _rows[k] : -1;
         }
 
         /// <inheritdoc/>
@@ -147,7 +190,7 @@ namespace NjTui {
                 base.VScroll(out total, out top, out visible);
                 return;
             }
-            total = Model.Count;
+            total = _rows.Count;
             top = Top;
             visible = Room;
         }
@@ -158,7 +201,7 @@ namespace NjTui {
                 base.SetVTop(top);
                 return;
             }
-            Top = Math.Max(0, Math.Min(top, Model.Count - Room));
+            Top = Math.Max(0, Math.Min(top, _rows.Count - Room));
         }
 
         /// <summary>Tall rows: eye, lock, small picture, name, and below the name opacity and mode.</summary>
@@ -167,10 +210,11 @@ namespace NjTui {
             int each = Each;
             if (Model.Active != _seen) {
                 _seen = Model.Active;
-                if (_seen >= 0 && _seen < Top) {
-                    Top = _seen;
-                } else if (_seen >= Top + Room) {
-                    Top = _seen - Room + 1;
+                int at = _rows.IndexOf(_seen);
+                if (at >= 0 && at < Top) {
+                    Top = at;
+                } else if (at >= Top + Room) {
+                    Top = at - Room + 1;
                 }
             }
             SetVTop(Top);
@@ -187,22 +231,23 @@ namespace NjTui {
             ILayerThumbs th = Model as ILayerThumbs;
             int wide = th != null ? 3 * each : 0;
             for (int y = 0; y < r.H; y++) {
-                int i = Top + y / each;
-                if (i >= Model.Count) {
+                int k = Top + y / each;
+                if (k >= _rows.Count) {
                     break;
                 }
+                int i = _rows[k];
                 int line = y % each;
                 bool active = i == Model.Active;
                 byte a = active ? t.EditSel : plain;
                 s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', a);
-                for (int x = 0; !active && i % 2 == 1 && x < r.W; x++) {
+                for (int x = 0; !active && k % 2 == 1 && x < r.W; x++) {
                     s.SetBgRgb(r.X + x, r.Y + y, other);
                 }
                 int indent = 2 * Model.Depth(i);
-                string text = line == 0 ? (Model.IsGroup(i) ? "▾ " : "") + Model.Name(i) : line == 1 ? Model.Opacity(i) + "% " + Model.Mode(i) : "";
-                Cells(s, r, 4 + indent + (wide > 0 ? wide + 1 : 0), y, text, a, !active && i % 2 == 1 ? other : -1);
+                string text = line == 0 ? Mark(i) + Model.Name(i) : line == 1 ? Model.Opacity(i) + "% " + Model.Mode(i) : "";
+                Cells(s, r, 4 + indent + (wide > 0 ? wide + 1 : 0), y, text, a, !active && k % 2 == 1 ? other : -1);
                 if (line == 0) {
-                    Cells(s, r, 0, y, (Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  "), a, !active && i % 2 == 1 ? other : -1);
+                    Cells(s, r, 0, y, (Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  "), a, !active && k % 2 == 1 ? other : -1);
                 }
                 int[] px = th != null ? th.Thumb(i, wide, 2 * each) : null;
                 for (int x = 0; px != null && px.Length >= wide * 2 * each && x < wide && 4 + indent + x < r.W; x++) {
@@ -228,8 +273,8 @@ namespace NjTui {
         /// <summary>Keeps the selection on the active layer.</summary>
         public override void DrawContent(Screen s) {
             Lines = Build();
-            if (Model.Active >= 0 && Model.Active < Lines.Count) {
-                Selected = Model.Active;
+            if (_rows.IndexOf(Model.Active) >= 0) {
+                Selected = _rows.IndexOf(Model.Active);
             }
             if (Each > 1) {
                 DrawTall(s);
@@ -239,11 +284,10 @@ namespace NjTui {
             ILayerThumbs th = Model as ILayerThumbs;
             Rect r = Inner;
             for (int y = 0; th != null && y < r.H; y++) {
-                int i = Top + y;
-                if (i >= Model.Count) {
+                if (Top + y >= _rows.Count) {
                     break;
                 }
-                int[] px = th.Thumb(i, 3, 2);
+                int[] px = th.Thumb(_rows[Top + y], 3, 2);
                 if (px == null || px.Length < 6) {
                     continue;
                 }
@@ -267,15 +311,21 @@ namespace NjTui {
             return rgb;
         }
 
-        /// <summary>Up and Down choose a layer, Space turns the eye, L the lock, F2 renames, Enter opens the properties.</summary>
+        /// <summary>Up and Down choose a layer, Left and Right close and open a group, Space turns the eye, L the lock, F2 renames, Enter opens the properties.</summary>
         public override bool OnKey(KeyEvent e) {
             int a = Model.Active;
-            if (e.Code == KeyCode.Up && a > 0) {
-                Model.Select(a - 1);
+            Shown();
+            int at = _rows.IndexOf(a);
+            if (e.Code == KeyCode.Up && at > 0) {
+                Model.Select(_rows[at - 1]);
                 return true;
             }
-            if (e.Code == KeyCode.Down && a < Model.Count - 1) {
-                Model.Select(a + 1);
+            if (e.Code == KeyCode.Down && at < _rows.Count - 1) {
+                Model.Select(_rows[at + 1]);
+                return true;
+            }
+            if ((e.Code == KeyCode.Left || e.Code == KeyCode.Right) && Model is ILayerFolds && a >= 0 && a < Model.Count && Model.IsGroup(a)) {
+                Fold(a, e.Code == KeyCode.Left);
                 return true;
             }
             if (a >= 0 && a < Model.Count) {
@@ -329,6 +379,11 @@ namespace NjTui {
                     Model.Toggle(row, false);
                     return true;
                 }
+                int mark = 4 + 2 * Model.Depth(row) + (Model is ILayerThumbs ? (Each > 1 ? 3 * Each + 1 : 4) : 0);
+                if (Model is ILayerFolds && Model.IsGroup(row) && col >= mark && col <= mark + 1) {
+                    Fold(row, !((ILayerFolds)Model).Folded(row));
+                    return true;
+                }
                 Model.Select(row);
                 if (e.Clicks >= 2) {
                     if (Rename != null && col >= 4) {
@@ -343,12 +398,17 @@ namespace NjTui {
                 return true;
             }
             if (e.Mouse == MouseKind.Release && _from >= 0) {
-                int to = row >= 0 ? row : e.Y < r.Y ? 0 : Model.Count - 1;
+                int to = row >= 0 ? row : e.Y < r.Y || _rows.Count == 0 ? 0 : _rows[_rows.Count - 1];
                 int from = _from;
                 _from = -1;
                 App.Capture = null;
                 if (to != from) {
-                    Model.Move(from, to);
+                    ILayerFolds folds = Model as ILayerFolds;
+                    if (folds != null && row >= 0 && Model.IsGroup(row)) {
+                        folds.Into(from, row);
+                    } else {
+                        Model.Move(from, to);
+                    }
                 }
                 return true;
             }
