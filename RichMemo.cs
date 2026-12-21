@@ -120,8 +120,11 @@ namespace NjTui {
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
         int _wrapW = -1, _wrapVersion = -1, _version;
-        bool _wrapReadOnly;
-        readonly Dictionary<int, int[]> _gridCache = new Dictionary<int, int[]>();     // table start row: the column widths
+        MarkdownPage _page;             // the layout of a read-only text
+        int _pageVersion = -1;          // the content version the page was made from
+        string _source = "";            // the Markdown of SetMarkdown
+        int _sourceVersion = -1;        // the content version it belongs to
+        bool _given;                    // the page's lines were given directly, not made from the content
         readonly List<int[]> _lines = new List<int[]>();    // visual lines: paragraph, first character, length, indent
         static string _clipText = "";
         static List<Par> _clipPars;
@@ -464,6 +467,9 @@ namespace NjTui {
 
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
         public void SetMarkdown(string md) {
+            _source = (md ?? "").Replace("\r", "");
+            _given = false;
+            int keepTop = _page != null ? _page.Top : 0;
             _pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
@@ -545,6 +551,10 @@ namespace NjTui {
             _col = 0;
             _ar = -1;
             _version++;
+            _sourceVersion = _version;
+            if (_page != null) {
+                _page.Top = keepTop;            // a page that gets a changed text keeps its view
+            }
         }
 
         /// <summary>True when s is not empty and only digits.</summary>
@@ -567,7 +577,7 @@ namespace NjTui {
         }
 
         /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
-        static int MatchBracket(string s, int i) {
+        internal static int MatchBracket(string s, int i) {
             int depth = 0;
             for (int k = i; k < s.Length; k++) {
                 depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
@@ -579,7 +589,7 @@ namespace NjTui {
         }
 
         /// <summary>Reads the attributes of a colour span: "196", "c=196", "bg=17" or "c=196 bg=17" (entries 0..255); false for anything else.</summary>
-        static bool Attributes(string a, out int fg, out int bg) {
+        internal static bool Attributes(string a, out int fg, out int bg) {
             fg = -1;
             bg = -1;
             string[] parts = a.Trim().Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -1057,183 +1067,17 @@ namespace NjTui {
             Touch();
         }
 
-        /// <summary>True when a table row is drawn as a grid (a read-only text with tables).</summary>
-        bool IsGrid(Par p) {
-            return ReadOnly && p.Table && Has(RichFeatures.Table);
-        }
-
-        /// <summary>The cells of a table row as [start, end) pairs of trimmed text.</summary>
-        static List<int[]> Cells(Par q) {
-            List<int[]> l = new List<int[]>();
-            List<int> bars = Bars(q);
-            for (int k = 0; k + 1 < bars.Count; k++) {
-                int a = bars[k] + 1, b = bars[k + 1];
-                while (a < b && q.Text[a] == ' ') {
-                    a++;
-                }
-                while (b > a && q.Text[b - 1] == ' ') {
-                    b--;
-                }
-                l.Add(new int[] { a, b });
-            }
-            return l;
-        }
-
-        /// <summary>The first row of the table that row belongs to.</summary>
-        int TableStart(int row) {
-            while (row > 0 && _pars[row - 1].Table) {
-                row--;
-            }
-            return row;
-        }
-
-        /// <summary>The column widths of the table row belongs to: the longest cell, the widest columns cut back until the table fits the width.</summary>
-        int[] GridWidths(int row) {
-            int a = TableStart(row);
-            int[] w;
-            if (_gridCache.TryGetValue(a, out w)) {
-                return w;
-            }
-            int b = a;
-            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
-                b++;
-            }
-            int cols = 0;
-            for (int r = a; r <= b; r++) {
-                cols = Math.Max(cols, Cells(_pars[r]).Count);
-            }
-            w = new int[cols];
-            for (int r = a; r <= b; r++) {
-                if (IsSeparator(_pars[r])) {
-                    continue;
-                }
-                List<int[]> cs = Cells(_pars[r]);
-                for (int k = 0; k < cs.Count; k++) {
-                    w[k] = Math.Max(w[k], cs[k][1] - cs[k][0]);
-                }
-            }
-            int avail = Math.Max(cols, W - 2 - (3 * cols + 1));
-            for (;;) {
-                int sum = 0, widest = 0;
-                for (int k = 0; k < cols; k++) {
-                    sum += Math.Max(1, w[k]);
-                    if (w[k] > w[widest]) {
-                        widest = k;
-                    }
-                }
-                if (sum <= avail || w[widest] <= 4) {
-                    break;
-                }
-                w[widest]--;
-            }
-            for (int k = 0; k < cols; k++) {
-                w[k] = Math.Max(1, w[k]);
-            }
-            _gridCache[a] = w;
-            return w;
-        }
-
-        /// <summary>One cell cut into lines of at most w characters, at blanks where there are some: [start, end) pairs of the paragraph's text.</summary>
-        static List<int[]> WrapCell(Par q, int[] cell, int w) {
-            List<int[]> l = new List<int[]>();
-            int at = cell[0];
-            while (at < cell[1]) {
-                int end = Math.Min(cell[1], at + w);
-                if (end < cell[1]) {
-                    for (int k = end; k > at; k--) {
-                        if (q.Text[k - 1] == ' ') {
-                            end = k;
-                            break;
-                        }
-                    }
-                }
-                int stop = end;
-                while (stop > at && q.Text[stop - 1] == ' ') {
-                    stop--;
-                }
-                l.Add(new int[] { at, stop });
-                at = end;
-            }
-            if (l.Count == 0) {
-                l.Add(new int[] { cell[0], cell[0] });
-            }
-            return l;
-        }
-
-        /// <summary>How many screen lines a table row needs.</summary>
-        int RowHeight(Par q, int[] widths) {
-            List<int[]> cs = Cells(q);
-            int h = 1;
-            for (int k = 0; k < cs.Count && k < widths.Length; k++) {
-                h = Math.Max(h, WrapCell(q, cs[k], widths[k]).Count);
-            }
-            return h;
-        }
-
-        /// <summary>Draws line sub of a table row as part of a grid: column widths come from the whole table, alignment from its dash row.</summary>
-        void DrawGridRow(Screen s, int y, int row, int sub, byte attr) {
-            int a = TableStart(row), b = a;
-            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
-                b++;
-            }
-            int[] width = GridWidths(row);
-            int cols = width.Length;
-            string[] align = new string[cols];
-            for (int r = a; r <= b; r++) {
-                if (!IsSeparator(_pars[r])) {
-                    continue;
-                }
-                List<int[]> cs = Cells(_pars[r]);
-                for (int k = 0; k < cs.Count && k < cols; k++) {
-                    string d = _pars[r].Text.ToString(cs[k][0], cs[k][1] - cs[k][0]);
-                    align[k] = d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? "c" : d.EndsWith(":", StringComparison.Ordinal) ? "r" : "l";
-                }
-            }
-            Par q = _pars[row];
-            List<int[]> mine = Cells(q);
-            bool isSep = IsSeparator(q);
-            int x = Bounds.X + 1, limit = Bounds.X + W - 1;
-            char v = s.Ascii ? '|' : '│';
-            for (int k = 0; k < cols && x < limit; k++) {
-                int w = width[k];
-                if (isSep) {
-                    s.Put(x++, y, k == 0 ? (s.Ascii ? '+' : '├') : (s.Ascii ? '+' : '┼'), attr);
-                    for (int i = 0; i < w + 2 && x < limit; i++) {
-                        s.Put(x++, y, s.Ascii ? '-' : '─', attr);
-                    }
-                    continue;
-                }
-                s.Put(x++, y, v, attr);
-                s.Put(x++, y, ' ', attr);
-                int[] cell = k < mine.Count ? mine[k] : new int[] { 0, 0 };
-                List<int[]> parts = WrapCell(q, cell, w);
-                int[] seg = sub < parts.Count ? parts[sub] : new int[] { 0, 0 };
-                int len = seg[1] - seg[0];
-                int pad = w - len;
-                int lead = align[k] == "r" ? pad : align[k] == "c" ? pad / 2 : 0;
-                for (int i = 0; i < w && x < limit; i++) {
-                    int ci = i - lead;
-                    if (ci >= 0 && ci < len) {
-                        int c = seg[0] + ci;
-                        s.Put(x, y, q.Text[c], attr);
-                        s.SetStyle(x, y, (q.Style[c] & 15) | (row == a ? Screen.StyleBold : 0));
-                        if (q.Color[c] >= 0) {
-                            s.SetFgRgb(x, y, q.Color[c]);
-                        }
-                    }
-                    x++;
-                }
-                s.Put(x++, y, ' ', attr);
-            }
-            if (x < limit) {
-                s.Put(x, y, isSep ? (s.Ascii ? '+' : '┤') : v, attr);
-            }
-        }
-
         /// <summary>Finds the next occurrence of text after the caret (before it when backward), selects it and scrolls there; false when there is none (the search wraps around once).</summary>
         public bool Find(string text, bool caseSensitive, bool backward) {
             if (string.IsNullOrEmpty(text)) {
                 return false;
+            }
+            if (ReadOnly) {
+                SearchOptions o = new SearchOptions();
+                o.Find = text;
+                o.CaseSensitive = caseSensitive;
+                o.Backward = backward;
+                return LayPage(Math.Max(1, W - 2)).FindNext(o, false, PageRect);
             }
             StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int n = _pars.Count;
@@ -1287,6 +1131,9 @@ namespace NjTui {
 
         /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
         public List<string> Headings() {
+            if (ReadOnly) {
+                return new List<string>(LayPage(Math.Max(1, W - 2)).Headings);
+            }
             List<string> l = new List<string>();
             for (int i = 0; i < _pars.Count; i++) {
                 if (_pars[i].Kind >= 1 && _pars[i].Kind <= 6) {
@@ -1298,6 +1145,9 @@ namespace NjTui {
 
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
+            if (ReadOnly) {
+                return LayPage(Math.Max(1, W - 2)).GoToAnchor(anchor);
+            }
             string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1392,30 +1242,93 @@ namespace NjTui {
             return true;
         }
 
+        // ---- the read-only page ----
+
         /// <summary>The text last searched for in a read-only page (F3 finds it again).</summary>
         public string FindText = "";
 
-        /// <summary>The keys of a page: arrows and Page keys scroll, Ctrl+F or / asks for a text to find, F3 and Shift+F3 find the next and the previous.</summary>
-        bool ReadOnlyKey(KeyEvent e) {
-            int max = Math.Max(0, _lines.Count - Rows);
-            switch (e.Code) {
-                case KeyCode.Up: _top = Math.Max(0, _top - 1); return true;
-                case KeyCode.Down: _top = Math.Min(max, _top + 1); return true;
-                case KeyCode.PgUp: _top = Math.Max(0, _top - Rows + 1); return true;
-                case KeyCode.PgDn: _top = Math.Min(max, _top + Rows - 1); return true;
-                case KeyCode.Home: _top = 0; return true;
-                case KeyCode.End: _top = max; return true;
-                case KeyCode.F3:
-                    if (FindText.Length > 0 && !Find(FindText, false, e.Shift)) {
-                        App.Message = "Not found: " + FindText;
-                    }
-                    return true;
+        internal MarkdownPage PageView {
+            get {
+                if (_page == null) {
+                    _page = new MarkdownPage();
+                }
+                return _page;
             }
-            bool ask = e.Code == KeyCode.Char && ((e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'F') || (!e.Ctrl && !e.Alt && e.Ch == '/'));
-            if (ask) {
+        }
+
+        /// <summary>Where a read-only text is drawn: the last column is left for the scroll bar.</summary>
+        Rect PageRect {
+            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, W - 1), Math.Max(0, H)); }
+        }
+
+        /// <summary>Shows Markdown lines as they are (the help window's topics), from the top.</summary>
+        internal void ShowSource(List<string> lines) {
+            PageView.Reset();
+            ChangeSource(lines);
+        }
+
+        /// <summary>New lines for the page; the view stays.</summary>
+        internal void ChangeSource(List<string> lines) {
+            PageView.Source = lines;
+            _page.Width = -1;
+            _given = true;
+        }
+
+        /// <summary>The page laid out for a width, from the current content.</summary>
+        internal MarkdownPage LayPage(int width) {
+            MarkdownPage p = PageView;
+            if (!_given && _pageVersion != _version) {
+                string md = _sourceVersion == _version ? _source : ToMarkdown();
+                p.Source = new List<string>(md.Split('\n'));
+                p.TaskLinks = true;
+                p.Width = -1;
+                _pageVersion = _version;
+            }
+            p.Layout(App.Theme, width);
+            return p;
+        }
+
+        /// <summary>A read-only text: the page, with a scroll bar when it is longer than the control.</summary>
+        void DrawReadOnly(Screen s) {
+            Theme t = App.Theme;
+            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            p.Draw(s, PageRect);
+            if (W > 2) {
+                s.Fill(new Rect(Bounds.X + W - 1, Bounds.Y, 1, Math.Max(0, H)), ' ', t.Tool);
+                if (p.LineCount > H) {
+                    ScrollLane.DrawV(s, t, Bounds.X + W - 1, Bounds.Y, H, (t.Tool >> 4) & 15, p.LineCount, p.Top, H);
+                }
+            }
+        }
+
+        /// <summary>The keys of a page: scrolling, Tab between links, Enter follows, Ctrl+F or / finds, F3 goes on.</summary>
+        bool PageKey(KeyEvent e) {
+            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
+                return false;                   // the dialog's next field
+            }
+            if (p.Key(e, PageRect)) {
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'C') {
+                EditorWindow.SetClipboard(p.Text());        // the whole page as plain text
+                return true;
+            }
+            if (e.Code == KeyCode.Enter && p.SelectedTarget != null) {
+                FollowTarget(p.SelectedTarget);
+                return true;
+            }
+            if (e.Code == KeyCode.F3) {
+                if (FindText.Length > 0 && !Find(FindText, false, e.Shift)) {
+                    App.Message = "Not found: " + FindText;
+                }
+                return true;
+            }
+            if (e.Code == KeyCode.Char && ((e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'F') || (!e.Ctrl && !e.Alt && e.Ch == '/'))) {
                 string q = App.InputBox("Find", "~T~ext", FindText);
                 if (q != null && q.Length > 0) {
                     FindText = q;
+                    p.HitLine = -1;
                     if (!Find(FindText, false, false)) {
                         App.Message = "Not found: " + FindText;
                     }
@@ -1423,6 +1336,52 @@ namespace NjTui {
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Wheel and clicks of a page.</summary>
+        bool PageMouse(KeyEvent e) {
+            MarkdownPage p = LayPage(Math.Max(1, W - 2));
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                p.ScrollTo(PageRect, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
+                return true;
+            }
+            if (e.Mouse == MouseKind.Press && e.Button == 0) {
+                string target = p.TargetAt(PageRect, e.X, e.Y);
+                if (target != null) {
+                    FollowTarget(target);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A followed link: a task box is ticked, a heading of the page is scrolled to, anything else goes to LinkClicked.</summary>
+        void FollowTarget(string target) {
+            if (target.StartsWith("task:", StringComparison.Ordinal)) {
+                TickTask(int.Parse(target.Substring(5)));
+            } else if (!(target.StartsWith("#", StringComparison.Ordinal) && _page.GoToAnchor(target)) && LinkClicked != null) {
+                LinkClicked(target);
+            }
+        }
+
+        /// <summary>Ticks or unticks the task box in a line of the page's source.</summary>
+        void TickTask(int line) {
+            if (line < 0 || line >= _page.Source.Count) {
+                return;
+            }
+            string s = _page.Source[line];
+            int at = s.IndexOf("[ ]", StringComparison.Ordinal);
+            string box = "[x]";
+            if (at < 0) {
+                at = s.IndexOf("[x]", StringComparison.OrdinalIgnoreCase);
+                box = "[ ]";
+            }
+            if (at < 0) {
+                return;
+            }
+            _page.Source[line] = s.Substring(0, at) + box + s.Substring(at + 3);
+            SetMarkdown(string.Join("\n", _page.Source));
+            Touch();
         }
 
         /// <summary>The attributes at the caret (what typing adds): for a tool bar that shows them.</summary>
@@ -1503,24 +1462,14 @@ namespace NjTui {
 
         /// <summary>The visual lines: each paragraph wrapped at spaces to the width.</summary>
         void Rewrap() {
-            if (_wrapW == W && _wrapVersion == _version && _wrapReadOnly == ReadOnly) {
+            if (_wrapW == W && _wrapVersion == _version) {
                 return;
             }
-            _wrapReadOnly = ReadOnly;
-            _gridCache.Clear();
             _wrapW = W;
             _wrapVersion = _version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
                 Par p = _pars[i];
-                if (IsGrid(p)) {
-                    int[] gw = GridWidths(i);
-                    int h = IsSeparator(p) ? 1 : RowHeight(p, gw);
-                    for (int sub = 0; sub < h; sub++) {
-                        _lines.Add(new int[] { i, sub, 0, 0 });     // a table row of a read-only text: one drawn line per wrapped cell line
-                    }
-                    continue;
-                }
                 int w = TextWidth(p), n = p.Text.Length, at = 0;
                 int indent = Indent(p);
                 if (n == 0) {
@@ -1571,10 +1520,6 @@ namespace NjTui {
 
         /// <summary>Keeps the caret on the screen.</summary>
         void Follow() {
-            if (ReadOnly) {
-                _top = Math.Max(0, Math.Min(_top, _lines.Count - Rows));        // a page keeps its view: the caret does not pull it
-                return;
-            }
             int k = CaretLine(), rows = Rows;
             if (k < _top) {
                 _top = k;
@@ -1602,6 +1547,10 @@ namespace NjTui {
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
+            if (ReadOnly) {
+                DrawReadOnly(s);
+                return;
+            }
             Rewrap();
             Follow();
             byte field = ReadOnly ? t.List : t.Input;
@@ -1619,10 +1568,6 @@ namespace NjTui {
                 int[] l = _lines[k];
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
-                if (IsGrid(p)) {
-                    DrawGridRow(s, TextY + y, l[0], l[1], field);
-                    continue;
-                }
                 if (p.Kind == 8) {
                     for (int rx = 1; rx < W - 1; rx++) {
                         s.Put(Bounds.X + rx, TextY + y, s.Ascii ? '-' : '─', field);
@@ -1728,10 +1673,10 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
-            Rewrap();
-            if (ReadOnly && ReadOnlyKey(e)) {
-                return true;
+            if (ReadOnly) {
+                return PageKey(e);
             }
+            Rewrap();
             Par p = _pars[_row];
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
                 char c = char.ToUpperInvariant(e.Ch);
@@ -1967,6 +1912,9 @@ namespace NjTui {
 
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (ReadOnly) {
+                return PageMouse(e);
+            }
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 _top = Math.Max(0, Math.Min(Math.Max(0, _lines.Count - Rows), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
@@ -1992,12 +1940,12 @@ namespace NjTui {
             bool last = k + 1 >= _lines.Count || _lines[k + 1][0] != l[0];
             int x = e.X - Bounds.X - 1 - l[3];
             int col = l[1] + Math.Max(0, Math.Min(last ? l[2] : Math.Max(0, l[2] - 1), x));
-            if (press && _pars[l[0]].Task > 0 && l[1] == 0 && e.X - Bounds.X - 1 == 2 * _pars[l[0]].Depth && (ReadOnly || e.Ctrl)) {
+            if (press && _pars[l[0]].Task > 0 && l[1] == 0 && e.X - Bounds.X - 1 == 2 * _pars[l[0]].Depth && e.Ctrl) {
                 _pars[l[0]].Task = 3 - _pars[l[0]].Task;        // a click on the box ticks it
                 Touch();
                 return true;
             }
-            if (press && (LinkClicked != null || ReadOnly) && (ReadOnly || e.Ctrl) && x >= 0 && x < l[2]) {
+            if (press && LinkClicked != null && e.Ctrl && x >= 0 && x < l[2]) {
                 int ln = _pars[l[0]].Style[col] >> LinkShift;
                 if (ln > 0 && ln <= _links.Count) {
                     if (_links[ln - 1].StartsWith("#", StringComparison.Ordinal) && GoToAnchor(_links[ln - 1])) {
