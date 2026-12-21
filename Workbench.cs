@@ -843,7 +843,7 @@ namespace NjTui {
                 need += TabCells(tabs[i], TabMaxWidth);
             }
             if (need > end - x && tabs.Count > 1) {
-                int rest = end - x - 5;
+                int rest = end - x - OverflowCells;
                 int others = 0;
                 for (int i = 0; i < tabs.Count; i++) {
                     if (tabs[i] == front) {
@@ -857,13 +857,13 @@ namespace NjTui {
             }
             _tabFront = front;
             _tabShare = max;
-            // the tabs that fit, from a first one chosen so that the front tab is among them; "+N" stands for the rest
+            // the tabs that fit, from a first one chosen so that the front tab is among them; a tab "+N ▾" lists the rest
             int first = 0;
-            int fit = TabsFitting(tabs, 0, end - x - 5);
+            int fit = TabsFitting(tabs, 0, end - x - OverflowCells);
             int fi = tabs.IndexOf(front);
             while (fi >= first + fit && first < tabs.Count - 1) {
                 first++;
-                fit = TabsFitting(tabs, first, end - x - 5);
+                fit = TabsFitting(tabs, first, end - x - OverflowCells);
             }
             if (first == 0 && need <= end - x) {
                 fit = tabs.Count;               // all fit when no "+N" is needed
@@ -872,7 +872,7 @@ namespace NjTui {
                 Window w = tabs[i];
                 bool isFront = w == front;
                 byte a = isFront ? (focus ? Theme.TabActive : Theme.TabFront) : Theme.Tab;   // the front tab is a block
-                int room = end - x - (w.Closable ? 2 : 0) - 2;      // the text between its blanks
+                int room = end - x - (w.Closable ? 2 : 0) - 2 - (fit < tabs.Count ? OverflowCells : 0);    // the text between its blanks
                 string t = Hot.ShortenName(TabText(w), Math.Min(w == front ? TabMaxWidth : max, room));
                 if (t.Length < 1) {
                     break;
@@ -908,16 +908,35 @@ namespace NjTui {
                 x += 3;
             }
             int hidden = tabs.Count - fit;
-            if (hidden > 0 && x + 4 <= end) {
-                string more = " +" + hidden + " ";
-                s.Text(x - 1, ar.Tabs.Y, more, Theme.Tab);
-                Window next = tabs[(first + fit) % tabs.Count];
+            string more = "+" + hidden + (s.Ascii ? " v" : " ▾");
+            if (hidden > 0 && x + more.Length + 2 < end) {
+                // drawn as a tab of its own, so that it reads as "there are more tabs"; a click lists them
+                List<Window> rest = new List<Window>();
+                for (int i = 0; i < tabs.Count; i++) {
+                    if (i < first || i >= first + fit) {
+                        rest.Add(tabs[i]);
+                    }
+                }
+                int len = more.Length + 2;
+                byte a = PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + len ? Theme.Hover : Theme.Tab;
+                s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : '┤', line);
+                s.Text(x, ar.Tabs.Y, " " + more + " ", a);
+                s.Put(x + len, ar.Tabs.Y, s.Ascii ? '|' : '├', line);
                 TabHit h = new TabHit();
-                h.R = new Rect(x - 1, ar.Tabs.Y, more.Length, 1);
-                h.Button = new TitleButton(' ', ' ', hidden + " more tabs: click shows the next one (Window → List shows all)", delegate() { Activate(next); }, null);
+                h.R = new Rect(x, ar.Tabs.Y, len, 1);
+                h.Button = new TitleButton(' ', ' ', hidden + " more tabs: click for the list", delegate() {
+                    Menu m = new Menu("Tabs");
+                    for (int i = 0; i < rest.Count; i++) {
+                        Window w = rest[i];
+                        m.Add(TabText(w).Replace('~', '-'), "", null, "Show this tab").Do(delegate() { Activate(w); });
+                    }
+                    OpenPopup(m, h.R.X, h.R.Y + 1, true);
+                }, null);
                 _tabHits.Add(h);
             }
         }
+
+        const int OverflowCells = 8;            // the room of the "+N ▾" tab with its brackets
 
         /// <summary>Cells a tab takes in the row with its text cut to max: brackets, blanks, text, close mark, line cell.</summary>
         int TabCells(Window w, int max) {
