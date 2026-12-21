@@ -1,5 +1,5 @@
 // Typed property forms: a row per field (label and control) for text, whole numbers, fixed point numbers, xterm
-// colours, enum choices, switches and sliders. FormDialog.Ask shows them modal with live apply (a callback on every
+// colours, enum choices, switches, sliders, file paths and texts of several lines. FormDialog.Ask shows them modal with live apply (a callback on every
 // change, Cancel restores what was there); PropertyPane is the same form in a docked window that follows the selection
 // (Photoshop's and draw.io's format panel): the program calls SetFields when the selection changes.
 using System;
@@ -22,7 +22,11 @@ namespace NjTui {
         /// <summary>a switch (Value 0 or 1)</summary>
         Check,
         /// <summary>a whole number on a slider between Min and Max (Value)</summary>
-        Slider
+        Slider,
+        /// <summary>a file path (Text) with a button that opens the file dialog</summary>
+        File,
+        /// <summary>a text of several lines (Text) on Rows screen rows</summary>
+        Lines
     }
 
     /// <summary>One field of a form: what it is called, its kind and its value.</summary>
@@ -47,6 +51,16 @@ namespace NjTui {
         public int Decimals;
         /// <summary>The choices of a Combo field.</summary>
         public List<string> Items = new List<string>();
+        /// <summary>A Color field may also be empty (Value -1, shown as "none").</summary>
+        public bool AllowNone;
+        /// <summary>The file mask of a File field.</summary>
+        public string Mask = "*";
+        /// <summary>A File field names a file to write.</summary>
+        public bool Save;
+        /// <summary>The screen rows of a Lines field.</summary>
+        public int Rows = 4;
+        /// <summary>Of a Text, File or Lines field: the reason why its text is not valid, or null; FormDialog shows the reason and keeps OK from closing.</summary>
+        public Func<string, string> Check;
 
         /// <summary>A field of a kind with a name, label and start value.</summary>
         public FormField(FormKind kind, string name, string label, int value) {
@@ -83,6 +97,30 @@ namespace NjTui {
         /// <summary>A colour field (xterm index).</summary>
         public static FormField ColorIndex(string name, string label, int index) {
             return new FormField(FormKind.Color, name, label, index);
+        }
+
+        /// <summary>A colour field that may be "none" (Value -1).</summary>
+        public static FormField ColorOrNone(string name, string label, int index) {
+            FormField f = new FormField(FormKind.Color, name, label, index);
+            f.AllowNone = true;
+            return f;
+        }
+
+        /// <summary>A file path with a browse button; save: a file to write.</summary>
+        public static FormField FilePath(string name, string label, string path, string mask, bool save) {
+            FormField f = TextLine(name, label, path);
+            f.Kind = FormKind.File;
+            f.Mask = mask ?? "*";
+            f.Save = save;
+            return f;
+        }
+
+        /// <summary>A text of several lines.</summary>
+        public static FormField TextBlock(string name, string label, string text, int rows) {
+            FormField f = TextLine(name, label, text);
+            f.Kind = FormKind.Lines;
+            f.Rows = Math.Max(2, Math.Min(20, rows));
+            return f;
         }
 
         /// <summary>A choice field.</summary>
@@ -189,7 +227,7 @@ namespace NjTui {
                     surface.Add(new Label(2, y, f.Label, c));
                 }
                 surface.Add(c);
-                y++;
+                y += f.Kind == FormKind.Lines ? f.Rows : 1;
             }
             return y;
         }
@@ -248,10 +286,47 @@ namespace NjTui {
                     };
                     return cg;
                 }
+                case FormKind.File: {
+                    InputLine il = new InputLine(x, y, Math.Max(4, w - 6), f.Text);
+                    Button browse = new Button(x + Math.Max(4, w - 6) + 1, y, "…", 0);
+                    il.Changed = delegate() {
+                        f.Text = il.Text;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    browse.Action = delegate() {
+                        string p = FileDialog.Ask(app, f.Label.Replace("~", ""), f.Mask, f.Save, null, f.Text.Length > 0 ? f.Text : null, false);
+                        if (p != null) {
+                            il.Text = p;
+                            il.Pos = p.Length;
+                            f.Text = p;
+                            if (tell != null) {
+                                tell(f);
+                            }
+                        }
+                    };
+                    surface.Add(il);        // before the button: Tab goes text, then browse
+                    return browse;
+                }
+                case FormKind.Lines: {
+                    Memo m = new Memo(x, y, w, f.Rows, f.Text);
+                    m.Changed = delegate() {
+                        f.Text = m.Text;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    return m;
+                }
                 case FormKind.Color: {
                     Button b = new Button(x + 3, y, "", 0);
                     ColorSwatch sw = new ColorSwatch(x, y, 2, 1);
                     sw.Rgb = ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value)));
+                    Button none = null;
+                    if (f.AllowNone) {
+                        none = new Button(x, y, "None", 0);
+                    }
                     b.Text = ColorText(f.Value);
                     b.W = Hot.Length(b.Text) + 4;
                     b.Action = delegate() {
@@ -261,13 +336,31 @@ namespace NjTui {
                             sw.Rgb = ColorModels.Xterm(f.Value);
                             b.Text = ColorText(f.Value);
                             b.W = Hot.Length(b.Text) + 4;
+                            if (none != null) {
+                                none.RX = b.RX + b.W + 1;
+                            }
                             if (tell != null) {
                                 tell(f);
                             }
                         }
                     };
                     surface.Add(sw);
-                    return b;
+                    if (none == null) {
+                        return b;
+                    }
+                    none.RX = b.RX + b.W + 1;
+                    none.Action = delegate() {
+                        f.Value = -1;
+                        sw.Rgb = ColorModels.Xterm(0);
+                        b.Text = ColorText(-1);
+                        b.W = Hot.Length(b.Text) + 4;
+                        none.RX = b.RX + b.W + 1;
+                        if (tell != null) {
+                            tell(f);
+                        }
+                    };
+                    surface.Add(b);
+                    return none;
                 }
                 case FormKind.Fixed: {
                     InputLine il = new InputLine(x, y, Math.Min(w, 14), f.Shown());
@@ -297,6 +390,9 @@ namespace NjTui {
 
         /// <summary>The caption of a colour button: the xterm index and its colour.</summary>
         static string ColorText(int index) {
+            if (index < 0) {
+                return "none";
+            }
             index = Math.Max(0, Math.Min(255, index));
             return "#" + ColorModels.Xterm(index).ToString("X6") + " (" + index + ")";
         }
@@ -317,11 +413,48 @@ namespace NjTui {
             Dialog d = new Dialog(title, 0, 0);
             d.HelpContext = "dialog:" + title;
             int w = 60;
-            int h = fields.Count + 6;
-            d.Center(w, h, app);
-            int y = FormRows.Build(d, app, fields, w, 2, live);
+            int h = 6;
+            bool checks = false;
+            for (int i = 0; i < fields.Count; i++) {
+                h += fields[i].Kind == FormKind.Lines ? fields[i].Rows : 1;
+                checks = checks || fields[i].Check != null;
+            }
+            d.Center(w, checks ? h + 1 : h, app);
+            Label reason = null;
+            Func<string> wrong = delegate() {
+                for (int i = 0; i < fields.Count; i++) {
+                    string r = fields[i].Check != null ? fields[i].Check(fields[i].Text) : null;
+                    if (r != null) {
+                        return r;
+                    }
+                }
+                return null;
+            };
+            Action show = delegate() {
+                if (reason != null) {
+                    reason.Text = Hot.Shorten(wrong() ?? "", w - 4);
+                    reason.W = Hot.Length(reason.Text);
+                }
+            };
+            int y = FormRows.Build(d, app, fields, w, 2, delegate(FormField f) {
+                show();
+                if (live != null) {
+                    live(f);
+                }
+            });
+            if (checks) {
+                reason = new Label(2, y, "", null);
+                d.Add(reason);
+                show();
+                y++;
+            }
             Button ok = new Button(w / 2 - 12, y + 1, "O~K~", 1);
             ok.Default = true;
+            ok.Action = delegate() {
+                if (wrong() == null) {
+                    d.Close(1);
+                }
+            };
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, y + 1, "Cancel", 0));
             app.Exec(d);

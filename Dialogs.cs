@@ -1030,6 +1030,8 @@ namespace NjTui {
         int _left;
         /// <summary>the rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
         public bool ReadOnly;
+        /// <summary>Runs after a key or paste changed the text.</summary>
+        public Action Changed;
 
         /// <summary>Field at a position with a size and an initial text ('\n' separates the rows).</summary>
         public Memo(int x, int y, int w, int h, string text) {
@@ -1109,6 +1111,16 @@ namespace NjTui {
 
         /// <summary>Editing and cursor keys; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            string before = Changed != null ? Text : null;
+            bool used = EditKey(e);
+            if (before != null && before != Text) {
+                Changed();
+            }
+            return used;
+        }
+
+        /// <summary>The keys of the field.</summary>
+        bool EditKey(KeyEvent e) {
             ClampCursor();
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c')) {
                 EditorWindow.SetClipboard(Text);        // the field has no partial selection: all of it
