@@ -95,6 +95,8 @@ namespace NjTui {
         public bool GraphicsAllowed = true;
         readonly List<ScreenGraphic> _graphics = new List<ScreenGraphic>();     // this frame's pictures (Sixel)
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
+        long[] _hNew = new long[0], _hOld = new long[0];                        // the work arrays of ScrollRows
+        int[] _votes, _gain, _sameRows;
         readonly StringBuilder _gone = new StringBuilder();                     // removals of kitty images to send
         /// <summary>check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
         public HashSet<string> Overflows;
@@ -224,11 +226,13 @@ namespace NjTui {
             int y0 = Math.Max(0, r.Y);
             int x1 = Math.Min(Width, r.X + r.W);
             int y1 = Math.Min(Height, r.Y + r.H);
+            int[] back = _rgbB;
+            byte[] at = _at;
+            int color = rgb & 0xFFFFFF;
             for (int y = y0; y < y1; y++) {
-                for (int x = x0; x < x1; x++) {
-                    int i = y * Width + x;
-                    if (_rgbB[i] < 0 && ((_at[i] >> 4) & 15) == slot) {
-                        _rgbB[i] = rgb & 0xFFFFFF;
+                for (int i = y * Width + x0, end = y * Width + x1; i < end; i++) {
+                    if (back[i] < 0 && (at[i] >> 4) == slot) {
+                        back[i] = color;
                     }
                 }
             }
@@ -471,6 +475,9 @@ namespace NjTui {
                 ScrollRows(sb);
             }
             for (int y = 0; y < Height; y++) {
+                if (SameRow(y)) {
+                    continue;
+                }
                 int x = 0;
                 while (x < Width) {
                     int i = y * Width + x;
@@ -558,11 +565,16 @@ namespace NjTui {
             int changed = 0;
             int minX = Width;
             int maxX = -1;
-            for (int i = 0; i < _ch.Length; i++) {
-                if (!Same(i)) {
-                    changed++;
-                    minX = Math.Min(minX, i % Width);
-                    maxX = Math.Max(maxX, i % Width);
+            for (int y = 0; y < Height; y++) {
+                if (SameRow(y)) {
+                    continue;
+                }
+                for (int x = 0; x < Width; x++) {
+                    if (!Same(y * Width + x)) {
+                        changed++;
+                        minX = Math.Min(minX, x);
+                        maxX = Math.Max(maxX, x);
+                    }
                 }
             }
             if (changed < Width * 4) {
@@ -573,8 +585,15 @@ namespace NjTui {
             int x2 = Margins ? maxX : Width - 1;
             // the shifts worth a look: changed rows whose cells in the changed columns equal those of a row of the
             // last frame vote for that distance
-            long[] hNew = new long[H];
-            long[] hOld = new long[H];
+            if (_hNew.Length != H) {
+                _hNew = new long[H];
+                _hOld = new long[H];
+                _votes = new int[2 * H];
+                _gain = new int[H + 1];
+                _sameRows = new int[H + 1];
+            }
+            long[] hNew = _hNew;
+            long[] hOld = _hOld;
             for (int y = 0; y < H; y++) {
                 long hn = 17;
                 long ho = 17;
@@ -586,7 +605,8 @@ namespace NjTui {
                 hNew[y] = hn;
                 hOld[y] = ho;
             }
-            int[] votes = new int[2 * H];
+            int[] votes = _votes;
+            Array.Clear(votes);
             for (int y = 0; y < H; y++) {
                 if (hNew[y] == hOld[y]) {
                     continue;
@@ -597,9 +617,12 @@ namespace NjTui {
                     }
                 }
             }
-            int[] gain = new int[H + 1];        // per row: cells won (minus cells lost) by taking row y + k of the last frame
-            int[] same = new int[H + 1];        // per row: cells already right (lost when the row is scrolled in blank)
+            int[] gain = _gain;                 // per row: cells won (minus cells lost) by taking row y + k of the last frame
+            int[] same = _sameRows;             // per row: cells already right (lost when the row is scrolled in blank)
+            gain[0] = 0;
+            same[0] = 0;
             for (int y = 0; y < H; y++) {
+                same[y + 1] = 0;
                 for (int x = x1; x <= x2; x++) {
                     if (Same(y * Width + x)) {
                         same[y + 1]++;
@@ -706,6 +729,14 @@ namespace NjTui {
         /// <summary>True when cell i of this frame equals cell j of the last one.</summary>
         bool SameAs(int i, int j) {
             return _ch[i] == _oldCh[j] && _at[i] == _oldAt[j] && _st[i] == _oldSt[j] && _rgb[i] == _oldRgb[j] && _rgbB[i] == _oldRgbB[j];
+        }
+
+        /// <summary>True when the terminal already shows the whole row (compared in vector steps).</summary>
+        bool SameRow(int y) {
+            int i = y * Width, n = Width;
+            return _ch.AsSpan(i, n).SequenceEqual(_oldCh.AsSpan(i, n)) && _at.AsSpan(i, n).SequenceEqual(_oldAt.AsSpan(i, n))
+                && _st.AsSpan(i, n).SequenceEqual(_oldSt.AsSpan(i, n)) && _rgb.AsSpan(i, n).SequenceEqual(_oldRgb.AsSpan(i, n))
+                && _rgbB.AsSpan(i, n).SequenceEqual(_oldRgbB.AsSpan(i, n));
         }
 
         /// <summary>True when cell i shows what the terminal already has.</summary>

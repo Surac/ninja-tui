@@ -38,7 +38,11 @@ namespace NjTui {
                 TermRow row = k >= 0 ? (k < Emu.Height ? Emu.Rows[k] : null) : Emu.Scrollback[Emu.Scrollback.Count + k];
                 for (int x = 0; x < r.W; x++) {
                     if (row == null || x >= row.Ch.Length) {
-                        s.Put(r.X + x, r.Y + y, ' ', (byte)((defBg << 4) | defFg));
+                        byte blank = (byte)((defBg << 4) | defFg);     // scrollback rows end at their last character
+                        if (row != null && Selected != null && Selected(Emu.Scrollback.Count + k, x)) {
+                            blank = (byte)((blank << 4) | (blank >> 4));
+                        }
+                        s.Put(r.X + x, r.Y + y, ' ', blank);
                         continue;
                     }
                     int fg = row.Fg[x];

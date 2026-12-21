@@ -169,6 +169,8 @@ namespace NjTui {
         readonly object _lock = new object();
         Rect _drawn;                        // the cells the picture took when last drawn
         readonly List<Strip> _strips = new List<Strip>();   // the Sixel or kitty data by rows of cells
+        (long, int, int, bool) _stripsOf;                   // picture version, pixel size and protocol of the strips
+        int[] _work = new int[0];                           // the pixels of one strip
         static int _lastImage = 0x4E4A00;                  // kitty image ids of this program's strips
 
         /// <summary>One strip of the graphics picture: what it shows and its data.</summary>
@@ -176,6 +178,7 @@ namespace NjTui {
             public long Key;
             public string Data;
             public int Image;
+            public string Gone;
         }
 
         /// <summary>Picture box at a position with a size in cells.</summary>
@@ -273,9 +276,9 @@ namespace NjTui {
                 return;
             }
             if (UsesSixel(s)) {
-                DrawGraphics(s, r, px, w, h, false);
+                DrawGraphics(s, r, px, w, h, version, false);
             } else if (Mode == PictureMode.Kitty && s.GraphicsAllowed) {
-                DrawGraphics(s, r, px, w, h, true);
+                DrawGraphics(s, r, px, w, h, version, true);
             } else {
                 DrawBlocks(s, r, px, w, h);
             }
@@ -315,7 +318,7 @@ namespace NjTui {
         /// Sixel or kitty: the picture in screen pixels (CellPixelW x CellPixelH each cell), sent in strips of cell rows so
         /// that only the strips that changed go to the terminal again.
         /// </summary>
-        void DrawGraphics(Screen s, Rect r, int[] px, int w, int h, bool kitty) {
+        void DrawGraphics(Screen s, Rect r, int[] px, int w, int h, long version, bool kitty) {
             int cellW = Math.Max(1, App.CellPixelW), cellH = Math.Max(1, App.CellPixelH);
             int areaW = r.W * cellW, areaH = r.H * cellH;
             int pw = areaW, ph = areaH;
@@ -331,11 +334,23 @@ namespace NjTui {
             while (!kitty && step < 6 && step * cellH % 6 != 0) {
                 step++;
             }
+            // the same picture at the same size as the last time: the strips are still right
+            (long, int, int, bool) shape = (version, pw, ph, kitty);
+            bool same = shape == _stripsOf;
+            _stripsOf = shape;
             int count = 0;
             for (int row = 0; row < r.H && row * cellH < ph; row += step, count++) {
                 int rows = Math.Min(step, r.H - row);
                 int high = Math.Min(rows * cellH, ph - row * cellH);
-                int[] q = new int[pw * high];
+                if (same && count < _strips.Count) {
+                    Strip kept = _strips[count];
+                    s.AddGraphic(r.X, r.Y + row, r.W, rows, kept.Data, kept.Key, kept.Gone);
+                    continue;
+                }
+                if (_work.Length != pw * high) {
+                    _work = new int[pw * high];
+                }
+                int[] q = _work;
                 long key = unchecked(pw * 31L + high * 7919L + (kitty ? 1 : 0));
                 for (int y = 0; y < high; y++) {
                     for (int x = 0; x < pw; x++) {
@@ -354,8 +369,9 @@ namespace NjTui {
                     }
                     st.Data = kitty ? KittyCodec.Encode(q, pw, high, st.Image) : SixelCodec.Encode(q, pw, high);
                     st.Key = key;
+                    st.Gone = kitty ? KittyCodec.Delete(st.Image) : null;
                 }
-                s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key, kitty ? KittyCodec.Delete(st.Image) : null);
+                s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key, st.Gone);
             }
         }
 

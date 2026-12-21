@@ -3282,6 +3282,9 @@ namespace NjTui {
         SourceKind _stateKind;
         // the last scan per line number: the line's text (the same string object: lines are replaced, not changed),
         // the state before and after it; a frame then needs no hashing for the lines that did not change
+        byte[] _scanAttrs = new byte[1024];      // work buffers of DrawContent
+        byte[] _rowAttrs = new byte[256];
+        static readonly List<int> _oneRow = new List<int> { 0 };     // RowStarts of an unwrapped line
         string[] _scanRef = new string[0];
         int[] _scanIn = new int[0];
         int[] _scanOut = new int[0];
@@ -3327,7 +3330,7 @@ namespace NjTui {
                     Array.Resize(ref _scanIn, n);
                     Array.Resize(ref _scanOut, n);
                 }
-                byte[] tmp = new byte[1024];
+                byte[] tmp = _scanAttrs;
                 // large files: scan only a window above the view (an open block comment further up is not seen)
                 int scanFrom = Lines.Count > LargeLines ? Math.Max(0, TopL - LargeScanWindow) : 0;
                 for (int l = scanFrom; l < TopL && l < Lines.Count; l++) {
@@ -3348,6 +3351,7 @@ namespace NjTui {
                     if (tmp.Length < ln.Length) {
                         tmp = new byte[ln.Length * 2];
                     }
+                    _scanAttrs = tmp;
                     svc.Paint(ln, tmp, t, ref state);
                     _stateCache[key] = state;
                     _scanOut[l] = state;
@@ -3371,7 +3375,7 @@ namespace NjTui {
                     mtL = -1;
                 }
             }
-            byte[] attrs = new byte[256];
+            byte[] attrs = _rowAttrs;
             int cursorY = -1;
             int cursorX = 0;
             int y = 0;
@@ -3386,7 +3390,7 @@ namespace NjTui {
                 int l = line;
                 string text = Lines[l];
                 if (attrs.Length < text.Length + 1) {
-                    attrs = new byte[text.Length * 2 + 1];
+                    attrs = _rowAttrs = new byte[text.Length * 2 + 1];
                 }
                 if (Options.Highlight && svc.Colors) {
                     if (_paintKind != Kind || _paintTheme != t || _paintCache.Count > 4 * r.H + 1000) {
@@ -3423,7 +3427,7 @@ namespace NjTui {
                     lineAttr = t.EditError;
                     marked = true;
                 }
-                List<int> starts = RowStarts(text, r.W);
+                List<int> starts = Options.WordWrap ? RowStarts(text, r.W) : _oneRow;
                 int k = Math.Min(sub, starts.Count - 1);
                 for (; k < starts.Count && y < r.H; k++, y++) {
                     int from = starts[k];
@@ -3436,13 +3440,18 @@ namespace NjTui {
                         if (margin) {
                             g = k > 0 ? "  " : l == ExecLine ? (s.Ascii ? "> " : "▶ ") : isBreak ? (s.Ascii ? "* " : "● ") : "  ";
                         }
-                        int nw = gw - g.Length;
-                        if (nw > 0) {
-                            g += k == 0 ? (l + 1).ToString().PadLeft(nw - 1) + " " : new string(' ', nw);
-                        }
-                        s.Text(r.X - gw, r.Y + y, g, l == CurL ? t.EditText : t.EditComment);
-                        if (k == 0 && Bookmarks.Contains(l) && g.Length > 0) {
-                            s.Put(r.X - gw + g.Length - 1, r.Y + y, s.Ascii ? '#' : '◆', t.EditKeyword);
+                        byte ga = l == CurL ? t.EditText : t.EditComment;
+                        s.Fill(new Rect(r.X - gw, r.Y + y, gw, 1), ' ', ga);
+                        s.Text(r.X - gw, r.Y + y, g, ga);
+                        if (k == 0) {
+                            // the line number, right aligned before one blank, digit by digit (no strings per frame)
+                            int x = r.X - 2;
+                            for (int v = l + 1; v > 0 && x >= r.X - gw + g.Length; v /= 10, x--) {
+                                s.Put(x, r.Y + y, (char)('0' + v % 10), ga);
+                            }
+                            if (Bookmarks.Contains(l)) {
+                                s.Put(r.X - 1, r.Y + y, s.Ascii ? '#' : '◆', t.EditKeyword);
+                            }
                         }
                         if (margin && k == 0 && (isBreak || l == ExecLine)) {
                             s.Put(r.X - gw, r.Y + y, g[0], l == ExecLine ? t.EditExec : t.EditBreak);

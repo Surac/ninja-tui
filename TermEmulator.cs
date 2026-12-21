@@ -42,6 +42,15 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The row without its blank cells of default colours at the end (the row itself when there are few).</summary>
+        internal TermRow Trimmed() {
+            int n = Ch.Length;
+            while (n > 0 && Ch[n - 1] == ' ' && Fg[n - 1] == -1 && Bg[n - 1] == -1 && St[n - 1] == 0) {
+                n--;
+            }
+            return Ch.Length - n < 8 ? this : Resized(n);
+        }
+
         /// <summary>A copy of the row in another width (cut or blank-filled).</summary>
         public TermRow Resized(int w) {
             TermRow r = new TermRow(w);
@@ -334,11 +343,13 @@ namespace NjTui {
         }
 
         /// <summary>Adds a row to the scrollback, dropping the oldest beyond MaxScrollback.</summary>
-        void PushScrollback(TermRow r) {
-            Scrollback.Add(r);
+        TermRow PushScrollback(TermRow r) {
+            TermRow stored = r.Trimmed();
+            Scrollback.Add(stored);
             if (Scrollback.Count > MaxScrollback) {
                 Scrollback.RemoveRange(0, Scrollback.Count - MaxScrollback);
             }
+            return stored;
         }
 
         /// <summary>The text of the screen, one line per row (tests, copy).</summary>
@@ -578,13 +589,12 @@ namespace NjTui {
             n = Math.Min(n, bottom - top + 1);
             for (int k = 0; k < n; k++) {
                 TermRow gone = Rows[top];
-                if (keep && top == 0 && _mainRows == null) {
-                    PushScrollback(gone);
-                }
+                // the row that leaves becomes the new bottom row, unless the scrollback keeps that very object
+                bool kept = keep && top == 0 && _mainRows == null && PushScrollback(gone) == gone;
                 for (int i = top; i < bottom; i++) {
                     Rows[i] = Rows[i + 1];
                 }
-                TermRow fresh = new TermRow(Width);
+                TermRow fresh = !kept && gone.Ch.Length == Width ? gone : new TermRow(Width);
                 fresh.Clear(0, Width, -1, _bg);
                 Rows[bottom] = fresh;
             }
