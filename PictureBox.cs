@@ -75,6 +75,19 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Sets a decoded picture file (any thread); transparent pixels take Background.</summary>
+        public void SetImage(ImageData image) {
+            int[] px = new int[image.W * image.H];
+            for (int i = 0; i < px.Length; i++) {
+                int c = image.Argb[i], a = (c >> 24) & 255, mixed = 0;
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    mixed |= ((((c >> sh) & 255) * a + ((Background >> sh) & 255) * (255 - a)) / 255) << sh;
+                }
+                px[i] = mixed;
+            }
+            SetPicture(px, image.W, image.H, 1.0);
+        }
+
         /// <summary>The mode in effect: Auto becomes Sixel where the terminal has it.</summary>
         public bool UsesSixel(Screen s) {
             bool sixel = Mode == PictureMode.Sixel || (Mode == PictureMode.Auto && App != null && App.HasSixel);
