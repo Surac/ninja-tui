@@ -41,6 +41,51 @@ namespace NjTui {
         public bool Inside;
     }
 
+    /// <summary>A line through points over the picture of a PixelCanvas (a lasso, a polygon being drawn, a selection's outline).</summary>
+    public sealed class PixelPath {
+        /// <summary>The points in picture pixels, X in Key and Y in Value.</summary>
+        public List<KeyValuePair<int, int>> Points = new List<KeyValuePair<int, int>>();
+        /// <summary>The last point joins the first.</summary>
+        public bool Closed;
+
+        /// <summary>Adds a point.</summary>
+        public void Add(int x, int y) {
+            Points.Add(new KeyValuePair<int, int>(x, y));
+        }
+    }
+
+    /// <summary>A grip over the picture that can be dragged (move, resize, turn).</summary>
+    public sealed class PixelHandle {
+        /// <summary>The picture column it sits on.</summary>
+        public int X;
+        /// <summary>The picture row it sits on.</summary>
+        public int Y;
+        /// <summary>Its colour.</summary>
+        public int Rgb = 0xFFD000;
+
+        /// <summary>A grip at a picture pixel.</summary>
+        public PixelHandle(int x, int y) {
+            X = x;
+            Y = y;
+        }
+    }
+
+    /// <summary>A terminal character drawn over the picture at a picture pixel.</summary>
+    public sealed class PixelText {
+        /// <summary>The picture column.</summary>
+        public int X;
+        /// <summary>The picture row.</summary>
+        public int Y;
+        /// <summary>The character.</summary>
+        public char Ch;
+        /// <summary>Its colour (0xRRGGBB).</summary>
+        public int Rgb = 0xFFFFFF;
+        /// <summary>Its background (0xRRGGBB); -1: the picture below.</summary>
+        public int Back = -1;
+        /// <summary>Screen.StyleBold and the others.</summary>
+        public int Style;
+    }
+
     /// <summary>A window with a zoomable, scrollable picture of an IPixelDocument.</summary>
     public class PixelCanvas : Window {
         /// <summary>The zoom steps in percent: 100 is one pixel per column and half row; below 100 the picture is sampled.</summary>
@@ -61,6 +106,17 @@ namespace NjTui {
         public int GridMinZoom = 300;
         /// <summary>Frames in picture pixels drawn over the picture with inverted colours (a selection, a tool outline).</summary>
         public readonly List<Rect> Overlay = new List<Rect>();
+        /// <summary>Lines over the picture, drawn like the frames of Overlay.</summary>
+        public readonly List<PixelPath> Paths = new List<PixelPath>();
+        /// <summary>Grips over the picture; a left press on one starts a drag that goes to HandleDragged, not to Pressed.</summary>
+        public readonly List<PixelHandle> Handles = new List<PixelHandle>();
+        /// <summary>Characters over the picture (at 100 % one per column and two pixel rows).</summary>
+        public readonly List<PixelText> Texts = new List<PixelText>();
+        /// <summary>A grip is dragged: its index in Handles and the pointer. The program moves the grip.</summary>
+        public Action<int, PixelPointer> HandleDragged;
+        /// <summary>A dragged grip was let go.</summary>
+        public Action<int, PixelPointer> HandleReleased;
+        int _grip = -1;                 // the index of the grip being dragged
         /// <summary>The frames of Overlay run as marching ants (a dashed line that moves about six steps a second).</summary>
         public bool Ants;
         int _antPhase;
@@ -448,6 +504,11 @@ namespace NjTui {
                         App.Capture = this;
                         return true;
                     }
+                    _grip = e.Button == 0 ? GripAt(e.X, e.Y) : -1;
+                    if (_grip >= 0) {
+                        App.Capture = this;
+                        return true;
+                    }
                     _held = e.Button;
                     App.Capture = this;
                     if (Pressed != null) {
@@ -468,6 +529,12 @@ namespace NjTui {
                     MoveGuide(e);
                     return true;
                 }
+                if (_grip >= 0) {
+                    if (HandleDragged != null && _grip < Handles.Count) {
+                        HandleDragged(_grip, Pointer(e));
+                    }
+                    return true;
+                }
                 if (_held >= 0) {
                     if (Dragged != null) {
                         Dragged(Pointer(e));
@@ -476,6 +543,15 @@ namespace NjTui {
                 }
             }
             if (e.Mouse == MouseKind.Release) {
+                if (_grip >= 0) {
+                    int g = _grip;
+                    _grip = -1;
+                    App.Capture = null;
+                    if (HandleReleased != null && g < Handles.Count) {
+                        HandleReleased(g, Pointer(e));
+                    }
+                    return true;
+                }
                 if (_pan) {
                     _pan = false;
                     App.Capture = null;
@@ -576,6 +652,7 @@ namespace NjTui {
                     s.SetBgRgb(c.X + x, c.Y + y, s.Ascii ? top : bottom);
                 }
             }
+            Grips(s, c);
             if (ShowRulers) {
                 Rect clip = s.Clip;
                 s.Clip = new Rect(Inner.X, Inner.Y - 1, Inner.W, Inner.H + 1);      // the ruler row lies above the content's clip
@@ -653,6 +730,77 @@ namespace NjTui {
             return (r << 16) | (g << 8) | b;
         }
 
+        /// <summary>The characters and grips over the picture.</summary>
+        void Grips(Screen s, Rect c) {
+            for (int i = 0; i < Texts.Count; i++) {
+                PixelText k = Texts[i];
+                int x = Sample(k.X, _viewX), y = Sample(k.Y, _viewY);
+                if (x >= 0 && x < c.W && y >= 0 && y / 2 < c.H) {
+                    int back = k.Back >= 0 ? k.Back : SampleAt(x, y);
+                    s.Put(c.X + x, c.Y + y / 2, k.Ch, BodyAttr);
+                    s.SetStyle(c.X + x, c.Y + y / 2, k.Style);
+                    s.SetFgRgb(c.X + x, c.Y + y / 2, k.Rgb);
+                    s.SetBgRgb(c.X + x, c.Y + y / 2, back);
+                }
+            }
+            for (int i = 0; i < Handles.Count; i++) {
+                int x = Sample(Handles[i].X, _viewX), y = Sample(Handles[i].Y, _viewY);
+                if (x >= 0 && x < c.W && y >= 0 && y / 2 < c.H) {
+                    s.Put(c.X + x, c.Y + y / 2, s.Ascii ? '#' : '■', BodyAttr);
+                    s.SetFgRgb(c.X + x, c.Y + y / 2, Handles[i].Rgb);
+                    s.SetBgRgb(c.X + x, c.Y + y / 2, 0x000000);
+                }
+            }
+        }
+
+        /// <summary>The picture's colour at a sample, for the background of a character.</summary>
+        int SampleAt(int sx, int sy) {
+            int px = _viewX + FloorDiv(sx * 100, _percent), py = _viewY + FloorDiv(sy * 100, _percent);
+            if (Document == null || px < 0 || py < 0 || px >= Document.Width || py >= Document.Height) {
+                return Surround;
+            }
+            int[] rgb = new int[1];
+            byte[] cover = new byte[1];
+            Document.Row(py, px, 1, rgb, cover);
+            return cover[0] < 128 ? 0x808080 : rgb[0];
+        }
+
+        /// <summary>The grip in the cell at a screen position, the topmost first; -1: none.</summary>
+        int GripAt(int sx, int sy) {
+            Rect c = CanvasRect;
+            for (int i = Handles.Count - 1; i >= 0; i--) {
+                int x = Sample(Handles[i].X, _viewX), y = Sample(Handles[i].Y, _viewY);
+                if (x >= 0 && y >= 0 && c.X + x == sx && c.Y + y / 2 == sy) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>One segment of a path, inverted (dashed while Ants runs); step counts the samples along the path.</summary>
+        void Line(int[] buf, int cols, int rows2, int x0, int y0, int x1, int y1, ref int step) {
+            int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+            // a line far outside the view is not walked sample by sample
+            if (Math.Max(x0, x1) < 0 || Math.Max(y0, y1) < 0 || Math.Min(x0, x1) >= cols || Math.Min(y0, y1) >= rows2 || dx - dy > 100000) {
+                return;
+            }
+            while (x0 != x1 || y0 != y1) {
+                if (!Ants || ((step - _antPhase) & 3) < 2) {
+                    Invert(buf, cols, rows2, x0, y0);
+                }
+                step++;
+                int e2 = 2 * err;
+                if (e2 >= dy) {
+                    err += dy;
+                    x0 += sx;
+                }
+                if (e2 <= dx) {
+                    err += dx;
+                    y0 += sy;
+                }
+            }
+        }
+
         /// <summary>The frames of Overlay and the guides, with inverted colours.</summary>
         void Marks(int[] buf, int cols, int rows2) {
             for (int i = 0; i < Overlay.Count; i++) {
@@ -682,14 +830,26 @@ namespace NjTui {
                     }
                 }
             }
-            if (Ants && Overlay.Count > 0 && !_antsRunning && App != null) {
+            for (int i = 0; i < Paths.Count; i++) {
+                List<KeyValuePair<int, int>> pts = Paths[i].Points;
+                int step = 0;
+                int last = Paths[i].Closed ? pts.Count : pts.Count - 1;
+                for (int k = 0; k < last; k++) {
+                    KeyValuePair<int, int> a = pts[k], b = pts[(k + 1) % pts.Count];
+                    Line(buf, cols, rows2, Sample(a.Key, _viewX), Sample(a.Value, _viewY), Sample(b.Key, _viewX), Sample(b.Value, _viewY), ref step);
+                }
+                if (pts.Count > 0 && !Paths[i].Closed) {
+                    Invert(buf, cols, rows2, Sample(pts[pts.Count - 1].Key, _viewX), Sample(pts[pts.Count - 1].Value, _viewY));
+                }
+            }
+            if (Ants && (Overlay.Count > 0 || Paths.Count > 0) && !_antsRunning && App != null) {
                 _antsRunning = true;
                 int n = 0;
                 App.Animate(delegate() {
                     if (++n % 4 == 0) {
                         _antPhase++;
                     }
-                    _antsRunning = Ants && Overlay.Count > 0;
+                    _antsRunning = Ants && (Overlay.Count > 0 || Paths.Count > 0);
                     return _antsRunning;
                 });
             }
