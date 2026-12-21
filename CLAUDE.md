@@ -10,7 +10,7 @@ it as a project. Paths below are relative to the repository root. Read README.md
 |---|---|
 | `src/NjTui/` | the library, one file per area (UiApp.cs main loop, Screen.cs, Input.cs, Views.cs, Dialogs.cs, Workbench.cs, Editor.cs, ...); `Testing/` holds the input fuzzer |
 | `data/syntax/` | TextMate grammars and `languages.json` (names, extensions, comments, brackets, fold markers) for Languages.cs, generated, do not edit by hand; `snippets/` (one `<language id>.snippets` file per language) and `words/` (keyword lists), written by hand |
-| `data/fonts/`, `data/icons/` | the pixel fonts and text icons; all data is read through `UiData`, each file on first use |
+| `src/NjTui/Resources/` | the pixel fonts and text icons, embedded in the assembly (`UiData.Resource`); the files of `data/syntax/` are read through `UiData`, each on first use |
 | `THIRD-PARTY-NOTICES.md` | sources and licenses of the grammars and tables; goes into output/ |
 | `tests/perf/` | `dotnet run -c Release --project tests/perf [-- SCENARIO... [--alloc]]`: CPU time, bytes allocated and bytes sent per input event on a terminal that only counts, memory of a loaded file and of a terminal scrollback; `--alloc` lists the allocated types |
 

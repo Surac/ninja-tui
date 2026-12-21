@@ -1,5 +1,5 @@
 // Text icons: 256 colored icons of 11 x 5 cells drawn with half blocks only (space, ▀, ▄, █), two pixels per cell,
-// in the colors of the xterm 256-color palette (packed into data/icons/). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
+// in the colors of the xterm 256-color palette (packed into src/NjTui/Resources/). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
 // 256-color terminal and as the nearest slot of the theme elsewhere. IconControl shows one icon in a dialog.
 using System;
 using System.Collections.Generic;
@@ -21,18 +21,25 @@ namespace NjTui {
         static readonly object _lock = new object();
         static readonly char[] Chars = { ' ', '▀', '▄', '█' };
 
-        /// <summary>Loads the packed cells and names from data/icons on first use.</summary>
+        /// <summary>Loads the packed cells and names built into the assembly on first use.</summary>
         static void Load() {
             lock (_lock) {
                 if (_cells != null) {
                     return;
                 }
-                byte[] bin = File.ReadAllBytes(UiData.PathOf("icons/text-icons-11x5.bin"));
+                byte[] bin;
+                using (Stream s = UiData.Resource("text-icons-11x5.bin")) {
+                    bin = new byte[s.Length];
+                    s.ReadExactly(bin, 0, bin.Length);
+                }
                 uint[] cells = new uint[bin.Length / 4];
                 for (int i = 0; i < cells.Length; i++) {
                     cells[i] = BitConverter.ToUInt32(bin, i * 4);
                 }
-                string text = File.ReadAllText(UiData.PathOf("icons/names.txt"));
+                string text;
+                using (StreamReader sr = new StreamReader(UiData.Resource("icon-names.txt"))) {
+                    text = sr.ReadToEnd();
+                }
                 _names = text.Replace("\r", "").TrimEnd('\n').Split('\n');
                 _cells = cells;
             }

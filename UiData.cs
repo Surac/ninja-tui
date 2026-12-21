@@ -1,12 +1,12 @@
-// The data files of the library (syntax, fonts, icons): where the data folder lies and how its files are read, each on
-// first use.
+// The data of the library: the syntax files in the data folder (where it lies and how its files are read, each on first
+// use), the pixel fonts and text icons built into the assembly.
 using System;
 using System.Collections.Generic;
 using System.IO;
 
 namespace NjTui {
 
-    /// <summary>The data files of the library (data/syntax, data/fonts, data/icons), each read on first use.</summary>
+    /// <summary>The data of the library: files of data/syntax, each read on first use, and the pixel fonts and text icons built into the assembly.</summary>
     public static class UiData {
         static string _root;
 
@@ -25,6 +25,11 @@ namespace NjTui {
                 return _root;
             }
             set { _root = value; }
+        }
+
+        /// <summary>A resource built into the assembly (src/NjTui/Resources: "pixel-fonts.bin", "text-icons-11x5.bin", "icon-names.txt").</summary>
+        public static Stream Resource(string name) {
+            return typeof(UiData).Assembly.GetManifestResourceStream("NjTui." + name);
         }
 
         /// <summary>The full path of a file named below the data folder ("syntax/languages.json").</summary>
