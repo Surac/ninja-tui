@@ -96,7 +96,7 @@ namespace NjTui {
         public int Surround = 0x1E1E1E;
         /// <summary>Below 100 % a shown pixel is the average of the picture pixels it covers (false: one of them, sharp).</summary>
         public bool Smooth = true;
-        /// <summary>Sixel where the terminal has it (Auto), always, or block characters. Texts are drawn in blocks.</summary>
+        /// <summary>Block characters (Auto and Blocks), or Sixel. Texts are drawn in blocks.</summary>
         public PictureMode Mode = PictureMode.Auto;
         /// <summary>The block characters where there is no Sixel: half, quadrant (2 x 2) or sextant (2 x 3) blocks.</summary>
         public PictureCells Cells = PictureCells.Half;
@@ -656,7 +656,7 @@ namespace NjTui {
             Rect c = CanvasRect;
             Clamp();
             // Sixel would paint over characters on the picture and over floating windows: blocks then
-            bool sixel = (Mode == PictureMode.Sixel || Mode == PictureMode.Auto && App.HasSixel) && s.GraphicsAllowed && Texts.Count == 0 && !Covered(c);
+            bool sixel = Mode == PictureMode.Sixel && s.GraphicsAllowed && Texts.Count == 0 && !Covered(c);
             PictureCells cells = s.Ascii ? PictureCells.Half : Cells;
             DrawBlocks(s, c, cells);
             if (sixel) {

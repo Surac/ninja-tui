@@ -1,7 +1,7 @@
 // A picture box: a picture of RGB pixels (a simulator's screen, an image) drawn into the control's cells.
 // Modes: Blocks (half-block or quadrant characters with a colour per cell: every terminal, also under menus),
 // Sixel (the screen's graphics layer: real pixels where the terminal has Sixel; while a menu or dialog lies over
-// the screen it falls back to blocks), Auto (Sixel when UiApp.Sixel says the terminal has it). The picture keeps
+// the screen it falls back to blocks), Auto (half blocks). The picture keeps
 // its aspect (PixelAspect = width / height of one pixel; a cell is taken as 1:2) unless Stretch is set; it is
 // centred in the control. SetPicture may be called from any thread; PixelAt maps a cell to a picture pixel.
 using System;
@@ -12,7 +12,7 @@ namespace NjTui {
 
     /// <summary>How a picture box draws.</summary>
     public enum PictureMode {
-        /// <summary>Sixel graphics where the terminal has them, else block characters.</summary>
+        /// <summary>The default: half blocks, on every terminal.</summary>
         Auto,
         /// <summary>Block characters with colors.</summary>
         Blocks,
@@ -34,18 +34,18 @@ namespace NjTui {
     static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
-        static readonly string[] Texts = { "~A~uto (Sixel where the terminal has it)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
+        static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
 
         /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 sextant, 4 Sixel.</summary>
         public static int Kind(PictureMode mode, PictureCells cells) {
             return mode == PictureMode.Auto ? 0 : mode == PictureMode.Sixel ? 4 : 1 + (int)cells;
         }
 
-        /// <summary>Sets mode and blocks of a kind (the blocks stay for Auto and Sixel).</summary>
+        /// <summary>Sets mode and blocks of a kind (Auto is half blocks; the blocks stay for Sixel).</summary>
         public static void SetKind(int kind, ref PictureMode mode, ref PictureCells cells) {
             mode = kind == 0 ? PictureMode.Auto : kind == 4 ? PictureMode.Sixel : PictureMode.Blocks;
-            if (kind > 0 && kind < 4) {
-                cells = (PictureCells)(kind - 1);
+            if (kind < 4) {
+                cells = (PictureCells)Math.Max(0, kind - 1);
             }
         }
 
@@ -179,10 +179,9 @@ namespace NjTui {
             SetPicture(px, image.W, image.H, 1.0);
         }
 
-        /// <summary>The mode in effect: Auto becomes Sixel where the terminal has it.</summary>
+        /// <summary>True when the picture is drawn with Sixel (only Mode Sixel, never by itself).</summary>
         public bool UsesSixel(Screen s) {
-            bool sixel = Mode == PictureMode.Sixel || (Mode == PictureMode.Auto && App != null && App.HasSixel);
-            return sixel && s.GraphicsAllowed;
+            return Mode == PictureMode.Sixel && s.GraphicsAllowed;
         }
 
         /// <summary>The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).</summary>

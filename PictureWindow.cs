@@ -34,7 +34,7 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Picture");
-            Entry(m, "~A~uto (Sixel where the terminal has it)", delegate() { Picture.Mode = PictureMode.Auto; }, delegate() { return Picture.Mode == PictureMode.Auto; });
+            Entry(m, "~A~uto (half blocks)", delegate() { Picture.Mode = PictureMode.Auto; }, delegate() { return Picture.Mode == PictureMode.Auto; });
             Entry(m, "~B~lock graphics", delegate() { Picture.Mode = PictureMode.Blocks; }, delegate() { return Picture.Mode == PictureMode.Blocks; });
             Entry(m, "~S~ixel", delegate() { Picture.Mode = PictureMode.Sixel; }, delegate() { return Picture.Mode == PictureMode.Sixel; });
             Entry(m, "~H~alf blocks", delegate() { Picture.Cells = PictureCells.Half; }, delegate() { return Picture.Cells == PictureCells.Half; });

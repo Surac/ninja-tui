@@ -468,7 +468,7 @@ namespace NjTui {
         public readonly PixelCanvas Canvas;
         /// <summary>where the workbench docks the window</summary>
         public DockSite Site = DockSite.Right;
-        /// <summary>Sixel for a sharp picture where the terminal has it (Auto), always, or block characters.</summary>
+        /// <summary>Block characters (Auto and Blocks), or Sixel for a sharp picture.</summary>
         public PictureMode Mode = PictureMode.Auto;
         /// <summary>The block characters where there is no Sixel: half, quadrant (2 x 2) or sextant (2 x 3) blocks.</summary>
         public PictureCells Cells = PictureCells.Half;
@@ -549,7 +549,7 @@ namespace NjTui {
                 _cover = new byte[d.Width];
             }
             bool all = Canvas.ViewX <= 0 && Canvas.ViewY <= 0 && Canvas.ViewX + Canvas.ViewW >= d.Width && Canvas.ViewY + Canvas.ViewH >= d.Height;
-            bool sixel = (Mode == PictureMode.Sixel || Mode == PictureMode.Auto && App.HasSixel) && s.GraphicsAllowed;
+            bool sixel = Mode == PictureMode.Sixel && s.GraphicsAllowed;
             if (sixel) {
                 int gw = cols * App.CellPixelW, gh = Math.Max(1, ph * App.CellPixelH / 2);
                 int[] px = Small(d, gw, gh, gh, cols, ph, all);
