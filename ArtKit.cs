@@ -259,6 +259,7 @@ namespace NjTui {
             App.Command("art.actual", delegate() { Canvas.Actual(); });
             App.Command("art.rulers", delegate() { Canvas.ShowRulers = !Canvas.ShowRulers; });
             App.Command("art.grid", delegate() { Canvas.ShowGrid = !Canvas.ShowGrid; });
+            App.Command("art.smooth", delegate() { Canvas.Smooth = !Canvas.Smooth; });
             App.Command("art.clearguides", delegate() {
                 Canvas.GuidesX.Clear();
                 Canvas.GuidesY.Clear();
@@ -301,6 +302,7 @@ namespace NjTui {
              .Separator()
              .Add("~R~ulers", "", "art.rulers", "Pixel rulers along the top and left edge").Check(delegate() { return Canvas.ShowRulers; })
              .Add("~G~rid", "", "art.grid", "A grid between the pixels from zoom 300 % on").Check(delegate() { return Canvas.ShowGrid; })
+             .Add("~S~mooth zoom out", "", "art.smooth", "Below 100 % every shown pixel is the average of the pixels it covers").Check(delegate() { return Canvas.Smooth; })
              .Add("Clear gui~d~es", "", "art.clearguides", "Remove the guides pulled out of the rulers")
              .Separator()
              .Add("~N~avigator", "F8", "art.navigator", "The whole picture with the visible part framed")
@@ -368,6 +370,8 @@ namespace NjTui {
                     Canvas.ShowRulers = v == "1";
                 } else if (k == "grid") {
                     Canvas.ShowGrid = v == "1";
+                } else if (k == "smooth") {
+                    Canvas.Smooth = v == "1";
                 } else if (k == "gridstep" && num && n > 0 && n < 1000) {
                     Canvas.GridStep = n;
                 } else if (k == "zoom" && num) {
@@ -384,6 +388,7 @@ namespace NjTui {
             StringBuilder sb = new StringBuilder();
             sb.Append("rulers=").Append(Canvas.ShowRulers ? 1 : 0).Append('\n');
             sb.Append("grid=").Append(Canvas.ShowGrid ? 1 : 0).Append('\n');
+            sb.Append("smooth=").Append(Canvas.Smooth ? 1 : 0).Append('\n');
             sb.Append("gridstep=").Append(Canvas.GridStep).Append('\n');
             sb.Append("zoom=").Append(Canvas.Zoom).Append('\n');
             try {

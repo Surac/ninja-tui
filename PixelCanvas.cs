@@ -94,6 +94,8 @@ namespace NjTui {
         public IPixelDocument Document;
         /// <summary>The colour around and behind a small picture.</summary>
         public int Surround = 0x1E1E1E;
+        /// <summary>Below 100 % a shown pixel is the average of the picture pixels it covers (false: one of them, sharp).</summary>
+        public bool Smooth = true;
         /// <summary>Rulers along the top and left edge (pixel numbers every 10, 20 or 50 pixels, by the zoom).</summary>
         public bool ShowRulers;
         /// <summary>A grid at every GridStep pixels from the zoom GridMinZoom on.</summary>
@@ -663,6 +665,10 @@ namespace NjTui {
 
         /// <summary>The samples of the picture: pixel (sx, sy) of the sample grid lies at (sx * 100 / zoom, sy * 100 / zoom) from the view.</summary>
         void Fill(int[] buf, int cols, int rows2) {
+            if (Smooth && _percent < 100) {
+                FillAverage(buf, cols, rows2);
+                return;
+            }
             int w = Document != null ? Document.Width : 0;
             int h = Document != null ? Document.Height : 0;
             int lastY = int.MinValue;
@@ -689,6 +695,44 @@ namespace NjTui {
                     } else {
                         buf[sy * cols + sx] = _rowRgb[k];
                     }
+                }
+            }
+        }
+
+        /// <summary>The samples below 100 %: each the average of the pixels it covers, transparent ones as their checker.</summary>
+        void FillAverage(int[] buf, int cols, int rows2) {
+            int w = Document != null ? Document.Width : 0;
+            int h = Document != null ? Document.Height : 0;
+            int firstX = Math.Max(0, _viewX);
+            int count = Math.Max(0, Math.Min(w - firstX, FloorDiv(cols * 100, _percent) + 1));
+            if (_rowRgb.Length < count) {
+                _rowRgb = new int[count];
+                _rowCover = new byte[count];
+            }
+            int[] red = new int[cols], green = new int[cols], blue = new int[cols], n = new int[cols];
+            for (int sy = 0; sy < rows2; sy++) {
+                int py0 = Math.Max(0, _viewY + FloorDiv(sy * 100, _percent));
+                int py1 = Math.Min(h, _viewY + FloorDiv((sy + 1) * 100, _percent));
+                Array.Clear(red);
+                Array.Clear(green);
+                Array.Clear(blue);
+                Array.Clear(n);
+                for (int py = py0; py < py1 && count > 0; py++) {
+                    Document.Row(py, firstX, count, _rowRgb, _rowCover);
+                    for (int sx = 0; sx < cols; sx++) {
+                        int k0 = Math.Max(0, _viewX + FloorDiv(sx * 100, _percent) - firstX);
+                        int k1 = Math.Min(count, _viewX + FloorDiv((sx + 1) * 100, _percent) - firstX);
+                        for (int k = k0; k < k1; k++) {
+                            int c = _rowCover[k] >= 128 ? _rowRgb[k] : (((firstX + k) >> 2) + (py >> 2)) % 2 == 0 ? 0x999999 : 0x666666;
+                            red[sx] += (c >> 16) & 255;
+                            green[sx] += (c >> 8) & 255;
+                            blue[sx] += c & 255;
+                            n[sx]++;
+                        }
+                    }
+                }
+                for (int sx = 0; sx < cols; sx++) {
+                    buf[sy * cols + sx] = n[sx] == 0 ? Surround : (red[sx] / n[sx] << 16) | (green[sx] / n[sx] << 8) | (blue[sx] / n[sx]);
                 }
             }
         }
