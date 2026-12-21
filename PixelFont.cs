@@ -1,5 +1,5 @@
 // Fixed bitmap fonts for pixel pictures: seven sizes of the Windows-1250 characters, built into the library
-// (Fonts/pixel-fonts.bin: 4x6 drawn for nj-tui, the others from the Terminus
+// (data/fonts/pixel-fonts.bin: 4x6 drawn for nj-tui, the others from the Terminus
 // console fonts, SIL OFL 1.1).
 using System;
 using System.Collections.Generic;
@@ -48,7 +48,7 @@ namespace NjTui {
             if (_all != null) {
                 return _all;
             }
-            using (BinaryReader r = new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("nj-tui/fonts/pixel-fonts.bin"))) {
+            using (BinaryReader r = new BinaryReader(File.OpenRead(UiData.PathOf("fonts/pixel-fonts.bin")))) {
                 Dictionary<char, int> index = new Dictionary<char, int>();
                 for (int i = 0; i < 224; i++) {
                     char c = (char)r.ReadUInt16();

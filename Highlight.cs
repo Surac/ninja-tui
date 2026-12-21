@@ -19,14 +19,8 @@ namespace NjTui {
 
     /// <summary>Colors one line at a time; State carries open block comments from line to line (C).</summary>
     public static class Highlight {
-        static readonly HashSet<string> ForthWords = Words(
-            ": ; code end-code if else then begin until while repeat again do ?do loop +loop leave unloop exit recurse " +
-            "variable constant value create does> to immediate headerless [if] [else] [then] [ifdef] [ifndef] [defined] " +
-            "[undefined] postpone literal ['] ' [char] char hex decimal allot , c, w, here");
-        static readonly HashSet<string> CWords = Words(
-            "auto break case char const continue default do double else enum extern float for goto if inline int long " +
-            "register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while " +
-            "_Bool bool true false NULL uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t size_t");
+        static readonly HashSet<string> ForthWords = Words(UiData.Words("syntax/words/forth.txt"));
+        static readonly HashSet<string> CWords = Words(UiData.Words("syntax/words/c.txt"));
 
         /// <summary>The words of a hand-written language (C, Forth) for completion; null: none.</summary>
         public static string[] KeywordList(Lang l) {
@@ -40,16 +34,9 @@ namespace NjTui {
             return a;
         }
 
-        /// <summary>A set of lower-case words.</summary>
-        static HashSet<string> Words(string s) {
-            HashSet<string> h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string[] w = s.Split(' ');
-            for (int i = 0; i < w.Length; i++) {
-                if (w[i].Length > 0) {
-                    h.Add(w[i]);
-                }
-            }
-            return h;
+        /// <summary>A set of words, case ignored.</summary>
+        static HashSet<string> Words(string[] w) {
+            return new HashSet<string>(w, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>Language from a file name.</summary>

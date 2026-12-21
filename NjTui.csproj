@@ -16,14 +16,4 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- the built-in languages (Languages.cs): TextMate grammars and languages.json -->
-    <EmbeddedResource Include="Languages/**/*.json" LogicalName="nj-tui/lang/%(Filename)%(Extension)" />
-    <!-- the text icons (TextIcons.cs) -->
-    <EmbeddedResource Include="Icons/*" LogicalName="nj-tui/icons/%(Filename)%(Extension)" />
-    <!-- the built-in snippets (Snippets.cs), one file per language id, written by hand -->
-    <EmbeddedResource Include="Snippets/*.snippets" LogicalName="nj-tui/snippets/%(Filename)%(Extension)" />
-    <!-- the bitmap fonts (PixelFont.cs) -->
-    <EmbeddedResource Include="Fonts/*.bin" LogicalName="nj-tui/fonts/%(Filename)%(Extension)" />
-  </ItemGroup>
 </Project>

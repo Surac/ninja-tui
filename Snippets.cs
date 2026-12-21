@@ -1,5 +1,5 @@
-// Snippets: a short word that Tab expands into a piece of code with places to fill in. The built-in ones are embedded
-// in nj-tui.dll (src/NjTui/Snippets/<language>.snippets, read on first use); LoadFolder adds files of the same form
+// Snippets: a short word that Tab expands into a piece of code with places to fill in. The built-in ones are files of
+// the data folder (data/syntax/snippets/<language>.snippets, each read when its language is first asked for); LoadFolder adds files of the same form
 // from a folder, whose snippets win over built-in ones with the same prefix. One snippet per line, "prefix=body"; a
 // line "# text" before it is its description; in the body \n is a line break, \t a tab (one indent step), $1 $2 ...
 // are the places Tab visits in turn, ${1:text} a place with a default text, $0 the end position.
@@ -29,38 +29,23 @@ namespace NjTui {
         static readonly object Lock = new object();
         static readonly Dictionary<string, Dictionary<string, string>> _byKind = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         static readonly Dictionary<string, string> _about = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // "kind\nprefix" to description
-        static bool _builtIn;
+        static readonly HashSet<string> _read = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // languages whose built-in file was read
 
-        /// <summary>Reads the snippets embedded in nj-tui.dll (once; later calls do nothing) and returns how many there are.</summary>
-        public static int LoadBuiltIn() {
+        /// <summary>Reads the built-in snippets of one language (data/syntax/snippets/&lt;language&gt;.snippets), once; ones already there stay.</summary>
+        static void Need(string kind) {
             lock (Lock) {
-                if (_builtIn) {
-                    return 0;
+                if (!_read.Add(kind)) {
+                    return;
                 }
-                _builtIn = true;
-                int n = 0;
-                System.Reflection.Assembly a = typeof(Snippets).Assembly;
-                string[] names = a.GetManifestResourceNames();
-                Array.Sort(names, StringComparer.Ordinal);
-                for (int i = 0; i < names.Length; i++) {
-                    const string Head = "nj-tui/snippets/";
-                    if (!names[i].StartsWith(Head, StringComparison.Ordinal) || !names[i].EndsWith(".snippets", StringComparison.Ordinal)) {
-                        continue;
-                    }
-                    string kind = names[i].Substring(Head.Length, names[i].Length - Head.Length - ".snippets".Length);
-                    using (Stream s = a.GetManifestResourceStream(names[i])) {
-                        using (StreamReader r = new StreamReader(s, Encoding.UTF8)) {
-                            n += Take(kind, r.ReadToEnd().Split('\n'), false);
-                        }
-                    }
+                string text = UiData.Text("syntax/snippets/" + kind.ToLowerInvariant() + ".snippets");
+                if (text != null) {
+                    Take(kind, text.Split('\n'), false);
                 }
-                return n;
             }
         }
 
         /// <summary>Loads every *.snippets file of a folder; the file name (without extension) is the name of the language module.</summary>
         public static int LoadFolder(string dir) {
-            LoadBuiltIn();
             int n = 0;
             if (!Directory.Exists(dir)) {
                 return 0;
@@ -118,7 +103,7 @@ namespace NjTui {
 
         /// <summary>Adds or replaces one snippet of a language in code (description may be null).</summary>
         public static void Add(string kind, string prefix, string body, string description) {
-            LoadBuiltIn();
+            Need(kind);
             lock (Lock) {
                 Take(kind, new string[] { description != null ? "# " + description : "", prefix + "=" + body }, true);
             }
@@ -126,7 +111,7 @@ namespace NjTui {
 
         /// <summary>The body of the snippet of a language with this prefix, or null.</summary>
         public static string Find(string kind, string prefix) {
-            LoadBuiltIn();
+            Need(kind);
             lock (Lock) {
                 Dictionary<string, string> d;
                 string body;
@@ -139,7 +124,7 @@ namespace NjTui {
 
         /// <summary>The description of a snippet (its "# text" line), or null.</summary>
         public static string About(string kind, string prefix) {
-            LoadBuiltIn();
+            Need(kind);
             lock (Lock) {
                 string s;
                 return _about.TryGetValue(kind + "\n" + prefix, out s) ? s : null;
@@ -148,7 +133,7 @@ namespace NjTui {
 
         /// <summary>The prefixes of a language, sorted.</summary>
         public static List<string> Prefixes(string kind) {
-            LoadBuiltIn();
+            Need(kind);
             List<string> l = new List<string>();
             lock (Lock) {
                 Dictionary<string, string> d;
@@ -162,7 +147,13 @@ namespace NjTui {
 
         /// <summary>The languages that have snippets, sorted.</summary>
         public static List<string> Languages() {
-            LoadBuiltIn();
+            string dir = UiData.PathOf("syntax/snippets");
+            if (Directory.Exists(dir)) {
+                string[] files = Directory.GetFiles(dir, "*.snippets");
+                for (int i = 0; i < files.Length; i++) {
+                    Need(Path.GetFileNameWithoutExtension(files[i]));
+                }
+            }
             List<string> l = new List<string>();
             lock (Lock) {
                 foreach (KeyValuePair<string, Dictionary<string, string>> kv in _byKind) {

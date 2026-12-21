@@ -1,6 +1,6 @@
 // The built-in languages: TextMate grammars and language settings (comments, brackets, folding markers, file names,
 // first lines) taken from VS Code's language extensions and the tm-grammars collection (see THIRD-PARTY-NOTICES.md,
-// the VS Code extensions and the tm-grammars package), embedded in nj-tui.dll. RegisterBuiltIn makes each one a SourceKind; a grammar
+// the VS Code extensions and the tm-grammars package), the files of data/syntax. RegisterBuiltIn makes each one a SourceKind; a grammar
 // is read the first time a text of its language is coloured. Guess picks the language of a file from its name and
 // its first lines.
 using System;
@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
-    /// <summary>The embedded TextMate languages and the language guess.</summary>
+    /// <summary>The TextMate languages of data/syntax and the language guess.</summary>
     public static class Languages {
         static readonly object Lock = new object();
         static bool _registered;
@@ -26,7 +26,7 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Registers every embedded language as a SourceKind (once; later calls do nothing) and returns how many there
+        /// Registers every language of data/syntax/languages.json as a SourceKind (once; later calls do nothing) and returns how many there
         /// are. Their extensions then win over the hand-written modules (C, Markdown) because they come later.
         /// </summary>
         public static int RegisterBuiltIn() {
@@ -35,7 +35,7 @@ namespace NjTui {
                     return _kinds.Count;
                 }
                 _registered = true;
-                string json = Resource("languages.json");
+                string json = UiData.Text("syntax/languages.json");
                 if (json == null) {
                     return 0;
                 }
@@ -96,7 +96,7 @@ namespace NjTui {
             return k;
         }
 
-        /// <summary>The grammar of a scope, read from the embedded file on first use; null when there is none.</summary>
+        /// <summary>The grammar of a scope, read from data/syntax/grammars on first use; null when there is none.</summary>
         public static TmGrammar Grammar(string scope) {
             lock (Lock) {
                 TmGrammar g;
@@ -106,7 +106,7 @@ namespace NjTui {
                 string file;
                 g = null;
                 if (GrammarFiles.TryGetValue(scope, out file)) {
-                    string json = Resource(file);
+                    string json = UiData.Text("syntax/grammars/" + file);
                     if (json != null) {
                         try {
                             g = TextMate.Parse(json);
@@ -252,17 +252,6 @@ namespace NjTui {
                 return Regex.IsMatch(line, pattern, RegexOptions.None, TimeSpan.FromMilliseconds(50));
             } catch (Exception) {
                 return false;
-            }
-        }
-
-        /// <summary>The text of an embedded file of Languages/, null when it is missing.</summary>
-        static string Resource(string file) {
-            Stream s = typeof(Languages).Assembly.GetManifestResourceStream("nj-tui/lang/" + file);
-            if (s == null) {
-                return null;
-            }
-            using (StreamReader r = new StreamReader(s)) {
-                return r.ReadToEnd();
             }
         }
 

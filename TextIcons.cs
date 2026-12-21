@@ -1,5 +1,5 @@
 // Text icons: 256 colored icons of 11 x 5 cells drawn with half blocks only (space, ▀, ▄, █), two pixels per cell,
-// in the colors of the xterm 256-color palette (packed into Icons/). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
+// in the colors of the xterm 256-color palette (packed into data/icons/). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
 // 256-color terminal and as the nearest slot of the theme elsewhere. IconControl shows one icon in a dialog.
 using System;
 using System.Collections.Generic;
@@ -21,27 +21,18 @@ namespace NjTui {
         static readonly object _lock = new object();
         static readonly char[] Chars = { ' ', '▀', '▄', '█' };
 
-        /// <summary>Loads the packed cells and names from the resources on first use.</summary>
+        /// <summary>Loads the packed cells and names from data/icons on first use.</summary>
         static void Load() {
             lock (_lock) {
                 if (_cells != null) {
                     return;
                 }
-                System.Reflection.Assembly a = typeof(TextIcons).Assembly;
-                byte[] bin;
-                using (Stream s = a.GetManifestResourceStream("nj-tui/icons/text-icons-11x5.bin")) {
-                    MemoryStream m = new MemoryStream();
-                    s.CopyTo(m);
-                    bin = m.ToArray();
-                }
+                byte[] bin = File.ReadAllBytes(UiData.PathOf("icons/text-icons-11x5.bin"));
                 uint[] cells = new uint[bin.Length / 4];
                 for (int i = 0; i < cells.Length; i++) {
                     cells[i] = BitConverter.ToUInt32(bin, i * 4);
                 }
-                string text;
-                using (StreamReader r = new StreamReader(a.GetManifestResourceStream("nj-tui/icons/names.txt"))) {
-                    text = r.ReadToEnd();
-                }
+                string text = File.ReadAllText(UiData.PathOf("icons/names.txt"));
                 _names = text.Replace("\r", "").TrimEnd('\n').Split('\n');
                 _cells = cells;
             }
