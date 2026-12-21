@@ -24,6 +24,8 @@ namespace NjTui {
     public class FileTreeWindow : TreeWindow {
         readonly HashSet<string> _open = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         FileSystemWatcher _watch;
+        UiTimer _poll;                  // instead of the watcher where there is none that is safe
+        Dictionary<string, long> _times;    // the last reading of Poll
         bool _dirty;                    // a change on disk waits for its refresh
         bool _stale;                    // the disk changed since the last build (or there is no watcher)
         readonly HashSet<string> _seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -57,6 +59,10 @@ namespace NjTui {
         public Func<List<TreeNode>> HeaderRows;
         /// <summary>Enter or a double click on a header row.</summary>
         public Action<TreeNode> HeaderActivated;
+        /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
+        public Func<TreeNode, Menu> HeaderMenu;
+        /// <summary>Del on a header row.</summary>
+        public Action<TreeNode> HeaderDelete;
         /// <summary>Colour, suffix and marker of a line: called with the full path and true for a folder (the root too); fill the FileLook.</summary>
         public Action<string, bool, FileLook> Decorate;
         /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
@@ -116,7 +122,16 @@ namespace NjTui {
                 }
             };
             LineMenu = MenuOf;
-            DeleteLine = delegate(int k) { Delete(PathOf(k)); };
+            DeleteLine = delegate(int k) {
+                TreeNode n = Node(k);
+                if (n != null && _header.Contains(n)) {
+                    if (HeaderDelete != null) {
+                        HeaderDelete(n);
+                    }
+                } else {
+                    Delete(PathOf(k));
+                }
+            };
             SetRoot(root);
         }
 
@@ -144,7 +159,18 @@ namespace NjTui {
                     _watch.Dispose();
                     _watch = null;
                 }
+                if (_poll != null) {
+                    _poll.Stop();
+                    _poll = null;
+                }
                 if (!value || Root == null || !Directory.Exists(Root)) {
+                    return;
+                }
+                // Windows only: the recursive watcher of .NET on Linux (inotify) can run into a stack overflow while it adds
+                // the folders, which nothing can catch; there the folders are read again every two seconds
+                if (!OperatingSystem.IsWindows()) {
+                    _times = Snapshot();
+                    _poll = App.Every(2000, Poll);
                     return;
                 }
                 try {
@@ -163,6 +189,52 @@ namespace NjTui {
             }
         }
         bool _watching = true;
+
+        const int PollMost = 5000;      // more entries than this: only the open folders are read
+
+        /// <summary>The entries the tree can show with their write times (ticks; a folder: 0).</summary>
+        Dictionary<string, long> Snapshot() {
+            Dictionary<string, long> r = new Dictionary<string, long>(StringComparer.Ordinal);
+            List<string> todo = new List<string>();
+            todo.Add(Root);
+            for (int i = 0; i < todo.Count; i++) {
+                try {
+                    foreach (FileSystemInfo e in new DirectoryInfo(todo[i]).EnumerateFileSystemInfos()) {
+                        if (!Shown(e.FullName)) {
+                            continue;
+                        }
+                        bool folder = (e.Attributes & FileAttributes.Directory) != 0;
+                        r[e.FullName] = folder ? 0 : e.LastWriteTimeUtc.Ticks;
+                        // links are not followed (a loop); in a large tree only open folders are walked
+                        if (folder && (e.Attributes & FileAttributes.ReparsePoint) == 0 && (r.Count < PollMost || _open.Contains(e.FullName))) {
+                            todo.Add(e.FullName);
+                        }
+                    }
+                } catch (Exception) {
+                    // a folder that went away or cannot be read has no entries
+                }
+            }
+            return r;
+        }
+
+        /// <summary>Compares the folders with the last reading and reports what changed, as the watcher does on Windows.</summary>
+        void Poll() {
+            Dictionary<string, long> now = Snapshot(), before = _times;
+            _times = now;
+            foreach (KeyValuePair<string, long> e in now) {
+                long old;
+                if (!before.TryGetValue(e.Key, out old)) {
+                    OnDisk(e.Key, false);
+                } else if (old != e.Value) {
+                    OnDisk(e.Key, true);
+                }
+            }
+            foreach (string path in before.Keys) {
+                if (!now.ContainsKey(path)) {
+                    OnDisk(path, false);
+                }
+            }
+        }
 
         /// <summary>A watcher event (any thread): one refresh for a burst of changes, Changed for a changed file.</summary>
         void OnDisk(string path, bool content) {
@@ -188,7 +260,7 @@ namespace NjTui {
 
         /// <summary>Builds the tree again when the disk changed since the last build (always without a watcher); cheap otherwise.</summary>
         public void RefreshNow() {
-            if (_stale || _watch == null) {
+            if (_stale || _watch == null && _poll == null) {
                 Refresh();
             }
         }
@@ -359,6 +431,12 @@ namespace NjTui {
         /// <summary>Right-click menu of line k: open, new file, new folder, rename, delete, copy path, refresh, then MoreItems.</summary>
         Menu MenuOf(int k) {
             string p = PathOf(k);
+            if (HeaderMenu != null && Node(k) != null && _header.Contains(Node(k))) {
+                Menu own = HeaderMenu(Node(k));
+                if (own != null) {
+                    return own;
+                }
+            }
             if (p == null) {
                 return Node(k) != null ? EmptyMenu(false) : null;
             }

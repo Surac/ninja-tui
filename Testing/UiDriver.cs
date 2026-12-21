@@ -238,7 +238,8 @@ namespace NjTui.Testing {
         /// <summary>
         /// Runs a test script against the program on a 100 x 30 terminal and writes each failed step to log; returns the number
         /// of failures. Lines: keys TEXT, press TEXT, wait MS, resize W H, expect TEXT, absent TEXT, row N TEXT, bg ROW COL SGR,
-        /// fg TEXT SGR, seen TEXT, dump; '#' starts a comment line. "early" and "late" need a real terminal and are refused.
+        /// fg TEXT SGR, seen TEXT, dump (bgrow too), file NAME and remove NAME (a file written or deleted
+        /// behind the program's back, in the current folder); '#' starts a comment line. "early" and "late" need a real terminal and are refused.
         /// </summary>
         public static int RunScript(IFuzzTarget target, string[] args, string[] lines, TextWriter log) {
             int fails = 0;
@@ -272,7 +273,13 @@ namespace NjTui.Testing {
                         ok = d.Foreground(arg.Substring(0, arg.LastIndexOf(' '))) == want;
                     } else if (op == "seen") {
                         ok = d.Seen(arg);
-                    } else if (op == "dump") {
+                    } else if (op == "file" && arg.Length > 0) {
+                        FileGuard.Check(arg);
+                        File.WriteAllText(arg, "x\n");
+                    } else if (op == "remove" && arg.Length > 0) {
+                        FileGuard.Check(arg);
+                        File.Delete(arg);
+                    } else if (op == "dump" || op == "bgrow") {
                         log.Write(d.Text());
                     } else {
                         ok = false;
