@@ -1137,6 +1137,8 @@ namespace NjTui {
             if (r.W < 1 || r.H < 1) {
                 return;
             }
+            CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));     // another view may have removed lines
+            CurC = Math.Max(0, Math.Min(CurC, Lines[CurL].Length));
             if (Options.WordWrap) {
                 LeftCol = 0;
                 if (TopL >= Lines.Count) {
