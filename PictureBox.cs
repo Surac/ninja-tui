@@ -25,7 +25,70 @@ namespace NjTui {
         /// <summary>Half blocks: two pixels per cell, one above the other.</summary>
         Half,
         /// <summary>Quadrant blocks: four pixels per cell.</summary>
-        Quadrant
+        Quadrant,
+        /// <summary>Sextant blocks (Unicode 13): six pixels per cell; the terminal's font must have them.</summary>
+        Sextant
+    }
+
+    /// <summary>A grid of pixels drawn with block characters: 1 x 2, 2 x 2 or 2 x 3 pixels per cell.</summary>
+    static class BlockCells {
+        static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
+
+        /// <summary>Pixels per cell, side by side.</summary>
+        public static int Across(PictureCells kind) {
+            return kind == PictureCells.Half ? 1 : 2;
+        }
+
+        /// <summary>Pixels per cell, one above the other.</summary>
+        public static int Down(PictureCells kind) {
+            return kind == PictureCells.Sextant ? 3 : 2;
+        }
+
+        /// <summary>Draws one cell from its pixels (row by row); a cell has two colours, the two farthest apart.</summary>
+        public static void Draw(Screen s, int x, int y, int[] q, PictureCells kind, byte attr) {
+            if (kind == PictureCells.Half) {
+                s.Put(x, y, s.Ascii ? ' ' : '▀', attr);
+                s.SetFgRgb(x, y, q[0]);
+                s.SetBgRgb(x, y, s.Ascii ? q[0] : q[1]);
+                return;
+            }
+            int n = 2 * Down(kind);
+            int a = q[0], b = q[0], best = -1;
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    int d = Distance(q[i], q[j]);
+                    if (d > best) {
+                        best = d;
+                        a = q[i];
+                        b = q[j];
+                    }
+                }
+            }
+            int bits = 0;
+            for (int k = 0; k < n; k++) {
+                if (Distance(q[k], a) <= Distance(q[k], b)) {
+                    bits |= 1 << k;
+                }
+            }
+            if (s.Ascii) {
+                s.Put(x, y, ' ', attr);
+                b = a;
+            } else if (kind == PictureCells.Sextant) {
+                s.PutSextant(x, y, bits, attr);
+            } else {
+                s.Put(x, y, QuadChars[bits], attr);
+            }
+            s.SetFgRgb(x, y, a);
+            s.SetBgRgb(x, y, b);
+        }
+
+        /// <summary>Squared distance of two colours.</summary>
+        static int Distance(int a, int b) {
+            int dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+            int dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+            int db = (a & 255) - (b & 255);
+            return dr * dr + dg * dg + db * db;
+        }
     }
 
     /// <summary>A control that shows a picture.</summary>
@@ -140,10 +203,8 @@ namespace NjTui {
             }
             if (UsesSixel(s)) {
                 DrawSixel(s, r, px, w, h, version);
-            } else if (Cells == PictureCells.Quadrant) {
-                DrawQuadrants(s, r, px, w, h);
             } else {
-                DrawHalves(s, r, px, w, h);
+                DrawBlocks(s, r, px, w, h);
             }
         }
 
@@ -154,63 +215,18 @@ namespace NjTui {
             return px[Math.Min(h - 1, sy) * w + Math.Min(w - 1, sx)];
         }
 
-        /// <summary>Half blocks: ▀ with the upper pixel as foreground and the lower as background.</summary>
-        void DrawHalves(Screen s, Rect r, int[] px, int w, int h) {
+        /// <summary>Block characters as Cells says, each pixel part the nearest picture pixel.</summary>
+        void DrawBlocks(Screen s, Rect r, int[] px, int w, int h) {
+            int nx = BlockCells.Across(Cells), ny = BlockCells.Down(Cells);
+            int[] q = new int[6];
             for (int y = 0; y < r.H; y++) {
                 for (int x = 0; x < r.W; x++) {
-                    int top = Sample(px, w, h, x, 2 * y, r.W, 2 * r.H);
-                    int bottom = Sample(px, w, h, x, 2 * y + 1, r.W, 2 * r.H);
-                    s.Put(r.X + x, r.Y + y, s.Ascii ? ' ' : '▀', App.Theme.Dialog);
-                    s.SetFgRgb(r.X + x, r.Y + y, top);
-                    s.SetBgRgb(r.X + x, r.Y + y, s.Ascii ? top : bottom);
+                    for (int k = 0; k < nx * ny; k++) {
+                        q[k] = Sample(px, w, h, nx * x + k % nx, ny * y + k / nx, nx * r.W, ny * r.H);
+                    }
+                    BlockCells.Draw(s, r.X + x, r.Y + y, q, Cells, App.Theme.Dialog);
                 }
             }
-        }
-
-        static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
-
-        /// <summary>Quadrants: 2 x 2 pixels per cell, split into two colours (the two farthest apart, each pixel to the nearer).</summary>
-        void DrawQuadrants(Screen s, Rect r, int[] px, int w, int h) {
-            int[] q = new int[4];
-            for (int y = 0; y < r.H; y++) {
-                for (int x = 0; x < r.W; x++) {
-                    for (int k = 0; k < 4; k++) {
-                        q[k] = Sample(px, w, h, 2 * x + (k & 1), 2 * y + (k >> 1), 2 * r.W, 2 * r.H);
-                    }
-                    int a = q[0], b = q[0], best = -1;
-                    for (int i = 0; i < 4; i++) {
-                        for (int j = i + 1; j < 4; j++) {
-                            int d = Distance(q[i], q[j]);
-                            if (d > best) {
-                                best = d;
-                                a = q[i];
-                                b = q[j];
-                            }
-                        }
-                    }
-                    int bits = 0;
-                    for (int k = 0; k < 4; k++) {
-                        if (Distance(q[k], a) <= Distance(q[k], b)) {
-                            bits |= 1 << k;
-                        }
-                    }
-                    if (s.Ascii) {
-                        bits = 0;
-                        b = a;
-                    }
-                    s.Put(r.X + x, r.Y + y, QuadChars[bits], App.Theme.Dialog);
-                    s.SetFgRgb(r.X + x, r.Y + y, a);
-                    s.SetBgRgb(r.X + x, r.Y + y, b);
-                }
-            }
-        }
-
-        /// <summary>Squared distance of two colours.</summary>
-        static int Distance(int a, int b) {
-            int dr = ((a >> 16) & 255) - ((b >> 16) & 255);
-            int dg = ((a >> 8) & 255) - ((b >> 8) & 255);
-            int db = (a & 255) - (b & 255);
-            return dr * dr + dg * dg + db * db;
         }
 
         /// <summary>Sixel: the picture scaled to the cells' pixels (CellPixelW x CellPixelH each) in the graphics layer.</summary>

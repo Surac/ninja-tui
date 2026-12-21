@@ -468,11 +468,15 @@ namespace NjTui {
         public readonly PixelCanvas Canvas;
         /// <summary>where the workbench docks the window</summary>
         public DockSite Site = DockSite.Right;
-        /// <summary>Sixel for a sharp picture where the terminal has it (Auto), always, or half blocks.</summary>
+        /// <summary>Sixel for a sharp picture where the terminal has it (Auto), always, or block characters.</summary>
         public PictureMode Mode = PictureMode.Auto;
+        /// <summary>The block characters where there is no Sixel: half, quadrant (2 x 2) or sextant (2 x 3) blocks.</summary>
+        public PictureCells Cells = PictureCells.Half;
+        static readonly string[] KindNames = { "Auto", "Half", "Quad", "Sext", "Sixel" };
         string _sixel;
         int _sixelHash;
         Rect _view;                     // the cells of the small picture, last drawn
+        int _kindY;                     // the row of the last button (the kind), the others are on the first row
         readonly List<KeyValuePair<int, string>> _buttons = new List<KeyValuePair<int, string>>();
         int _holdX, _holdY;             // while dragging: the pointer's picture pixel minus the view's centre
         int[] _rgb = new int[0];
@@ -490,10 +494,45 @@ namespace NjTui {
             MinH = 5;
         }
 
-        /// <summary>The cells for the small picture: the window without the button row.</summary>
+        /// <summary>The cells for the small picture: the window without the button rows.</summary>
         Rect ViewCells() {
             Rect r = Inner;
-            return new Rect(r.X, r.Y, r.W, Math.Max(1, r.H - 1));
+            return new Rect(r.X, r.Y, r.W, Math.Max(1, r.H - ButtonRows()));
+        }
+
+        /// <summary>The place in KindNames of how the picture is drawn.</summary>
+        int Kind() {
+            return Mode == PictureMode.Auto ? 0 : Mode == PictureMode.Sixel ? 4 : 1 + (int)Cells;
+        }
+
+        /// <summary>Draws the picture as KindNames[kind] says.</summary>
+        void SetKind(int kind) {
+            Mode = kind == 0 ? PictureMode.Auto : kind == 4 ? PictureMode.Sixel : PictureMode.Blocks;
+            if (kind > 0 && kind < 4) {
+                Cells = (PictureCells)(kind - 1);
+            }
+        }
+
+        /// <summary>One row when the buttons, the zoom and the kind fit side by side, else two.</summary>
+        int ButtonRows() {
+            return Inner.W >= 29 || Inner.H < 4 ? 1 : 2;
+        }
+
+        /// <summary>Right click: how the small picture is drawn.</summary>
+        public override Menu ContextMenu(int x, int y) {
+            if (!Inner.Contains(x, y)) {
+                return null;
+            }
+            Menu m = new Menu("Navigator");
+            string[] texts = { "~A~uto (Sixel where the terminal has it)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
+            for (int i = 0; i < texts.Length; i++) {
+                int kind = i;
+                m.Add(texts[i], "", null, "");
+                MenuItem it = m.All[m.All.Count - 1];
+                it.Run = delegate() { SetKind(kind); };
+                it.Checked = delegate() { return Kind() == kind; };
+            }
+            return m;
         }
 
         /// <summary>Draws the picture reduced to the room, the frame and the buttons.</summary>
@@ -536,13 +575,15 @@ namespace NjTui {
                 }
                 s.AddGraphic(ox, oy, cols, rows, _sixel, ((long)hash << 1) | 1);
             } else {
-                int[] px = Small(d, cols, rows * 2, ph, cols, ph, all);
+                int nx = BlockCells.Across(Cells), ny = BlockCells.Down(Cells);
+                int[] px = Small(d, cols * nx, rows * ny, Math.Max(1, ph * ny / 2), cols, ph, all);
+                int[] q = new int[6];
                 for (int y = 0; y < rows; y++) {
                     for (int x = 0; x < cols; x++) {
-                        int top = px[2 * y * cols + x], bottom = px[(2 * y + 1) * cols + x];
-                        s.Put(ox + x, oy + y, s.Ascii ? ' ' : '▀', BodyAttr);
-                        s.SetFgRgb(ox + x, oy + y, top);
-                        s.SetBgRgb(ox + x, oy + y, s.Ascii ? top : bottom);
+                        for (int k = 0; k < nx * ny; k++) {
+                            q[k] = px[(y * ny + k / nx) * cols * nx + x * nx + k % nx];
+                        }
+                        BlockCells.Draw(s, ox + x, oy + y, q, Cells, BodyAttr);
                     }
                 }
             }
@@ -596,7 +637,7 @@ namespace NjTui {
         /// <summary>The row of buttons: out, in, fit, 100 % and the zoom.</summary>
         void Buttons(Screen s) {
             Rect r = Inner;
-            int y = r.Y + r.H - 1;
+            int y = r.Y + r.H - ButtonRows();
             _buttons.Clear();
             string[] names = { "-", "+", "Fit", "1:1" };
             int x = r.X;
@@ -613,7 +654,18 @@ namespace NjTui {
             string z = Canvas.Zoom + "%";
             if (x + z.Length <= r.X + r.W) {
                 s.Text(x, y, z, BodyAttr);
+                x += z.Length + 1;
             }
+            string kind = "[" + KindNames[Kind()] + "]";
+            if (ButtonRows() == 2) {
+                x = r.X;
+                y++;
+            }
+            if (x + kind.Length <= r.X + r.W) {
+                s.Text(x, y, kind, t.Button);
+                _buttons.Add(new KeyValuePair<int, string>(x, KindNames[Kind()]));
+            }
+            _kindY = y;
         }
 
         /// <summary>A click on the picture centres the canvas there, a drag of the shown part moves it; the wheel and the buttons zoom.</summary>
@@ -626,19 +678,22 @@ namespace NjTui {
                 Canvas.ZoomBy(e.Mouse == MouseKind.WheelUp ? 1 : -1, zx, zy);
                 return true;
             }
-            if (e.Mouse == MouseKind.Press && e.Button == 0 && e.Y == r.Y + r.H - 1 && r.Contains(e.X, e.Y)) {
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && e.Y >= r.Y + r.H - ButtonRows() && r.Contains(e.X, e.Y)) {
                 for (int i = 0; i < _buttons.Count; i++) {
                     int x = _buttons[i].Key;
                     string n = _buttons[i].Value;
-                    if (e.X >= x && e.X < x + n.Length + 2) {
+                    int row = Array.IndexOf(KindNames, n) >= 0 ? _kindY : r.Y + r.H - ButtonRows();
+                    if (e.Y == row && e.X >= x && e.X < x + n.Length + 2) {
                         if (n == "-") {
                             Canvas.ZoomBy(-1, -1, -1);
                         } else if (n == "+") {
                             Canvas.ZoomBy(1, -1, -1);
                         } else if (n == "Fit") {
                             Canvas.Fit();
-                        } else {
+                        } else if (n == "1:1") {
                             Canvas.Actual();
+                        } else {
+                            SetKind((Kind() + 1) % KindNames.Length);
                         }
                         return true;
                     }
