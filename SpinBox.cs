@@ -7,18 +7,7 @@ using System;
 namespace NjTui {
 
     /// <summary>A number field with up and down arrows.</summary>
-    public sealed class SpinBox : Control {
-        /// <summary>Smallest value.</summary>
-        public int Min;
-        /// <summary>Largest value.</summary>
-        public int Max = 100;
-        /// <summary>Change of an arrow key.</summary>
-        public int Step = 1;
-        /// <summary>Change of PgUp/PgDn.</summary>
-        public int Page = 10;
-        /// <summary>Called with the new value.</summary>
-        public Action<int> Changed;
-        int _value;
+    public sealed class SpinBox : RangeControl {
         string _typed;                  // digits being typed (null: none)
 
         /// <summary>Spin box at a position, w columns wide (with the arrows), and its first value.</summary>
@@ -27,29 +16,18 @@ namespace NjTui {
             RY = y;
             W = Math.Max(4, w);
             H = 1;
-            _value = value;
+            Current = value;
         }
 
-        /// <summary>The value, kept between Min and Max.</summary>
-        public int Value {
+        /// <inheritdoc/>
+        public override int Value {
             get {
                 Commit();
-                return _value;
+                return Current;
             }
             set {
                 _typed = null;
-                Set(value);
-            }
-        }
-
-        /// <summary>Sets the value inside the limits and tells Changed.</summary>
-        void Set(int v) {
-            v = Math.Max(Min, Math.Min(Max, v));
-            if (v != _value) {
-                _value = v;
-                if (Changed != null) {
-                    Changed(v);
-                }
+                base.Value = value;
             }
         }
 
@@ -62,7 +40,7 @@ namespace NjTui {
             string t = _typed;
             _typed = null;
             if (int.TryParse(t, out v)) {
-                Set(v);
+                base.Value = v;
             }
         }
 
@@ -72,8 +50,8 @@ namespace NjTui {
             if (!Focused) {
                 Commit();
             }
-            string text = _typed != null ? _typed : _value.ToString();
-            int fw = W - 2;
+            string text = _typed != null ? _typed : Current.ToString();
+            int fw = Math.Max(1, W - 2);                // a narrow dialog can cut the box below its own minimum
             if (text.Length > fw - 1) {
                 text = text.Substring(text.Length - (fw - 1));
             }
@@ -90,7 +68,7 @@ namespace NjTui {
 
         /// <summary>Digits, minus, Backspace type; Up/Down/PgUp/PgDn/Home/End change the value; Enter takes the typed number.</summary>
         public override bool OnKey(KeyEvent e) {
-            if (e.Ctrl || e.Alt) {
+            if (e.Ctrl || e.Alt || e.Code == KeyCode.Left || e.Code == KeyCode.Right) {
                 return false;
             }
             if (e.Code == KeyCode.Char && (char.IsDigit(e.Ch) || (e.Ch == '-' && Min < 0 && (_typed == null || _typed.Length == 0)))) {
@@ -99,7 +77,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Backspace) {
                 if (_typed == null) {
-                    _typed = _value.ToString();
+                    _typed = Current.ToString();
                 }
                 if (_typed.Length > 0) {
                     _typed = _typed.Substring(0, _typed.Length - 1);
@@ -107,29 +85,17 @@ namespace NjTui {
                 return true;
             }
             Commit();
-            switch (e.Code) {
-                case KeyCode.Up: Set(_value + Step); return true;
-                case KeyCode.Down: Set(_value - Step); return true;
-                case KeyCode.PgUp: Set(_value + Page); return true;
-                case KeyCode.PgDn: Set(_value - Page); return true;
-                case KeyCode.Home: Set(Min); return true;
-                case KeyCode.End: Set(Max); return true;
-            }
-            return false;
+            return base.OnKey(e);
         }
 
         /// <summary>The wheel steps; a click on ▴ / ▾ steps.</summary>
         public override bool OnMouse(KeyEvent e) {
             Commit();
-            if (e.Mouse == MouseKind.WheelUp) {
-                Set(_value + Step);
-            } else if (e.Mouse == MouseKind.WheelDown) {
-                Set(_value - Step);
-            } else if (e.Mouse == MouseKind.Press && e.Button == 0) {
+            if (!Wheel(e) && e.Mouse == MouseKind.Press && e.Button == 0) {
                 if (e.X == Bounds.X + W - 2) {
-                    Set(_value + Step);
+                    Value = Current + Step;
                 } else if (e.X == Bounds.X + W - 1) {
-                    Set(_value - Step);
+                    Value = Current - Step;
                 }
             }
             return true;

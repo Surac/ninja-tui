@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>A grid of colour cells.</summary>
-    public sealed class ColorGrid : Control {
+    public sealed class ColorGrid : Control, IChoiceControl {
         /// <summary>RGB of each cell</summary>
         public List<int> Colors = new List<int>();
         /// <summary>Cells per row.</summary>
@@ -75,8 +75,16 @@ namespace NjTui {
             }
         }
 
+        int IChoiceControl.Count {
+            get { return Colors.Count; }
+        }
+
+        int IChoiceControl.Selected {
+            get { return Selected; }
+        }
+
         /// <summary>Moves to a cell and reports it.</summary>
-        void Choose(int i) {
+        public void Choose(int i) {
             if (Colors.Count == 0) {
                 return;
             }
@@ -97,6 +105,8 @@ namespace NjTui {
                 case KeyCode.Right: Choose(Selected < 0 ? 0 : cur + 1); return true;
                 case KeyCode.Up: Choose(cur - Cols >= 0 ? cur - Cols : cur); return true;
                 case KeyCode.Down: Choose(cur + Cols < Colors.Count ? cur + Cols : cur); return true;
+                case KeyCode.PgUp: Choose(cur % Cols); return true;
+                case KeyCode.PgDn: Choose(cur + (Colors.Count - 1 - cur) / Cols * Cols); return true;
                 case KeyCode.Home: Choose(0); return true;
                 case KeyCode.End: Choose(Colors.Count - 1); return true;
                 case KeyCode.Enter:
@@ -118,6 +128,10 @@ namespace NjTui {
 
         /// <summary>A click chooses the cell under the pointer, a double click also activates.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                Choose((Selected < 0 ? 0 : Selected) + (e.Mouse == MouseKind.WheelUp ? -1 : 1));
+                return true;
+            }
             if (e.Mouse != MouseKind.Press) {
                 return true;
             }

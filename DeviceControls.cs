@@ -81,7 +81,10 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Rect b = Bounds;
             string knob = s.Ascii ? (On ? "[ #]" : "[# ]") : (On ? "[─█]" : "[█─]");
-            DevicePaint.Text(s, b.X, b.Y, b.W, knob + " " + Text, Focused ? App.Theme.Button : App.Theme.Dialog, Focused ? -1 : BackRgb);
+            DevicePaint.Text(s, b.X, b.Y, b.W, knob + " " + Text, Focused ? App.Theme.ButtonFocus : App.Theme.Dialog, Focused ? -1 : BackRgb);
+            if (Focused) {
+                s.CursorX = -1;
+            }
         }
 
         /// <inheritdoc/>
@@ -137,8 +140,11 @@ namespace NjTui {
         /// <inheritdoc/>
         public override void Draw(Screen s) {
             Rect b = Bounds;
-            byte a = IsDown || Focused ? App.Theme.Button : App.Theme.Dialog;
+            byte a = IsDown || Focused ? App.Theme.ButtonFocus : App.Theme.Button;     // looks like a Button
             DevicePaint.Text(s, b.X, b.Y, b.W, IsDown ? "[>" + Text + "<]" : "[ " + Text + " ]", a, -1);
+            if (Focused) {
+                s.CursorX = -1;
+            }
         }
 
         /// <inheritdoc/>
@@ -229,7 +235,7 @@ namespace NjTui {
                 for (int c = 0; c < 3; c++) {
                     PadKeys k = Area(c, r);
                     bool lit = k == PadKeys.Fire ? (Held & PadKeys.Fire) != 0 : (Held & ~PadKeys.Fire) == k;
-                    byte a = lit || Focused && k == PadKeys.Fire ? App.Theme.Button : App.Theme.Dialog;
+                    byte a = lit || Focused && k == PadKeys.Fire ? App.Theme.ButtonFocus : App.Theme.Dialog;
                     DevicePaint.Text(s, b.X + 3 * c, b.Y + r, 3, " " + marks[3 * r + c], a, -1);
                 }
             }
@@ -321,7 +327,7 @@ namespace NjTui {
             List<Control> r = new List<Control>();
             for (int i = 0; i < Cards.Count; i++) {
                 for (int k = 0; k < Cards[i].Controls.Count; k++) {
-                    if (Cards[i].Controls[k].Focusable) {
+                    if (Cards[i].Controls[k].CanFocus) {
                         r.Add(Cards[i].Controls[k]);
                     }
                 }
@@ -394,7 +400,7 @@ namespace NjTui {
                     o.App = App;
                     o.Owner = _surface;
                     o.Bounds = new Rect(inner.X + o.RX, inner.Y + o.RY, o.W, o.H);
-                    o.Draw(s);
+                    o.DrawState(s);
                     if (o.Bounds.Y + o.Bounds.H > view.Y && o.Bounds.Y < view.Y + view.H) {
                         _shown.Add(o);
                     }
@@ -449,7 +455,9 @@ namespace NjTui {
                     if (stop >= 0) {
                         _focus = stop;
                     }
-                    _shown[i].OnMouse(e);       // a held control takes the capture itself
+                    if (_shown[i].Enabled && _shown[i].Visible) {
+                        _shown[i].OnMouse(e);       // a held control takes the capture itself
+                    }
                     break;
                 }
             }

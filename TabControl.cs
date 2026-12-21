@@ -8,7 +8,7 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>A tab control: a frame whose top line holds the tab titles; each tab is a page of controls of the dialog.</summary>
-    public sealed class TabControl : Control {
+    public sealed class TabControl : Control, IChoiceControl {
         /// <summary>The tab titles ("~" marks the hot letter).</summary>
         public List<string> Titles = new List<string>();
         /// <summary>The controls of each page.</summary>
@@ -34,6 +34,20 @@ namespace NjTui {
             Titles.Add(title);
             Pages.Add(new List<Control>(controls));
             return Titles.Count - 1;
+        }
+
+        int IChoiceControl.Count {
+            get { return Titles.Count; }
+        }
+
+        int IChoiceControl.Selected {
+            get { return _front; }
+        }
+
+        void IChoiceControl.Choose(int index) {
+            if (index >= 0 && index < Titles.Count) {
+                Show(index);
+            }
         }
 
         /// <summary>The front tab.</summary>

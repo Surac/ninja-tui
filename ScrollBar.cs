@@ -7,20 +7,9 @@ using System;
 namespace NjTui {
 
     /// <summary>A scroll bar as a control of its own: a value between Min and Max with arrows, a track and a thumb.</summary>
-    public sealed class ScrollBar : Control {
+    public sealed class ScrollBar : RangeControl {
         /// <summary>Vertical (else horizontal).</summary>
         public bool Vertical;
-        /// <summary>Smallest value.</summary>
-        public int Min;
-        /// <summary>Largest value.</summary>
-        public int Max = 100;
-        /// <summary>the visible part: thumb length and the step of PgUp/PgDn and track clicks</summary>
-        public int Page = 10;
-        /// <summary>the step of the arrows and the wheel</summary>
-        public int Step = 1;
-        /// <summary>called with the new value</summary>
-        public Action<int> Changed;
-        int _value;
         int _grab = -1;                 // dragging: the cell of the thumb that was grabbed
 
         /// <summary>Bar at a position; len is its width (horizontal) or height (vertical).</summary>
@@ -32,18 +21,9 @@ namespace NjTui {
             H = vertical ? len : 1;
         }
 
-        /// <summary>The value, kept between Min and Max.</summary>
-        public int Value {
-            get { return _value; }
-            set {
-                int v = Math.Max(Min, Math.Min(Max, value));
-                if (v != _value) {
-                    _value = v;
-                    if (Changed != null) {
-                        Changed(v);
-                    }
-                }
-            }
+        /// <inheritdoc/>
+        protected override int UpSign {
+            get { return -1; }
         }
 
         /// <summary>Length of the bar in cells.</summary>
@@ -56,7 +36,7 @@ namespace NjTui {
             int track = Math.Max(0, Len - 2);
             int range = Math.Max(0, Max - Min);
             int page = Math.Max(1, Page);
-            ScrollLane.Thumb(track, range + page, _value - Min, page, out start, out len);
+            ScrollLane.Thumb(track, range + page, Current - Min, page, out start, out len);
         }
 
         /// <summary>Draws arrows, track and thumb; the thumb in the focus colour while focused.</summary>
@@ -95,47 +75,12 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Arrows step, PgUp/PgDn page, Home/End go to the ends.</summary>
-        public override bool OnKey(KeyEvent e) {
-            if (e.Ctrl || e.Alt) {
-                return false;
-            }
-            switch (e.Code) {
-                case KeyCode.Left:
-                case KeyCode.Up:
-                    Value = _value - Step;
-                    return true;
-                case KeyCode.Right:
-                case KeyCode.Down:
-                    Value = _value + Step;
-                    return true;
-                case KeyCode.PgUp:
-                    Value = _value - Math.Max(1, Page);
-                    return true;
-                case KeyCode.PgDn:
-                    Value = _value + Math.Max(1, Page);
-                    return true;
-                case KeyCode.Home:
-                    Value = Min;
-                    return true;
-                case KeyCode.End:
-                    Value = Max;
-                    return true;
-            }
-            return false;
-        }
-
         /// <summary>Arrows, track, thumb drag and wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             int i = Vertical ? e.Y - Bounds.Y : e.X - Bounds.X;
             int start, len;
             ThumbOf(out start, out len);
-            if (e.Mouse == MouseKind.WheelUp) {
-                Value = _value - Step;
-                return true;
-            }
-            if (e.Mouse == MouseKind.WheelDown) {
-                Value = _value + Step;
+            if (Wheel(e)) {
                 return true;
             }
             if (e.Mouse == MouseKind.Release) {
@@ -155,13 +100,13 @@ namespace NjTui {
                 return true;
             }
             if (i <= 0) {
-                Value = _value - Step;
+                Value = Current - Step;
             } else if (i >= Len - 1) {
-                Value = _value + Step;
+                Value = Current + Step;
             } else if (i - 1 < start) {
-                Value = _value - Math.Max(1, Page);
+                Value = Current - Math.Max(1, Page);
             } else if (i - 1 >= start + len) {
-                Value = _value + Math.Max(1, Page);
+                Value = Current + Math.Max(1, Page);
             } else {
                 _grab = i - 1 - start;
                 App.Capture = this;

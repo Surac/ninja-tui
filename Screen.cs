@@ -238,6 +238,18 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Greys the foreground of a rectangle (a disabled control): the RGB grey, else dark grey.</summary>
+        public void Dim(Rect r, int rgb) {
+            int x1 = Math.Min(Math.Min(r.X + r.W, Clip.X + Clip.W), Width);
+            int y1 = Math.Min(Math.Min(r.Y + r.H, Clip.Y + Clip.H), Height);
+            for (int y = Math.Max(Math.Max(r.Y, Clip.Y), 0); y < y1; y++) {
+                for (int i = y * Width + Math.Max(Math.Max(r.X, Clip.X), 0), end = y * Width + x1; i < end; i++) {
+                    _at[i] = (byte)((_at[i] & 0xF0) | NjTui.Color.DarkGray);
+                    _rgb[i] = Color256 && rgb >= 0 ? rgb : -1;
+                }
+            }
+        }
+
         /// <summary>Sets one cell with its own RGB colors (0xRRGGBB); a terminal without 256 colors gets the attribute.</summary>
         public void PutRgb(int x, int y, char c, int fg, int bg, byte fallback) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {

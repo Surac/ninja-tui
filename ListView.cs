@@ -51,7 +51,7 @@ namespace NjTui {
     }
 
     /// <summary>A list of items with icons: icon, list or details view with sortable columns, single or multiple selection.</summary>
-    public sealed class ListView : Control {
+    public sealed class ListView : Control, IChoiceControl {
         /// <summary>The items.</summary>
         public List<ListViewItem> Items = new List<ListViewItem>();
         /// <summary>heads of the details view (the first is the text)</summary>
@@ -475,6 +475,18 @@ namespace NjTui {
                 s.Fill(new Rect(x + 1, ty, cell - 2, 1), ' ', a);
                 s.Text(x + 1 + (cell - 2 - name.Length) / 2, ty, name, a);
             }
+        }
+
+        int IChoiceControl.Count {
+            get { return _shown.Count; }
+        }
+
+        int IChoiceControl.Selected {
+            get { return Selected; }
+        }
+
+        void IChoiceControl.Choose(int index) {
+            Move(index);
         }
 
         /// <summary>Moves the selection and reports it.</summary>

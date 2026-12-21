@@ -8,7 +8,7 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>The drop-down control.</summary>
-    public sealed class ComboBox : Control {
+    public sealed class ComboBox : Control, IChoiceControl {
         /// <summary>The choices of the drop-down list.</summary>
         public List<string> Items = new List<string>();
         /// <summary>the choice changed (the item's index)</summary>
@@ -34,6 +34,10 @@ namespace NjTui {
             RY = y;
             W = w;
             H = 1;
+        }
+
+        int IChoiceControl.Count {
+            get { return Items.Count; }
         }
 
         /// <summary>Chooses an item and tells Changed when it is another one.</summary>

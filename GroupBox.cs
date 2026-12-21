@@ -89,7 +89,7 @@ namespace NjTui {
         /// <summary>Focuses the first focusable member.</summary>
         public override void Press() {
             for (int i = 0; i < Members.Count; i++) {
-                if (Members[i].Focusable) {
+                if (Members[i].CanFocus) {
                     Owner.FocusOn(Members[i]);
                     return;
                 }

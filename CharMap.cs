@@ -11,7 +11,7 @@ using System.Text;
 namespace NjTui {
 
     /// <summary>A grid of characters, one per two columns, with a scroll lane; Enter or a double click picks one.</summary>
-    public sealed class CharGrid : Control {
+    public sealed class CharGrid : Control, IChoiceControl {
         /// <summary>The characters shown (code points of the Basic Multilingual Plane).</summary>
         public List<int> Chars = new List<int>();
         /// <summary>The selected index in Chars (-1: none).</summary>
@@ -47,6 +47,18 @@ namespace NjTui {
         /// <summary>The selected character as a string ("" for none).</summary>
         public string SelectedText {
             get { return Selected >= 0 && Selected < Chars.Count ? ((char)Chars[Selected]).ToString() : ""; }
+        }
+
+        int IChoiceControl.Count {
+            get { return Chars.Count; }
+        }
+
+        int IChoiceControl.Selected {
+            get { return Selected; }
+        }
+
+        void IChoiceControl.Choose(int index) {
+            Select(index);
         }
 
         /// <summary>Selects an index (clamped) and scrolls it into view.</summary>

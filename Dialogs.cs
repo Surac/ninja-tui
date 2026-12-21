@@ -37,6 +37,26 @@ namespace NjTui {
         public int H = 1;
         /// <summary>The control can take the keyboard focus.</summary>
         public bool Focusable = true;
+        /// <summary>A control that is not enabled is drawn grey and takes no focus, keys, mouse or hot letter.</summary>
+        public bool Enabled = true;
+        /// <summary>A control that is not visible is not drawn and takes no focus, keys, mouse or hot letter.</summary>
+        public bool Visible = true;
+
+        /// <summary>True when the focus may go to the control now.</summary>
+        public bool CanFocus {
+            get { return Focusable && Enabled && Visible; }
+        }
+
+        /// <summary>Draws the control as its state says: not at all when not visible, grey when not enabled.</summary>
+        public void DrawState(Screen s) {
+            if (!Visible) {
+                return;
+            }
+            Draw(s);
+            if (!Enabled) {
+                s.Dim(Bounds, App.Theme.DisabledRgb);
+            }
+        }
         /// <summary>the dialog or pane that holds the control</summary>
         public ControlSurface Owner;
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>
@@ -171,7 +191,7 @@ namespace NjTui {
             int i = Controls.IndexOf(Focus);
             for (int n = 0; n < Controls.Count; n++) {
                 i = (i + dir + Controls.Count) % Controls.Count;
-                if (Controls[i].Focusable) {
+                if (Controls[i].CanFocus) {
                     Focus = Controls[i];
                     return;
                 }
@@ -183,7 +203,7 @@ namespace NjTui {
             if (KeyHook != null && KeyHook(e)) {
                 return true;
             }
-            if (Focus != null && Focus.OnKey(e)) {
+            if (Focus != null && Focus.Enabled && Focus.Visible && Focus.OnKey(e)) {
                 return true;
             }
             if (e.Code == KeyCode.Tab) {
@@ -201,14 +221,14 @@ namespace NjTui {
                 if ((e.Alt || !textFocus) && e.Ch > ' ') {      // a control without a hot letter has HotKey '\0': no key may match it
                     char c = char.ToUpperInvariant(e.Ch);
                     for (int i = 0; i < Controls.Count; i++) {
-                        if (Controls[i].HotKey == c) {
+                        if (Controls[i].Enabled && Controls[i].Visible && Controls[i].HotKey == c) {
                             Controls[i].Press();
                             return true;
                         }
                     }
                     for (int i = 0; i < Controls.Count; i++) {   // a check box or radio item of its own letter
                         CheckGroup g = Controls[i] as CheckGroup;
-                        if (g != null && g.PressLetter(c)) {
+                        if (g != null && g.Enabled && g.Visible && g.PressLetter(c)) {
                             Focus = g;
                             return true;
                         }
@@ -224,7 +244,7 @@ namespace NjTui {
             if (ContentRows() > Bounds.H - 2 && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && inside) {
                 bool handled = false;
                 for (int i = 0; i < Controls.Count && !handled; i++) {   // a list under the pointer scrolls itself
-                    if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].H > 1 && Controls[i].Focusable) {
+                    if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].H > 1 && Controls[i].CanFocus) {
                         handled = Controls[i].OnMouse(e);
                     }
                 }
@@ -241,7 +261,10 @@ namespace NjTui {
             }
             for (int i = Controls.Count - 1; i >= 0; i--) {     // the last drawn first: a frame (tabs, group box) lies under its members
                 Control c = Controls[i];
-                if ((c.Bounds.Contains(e.X, e.Y) && inside) || (App.Capture == c)) {
+                if (c.Visible && ((c.Bounds.Contains(e.X, e.Y) && inside) || (App.Capture == c))) {
+                    if (!c.Enabled) {
+                        return true;            // used up: what lies under it must not get the click
+                    }
                     if (c.Focusable && e.Mouse == MouseKind.Press) {
                         Focus = c;
                     }
@@ -327,7 +350,7 @@ namespace NjTui {
         protected override bool OnEnter() {
             for (int i = 0; i < Controls.Count; i++) {
                 Button b = Controls[i] as Button;
-                if (b != null && b.Default) {
+                if (b != null && b.Default && b.Enabled && b.Visible) {
                     b.Press();
                     return true;
                 }
@@ -575,16 +598,19 @@ namespace NjTui {
             s.Clip = new Rect(cx, cy, Math.Max(0, cr - cx), Math.Max(0, cb - cy));
             s.Overflows = s.Width >= 80 && s.Height >= 24 ? App.Overflows : null;     // smaller screens cannot hold every dialog
             s.RowsScroll = ContentRows() > Bounds.H - 2;                                // a taller dialog scrolls its rows
+            if (Focus != null && !(Focus.Enabled && Focus.Visible)) {
+                MoveFocus(1);                           // the program switched the focused control off
+            }
             for (int i = 0; i < Controls.Count; i++) {
                 Controls[i].Layout();
                 if (Controls[i] != Focus) {
                     s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Controls[i].GetType().Name + " " + Controls[i].RX + "," + Controls[i].RY : null;
-                    Controls[i].Draw(s);
+                    Controls[i].DrawState(s);
                 }
             }
             if (Focus != null) {
                 s.Context = s.Overflows != null ? "dialog \"" + Title + "\": " + Focus.GetType().Name + " " + Focus.RX + "," + Focus.RY : null;
-                Focus.Draw(s);
+                Focus.DrawState(s);
             }
             s.Context = null;
             s.RowsScroll = false;
@@ -761,7 +787,7 @@ namespace NjTui {
 
         /// <summary>Focuses the linked control.</summary>
         public override void Press() {
-            if (Link != null) {
+            if (Link != null && Link.Enabled && Link.Visible) {
                 Owner.FocusOn(Link);
             }
         }
@@ -1292,7 +1318,7 @@ namespace NjTui {
     }
 
     /// <summary>A group of check boxes or radio buttons (one per line).</summary>
-    public sealed class CheckGroup : Control {
+    public sealed class CheckGroup : Control, IChoiceControl {
         /// <summary>The item texts, one per line.</summary>
         public string[] Items;
         /// <summary>Radio buttons (one choice) instead of check boxes.</summary>
@@ -1323,6 +1349,23 @@ namespace NjTui {
 
         List<string>[] _rows;           // each item wrapped to the group's width (Measure)
         int[] _top;                     // the first row of each item
+
+        int IChoiceControl.Count {
+            get { return Items.Length; }
+        }
+
+        int IChoiceControl.Selected {
+            get { return Radio ? Value : -1; }
+        }
+
+        void IChoiceControl.Choose(int index) {
+            if (Radio && index >= 0 && index < Items.Length && index != Value) {
+                Value = index;
+                if (Changed != null) {
+                    Changed(Value);
+                }
+            }
+        }
 
         /// <summary>Rows of all items when each wraps to the group's own width (the text starts in column 5).</summary>
         public override int Measure(int width) {
@@ -1473,7 +1516,7 @@ namespace NjTui {
     }
 
     /// <summary>A scrolling list; Enter or a double click runs Activate.</summary>
-    public sealed class ListBox : Control {
+    public sealed class ListBox : Control, IChoiceControl {
         /// <summary>The item texts.</summary>
         public List<string> Items = new List<string>();
         /// <summary>the program's one list behaviour</summary>
@@ -1492,6 +1535,15 @@ namespace NjTui {
         public int Selected {
             get { return Nav.Selected; }
             set { Nav.Selected = value; _show = true; }
+        }
+
+        int IChoiceControl.Count {
+            get { return Items.Count; }
+        }
+
+        void IChoiceControl.Choose(int index) {
+            Sync();
+            Nav.Move(index);
         }
 
         /// <summary>The first visible item.</summary>
