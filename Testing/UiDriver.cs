@@ -1,6 +1,6 @@
 // Tests of a program's screens without a terminal: UiDriver runs it on a VirtualTerminal on a thread of its own, sends
 // keys and reads the screen; RunScript runs a script of such steps (keys, wait, resize, expect, absent, row, bg, fg,
-// seen, dump), the same files tests/drive.py runs in a pseudo terminal, on every system.
+// seen, dump), the same files tests/ide/drive.py runs in a pseudo terminal, on every system.
 using System;
 using System.Collections.Generic;
 using System.IO;

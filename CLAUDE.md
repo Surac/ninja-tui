@@ -12,42 +12,12 @@ it as a project. Paths below are relative to the repository root. Read README.md
 | `src/NjTui/Languages/` | embedded TextMate grammars and `languages.json` (names, extensions, comments, brackets, fold markers) for Languages.cs; generated, do not edit by hand |
 | `src/NjTui/Snippets/` | the built-in snippets, one `<language id>.snippets` file per language, written by hand |
 | `THIRD-PARTY-NOTICES.md` | sources and licenses of the embedded grammars; goes into output/ |
-| `demos/editor/` | `nj-tui-editor`: a simple text editor on the workbench, built on the library's EditorKit, AppKit and FileKit (file tree left with new file, folder, rename, delete and favorite folders, editor tabs right, File/Edit/Search/View/Format/Help menus with the usual keys, line ends, encoding and highlighter per file, ruler, indent guides and wrap guide at 80 or 132, a Settings dialog (tab size, indent, tabs or spaces) saved to %APPDATA%\nj-tui-editor\settings.ini, split views right and below, a tool bar in the menu bar, about 125 languages guessed on open and chosen in Format > Language, folding per language (F7), an outline tree (F8) with functions, classes, sections and tests, bookmarks (Ctrl+F2, F2) and a bookmark list (Ctrl+F8); outline and bookmarks dock at the right as tabs or stacked (View > Side panels stacked, saved in the settings), or anywhere by dragging their tab), Tab completion, snippets, F12 Go to definition and Shift+F12 Find references from the language service, an icon at the left of every dialog (UiApp.DialogIcon), View > Terminal emulator (Ctrl+T, docked at the bottom, from the library's TermKit), View > Hex view / Hex inspector / Markdown preview (binary files open in a hex view; right click in it for its display options), a Controls menu (Gallery.cs: the controls gallery on Ctrl+F12, pane demo, hex view, a column view over a million rows, a terminal emulator on a loopback link, message and input boxes, the Insert character dialog, the terminal settings dialog, a layouter dialog with icons, a C# source sample, a debugger demo on a made-up CPU in DebugDemo.cs for DebugKit); `--fuzz` / `--replay` (run in a scratch folder); the program the tests drive |
 | `tests/perf/` | `dotnet run -c Release --project tests/perf [-- SCENARIO... [--alloc]]`: CPU time, bytes allocated and bytes sent per input event on a terminal that only counts, memory of a loaded file and of a terminal scrollback; `--alloc` lists the allocated types |
-| `tests/run-all.sh` | runs every suite `tests/<suite>/run.sh` (`tests/run-all.sh editor` runs one) and lists `ok`/`FAIL` per suite |
-| `tests/editor/run.sh` | the suite `editor`: drives nj-tui-editor in a pseudo terminal with the scripts in `tests/editor/cases/`, then replays `tests/editor/fuzz/*.jsonl`; the program comes from `NJTUI_EDITOR`, else the build, else the PATH |
-| `tests/drive.py` | the pty driver (Python 3, Linux/macOS): keys in, a VT screen model (scroll margins, left/right margins; answers DA1 and DECRQM 69 like xterm; `early` keys and `late` answers test the start), checks on the text |
 
-## Build and test (Linux or macOS shell; .NET 10 SDK)
+## Tests
 
-```
-dotnet build ninja-exe.slnx -c Release
-tests/run-all.sh                    # all suites (16 cases at once, under a minute; JOBS=1: one by one)
-tests\run-windows.ps1               # Windows without WSL: all cases but startup-keys and file-kit
-tests/editor/run.sh controls tree   # some cases of the editor suite
-nj-tui-editor --script FILE...      # cases without a pseudo terminal, on Windows too (not startup-keys, file-kit)
-cd /tmp/scratch && $REPO/demos/editor/bin/Release/net10.0/nj-tui-editor --fuzz 60 --seed 1 --out /tmp/fz
-```
-
-Do not rebuild while tests/editor/run.sh runs (it drives the built program). The suite has 73 cases (all passed on
-2026-12-21 on Linux under WSL, editor published self-contained for linux-x64, NJTUI_EDITOR pointing at it); When the SDK lives in a private
-folder, set `DOTNET_ROOT` to it, or the editor does not start (drive.py then waits for its timeout).
-A 45-second fuzz run (seed 1) found nothing on the same day.
-
-## Writing a test case
-
-A case is a text file in tests/editor/cases/ (the name without .txt is the case name). drive.py starts nj-tui-editor (in an empty folder, its own settings) in a
-100x30 pseudo terminal with 16 colours and runs the lines:
-
-- `keys TEXT` sends keys (escapes `\e` `\r` `\t` `\xNN`, and `{F1}`..`{F12}`, `{Up}`, `{C-Home}`, ... from the
-  KEYS table in drive.py); `press TEXT` the same with a short read afterwards
-- `wait MS`, `resize W H`
-- `early TEXT` (keys typed while the program starts, sent with its first terminal query), `late MS` (the terminal answers its queries MS late); both act before the other lines
-- `expect TEXT` (must be on the screen), `absent TEXT`, `row N TEXT` (text on row N, 1-based; `-` = blank row)
-- `bg ROW COL SGR`, `fg TEXT SGR`, `bgrow ROW`, `dump` (prints the screen: use it to find out what is there)
-- Mouse: SGR sequences, e.g. `keys \e[<0;14;7M\e[<0;14;7m` is a left click at column 14, row 7 (1-based)
-
-Every new control gets a page or a field in the gallery (demos/editor/Gallery.cs) and a test case.
+The library has no suite of its own: its controls are tested through the IDE (`tests/ide/`, see the root CLAUDE.md).
+A new control gets an IDE case where the IDE shows it.
 
 ## Rules (from the owner)
 
@@ -78,4 +48,4 @@ Every new control gets a page or a field in the gallery (demos/editor/Gallery.cs
 - `Theme.ByName` lists the built-in themes; every colour pair should meet WCAG 2 AA contrast (Contrast.cs).
 - The fuzzer presses every key, including Save and Delete, and climbs folders in file dialogs: run it in a scratch
   folder. `FileGuard.Root` (set by UiFuzzer.Run) keeps the library's writes in that folder; every new write in the
-  library or the examples calls `FileGuard.Check(path)` first.
+  library calls `FileGuard.Check(path)` first.
