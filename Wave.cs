@@ -298,7 +298,10 @@ namespace NjTui {
             while (k < s.Length && char.IsDigit(s[k])) {
                 k++;
             }
-            long n = k > 0 ? long.Parse(s.Substring(0, k), CultureInfo.InvariantCulture) : 1;
+            long n = 1;
+            if (k > 0 && (!long.TryParse(s.Substring(0, k), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) || n < 1 || n > 1000)) {
+                throw new FormatException("VCD: bad $timescale \"" + s + "\"");     // the standard allows 1, 10 and 100
+            }
             string unit = s.Substring(k).Trim().ToLowerInvariant();
             long f;
             switch (unit) {
@@ -326,7 +329,7 @@ namespace NjTui {
             if (body.Count >= 5 && body[4].StartsWith("[", StringComparison.Ordinal)) {
                 name += body[4];
             }
-            WaveChannel ch = new WaveChannel(name, Math.Min(64, bits));
+            WaveChannel ch = new WaveChannel(name, Math.Max(1, Math.Min(64, bits)));
             ch.Group = string.Join(".", scope);
             d.Channels.Add(ch);
             List<WaveChannel> list;
