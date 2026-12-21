@@ -101,7 +101,10 @@ namespace NjTui {
         public Action<int> Properties;
         /// <summary>F2 or double click on the name asks for a new name and calls this; null: no renaming.</summary>
         public Action<int, string> Rename;
+        /// <summary>Screen rows of a layer (1..4); from 2 on the rows have a larger small picture, the name over opacity and mode, and alternating backgrounds.</summary>
+        public int RowsPerLayer = 1;
         int _from = -1;
+        int _seen = -1;                 // tall rows: the active layer at the last drawing, a change brings it into view
 
         /// <summary>A layers window on a model.</summary>
         public LayersWindow(UiApp app, ILayerModel model) : base(app, "Layers", null) {
@@ -121,11 +124,116 @@ namespace NjTui {
             return l;
         }
 
+        /// <summary>Screen rows of one layer.</summary>
+        int Each {
+            get { return Math.Max(1, Math.Min(4, RowsPerLayer)); }
+        }
+
+        /// <summary>Tall layers that fit into the window.</summary>
+        int Room {
+            get { return Math.Max(1, Inner.H / Each); }
+        }
+
+        /// <summary>The layer under a screen row (-1: none).</summary>
+        int RowAt(int y) {
+            Rect r = Inner;
+            int i = y < r.Y || y >= r.Y + r.H ? -1 : Top + (y - r.Y) / Each;
+            return i >= 0 && i < Model.Count ? i : -1;
+        }
+
+        /// <inheritdoc/>
+        public override void VScroll(out int total, out int top, out int visible) {
+            if (Each == 1) {
+                base.VScroll(out total, out top, out visible);
+                return;
+            }
+            total = Model.Count;
+            top = Top;
+            visible = Room;
+        }
+
+        /// <inheritdoc/>
+        public override void SetVTop(int top) {
+            if (Each == 1) {
+                base.SetVTop(top);
+                return;
+            }
+            Top = Math.Max(0, Math.Min(top, Model.Count - Room));
+        }
+
+        /// <summary>Tall rows: eye, lock, small picture, name, and below the name opacity and mode.</summary>
+        void DrawTall(Screen s) {
+            Rect r = Inner;
+            int each = Each;
+            if (Model.Active != _seen) {
+                _seen = Model.Active;
+                if (_seen >= 0 && _seen < Top) {
+                    Top = _seen;
+                } else if (_seen >= Top + Room) {
+                    Top = _seen - Room + 1;
+                }
+            }
+            SetVTop(Top);
+            Theme t = App.Theme;
+            byte plain = BodyAttr;
+            s.Fill(r, ' ', plain);
+            // every other layer a little lighter or darker than the theme's background
+            int back = ColorModels.Xterm((plain >> 4) & 15);
+            bool dark = ((back >> 16) & 255) + ((back >> 8) & 255) + (back & 255) < 384;
+            int other = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                other |= Math.Max(0, Math.Min(255, ((back >> sh) & 255) + (dark ? 28 : -28))) << sh;
+            }
+            ILayerThumbs th = Model as ILayerThumbs;
+            int wide = th != null ? 3 * each : 0;
+            for (int y = 0; y < r.H; y++) {
+                int i = Top + y / each;
+                if (i >= Model.Count) {
+                    break;
+                }
+                int line = y % each;
+                bool active = i == Model.Active;
+                byte a = active ? t.EditSel : plain;
+                s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', a);
+                for (int x = 0; !active && i % 2 == 1 && x < r.W; x++) {
+                    s.SetBgRgb(r.X + x, r.Y + y, other);
+                }
+                int indent = 2 * Model.Depth(i);
+                string text = line == 0 ? (Model.IsGroup(i) ? "▾ " : "") + Model.Name(i) : line == 1 ? Model.Opacity(i) + "% " + Model.Mode(i) : "";
+                Cells(s, r, 4 + indent + (wide > 0 ? wide + 1 : 0), y, text, a, !active && i % 2 == 1 ? other : -1);
+                if (line == 0) {
+                    Cells(s, r, 0, y, (Model.Visible(i) ? "◉ " : "○ ") + (Model.Locked(i) ? "▪ " : "  "), a, !active && i % 2 == 1 ? other : -1);
+                }
+                int[] px = th != null ? th.Thumb(i, wide, 2 * each) : null;
+                for (int x = 0; px != null && px.Length >= wide * 2 * each && x < wide && 4 + indent + x < r.W; x++) {
+                    int top = Flat(px[line * 2 * wide + x], x, line * 2);
+                    int bottom = Flat(px[(line * 2 + 1) * wide + x], x, line * 2 + 1);
+                    s.Put(r.X + 4 + indent + x, r.Y + y, s.Ascii ? ' ' : '▀', a);
+                    s.SetFgRgb(r.X + 4 + indent + x, r.Y + y, top);
+                    s.SetBgRgb(r.X + 4 + indent + x, r.Y + y, s.Ascii ? top : bottom);
+                }
+            }
+        }
+
+        /// <summary>Writes text into a row of the window, cut at its right edge; back: its background colour, -1 the attribute's.</summary>
+        static void Cells(Screen s, Rect r, int x, int y, string text, byte a, int back) {
+            for (int k = 0; k < text.Length && x + k < r.W; k++) {
+                s.Put(r.X + x + k, r.Y + y, text[k], a);
+                if (back >= 0) {
+                    s.SetBgRgb(r.X + x + k, r.Y + y, back);
+                }
+            }
+        }
+
         /// <summary>Keeps the selection on the active layer.</summary>
         public override void DrawContent(Screen s) {
             Lines = Build();
             if (Model.Active >= 0 && Model.Active < Lines.Count) {
                 Selected = Model.Active;
+            }
+            if (Each > 1) {
+                DrawTall(s);
+                return;
             }
             base.DrawContent(s);
             ILayerThumbs th = Model as ILayerThumbs;
@@ -205,8 +313,12 @@ namespace NjTui {
         /// <summary>A click on the eye or lock turns it, on the name chooses the layer (a double click opens the properties, on the name renames), a drag moves the layer.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Inner;
-            int row = Top + e.Y - r.Y;
-            bool inside = r.Contains(e.X, e.Y) && row >= 0 && row < Model.Count;
+            int row = RowAt(e.Y);
+            bool inside = r.Contains(e.X, e.Y) && row >= 0;
+            if (Each > 1 && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown)) {
+                SetVTop(Top + (e.Mouse == MouseKind.WheelUp ? -1 : 1));
+                return true;
+            }
             if (e.Mouse == MouseKind.Press && e.Button == 0 && inside && !Dragging) {
                 int col = e.X - r.X;
                 if (col <= 1) {
@@ -231,7 +343,7 @@ namespace NjTui {
                 return true;
             }
             if (e.Mouse == MouseKind.Release && _from >= 0) {
-                int to = Math.Max(0, Math.Min(Model.Count - 1, row));
+                int to = row >= 0 ? row : e.Y < r.Y ? 0 : Model.Count - 1;
                 int from = _from;
                 _from = -1;
                 App.Capture = null;
