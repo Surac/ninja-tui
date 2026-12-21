@@ -468,6 +468,10 @@ namespace NjTui {
         public readonly PixelCanvas Canvas;
         /// <summary>where the workbench docks the window</summary>
         public DockSite Site = DockSite.Right;
+        /// <summary>Sixel for a sharp picture where the terminal has it (Auto), always, or half blocks.</summary>
+        public PictureMode Mode = PictureMode.Auto;
+        string _sixel;
+        int _sixelHash;
         Rect _view;                     // the cells of the small picture, last drawn
         readonly List<KeyValuePair<int, string>> _buttons = new List<KeyValuePair<int, string>>();
         int _holdX, _holdY;             // while dragging: the pointer's picture pixel minus the view's centre
@@ -517,54 +521,76 @@ namespace NjTui {
                 _rgb = new int[d.Width];
                 _cover = new byte[d.Width];
             }
-            // every half cell shows the average of its pixels, so thin lines stay; a huge picture is thinned out first
-            int step = Math.Max(1, (int)Math.Sqrt((double)d.Width * d.Height / 1000000));
-            int[] red = new int[cols], green = new int[cols], blue = new int[cols], count = new int[cols];
-            int[] top = new int[cols], bottom = new int[cols];
             bool all = Canvas.ViewX <= 0 && Canvas.ViewY <= 0 && Canvas.ViewX + Canvas.ViewW >= d.Width && Canvas.ViewY + Canvas.ViewH >= d.Height;
-            for (int y = 0; y < rows; y++) {
-                for (int half = 0; half < 2; half++) {
-                    int sy = 2 * y + half;
-                    int y0 = Math.Min(d.Height - 1, (int)((long)sy * d.Height / ph));
-                    int y1 = Math.Max(y0 + 1, Math.Min(d.Height, (int)((long)(sy + 1) * d.Height / ph)));
-                    Array.Clear(red);
-                    Array.Clear(green);
-                    Array.Clear(blue);
-                    Array.Clear(count);
-                    for (int py = y0; py < y1; py += step) {
-                        d.Row(py, 0, d.Width, _rgb, _cover);
-                        for (int x = 0; x < cols; x++) {
-                            int x0 = (int)((long)x * d.Width / pw);
-                            int x1 = Math.Max(x0 + 1, Math.Min(d.Width, (int)((long)(x + 1) * d.Width / pw)));
-                            int checker = ((x + sy) & 1) == 0 ? 0x999999 : 0x666666;
-                            for (int px = Math.Min(d.Width - 1, x0); px < x1 && px < d.Width; px += step) {
-                                int c = _cover[px] < 128 ? checker : _rgb[px];
-                                red[x] += (c >> 16) & 255;
-                                green[x] += (c >> 8) & 255;
-                                blue[x] += c & 255;
-                                count[x]++;
-                            }
-                        }
-                    }
-                    int[] dst = half == 0 ? top : bottom;
-                    int cy = (y0 + y1) / 2;
-                    for (int x = 0; x < cols; x++) {
-                        int k = Math.Max(1, count[x]);
-                        int c = (red[x] / k << 16) | (green[x] / k << 8) | (blue[x] / k);
-                        int cx = (int)((2L * x + 1) * d.Width / (2L * pw));
-                        if (!all && (cx < Canvas.ViewX || cx >= Canvas.ViewX + Canvas.ViewW || cy < Canvas.ViewY || cy >= Canvas.ViewY + Canvas.ViewH)) {
-                            c = (c >> 1) & 0x7F7F7F;        // what the canvas does not show is darker
-                        }
-                        dst[x] = c;
-                    }
+            bool sixel = (Mode == PictureMode.Sixel || Mode == PictureMode.Auto && App.HasSixel) && s.GraphicsAllowed;
+            if (sixel) {
+                int gw = cols * App.CellPixelW, gh = Math.Max(1, ph * App.CellPixelH / 2);
+                int[] px = Small(d, gw, gh, gh, cols, ph, all);
+                int hash = gw * 31 + gh;
+                for (int i = 0; i < px.Length; i++) {
+                    hash = unchecked(hash * 16777619 ^ px[i]);
                 }
-                for (int x = 0; x < cols; x++) {
-                    s.Put(ox + x, oy + y, s.Ascii ? ' ' : '▀', BodyAttr);
-                    s.SetFgRgb(ox + x, oy + y, top[x]);
-                    s.SetBgRgb(ox + x, oy + y, s.Ascii ? top[x] : bottom[x]);
+                if (_sixel == null || hash != _sixelHash) {
+                    _sixel = SixelCodec.Encode(px, gw, gh);
+                    _sixelHash = hash;
+                }
+                s.AddGraphic(ox, oy, cols, rows, _sixel, ((long)hash << 1) | 1);
+            } else {
+                int[] px = Small(d, cols, rows * 2, ph, cols, ph, all);
+                for (int y = 0; y < rows; y++) {
+                    for (int x = 0; x < cols; x++) {
+                        int top = px[2 * y * cols + x], bottom = px[(2 * y + 1) * cols + x];
+                        s.Put(ox + x, oy + y, s.Ascii ? ' ' : '▀', BodyAttr);
+                        s.SetFgRgb(ox + x, oy + y, top);
+                        s.SetBgRgb(ox + x, oy + y, s.Ascii ? top : bottom);
+                    }
                 }
             }
             Buttons(s);
+        }
+
+        /// <summary>
+        /// The picture made small: gw x gh samples of which gh0 rows cover the picture's height; every sample is the average of
+        /// its pixels, so thin lines stay (a huge picture is thinned out first). cw x ch is the checker of transparent pixels.
+        /// </summary>
+        int[] Small(IPixelDocument d, int gw, int gh, int gh0, int cw, int ch, bool all) {
+            int step = Math.Max(1, (int)Math.Sqrt((double)d.Width * d.Height / 1000000));
+            int[] red = new int[gw], green = new int[gw], blue = new int[gw], count = new int[gw];
+            int[] r = new int[gw * gh];
+            for (int sy = 0; sy < gh; sy++) {
+                int y0 = Math.Min(d.Height - 1, (int)((long)sy * d.Height / gh0));
+                int y1 = Math.Max(y0 + 1, Math.Min(d.Height, (int)((long)(sy + 1) * d.Height / gh0)));
+                Array.Clear(red);
+                Array.Clear(green);
+                Array.Clear(blue);
+                Array.Clear(count);
+                for (int py = y0; py < y1; py += step) {
+                    d.Row(py, 0, d.Width, _rgb, _cover);
+                    for (int x = 0; x < gw; x++) {
+                        int x0 = (int)((long)x * d.Width / gw);
+                        int x1 = Math.Max(x0 + 1, Math.Min(d.Width, (int)((long)(x + 1) * d.Width / gw)));
+                        int checker = (((int)((long)x * cw / gw) + (int)((long)sy * ch / gh0)) & 1) == 0 ? 0x999999 : 0x666666;
+                        for (int px = Math.Min(d.Width - 1, x0); px < x1 && px < d.Width; px += step) {
+                            int c = _cover[px] < 128 ? checker : _rgb[px];
+                            red[x] += (c >> 16) & 255;
+                            green[x] += (c >> 8) & 255;
+                            blue[x] += c & 255;
+                            count[x]++;
+                        }
+                    }
+                }
+                int cy = (y0 + y1) / 2;
+                for (int x = 0; x < gw; x++) {
+                    int k = Math.Max(1, count[x]);
+                    int c = (red[x] / k << 16) | (green[x] / k << 8) | (blue[x] / k);
+                    int cx = (int)((2L * x + 1) * d.Width / (2L * gw));
+                    if (!all && (cx < Canvas.ViewX || cx >= Canvas.ViewX + Canvas.ViewW || cy < Canvas.ViewY || cy >= Canvas.ViewY + Canvas.ViewH)) {
+                        c = (c >> 1) & 0x7F7F7F;        // what the canvas does not show is darker
+                    }
+                    r[sy * gw + x] = c;
+                }
+            }
+            return r;
         }
 
         /// <summary>The row of buttons: out, in, fit, 100 % and the zoom.</summary>
