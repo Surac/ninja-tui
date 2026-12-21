@@ -330,7 +330,7 @@ namespace NjTui {
                     b.Text = ColorText(f.Value);
                     b.W = Hot.Length(b.Text) + 4;
                     b.Action = delegate() {
-                        int rgb = ColorDialog.Ask(app, f.Label.Replace("~", ""), ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value))));
+                        int rgb = ColorDialog.DropDown(app, f.Label.Replace("~", ""), b.Bounds, ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value))));
                         if (rgb >= 0) {
                             f.Value = ColorModels.Nearest(rgb);
                             sw.Rgb = ColorModels.Xterm(f.Value);

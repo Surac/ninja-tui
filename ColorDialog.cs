@@ -20,6 +20,8 @@ namespace NjTui {
         public Action<int> Changed;
         /// <summary>Enter or a double click</summary>
         public Action Activate;
+        /// <summary>One click activates (a drop-down).</summary>
+        public bool ClickActivates;
 
         /// <summary>Grid at a position with a column count and cell width; its height follows the colours.</summary>
         public ColorGrid(int x, int y, int cols, int cellW, List<int> colors) {
@@ -126,7 +128,7 @@ namespace NjTui {
                 return true;
             }
             Choose(i);
-            if (i == _lastCell && (DateTime.Now - _lastClick).TotalMilliseconds < 500 && Activate != null) {
+            if (Activate != null && (ClickActivates || (i == _lastCell && (DateTime.Now - _lastClick).TotalMilliseconds < 500))) {
                 Activate();
             }
             _lastCell = i;
@@ -157,6 +159,58 @@ namespace NjTui {
                     s.SetBgRgb(Bounds.X + x, Bounds.Y + y, Rgb);
                 }
             }
+        }
+    }
+
+    /// <summary>The popup of ColorDialog.DropDown.</summary>
+    sealed class ColorDrop : Dialog {
+        public int Rgb = -1;
+        readonly ColorGrid _grid;
+        readonly Button _more;
+
+        public ColorDrop(UiApp app, Rect anchor, int rgb) : base("", 38, 10) {
+            App = app;
+            UseTheme(app.Theme);
+            int x = Math.Max(0, Math.Min(anchor.X - 1, app.Screen.Width - 38));
+            int y = anchor.Y + 1;
+            if (y + 10 > app.Screen.Height - 1) {
+                y = Math.Max(0, anchor.Y - 10);
+            }
+            Bounds = new Rect(x, y, 38, 10);
+            _grid = new ColorGrid(1, 1, 36, 1, ColorDialog.Palette256().GetRange(0, 240));
+            _grid.SelectColor(rgb);
+            _grid.ClickActivates = true;
+            _grid.Activate = delegate() {
+                if (_grid.Selected >= 0) {
+                    Rgb = _grid.Colors[_grid.Selected];
+                    Close(1);
+                }
+            };
+            _more = new Button(1, 8, "~M~ore", 0);
+            _more.Action = delegate() { Close(2); };
+            Add(_grid);
+            Add(_more);
+            FocusOn(_grid);
+        }
+
+        public override void Draw(Screen s) {
+            Theme t = App.Theme;
+            s.Fill(Bounds, ' ', t.List);
+            s.RoundFrame(Bounds, t.List);
+            _grid.Layout();
+            _grid.Draw(s);
+            _more.Layout();
+            _more.Draw(s);
+        }
+
+        public override bool OnMouse(KeyEvent e) {
+            if (!Bounds.Contains(e.X, e.Y)) {
+                if (e.Mouse == MouseKind.Press) {
+                    Close(0);
+                }
+                return true;
+            }
+            return base.OnMouse(e);
         }
     }
 
@@ -205,6 +259,19 @@ namespace NjTui {
                 return n;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// A drop-down of the 256 xterm colours under (or above) a field at anchor (screen cells): a click or Enter takes a
+        /// colour, "More" opens the colour dialog, Esc or a click outside gives -1.
+        /// </summary>
+        public static int DropDown(UiApp app, string title, Rect anchor, int rgb) {
+            ColorDrop d = new ColorDrop(app, anchor, rgb);
+            app.Exec(d);
+            if (d.Result == 2) {
+                return Ask(app, title, rgb);
+            }
+            return d.Result == 1 ? d.Rgb : -1;
         }
 
         /// <summary>Asks for a colour starting at rgb; the chosen RGB, or -1 on Cancel.</summary>
