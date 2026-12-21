@@ -357,6 +357,8 @@ namespace NjTui {
             Rect clip = s.Clip;
             int cx0 = Math.Max(clip.X, view.X), cy0 = Math.Max(clip.Y, view.Y);
             s.Clip = new Rect(cx0, cy0, Math.Max(0, Math.Min(clip.X + clip.W, view.X + view.W) - cx0), Math.Max(0, Math.Min(clip.Y + clip.H, view.Y + view.H) - cy0));
+            bool rowsScroll = s.RowsScroll;
+            s.RowsScroll = true;                // cards scroll: rows outside the view are not cut text
             s.Fill(view, ' ', t.Dialog);
             for (int i = 0; i < Cards.Count; i++) {
                 Card c = Cards[i];
@@ -399,6 +401,7 @@ namespace NjTui {
                 }
             }
             s.Clip = clip;
+            s.RowsScroll = rowsScroll;
             if (bar) {
                 int x = b.X + b.W - 1, total = Cards.Count * CardHeight;
                 int track = Math.Max(1, b.H - 2), size = Math.Max(1, track * b.H / total);
