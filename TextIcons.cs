@@ -1,6 +1,5 @@
 // Text icons: 256 colored icons of 11 x 5 cells drawn with half blocks only (space, ▀, ▄, █), two pixels per cell,
-// in the colors of the xterm 256-color palette (assets/text-icons-11x5, packed into Icons/ by
-// tools/import-text-icons.cs). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
+// in the colors of the xterm 256-color palette (packed into Icons/). Palette indexes 0-15 are the 16 slots of the theme; 16-255 go out as RGB on a
 // 256-color terminal and as the nearest slot of the theme elsewhere. IconControl shows one icon in a dialog.
 using System;
 using System.Collections.Generic;
