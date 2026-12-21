@@ -1825,6 +1825,20 @@ namespace NjTui {
     /// to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
     /// </summary>
     public static class FileDialog {
+        /// <summary>A save dialog asks "Replace NAME?" before it returns a file that exists (default on).</summary>
+        public static bool ConfirmOverwrite = true;
+
+        /// <summary>A save dialog for a file that is appended to, so nothing is replaced and nothing asked.</summary>
+        internal static string AskAppend(UiApp app, string title, string mask) {
+            bool ask = ConfirmOverwrite;
+            ConfirmOverwrite = false;
+            try {
+                return Ask(app, title, mask, true);
+            } finally {
+                ConfirmOverwrite = ask;
+            }
+        }
+
 
         /// <summary>Asks for a file name; mask such as "*.txt;*.md" (empty: every file); null when cancelled.</summary>
         public static string Ask(UiApp app, string title, string mask, bool save) {
@@ -1986,6 +2000,10 @@ namespace NjTui {
                     if (app.MessageBox("Open", Path.GetFileName(full) + " does not exist. Create a new file with this name?", "~C~reate", "Cancel") != 0) {
                         return false;
                     }
+                }
+                if (save && !folder && ConfirmOverwrite && File.Exists(full)
+                    && app.MessageBox(title, Path.GetFileName(full) + " exists already. Replace it?", "~R~eplace", "Cancel") != 0) {
+                    return false;
                 }
                 result = folder ? fb.Dir : full;
                 return true;

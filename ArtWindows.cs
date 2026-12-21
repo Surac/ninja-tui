@@ -298,6 +298,7 @@ namespace NjTui {
         public DockSite Site = DockSite.Right;
         Rect _view;                     // the cells of the small picture, last drawn
         readonly List<KeyValuePair<int, string>> _buttons = new List<KeyValuePair<int, string>>();
+        int _holdX, _holdY;             // while dragging: the pointer's picture pixel minus the view's centre
         int[] _rgb = new int[0];
         byte[] _cover = new byte[0];
 
@@ -340,36 +341,52 @@ namespace NjTui {
             int cols = pw, rows = (ph + 1) / 2;
             int ox = v.X + (v.W - cols) / 2, oy = v.Y + (v.H - rows) / 2;
             _view = new Rect(ox, oy, cols, rows);
-            int lastY = -1;
             if (_rgb.Length < d.Width) {
                 _rgb = new int[d.Width];
                 _cover = new byte[d.Width];
             }
+            // every half cell shows the average of its pixels, so thin lines stay; a huge picture is thinned out first
+            int step = Math.Max(1, (int)Math.Sqrt((double)d.Width * d.Height / 1000000));
+            int[] red = new int[cols], green = new int[cols], blue = new int[cols], count = new int[cols];
             int[] top = new int[cols], bottom = new int[cols];
-            int fx0 = (int)((long)Math.Max(0, Canvas.ViewX) * pw / d.Width);
-            int fx1 = Math.Min(cols, (int)((long)(Math.Max(0, Canvas.ViewX) + Canvas.ViewW) * pw / d.Width + 1)) - 1;
-            int fy0 = (int)((long)Math.Max(0, Canvas.ViewY) * ph / d.Height / 2);
-            int fy1 = Math.Min(rows, (int)((long)(Math.Max(0, Canvas.ViewY) + Canvas.ViewH) * ph / d.Height / 2 + 1)) - 1;
+            bool all = Canvas.ViewX <= 0 && Canvas.ViewY <= 0 && Canvas.ViewX + Canvas.ViewW >= d.Width && Canvas.ViewY + Canvas.ViewH >= d.Height;
             for (int y = 0; y < rows; y++) {
                 for (int half = 0; half < 2; half++) {
                     int sy = 2 * y + half;
-                    int py = Math.Min(d.Height - 1, (int)((long)sy * d.Height / ph));
-                    if (py != lastY) {
+                    int y0 = Math.Min(d.Height - 1, (int)((long)sy * d.Height / ph));
+                    int y1 = Math.Max(y0 + 1, Math.Min(d.Height, (int)((long)(sy + 1) * d.Height / ph)));
+                    Array.Clear(red);
+                    Array.Clear(green);
+                    Array.Clear(blue);
+                    Array.Clear(count);
+                    for (int py = y0; py < y1; py += step) {
                         d.Row(py, 0, d.Width, _rgb, _cover);
-                        lastY = py;
+                        for (int x = 0; x < cols; x++) {
+                            int x0 = (int)((long)x * d.Width / pw);
+                            int x1 = Math.Max(x0 + 1, Math.Min(d.Width, (int)((long)(x + 1) * d.Width / pw)));
+                            int checker = ((x + sy) & 1) == 0 ? 0x999999 : 0x666666;
+                            for (int px = Math.Min(d.Width - 1, x0); px < x1 && px < d.Width; px += step) {
+                                int c = _cover[px] < 128 ? checker : _rgb[px];
+                                red[x] += (c >> 16) & 255;
+                                green[x] += (c >> 8) & 255;
+                                blue[x] += c & 255;
+                                count[x]++;
+                            }
+                        }
                     }
                     int[] dst = half == 0 ? top : bottom;
+                    int cy = (y0 + y1) / 2;
                     for (int x = 0; x < cols; x++) {
-                        int px = Math.Min(d.Width - 1, (int)((long)x * d.Width / pw));
-                        dst[x] = _cover[px] < 128 ? 0x808080 : _rgb[px];
+                        int k = Math.Max(1, count[x]);
+                        int c = (red[x] / k << 16) | (green[x] / k << 8) | (blue[x] / k);
+                        int cx = (int)((2L * x + 1) * d.Width / (2L * pw));
+                        if (!all && (cx < Canvas.ViewX || cx >= Canvas.ViewX + Canvas.ViewW || cy < Canvas.ViewY || cy >= Canvas.ViewY + Canvas.ViewH)) {
+                            c = (c >> 1) & 0x7F7F7F;        // what the canvas does not show is darker
+                        }
+                        dst[x] = c;
                     }
                 }
                 for (int x = 0; x < cols; x++) {
-                    bool edge = x >= fx0 && x <= fx1 && (y == fy0 || y == fy1) || y > fy0 && y < fy1 && (x == fx0 || x == fx1);
-                    if (edge) {
-                        top[x] ^= 0xFFFFFF;
-                        bottom[x] ^= 0xFFFFFF;
-                    }
                     s.Put(ox + x, oy + y, s.Ascii ? ' ' : '▀', BodyAttr);
                     s.SetFgRgb(ox + x, oy + y, top[x]);
                     s.SetBgRgb(ox + x, oy + y, s.Ascii ? top[x] : bottom[x]);
@@ -401,10 +418,16 @@ namespace NjTui {
             }
         }
 
-        /// <summary>A click or drag on the picture centres the canvas there; a click on a button zooms.</summary>
+        /// <summary>A click on the picture centres the canvas there, a drag of the shown part moves it; the wheel and the buttons zoom.</summary>
         public override bool OnMouse(KeyEvent e) {
             IPixelDocument d = Canvas.Document;
             Rect r = Inner;
+            if ((e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && d != null && _view.Contains(e.X, e.Y)) {
+                int zx, zy;
+                PictureAt(e, out zx, out zy);
+                Canvas.ZoomBy(e.Mouse == MouseKind.WheelUp ? 1 : -1, zx, zy);
+                return true;
+            }
             if (e.Mouse == MouseKind.Press && e.Button == 0 && e.Y == r.Y + r.H - 1 && r.Contains(e.X, e.Y)) {
                 for (int i = 0; i < _buttons.Count; i++) {
                     int x = _buttons[i].Key;
@@ -426,13 +449,17 @@ namespace NjTui {
             }
             bool press = e.Mouse == MouseKind.Press && e.Button == 0 && _view.Contains(e.X, e.Y) && !Dragging;
             if (press || (e.Mouse == MouseKind.Drag && App.Capture == this)) {
-                if (press) {
-                    App.Capture = this;
-                }
                 if (d != null && _view.W > 0 && _view.H > 0) {
-                    int px = (int)((long)(Math.Max(0, Math.Min(_view.W - 1, e.X - _view.X))) * d.Width / _view.W);
-                    int py = (int)((long)(Math.Max(0, Math.Min(_view.H - 1, e.Y - _view.Y))) * d.Height / _view.H);
-                    Canvas.CenterOn(px, py);
+                    int px, py;
+                    PictureAt(e, out px, out py);
+                    if (press) {
+                        App.Capture = this;
+                        // taken hold of inside the shown part: it moves with the pointer instead of jumping to it
+                        bool inside = px >= Canvas.ViewX && px < Canvas.ViewX + Canvas.ViewW && py >= Canvas.ViewY && py < Canvas.ViewY + Canvas.ViewH;
+                        _holdX = inside ? px - (Canvas.ViewX + Canvas.ViewW / 2) : 0;
+                        _holdY = inside ? py - (Canvas.ViewY + Canvas.ViewH / 2) : 0;
+                    }
+                    Canvas.CenterOn(px - _holdX, py - _holdY);
                 }
                 return true;
             }
@@ -441,6 +468,13 @@ namespace NjTui {
                 return true;
             }
             return base.OnMouse(e);
+        }
+
+        /// <summary>The picture pixel under the pointer (kept inside the small picture).</summary>
+        void PictureAt(KeyEvent e, out int px, out int py) {
+            IPixelDocument d = Canvas.Document;
+            px = (int)((long)Math.Max(0, Math.Min(_view.W - 1, e.X - _view.X)) * d.Width / Math.Max(1, _view.W));
+            py = (int)((long)Math.Max(0, Math.Min(_view.H - 1, e.Y - _view.Y)) * d.Height / Math.Max(1, _view.H));
         }
     }
 

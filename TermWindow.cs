@@ -920,7 +920,7 @@ namespace NjTui {
                 StopCapture();
                 return;
             }
-            string p = FileDialog.Ask(App, "Capture to File", "*", true);
+            string p = FileDialog.AskAppend(App, "Capture to File", "*");
             if (p != null) {
                 StartCapture(p);
             }
