@@ -34,8 +34,8 @@ namespace NjTui {
 
         /// <summary>Saves the text as a Markdown file (UTF-8, line feeds); false when the write failed (the user has been told).</summary>
         public bool Save(string path) {
-            FileGuard.Check(path);
             try {
+                FileGuard.Check(path);
                 File.WriteAllText(path, Memo.ToMarkdown() + "\n", new UTF8Encoding(false));
             } catch (IOException ex) {
                 App.MessageBox("Save", "Cannot write " + path + ":\n" + ex.Message, "O~K~");
