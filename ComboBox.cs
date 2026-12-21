@@ -24,7 +24,7 @@ namespace NjTui {
         }
 
         /// <summary>The chosen item's text ("" when none).</summary>
-        public string Text {
+        public override string Text {
             get { return _selected >= 0 && _selected < Items.Count ? Items[_selected] : ""; }
         }
 
@@ -40,6 +40,16 @@ namespace NjTui {
             get { return Items.Count; }
         }
 
+        /// <summary>The chosen item is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>Chooses an item and tells Changed when it is another one.</summary>
         public void Choose(int index) {
             if (index < 0 || index >= Items.Count) {
@@ -47,6 +57,7 @@ namespace NjTui {
             }
             bool other = index != _selected;
             _selected = index;
+            if (other) { OnSelectedIndexChanged(); }
             if (other && Changed != null) {
                 Changed(index);
             }

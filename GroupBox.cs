@@ -99,8 +99,6 @@ namespace NjTui {
 
     /// <summary>A horizontal line across a dialog (a separator), with an optional text in it.</summary>
     public sealed class Rule : Control {
-        /// <summary>The text in the line (null or "": a plain line).</summary>
-        public string Text;
 
         /// <summary>A line at a row from a column over a width.</summary>
         public Rule(int x, int y, int w, string text) {

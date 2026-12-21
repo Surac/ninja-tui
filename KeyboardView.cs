@@ -347,7 +347,7 @@ namespace NjTui {
         }
 
         /// <summary>Draws a text in xterm colours.</summary>
-        static void Text(Screen s, int x, int y, string text, int fg, int bg, byte fallback, bool bold) {
+        static void Caption(Screen s, int x, int y, string text, int fg, int bg, byte fallback, bool bold) {
             for (int i = 0; i < text.Length; i++) {
                 s.PutRgb(x + i, y, text[i], ColorModels.Xterm(fg), ColorModels.Xterm(bg), fallback);
                 if (bold) {
@@ -394,7 +394,7 @@ namespace NjTui {
                     break;
                 }
                 for (int l = 0; l < lines && y + l < b.Y + b.H; l++) {
-                    Text(s, left, y + l, new string(' ', width), Keys.AboveColor, Keys.CaseColor, fallback, false);
+                    Caption(s, left, y + l, new string(' ', width), Keys.AboveColor, Keys.CaseColor, fallback, false);
                 }
                 int q = 0;
                 for (int i = 0; i < Keys.Rows[r].Count; i++) {
@@ -411,13 +411,13 @@ namespace NjTui {
                         first = k.Shifted.Length > 0 ? k.Label + new string(' ', Math.Max(1, w - k.Label.Length - k.Shifted.Length)) + k.Shifted : k.Label;
                         second = k.Word;
                     }
-                    Text(s, x, y + above, Fit(first, w), fg, bg, lit ? down : fallback, true);
-                    Text(s, x, y + above + 1, Fit(second, w), fg2, bg, lit ? down : fallback, false);
+                    Caption(s, x, y + above, Fit(first, w), fg, bg, lit ? down : fallback, true);
+                    Caption(s, x, y + above + 1, Fit(second, w), fg2, bg, lit ? down : fallback, false);
                     if (above == 1) {
-                        Text(s, x, y, Fit(k.Above, w), st.AboveFg >= 0 ? st.AboveFg : Keys.AboveColor, Keys.CaseColor, fallback, false);
+                        Caption(s, x, y, Fit(k.Above, w), st.AboveFg >= 0 ? st.AboveFg : Keys.AboveColor, Keys.CaseColor, fallback, false);
                     }
                     if (above + 2 < lines && y + above + 2 < b.Y + b.H) {
-                        Text(s, x, y + above + 2, Fit(k.Below, w), st.BelowFg >= 0 ? st.BelowFg : Keys.BelowColor, Keys.CaseColor, fallback, false);
+                        Caption(s, x, y + above + 2, Fit(k.Below, w), st.BelowFg >= 0 ? st.BelowFg : Keys.BelowColor, Keys.CaseColor, fallback, false);
                     }
                     _places.Add(new KeyValuePair<Rect, LayoutKey>(new Rect(x, y + above, w, 2), k));
                 }

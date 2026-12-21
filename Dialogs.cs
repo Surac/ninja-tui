@@ -26,7 +26,7 @@ namespace NjTui {
     }
 
     /// <summary>A control inside a dialog; positions are relative to the dialog's top-left corner.</summary>
-    public class Control : View {
+    public partial class Control : View {
         /// <summary>Column relative to the dialog's top-left corner.</summary>
         public int RX;
         /// <summary>Row relative to the dialog's top-left corner.</summary>
@@ -37,11 +37,6 @@ namespace NjTui {
         public int H = 1;
         /// <summary>The control can take the keyboard focus.</summary>
         public bool Focusable = true;
-        /// <summary>A control that is not enabled is drawn grey and takes no focus, keys, mouse or hot letter.</summary>
-        public bool Enabled = true;
-        /// <summary>A control that is not visible is not drawn and takes no focus, keys, mouse or hot letter.</summary>
-        public bool Visible = true;
-
         /// <summary>True when the focus may go to the control now.</summary>
         public bool CanFocus {
             get { return Focusable && Enabled && Visible; }
@@ -185,25 +180,70 @@ namespace NjTui {
 
         /// <summary>Moves the focus to the next (dir 1) or previous (-1) focusable control.</summary>
         public void MoveFocus(int dir) {
-            if (Controls.Count == 0) {
-                return;
+            // the Tab order: by TabIndex, equal ones as they were added
+            List<Control> order = new List<Control>(Controls);
+            for (int a = 1; a < order.Count; a++) {
+                Control c = order[a];
+                int b = a - 1;
+                for (; b >= 0 && order[b].TabIndex > c.TabIndex; b--) {
+                    order[b + 1] = order[b];
+                }
+                order[b + 1] = c;
             }
-            int i = Controls.IndexOf(Focus);
-            for (int n = 0; n < Controls.Count; n++) {
-                i = (i + dir + Controls.Count) % Controls.Count;
-                if (Controls[i].CanFocus) {
-                    Focus = Controls[i];
+            int i = order.IndexOf(Focus);
+            for (int n = 0; n < order.Count; n++) {
+                i = (i + dir + order.Count) % order.Count;
+                if (order[i].CanFocus && order[i].TabStop) {
+                    Focus = order[i];
                     return;
                 }
             }
         }
 
+        Control _entered;               // the control Enter was raised for
+        bool _syncing;
+
+        /// <summary>Raises Leave, Validating and Enter after Focus moved; false when Validating sent it back.</summary>
+        internal bool SyncFocus() {
+            if (Focus == _entered || _syncing) {
+                return true;
+            }
+            _syncing = true;
+            Control old = _entered;
+            if (old != null && Controls.Contains(old)) {
+                old.OnLeaveFocus();
+                if ((Focus == null || Focus.CausesValidation) && old.Enabled && old.Visible) {
+                    System.ComponentModel.CancelEventArgs check = new System.ComponentModel.CancelEventArgs();
+                    old.OnValidating(check);
+                    if (check.Cancel) {
+                        Focus = old;
+                        old.OnEnterFocus();
+                        _syncing = false;
+                        return false;
+                    }
+                }
+            }
+            _entered = Focus;
+            if (_entered != null) {
+                _entered.OnEnterFocus();
+            }
+            _syncing = false;
+            return true;
+        }
+
         /// <summary>Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.</summary>
         public override bool OnKey(KeyEvent e) {
+            bool used = SurfaceKey(e);
+            SyncFocus();
+            return used;
+        }
+
+        /// <summary>The keys of a surface: the focused control first, then Tab, Esc, Enter and hot letters.</summary>
+        bool SurfaceKey(KeyEvent e) {
             if (KeyHook != null && KeyHook(e)) {
                 return true;
             }
-            if (Focus != null && Focus.Enabled && Focus.Visible && Focus.OnKey(e)) {
+            if (Focus != null && Focus.Enabled && Focus.Visible && Focus.KeyInput(e)) {
                 return true;
             }
             if (e.Code == KeyCode.Tab) {
@@ -245,7 +285,7 @@ namespace NjTui {
                 bool handled = false;
                 for (int i = 0; i < Controls.Count && !handled; i++) {   // a list under the pointer scrolls itself
                     if (Controls[i].Bounds.Contains(e.X, e.Y) && Controls[i].H > 1 && Controls[i].CanFocus) {
-                        handled = Controls[i].OnMouse(e);
+                        handled = Controls[i].MouseInput(e);
                     }
                 }
                 if (!handled) {
@@ -268,7 +308,10 @@ namespace NjTui {
                     if (c.Focusable && e.Mouse == MouseKind.Press) {
                         Focus = c;
                     }
-                    return c.OnMouse(e);
+                    if (e.Mouse == MouseKind.Press && !SyncFocus()) {
+                        return true;            // the control left refused (Validating)
+                    }
+                    return c.MouseInput(e);
                 }
             }
             return false;
@@ -598,6 +641,7 @@ namespace NjTui {
             s.Clip = new Rect(cx, cy, Math.Max(0, cr - cx), Math.Max(0, cb - cy));
             s.Overflows = s.Width >= 80 && s.Height >= 24 ? App.Overflows : null;     // smaller screens cannot hold every dialog
             s.RowsScroll = ContentRows() > Bounds.H - 2;                                // a taller dialog scrolls its rows
+            SyncFocus();                                // the program may have set Focus
             if (Focus != null && !(Focus.Enabled && Focus.Visible)) {
                 MoveFocus(1);                           // the program switched the focused control off
             }
@@ -735,8 +779,6 @@ namespace NjTui {
 
     /// <summary>Static text; with a link it moves the focus to that control by its hot letter.</summary>
     public sealed class Label : Control {
-        /// <summary>The text ("~" marks the hot letter).</summary>
-        public string Text;
         /// <summary>The control that gets the focus when the hot letter is pressed (null: none).</summary>
         public Control Link;
 
@@ -795,8 +837,6 @@ namespace NjTui {
 
     /// <summary>One line of editable text.</summary>
     public sealed class InputLine : Control {
-        /// <summary>The text in the field.</summary>
-        public string Text;
         /// <summary>Cursor position in the text.</summary>
         public int Pos;
         int _scroll;
@@ -1071,7 +1111,7 @@ namespace NjTui {
         }
 
         /// <summary>The whole text, rows joined by '\n'.</summary>
-        public string Text {
+        public override string Text {
             get { return string.Join("\n", Lines); }
             set {
                 Lines = new List<string>((value ?? "").Replace("\r", "").Split('\n'));
@@ -1253,8 +1293,10 @@ namespace NjTui {
 
     /// <summary>A push button that looks like [ OK ]: it ends the dialog with its Result or runs its Action.</summary>
     public sealed class Button : Control {
-        /// <summary>The caption ("~" marks the hot letter).</summary>
-        public string Text;
+        internal override bool ClicksItself {
+            get { return true; }
+        }
+
         /// <summary>The dialog result the button sets when pressed.</summary>
         public int Result;
         /// <summary>The default button: Enter presses it.</summary>
@@ -1299,6 +1341,7 @@ namespace NjTui {
 
         /// <summary>Runs the action or closes the dialog.</summary>
         public override void Press() {
+            OnClick();
             if (Action != null) {
                 Action();
                 return;
@@ -1350,6 +1393,21 @@ namespace NjTui {
         List<string>[] _rows;           // each item wrapped to the group's width (Measure)
         int[] _top;                     // the first row of each item
 
+        /// <summary>A check box was turned (or another radio button chosen).</summary>
+        public event EventHandler CheckedChanged;
+        /// <summary>Another radio button is chosen.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises CheckedChanged, for radio buttons also SelectedIndexChanged.</summary>
+        void OnToggled() {
+            if (CheckedChanged != null) {
+                CheckedChanged(this, EventArgs.Empty);
+            }
+            if (Radio && SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         int IChoiceControl.Count {
             get { return Items.Length; }
         }
@@ -1361,6 +1419,7 @@ namespace NjTui {
         void IChoiceControl.Choose(int index) {
             if (Radio && index >= 0 && index < Items.Length && index != Value) {
                 Value = index;
+                OnToggled();
                 if (Changed != null) {
                     Changed(Value);
                 }
@@ -1432,6 +1491,7 @@ namespace NjTui {
                 _cur = (_cur + Items.Length - 1) % Items.Length;
                 if (Radio) {
                     Value = _cur;
+                    OnToggled();
                     if (Changed != null) {
                         Changed(_cur);          // the arrows choose in a radio group: as a click does
                     }
@@ -1442,6 +1502,7 @@ namespace NjTui {
                 _cur = (_cur + 1) % Items.Length;
                 if (Radio) {
                     Value = _cur;
+                    OnToggled();
                     if (Changed != null) {
                         Changed(_cur);          // the arrows choose in a radio group: as a click does
                     }
@@ -1497,6 +1558,7 @@ namespace NjTui {
             } else {
                 Checked[i] = !Checked[i];
             }
+            OnToggled();
             if (Changed != null) {
                 Changed(i);
             }
@@ -1546,6 +1608,16 @@ namespace NjTui {
             Nav.Move(index);
         }
 
+        /// <summary>The chosen item is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>The first visible item.</summary>
         public int Top {
             get { return Nav.Top; }
@@ -1566,9 +1638,10 @@ namespace NjTui {
 
         /// <summary>The selection moved.</summary>
         public Action<int> Changed {
-            get { return Nav.Changed; }
-            set { Nav.Changed = value; }
+            get { return _changed; }
+            set { _changed = value; }
         }
+        Action<int> _changed;
 
         /// <summary>A tree: Right (true) opens, Left (false) closes the item's branch.</summary>
         public Action<int, bool> Fold {
@@ -1578,6 +1651,12 @@ namespace NjTui {
 
         /// <summary>List at a position.</summary>
         public ListBox(int x, int y, int w, int h) {
+            Nav.Changed = delegate(int i) {
+                OnSelectedIndexChanged();
+                if (_changed != null) {
+                    _changed(i);
+                }
+            };
             RX = x;
             RY = y;
             W = w;

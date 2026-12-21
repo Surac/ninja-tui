@@ -95,6 +95,8 @@ namespace NjTui {
 
     /// <summary>One input event.</summary>
     public sealed class KeyEvent {
+        /// <summary>A KeyDown handler used the key up.</summary>
+        public bool Handled;
         /// <summary>The kind of key or event.</summary>
         public KeyCode Code;
         /// <summary>Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)</summary>

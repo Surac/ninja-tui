@@ -20,8 +20,6 @@ namespace NjTui {
 
     /// <summary>An LED with a caption: lit or dark in its colour.</summary>
     public sealed class Lamp : Control {
-        /// <summary>The caption right of the LED.</summary>
-        public string Text;
         /// <summary>Lit.</summary>
         public bool On;
         /// <summary>The colour of the lit LED; dark it shows at a quarter of it.</summary>
@@ -52,10 +50,14 @@ namespace NjTui {
 
     /// <summary>A latching switch: a click, Space or Enter turns it on or off.</summary>
     public sealed class Switch : Control {
-        /// <summary>The caption right of the switch.</summary>
-        public string Text;
+        internal override bool ClicksItself {
+            get { return true; }
+        }
+
         /// <summary>The switch is on.</summary>
         public bool On;
+        /// <summary>The user turned the switch.</summary>
+        public event EventHandler CheckedChanged;
         /// <summary>The user turned it.</summary>
         public Action<bool> Changed;
         /// <summary>The background (-1: the dialog's).</summary>
@@ -72,6 +74,10 @@ namespace NjTui {
         /// <summary>Turns the switch and reports it.</summary>
         void Toggle() {
             On = !On;
+            OnClick();
+            if (CheckedChanged != null) {
+                CheckedChanged(this, EventArgs.Empty);
+            }
             if (Changed != null) {
                 Changed(On);
             }
@@ -108,8 +114,10 @@ namespace NjTui {
 
     /// <summary>A push button that is down while the mouse button is held on it; a key press is a down and an up.</summary>
     public sealed class HoldButton : Control {
-        /// <summary>The caption.</summary>
-        public string Text;
+        internal override bool ClicksItself {
+            get { return true; }
+        }
+
         /// <summary>Held down now.</summary>
         public bool IsDown;
         /// <summary>It went down.</summary>
@@ -131,6 +139,9 @@ namespace NjTui {
                 return;
             }
             IsDown = down;
+            if (!down) {
+                OnClick();
+            }
             Action a = down ? Down : Up;
             if (a != null) {
                 a();
@@ -456,7 +467,7 @@ namespace NjTui {
                         _focus = stop;
                     }
                     if (_shown[i].Enabled && _shown[i].Visible) {
-                        _shown[i].OnMouse(e);       // a held control takes the capture itself
+                        _shown[i].MouseInput(e);    // a held control takes the capture itself
                     }
                     break;
                 }
@@ -470,7 +481,7 @@ namespace NjTui {
                 return false;
             }
             List<Control> stops = Stops();
-            if (_focus < stops.Count && stops[_focus].OnKey(e)) {
+            if (_focus < stops.Count && stops[_focus].KeyInput(e)) {
                 return true;
             }
             if (e.Code == KeyCode.Up || e.Code == KeyCode.Down) {

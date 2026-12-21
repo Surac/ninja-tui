@@ -50,6 +50,16 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The front tab is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>The front tab.</summary>
         public int Front {
             get { return _front; }
@@ -124,6 +134,7 @@ namespace NjTui {
             if (lost) {
                 d.FocusOn(this);
             }
+            OnSelectedIndexChanged();
             if (Changed != null) {
                 Changed(i);
             }

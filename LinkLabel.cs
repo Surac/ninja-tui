@@ -7,8 +7,10 @@ namespace NjTui {
 
     /// <summary>A clickable text in a dialog.</summary>
     public sealed class LinkLabel : Control {
-        /// <summary>The text shown as a link.</summary>
-        public string Text;
+        internal override bool ClicksItself {
+            get { return true; }
+        }
+
         /// <summary>runs when chosen and there is no Action</summary>
         public string Command;
         /// <summary>Runs when the link is chosen.</summary>
@@ -55,6 +57,7 @@ namespace NjTui {
 
         /// <summary>The hot letter chooses the link.</summary>
         public override void Press() {
+            OnClick();
             Owner.FocusOn(this);
             Run();
         }

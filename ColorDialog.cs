@@ -83,12 +83,23 @@ namespace NjTui {
             get { return Selected; }
         }
 
+        /// <summary>The chosen item is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>Moves to a cell and reports it.</summary>
         public void Choose(int i) {
             if (Colors.Count == 0) {
                 return;
             }
             Selected = Math.Max(0, Math.Min(Colors.Count - 1, i));
+            OnSelectedIndexChanged();
             if (Changed != null) {
                 Changed(Selected);
             }

@@ -19,6 +19,16 @@ namespace NjTui {
         /// <summary>The value as it is, without what a subclass may still have to take over.</summary>
         protected int Current;
 
+        /// <summary>Value is another one.</summary>
+        public event EventHandler ValueChanged;
+
+        /// <summary>Raises ValueChanged.</summary>
+        void OnValueChanged() {
+            if (ValueChanged != null) {
+                ValueChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>The value, kept between Min and Max.</summary>
         public virtual int Value {
             get { return Current; }
@@ -26,6 +36,7 @@ namespace NjTui {
                 int v = Math.Max(Min, Math.Min(Max, value));
                 if (v != Current) {
                     Current = v;
+                    OnValueChanged();
                     if (Changed != null) {
                         Changed(v);
                     }

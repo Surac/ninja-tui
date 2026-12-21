@@ -489,6 +489,16 @@ namespace NjTui {
             Move(index);
         }
 
+        /// <summary>The chosen item is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>Moves the selection and reports it.</summary>
         void Move(int k) {
             if (_shown.Count == 0) {
@@ -497,6 +507,9 @@ namespace NjTui {
             int old = Selected;
             Selected = Math.Max(0, Math.Min(_shown.Count - 1, k));
             Fit();
+            if (old != Selected) {
+                OnSelectedIndexChanged();
+            }
             if (old != Selected && SelectionChanged != null) {
                 SelectionChanged(_shown[Selected]);
             }

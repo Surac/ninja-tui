@@ -61,11 +61,24 @@ namespace NjTui {
             Select(index);
         }
 
+        /// <summary>The chosen item is another one.</summary>
+        public event EventHandler SelectedIndexChanged;
+
+        /// <summary>Raises SelectedIndexChanged.</summary>
+        void OnSelectedIndexChanged() {
+            if (SelectedIndexChanged != null) {
+                SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
         /// <summary>Selects an index (clamped) and scrolls it into view.</summary>
         public void Select(int i) {
             int old = Selected;
             Selected = Chars.Count == 0 ? -1 : Math.Max(0, Math.Min(Chars.Count - 1, i));
             _show = true;
+            if (old != Selected) {
+                OnSelectedIndexChanged();
+            }
             if (old != Selected && Changed != null) {
                 Changed(Selected);
             }

@@ -163,8 +163,6 @@ namespace NjTui {
         public List<StatusItem> Items = new List<StatusItem>();
         /// <summary>from the right edge leftwards</summary>
         public List<StatusSegment> Segments = new List<StatusSegment>();
-        /// <summary>stands in place of the items (a hint, a message)</summary>
-        public string Text = "";
         /// <summary>its colour (0: the hot colour of the bar)</summary>
         public byte TextAttr;
         /// <summary>keys as coloured blocks (modern) or as hot letters (classic)</summary>
@@ -172,7 +170,7 @@ namespace NjTui {
         /// <summary>segments get a blank on both sides and one column between them</summary>
         public bool Padded = true;
         /// <summary>a click on an item (null: the item's command runs)</summary>
-        public Action<StatusItem> Click;
+        public new Action<StatusItem> Click;
 
         /// <summary>Status bar at a position with a width (one row).</summary>
         public StatusBar(int x, int y, int w) {
