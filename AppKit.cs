@@ -575,10 +575,20 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Exit: CanQuit, then the question when ConfirmExit, then the settings when SaveOnExit; then the program ends.</summary>
+        /// <summary>Exit: CanQuit, then every changed DocumentWindow asks to be saved, then the question when ConfirmExit, then the settings when SaveOnExit; then the program ends.</summary>
         public void Exit() {
             if (CanQuit != null && !CanQuit()) {
                 return;
+            }
+            List<Window> open = new List<Window>(_app.Windows);
+            for (int i = 0; i < open.Count; i++) {
+                DocumentWindow d = open[i] as DocumentWindow;
+                if (d != null && d.Modified) {
+                    _app.Activate(d);
+                    if (!d.CanClose()) {
+                        return;
+                    }
+                }
             }
             if (ConfirmExit) {
                 string name = _app.AppName.Length > 0 ? _app.AppName : "the program";
