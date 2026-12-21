@@ -7,6 +7,26 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>What a language says a character of a line is (SourceKind.Classify).</summary>
+    public enum TextClass {
+        /// <summary>plain code and text</summary>
+        Text,
+        /// <summary>in a comment</summary>
+        Comment,
+        /// <summary>in a string or character literal</summary>
+        String,
+        /// <summary>a number or constant</summary>
+        Number,
+        /// <summary>a keyword</summary>
+        Keyword,
+        /// <summary>a name or directive the grammar marks</summary>
+        Name,
+        /// <summary>a processor register</summary>
+        Register,
+        /// <summary>marked as an error by the grammar</summary>
+        Error
+    }
+
     /// <summary>Colours one line: attrs gets one attribute per character; state carries open block comments to the next line.</summary>
     public delegate void LinePainter(string line, byte[] attrs, Theme t, ref int state);
 
@@ -52,6 +72,92 @@ namespace NjTui {
         public string Scope;
         /// <summary>words of the language that completion offers besides those LanguageService reads from the grammar; null: none</summary>
         public string[] Keywords;
+
+        /// <summary>Characters that belong to a word of this language besides letters, digits, _ and $ (CSS and Lisp: "-").</summary>
+        public string WordChars = "";
+
+        static Theme _probe;            // a theme whose syntax colours are the numbers of TextClass
+
+        /// <summary>
+        /// The class of each character of a line. state is the paint state at the line's start (0 at the top of a text) and
+        /// comes back as the next line's; lines of a language with block comments or long strings are classified in order.
+        /// </summary>
+        public TextClass[] Classify(string line, ref int state) {
+            TextClass[] r = new TextClass[line.Length];
+            if (Paint == null) {
+                return r;
+            }
+            if (_probe == null) {
+                Theme p = new Theme();
+                p.EditText = (byte)TextClass.Text;
+                p.EditComment = (byte)TextClass.Comment;
+                p.EditString = (byte)TextClass.String;
+                p.EditNumber = (byte)TextClass.Number;
+                p.EditKeyword = (byte)TextClass.Keyword;
+                p.EditDirective = (byte)TextClass.Name;
+                p.EditRegister = (byte)TextClass.Register;
+                p.EditError = (byte)TextClass.Error;
+                _probe = p;
+            }
+            byte[] attrs = new byte[line.Length + 1];
+            Paint(line, attrs, _probe, ref state);
+            for (int i = 0; i < r.Length; i++) {
+                r[i] = attrs[i] <= (byte)TextClass.Error ? (TextClass)attrs[i] : TextClass.Text;
+            }
+            return r;
+        }
+
+        /// <summary>True for a character of a word of this language.</summary>
+        public bool IsWordChar(char c) {
+            return EditorWindow.IsWordChar(c) || WordChars.IndexOf(c) >= 0;
+        }
+
+        /// <summary>The word at a column (also one that ends there) and where it starts; null when there is none.</summary>
+        public string WordAt(string line, int column, out int start) {
+            start = Math.Max(0, Math.Min(column, line.Length));
+            if ((start >= line.Length || !IsWordChar(line[start])) && start > 0 && IsWordChar(line[start - 1])) {
+                start--;
+            }
+            if (start >= line.Length || !IsWordChar(line[start])) {
+                return null;
+            }
+            int end = start;
+            while (start > 0 && IsWordChar(line[start - 1])) {
+                start--;
+            }
+            while (end < line.Length && IsWordChar(line[end])) {
+                end++;
+            }
+            return line.Substring(start, end - start);
+        }
+
+        /// <summary>Every place where word stands as a whole word; codeOnly leaves out comments and strings. View is null in the results.</summary>
+        public List<SourceLocation> FindWord(IList<string> lines, string word, bool codeOnly) {
+            List<SourceLocation> found = new List<SourceLocation>();
+            if (string.IsNullOrEmpty(word)) {
+                return found;
+            }
+            int state = 0;
+            for (int k = 0; k < lines.Count; k++) {
+                string s = lines[k];
+                TextClass[] c = codeOnly ? Classify(s, ref state) : null;
+                int at = s.IndexOf(word, StringComparison.Ordinal);
+                while (at >= 0) {
+                    int end = at + word.Length;
+                    if ((at == 0 || !IsWordChar(s[at - 1])) && (end >= s.Length || !IsWordChar(s[end]))
+                        && (c == null || c[at] != TextClass.Comment && c[at] != TextClass.String)) {
+                        SourceLocation l = new SourceLocation();
+                        l.Line = k;
+                        l.Col = at;
+                        l.Length = word.Length;
+                        l.Kind = "";
+                        found.Add(l);
+                    }
+                    at = s.IndexOf(word, end, StringComparison.Ordinal);
+                }
+            }
+            return found;
+        }
 
         /// <summary>A module.</summary>
         public SourceKind(string names, Lang lang, string extensions, LinePainter paint, bool code) {

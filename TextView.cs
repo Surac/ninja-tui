@@ -96,6 +96,14 @@ namespace NjTui {
             Nav.Fit(false);
         }
 
+        /// <summary>Adds a line at the end (a view without Source: a log that grows); with Follow the view stays at the end.</summary>
+        public void Append(string line) {
+            Lines.Add(line ?? "");
+            if (Follow) {
+                Top = Math.Max(0, Lines.Count - TextRows);
+            }
+        }
+
         /// <summary>Fetches the lines again; with MarkChanges the lines that changed are remembered.</summary>
         public void Refresh() {
             if (Source != null) {

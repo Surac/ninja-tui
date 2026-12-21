@@ -6,6 +6,22 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>A timer of UiApp.Every or After.</summary>
+    public sealed class UiTimer {
+        internal int Period;
+        internal long Due;
+        internal bool Once;
+        internal Action Action;
+
+        /// <summary>True once stopped (an After timer stops itself when it runs).</summary>
+        public bool Stopped { get; private set; }
+
+        /// <summary>Ends the timer.</summary>
+        public void Stop() {
+            Stopped = true;
+        }
+    }
+
     /// <summary>One button of the activity bar.</summary>
     public sealed class ActivityItem {
         /// <summary>The icon character.</summary>
@@ -158,6 +174,46 @@ namespace NjTui {
             }
         }
 
+        readonly List<UiTimer> _timers = new List<UiTimer>();
+
+        /// <summary>Runs an action on the UI thread every so many milliseconds (at least 10) until the timer is stopped.</summary>
+        public UiTimer Every(int milliseconds, Action action) {
+            UiTimer t = new UiTimer();
+            t.Period = Math.Max(10, milliseconds);
+            t.Due = Environment.TickCount64 + t.Period;
+            t.Action = action;
+            _timers.Add(t);
+            Term?.Wake();
+            return t;
+        }
+
+        /// <summary>Runs an action once on the UI thread after so many milliseconds, unless the timer is stopped before.</summary>
+        public UiTimer After(int milliseconds, Action action) {
+            UiTimer t = Every(milliseconds, action);
+            t.Once = true;
+            t.Due = Environment.TickCount64 + Math.Max(0, milliseconds);
+            return t;
+        }
+
+        /// <summary>Runs the timers that are due; true when one ran.</summary>
+        bool DueTimers(long now) {
+            bool ran = false;
+            for (int i = 0; i < _timers.Count; i++) {
+                UiTimer t = _timers[i];
+                if (!t.Stopped && now >= t.Due) {
+                    if (t.Once) {
+                        t.Stop();
+                    } else {
+                        t.Due = now + t.Period;
+                    }
+                    ran = true;
+                    t.Action();
+                }
+            }
+            _timers.RemoveAll(delegate(UiTimer t) { return t.Stopped; });
+            return ran;
+        }
+
         const int FrameMs = 40;          // animation period: 25 frames a second
         long _nextFrame;                 // Environment.TickCount64 of the next animation frame
 
@@ -188,6 +244,7 @@ namespace NjTui {
             }
             bool frame = false;
             long now = Environment.TickCount64;
+            frame = DueTimers(now);
             if (_animations.Count > 0 && now >= _nextFrame) {
                 frame = true;
                 _nextFrame += FrameMs;
@@ -206,11 +263,14 @@ namespace NjTui {
         /// <summary>Milliseconds to wait for input: until the next animation frame while animations run.</summary>
         int InputTimeout {
             get {
-                if (_animations.Count == 0) {
-                    return 500;
+                long now = Environment.TickCount64;
+                long wait = _animations.Count == 0 ? 500 : Math.Min(FrameMs, _nextFrame - now);
+                for (int i = 0; i < _timers.Count; i++) {
+                    if (!_timers[i].Stopped) {
+                        wait = Math.Min(wait, _timers[i].Due - now);
+                    }
                 }
-                long wait = _nextFrame - Environment.TickCount64;
-                return wait < 0 ? 0 : (int)Math.Min(wait, FrameMs);
+                return wait < 0 ? 0 : (int)wait;
             }
         }
 
