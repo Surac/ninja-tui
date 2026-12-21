@@ -474,6 +474,10 @@ namespace NjTui {
                 Guarded(d);
             }
             Modal.Remove(d);
+            Control held = Capture as Control;
+            if (held != null && held.Owner == d) {
+                Capture = null;         // a control of the closed dialog held the mouse
+            }
             if (!d.Done) {
                 d.Result = 0;
             }
@@ -635,16 +639,62 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Who keys are meant for: the focused control of the modal dialog, else the active window.</summary>
+        View KeyTarget {
+            get {
+                if (Modal.Count == 0) {
+                    return ActiveWindow;
+                }
+                ControlSurface top = Modal[Modal.Count - 1] as ControlSurface;
+                return top != null && top.Focus != null ? top.Focus : Modal[Modal.Count - 1];
+            }
+        }
+
+        /// <summary>Tells the target and KeyUp that a key was let go.</summary>
+        void KeyReleased(View target, KeyEvent e) {
+            if (target != null) {
+                target.OnKeyUp(e);
+            }
+            if (KeyUp != null) {
+                KeyUp(e);
+            }
+        }
+
+        bool _releasesSeen;             // the terminal reports releases itself (EnhancedKeys)
+        readonly Dictionary<string, UiTimer> _releases = new Dictionary<string, UiTimer>();
+
+        /// <summary>A release of the key after the target's ReleaseAfterMs; a repeat of the key starts the time again.</summary>
+        void ArmRelease(View target, KeyEvent e) {
+            string name = ((int)e.Code) + ":" + (int)char.ToLowerInvariant(e.Ch);
+            UiTimer old;
+            if (_releases.TryGetValue(name, out old)) {
+                old.Stop();
+            }
+            KeyEvent up = new KeyEvent();
+            up.Code = e.Code;
+            up.Ch = e.Ch;
+            up.Ctrl = e.Ctrl;
+            up.Alt = e.Alt;
+            up.Shift = e.Shift;
+            up.Release = true;
+            _releases[name] = After(target.ReleaseAfterMs, delegate() {
+                _releases.Remove(name);
+                KeyReleased(target, up);
+            });
+        }
+
         /// <summary>Sends an event to the menu, the modal view, the key bindings or the active window.</summary>
         public void Dispatch(KeyEvent e) {
             if (e.Release) {
-                if (ActiveWindow != null) {
-                    ActiveWindow.OnKeyUp(e);
-                }
-                if (KeyUp != null) {
-                    KeyUp(e);
-                }
+                _releasesSeen = true;
+                KeyReleased(KeyTarget, e);
                 return;
+            }
+            if (e.Code != KeyCode.Mouse && e.Code != KeyCode.Paste && !_releasesSeen) {
+                View target = KeyTarget;
+                if (target != null && target.ReleaseAfterMs > 0) {
+                    ArmRelease(target, e);
+                }
             }
             if (PreviewKey != null && PreviewKey(e)) {
                 return;
@@ -732,6 +782,10 @@ namespace NjTui {
                 PointerX = e.X;
                 PointerY = e.Y;
                 TooltipMoved();
+                if (Capture is Control) {
+                    Capture.OnMouse(e);         // a control that holds the mouse gets the moves too
+                    return;
+                }
                 if (_menu < 0 && Modal.Count == 0) {
                     DeliverMove(e);
                 }

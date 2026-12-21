@@ -139,6 +139,24 @@ namespace NjTui {
         /// <summary>a mouse event on the picture: its pixel</summary>
         public Action<int, int, KeyEvent> PictureMouse;
 
+        /// <summary>For machines with a mouse: a click on the picture captures the pointer, then every movement and button
+        /// comes here as dx, dy in screen pixels (cells times CellPixelW/H) with the event, until ReleaseKey.</summary>
+        public Action<int, int, KeyEvent> MouseMoved {
+            get { return _moved; }
+            set {
+                _moved = value;
+                Focusable = value != null;
+            }
+        }
+        /// <summary>The key that lets a captured pointer go.</summary>
+        public KeyCode ReleaseKey = KeyCode.F12;
+        /// <summary>The pointer is captured (MouseMoved).</summary>
+        public bool Captured {
+            get { return App != null && App.Capture == this; }
+        }
+        Action<int, int, KeyEvent> _moved;
+        int _lastX, _lastY;                 // the pointer's cell, while captured
+
         /// <summary>True once a picture was set.</summary>
         public bool HasPicture {
             get { return _px.Length > 0; }
@@ -352,8 +370,35 @@ namespace NjTui {
             return true;
         }
 
+        /// <summary>ReleaseKey lets a captured pointer go.</summary>
+        public override bool OnKey(KeyEvent e) {
+            if (Captured && e.Code == ReleaseKey) {
+                App.Capture = null;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Mouse events on the picture go to PictureMouse with the pixel.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (_moved != null) {
+                if (Captured) {
+                    int dx = (e.X - _lastX) * App.CellPixelW, dy = (e.Y - _lastY) * App.CellPixelH;
+                    _lastX = e.X;
+                    _lastY = e.Y;
+                    _moved(dx, dy, e);
+                    return true;
+                }
+                if (e.Mouse == MouseKind.Press && e.Button == 0 && Bounds.Contains(e.X, e.Y)) {
+                    App.Capture = this;
+                    _lastX = e.X;
+                    _lastY = e.Y;
+                    if (Owner != null) {
+                        Owner.Focus = this;
+                    }
+                    return true;
+                }
+            }
             int x, y;
             if (PictureMouse != null && PixelAt(e.X, e.Y, out x, out y)) {
                 PictureMouse(x, y, e);

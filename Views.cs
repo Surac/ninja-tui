@@ -547,7 +547,11 @@ namespace NjTui {
         public virtual void Draw(Screen s) {
         }
 
-        /// <summary>A key was let go (only with UiApp.EnhancedKeys on a terminal that reports it).</summary>
+        /// <summary>Above 0: on a terminal that reports no releases, OnKeyUp comes this long after the last press of a key
+        /// (a held key repeats and stays down).</summary>
+        public int ReleaseAfterMs;
+
+        /// <summary>A key was let go (UiApp.EnhancedKeys on a terminal that reports it, or ReleaseAfterMs).</summary>
         public virtual void OnKeyUp(KeyEvent e) {
         }
 

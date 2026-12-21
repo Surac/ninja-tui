@@ -68,6 +68,65 @@ namespace NjTui.Testing {
             return Terminal.WaitIdle(TimeoutMs);
         }
 
+        /// <summary>
+        /// The control with this Name, or else with this caption (button, label, switch, lamp or push button text,
+        /// without ~), in the dialogs from the top and then the windows; null if there is none. Read its state after Send.
+        /// </summary>
+        public Control Find(string nameOrText) {
+            if (_app == null) {
+                return null;
+            }
+            List<Control> all = new List<Control>();
+            for (int i = _app.Modal.Count - 1; i >= 0; i--) {
+                Collect(_app.Modal[i] as ControlSurface, all);
+            }
+            for (int i = 0; i < _app.Windows.Count; i++) {
+                Collect(_app.Windows[i] as ControlSurface, all);
+            }
+            for (int i = 0; i < all.Count; i++) {
+                if (all[i].Name == nameOrText) {
+                    return all[i];
+                }
+            }
+            for (int i = 0; i < all.Count; i++) {
+                if (Caption(all[i]) == nameOrText) {
+                    return all[i];
+                }
+            }
+            return null;
+        }
+
+        /// <summary>A left click in the middle of the control Find gives; false when there is none or it was never drawn.</summary>
+        public bool Click(string nameOrText) {
+            Control c = Find(nameOrText);
+            if (c == null || c.Bounds.W <= 0 || c.Bounds.H <= 0) {
+                return false;
+            }
+            int x = c.Bounds.X + c.Bounds.W / 2 + 1, y = c.Bounds.Y + c.Bounds.H / 2 + 1;
+            return Send("\u001b[<0;" + x + ";" + y + "M\u001b[<0;" + x + ";" + y + "m");
+        }
+
+        /// <summary>The controls of a surface, with those on the cards of a CardList.</summary>
+        static void Collect(ControlSurface s, List<Control> to) {
+            if (s == null) {
+                return;
+            }
+            for (int i = 0; i < s.Controls.Count; i++) {
+                to.Add(s.Controls[i]);
+                CardList list = s.Controls[i] as CardList;
+                for (int k = 0; list != null && k < list.Cards.Count; k++) {
+                    to.AddRange(list.Cards[k].Controls);
+                }
+            }
+        }
+
+        /// <summary>The text a control shows as its name.</summary>
+        static string Caption(Control c) {
+            string t = c is Button ? ((Button)c).Text : c is Label ? ((Label)c).Text : c is Switch ? ((Switch)c).Text
+                : c is Lamp ? ((Lamp)c).Text : c is HoldButton ? ((HoldButton)c).Text : null;
+            return t == null ? null : t.Replace("~", "").Trim();
+        }
+
         /// <summary>Changes the size of the terminal and waits until the program has drawn it.</summary>
         public bool Resize(int width, int height) {
             Terminal.Resize(width, height);

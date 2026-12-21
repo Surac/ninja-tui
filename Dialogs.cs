@@ -39,6 +39,8 @@ namespace NjTui {
         public bool Focusable = true;
         /// <summary>the dialog or pane that holds the control</summary>
         public ControlSurface Owner;
+        /// <summary>A name tests find the control by (UiDriver.Find).</summary>
+        public string Name;
         /// <summary>a window that shows this control alone (no dialog): focused while the window is active</summary>
         public Window Host;
 

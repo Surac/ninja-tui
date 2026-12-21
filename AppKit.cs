@@ -430,7 +430,7 @@ namespace NjTui {
             d.Add(catcher);
             d.FocusOn(catcher);
             _app.Exec(d);
-            string key = catcher.Name;
+            string key = catcher.Key;
             if (d.Result != 1 || key == null || key == oldKey) {
                 return false;
             }
@@ -614,7 +614,7 @@ namespace NjTui {
     sealed class KeyCatcher : Control {
         readonly Dialog _dialog;
         /// <summary>The key pressed (null: none yet).</summary>
-        public string Name;
+        public string Key;
 
         /// <summary>Catcher for a dialog.</summary>
         public KeyCatcher(Dialog d) {
@@ -635,7 +635,7 @@ namespace NjTui {
             }
             string n = UiApp.KeyName(e);
             if (n != null) {
-                Name = n;
+                Key = n;
                 _dialog.Close(1);
             }
             return true;
