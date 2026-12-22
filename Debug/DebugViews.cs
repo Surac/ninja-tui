@@ -369,6 +369,7 @@ namespace NjTui {
     public sealed class VariablesWindow : TreeWindow {
         readonly DebugKit _kit;
         int _kv = -1, _sv = -1, _stops = -1;
+        bool _registersSeeded;          // the register scope is opened once, so that closing it stays
         readonly HashSet<string> _open = new HashSet<string>();
         readonly Dictionary<string, DebugVariable> _vars = new Dictionary<string, DebugVariable>();
         Dictionary<string, string> _before = new Dictionary<string, string>();
@@ -422,6 +423,12 @@ namespace NjTui {
                 _stops = s.Stops;
                 _before = _now;
                 _now = new Dictionary<string, string>();
+            }
+            for (int i = 0; !_registersSeeded && i < top.Count; i++) {
+                if (top[i].Name == "Registers") {       // without source variables (assembler) the registers are what there is to see
+                    _open.Add("/Registers");
+                    _registersSeeded = true;
+                }
             }
             Add(l, null, top, "", 0);
             return l;
