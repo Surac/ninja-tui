@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- nj-tui.controls: the application loop, windows, dialogs, controls, themes and the docked workbench (namespace NjTui). -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NjTui</RootNamespace>
+    <AssemblyName>nj-tui.controls</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Base/NjTui.Base.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="nj-tui.editor" />
+    <InternalsVisibleTo Include="nj-tui.debug" />
+    <InternalsVisibleTo Include="nj-tui.term" />
+    <InternalsVisibleTo Include="nj-tui.art" />
+    <InternalsVisibleTo Include="nj-tui.workbench" />
+  </ItemGroup>
+</Project>

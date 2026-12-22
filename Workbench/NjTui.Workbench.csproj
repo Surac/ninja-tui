@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- nj-tui.workbench: the standard workbench look (WorkbenchApp) and the input fuzzer (NjTui.Testing) (namespace NjTui). -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NjTui</RootNamespace>
+    <AssemblyName>nj-tui.workbench</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Base/NjTui.Base.csproj" />
+    <ProjectReference Include="../Controls/NjTui.Controls.csproj" />
+    <ProjectReference Include="../Editor/NjTui.Editor.csproj" />
+    <ProjectReference Include="../Debug/NjTui.Debug.csproj" />
+    <ProjectReference Include="../Term/NjTui.Term.csproj" />
+    <ProjectReference Include="../Art/NjTui.Art.csproj" />
+  </ItemGroup>
+</Project>

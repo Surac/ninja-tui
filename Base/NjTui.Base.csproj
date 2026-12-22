@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- nj-tui.base: screen, input, terminal I/O, clipboard, encodings, colour models; no dependencies besides .NET (namespace NjTui). -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NjTui</RootNamespace>
+    <AssemblyName>nj-tui.base</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/*" LogicalName="NjTui.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="nj-tui.controls" />
+    <InternalsVisibleTo Include="nj-tui.editor" />
+    <InternalsVisibleTo Include="nj-tui.debug" />
+    <InternalsVisibleTo Include="nj-tui.term" />
+    <InternalsVisibleTo Include="nj-tui.art" />
+    <InternalsVisibleTo Include="nj-tui.workbench" />
+  </ItemGroup>
+</Project>

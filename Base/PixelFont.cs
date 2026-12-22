@@ -1,5 +1,5 @@
 // Fixed bitmap fonts for pixel pictures: seven sizes of the Windows-1250 characters, built into the library
-// (src/NjTui/Resources/pixel-fonts.bin: 4x6 drawn for nj-tui, the others from the Terminus
+// (src/NjTui/Base/Resources/pixel-fonts.bin: 4x6 drawn for nj-tui, the others from the Terminus
 // console fonts, SIL OFL 1.1).
 using System;
 using System.Collections.Generic;

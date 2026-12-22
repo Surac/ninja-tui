@@ -27,7 +27,7 @@ namespace NjTui {
             set { _root = value; }
         }
 
-        /// <summary>A resource built into the assembly (src/NjTui/Resources: "pixel-fonts.bin", "text-icons-11x5.bin", "icon-names.txt").</summary>
+        /// <summary>A resource built into the assembly (src/NjTui/Base/Resources: "pixel-fonts.bin", "text-icons-11x5.bin", "icon-names.txt").</summary>
         public static Stream Resource(string name) {
             return typeof(UiData).Assembly.GetManifestResourceStream("NjTui." + name);
         }
