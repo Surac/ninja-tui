@@ -1465,21 +1465,6 @@ namespace NjTui {
             CompactGroups();
         }
 
-        /// <summary>The editor of the active window, else the editor in front (the last one activated), or null.</summary>
-        public EditorWindow ActiveEditor() {
-            EditorWindow e = ActiveWindow as EditorWindow;
-            if (e != null) {
-                return e;
-            }
-            for (int i = Windows.Count - 1; i >= 0; i--) {
-                e = Windows[i] as EditorWindow;
-                if (e != null) {
-                    return e;
-                }
-            }
-            return null;
-        }
-
         /// <summary>True when a window is open and its side bar or panel is not hidden.</summary>
         public bool PanelShown(Window w) {
             if (w == null || !Windows.Contains(w)) {

@@ -1,4 +1,4 @@
-// The standard look and feel of the workbench, the one of the ninja IDE, which every UiApp has unless it sets its own:
+// The standard look and feel of the workbench, the one of the ninja IDE, which every WorkbenchApp has unless it sets its own:
 // small switch buttons in the tab rows (line numbers, word wrap, whitespace of editors; split, maximize, pin and
 // collapse of the areas), the "…" window menu of an area, right-click menus for editors, splitters, strips and empty
 // areas, the welcome text of the empty editor area, and the view and window commands behind them with their keys
@@ -10,7 +10,8 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    public partial class UiApp {
+    /// <summary>A UiApp with the standard workbench look, as the ninja IDE has it.</summary>
+    public class WorkbenchApp : UiApp {
         /// <summary>Lines under the program's name in the empty editor area ("Ctrl+N        New file"); empty: the menu key only.</summary>
         public readonly List<string> WelcomeLines = new List<string>();
         readonly List<string[]> _welcomeKeys = new List<string[]>();       // key, command, text of AddWelcome
@@ -21,7 +22,7 @@ namespace NjTui {
         }
 
         /// <summary>The standard workbench: hooks, commands and keys as described at the top of WorkbenchDefaults.cs.</summary>
-        public UiApp() {
+        public WorkbenchApp() {
             WindowButtons = StandardWindowButtons;
             AreaButtons = StandardAreaButtons;
             WindowMenu = StandardWindowMenu;
@@ -77,7 +78,7 @@ namespace NjTui {
 
         /// <summary>Flips a display switch of the active editor's options: 0 line numbers, 1 word wrap, 2 whitespace, 3 ruler.</summary>
         void ToggleEditorOption(int which) {
-            EditorWindow e = ActiveEditor();
+            EditorWindow e = this.ActiveEditor();
             if (e == null || e.Options == null) {
                 return;
             }
@@ -101,7 +102,7 @@ namespace NjTui {
 
         /// <summary>View &gt; Wrap guide: the column of the guide line (empty: none) and whether word wrap breaks there.</summary>
         public void WrapGuideDialog() {
-            EditorWindow e = ActiveEditor();
+            EditorWindow e = this.ActiveEditor();
             if (e == null || e.Options == null) {
                 return;
             }
@@ -148,7 +149,7 @@ namespace NjTui {
             }
             EditorWindow e = aw as EditorWindow;
             if (e == null || e.Dock != DockSite.Editor) {
-                e = ActiveEditor();
+                e = this.ActiveEditor();
                 if (e == null || e.Dock != DockSite.Editor) {
                     return;
                 }
