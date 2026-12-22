@@ -1310,7 +1310,7 @@ namespace NjTui {
                 return true;
             }
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'C') {
-                EditorWindow.SetClipboard(p.Text());        // the whole page as plain text
+                TextClipboard.Set(p.Text());        // the whole page as plain text
                 return true;
             }
             if (e.Code == KeyCode.Enter && p.SelectedTarget != null) {
@@ -1423,7 +1423,7 @@ namespace NjTui {
                 _clipPars.Add(q);
             }
             _clipText = SelectedText();
-            EditorWindow.SetClipboard(_clipText);
+            TextClipboard.Set(_clipText);
         }
 
         /// <summary>Pastes: with the attributes when the clipboard still holds what this control copied, else plain text.</summary>
@@ -1696,7 +1696,7 @@ namespace NjTui {
                         }
                         return true;
                     case 'V':
-                        Paste(EditorWindow.ClipboardText());
+                        Paste(TextClipboard.Get());
                         return true;
                     case 'B':
                         ToggleBold();

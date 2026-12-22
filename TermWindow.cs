@@ -556,7 +556,7 @@ namespace NjTui {
         /// <summary>Copies the selection (or, without one, the screen) to the clipboard.</summary>
         public void Copy() {
             string text = _selL >= 0 ? SelectedText() : Emu.ScreenText().TrimEnd('\n');
-            EditorWindow.SetClipboard(text);
+            TextClipboard.Set(text);
             App.Message = "Copied " + text.Length + " characters";
         }
 
@@ -601,7 +601,7 @@ namespace NjTui {
                 return true;
             }
             if ((e.Code == KeyCode.Ins && e.Shift) || (e.Code == KeyCode.Char && e.Ctrl && e.Shift && (e.Ch == 'V' || e.Ch == 'v'))) {
-                Paste(EditorWindow.ClipboardText());
+                Paste(TextClipboard.Get());
                 return true;
             }
             if ((e.Code == KeyCode.Ins && e.Ctrl) || (e.Code == KeyCode.Char && e.Ctrl && e.Shift && (e.Ch == 'C' || e.Ch == 'c'))) {
@@ -691,7 +691,7 @@ namespace NjTui {
                         if (_selL == _endL && _selC == _endC) {
                             _selL = -1;         // a click without a drag selects nothing
                         } else {
-                            EditorWindow.SetClipboard(SelectedText());     // as in PuTTY and xterm: selecting copies
+                            TextClipboard.Set(SelectedText());     // as in PuTTY and xterm: selecting copies
                         }
                     }
                     return true;
@@ -750,7 +750,7 @@ namespace NjTui {
             Opt(m, "~S~ettings...", "connection, serial line, terminal, keyboard and saved sessions on tabs", null, AskSettings);
             m.Separator();
             Opt(m, "Co~p~y", "the selection, or the screen without one (Ctrl+Ins, Ctrl+Shift+C; dragging copies too)", null, Copy);
-            Opt(m, "Paste", "the clipboard to the host (Shift+Ins, Ctrl+Shift+V)", null, delegate() { Paste(EditorWindow.ClipboardText()); });
+            Opt(m, "Paste", "the clipboard to the host (Shift+Ins, Ctrl+Shift+V)", null, delegate() { Paste(TextClipboard.Get()); });
             SerialLink serial = _link as SerialLink;
             if (serial != null) {
                 m.Separator();

@@ -36,7 +36,7 @@ namespace NjTui {
                     z.Write(raw, 0, raw.Length);
                 }
                 _text = Prefix + width + "x" + height + ":" + Convert.ToBase64String(ms.ToArray());
-                EditorWindow.SetClipboard(_text);
+                TextClipboard.Set(_text);
             }
         }
 
@@ -52,7 +52,7 @@ namespace NjTui {
             width = 0;
             height = 0;
             argb = null;
-            string t = EditorWindow.ClipboardText();
+            string t = TextClipboard.Get();
             if (_argb != null && (t == _text || !t.StartsWith(Prefix, StringComparison.Ordinal))) {
                 width = _w;
                 height = _h;

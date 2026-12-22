@@ -6,22 +6,6 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
-    /// <summary>A timer of UiApp.Every or After.</summary>
-    public sealed class UiTimer {
-        internal int Period;
-        internal long Due;
-        internal bool Once;
-        internal Action Action;
-
-        /// <summary>True once stopped (an After timer stops itself when it runs).</summary>
-        public bool Stopped { get; private set; }
-
-        /// <summary>Ends the timer.</summary>
-        public void Stop() {
-            Stopped = true;
-        }
-    }
-
     /// <summary>One button of the activity bar.</summary>
     public sealed class ActivityItem {
         /// <summary>The icon character.</summary>

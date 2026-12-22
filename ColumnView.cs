@@ -245,7 +245,7 @@ namespace NjTui {
         public void CopyRow() {
             ColumnRow r = Selected;
             if (r != null) {
-                EditorWindow.SetClipboard(Line(r, "\t"));
+                TextClipboard.Set(Line(r, "\t"));
                 App.Message = "Row copied";
             }
         }

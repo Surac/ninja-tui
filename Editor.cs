@@ -216,50 +216,6 @@ namespace NjTui {
         int _wantCol = -1;              // column kept by up/down moves
         bool _mouseSel;
         DateTime _lastClick;
-        /// <summary>The editor's own clipboard, shared by all editor windows.</summary>
-        public static string Clipboard = "";
-        /// <summary>copies to the terminal clipboard (OSC 52)</summary>
-        public static Action<string> ClipboardOut;
-        /// <summary>earlier clipboard texts, newest first</summary>
-        public static List<string> ClipRing = new List<string>();
-        /// <summary>how many ClipRing keeps (setting cliphistory)</summary>
-        public static int ClipRingSize = 20;
-
-        /// <summary>
-        /// Puts text on the clipboard: it is remembered in the clipboard history (newest first, once) and sent to the
-        /// terminal's clipboard.
-        /// </summary>
-        public static void SetClipboard(string text) {
-            Clipboard = text;
-            if (text.Length > 0) {
-                ClipRing.Remove(text);
-                ClipRing.Insert(0, text);
-                while (ClipRing.Count > Math.Max(1, ClipRingSize)) {
-                    ClipRing.RemoveAt(ClipRing.Count - 1);
-                }
-            }
-            if (!HostClipboard.Set(text) && ClipboardOut != null) {
-                ClipboardOut(text);             // no host clipboard: the terminal's (OSC 52) when it is switched on
-            }
-        }
-
-        /// <summary>The text to paste: the host clipboard (so text copied in other programs comes in), else the editor's own.</summary>
-        public static string ClipboardText() {
-            string host = HostClipboard.Get();
-            if (host != null && host.Length > 0) {
-                if (host != Clipboard) {
-                    Clipboard = host;
-                    ClipRing.Remove(host);
-                    ClipRing.Insert(0, host);
-                    while (ClipRing.Count > Math.Max(1, ClipRingSize)) {
-                        ClipRing.RemoveAt(ClipRing.Count - 1);
-                    }
-                }
-                return host;
-            }
-            return Clipboard;
-        }
-
         /// <summary>Empty editor.</summary>
         public EditorWindow(UiApp app, EditorOptions options) {
             App = app;
@@ -965,7 +921,7 @@ namespace NjTui {
             if (!HasSelection) {
                 return;
             }
-            SetClipboard(SelectedText());
+            TextClipboard.Set(SelectedText());
         }
 
         /// <summary>Copies and deletes the selection.</summary>
@@ -1442,7 +1398,7 @@ namespace NjTui {
                 return true;
             }
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (char.ToUpperInvariant(e.Ch) == 'C' || char.ToUpperInvariant(e.Ch) == 'X')) {
-                SetClipboard(ColText());
+                TextClipboard.Set(ColText());
                 if (char.ToUpperInvariant(e.Ch) == 'X') {
                     ColDelete(0, 0);
                 }
@@ -1792,7 +1748,7 @@ namespace NjTui {
                     case 'E': VertMove(-1, shift); return true;
                     case 'X': Cut(); return true;                       // cut, copy, paste as in other programs
                     case 'C': Copy(); return true;
-                    case 'V': Paste(ClipboardText()); return true;
+                    case 'V': Paste(TextClipboard.Get()); return true;
                     case 'A': SelectAll(); return true;                 // the keys of other programs: select all,
                     case 'F': App.Execute("search.find"); return true;  // find, replace, go to line
                     case 'R': App.Execute("search.replace"); return true;
@@ -1887,7 +1843,7 @@ namespace NjTui {
                     if (e.Ctrl) {
                         Copy();
                     } else if (e.Shift) {
-                        Paste(ClipboardText());
+                        Paste(TextClipboard.Get());
                     } else {
                         Overwrite = !Overwrite;
                     }

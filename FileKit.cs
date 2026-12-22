@@ -466,7 +466,7 @@ namespace NjTui {
                 .Add("De~l~ete...", "Del", null, "Delete the file or folder (asks first)").Do(delegate() { Delete(p); })
                 .Separator()
                 .Add("Copy ~p~ath", "", null, "The full path to the clipboard").Do(delegate() {
-                    EditorWindow.SetClipboard(p);
+                    TextClipboard.Set(p);
                     App.Message = "Copied: " + p;
                 })
                 .Add("~R~efresh", "", null, "Read the folders again").Do(Refresh);

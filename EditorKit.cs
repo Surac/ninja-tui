@@ -64,7 +64,7 @@ namespace NjTui {
             App.Command("edit.redo", delegate() { With(delegate(EditorWindow e) { e.Redo(); }); });
             App.Command("edit.cut", delegate() { With(delegate(EditorWindow e) { e.Cut(); }); });
             App.Command("edit.copy", delegate() { With(delegate(EditorWindow e) { e.Copy(); }); });
-            App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Paste(EditorWindow.ClipboardText()); }); });
+            App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Paste(TextClipboard.Get()); }); });
             App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.SelectAll(); }); });
             App.Command("edit.insertchar", delegate() {
                 With(delegate(EditorWindow e) {

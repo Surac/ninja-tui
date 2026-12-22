@@ -460,7 +460,7 @@ namespace NjTui {
             _app.Command("term.savesession", SaveSession);
             _app.Command("term.options", delegate() { On(delegate(TermWindow t) { _app.OpenPopup(t.OptionsMenu(), t.Inner.X, t.Inner.Y); }); });
             _app.Command("term.copy", delegate() { On(delegate(TermWindow t) { t.Copy(); }); });
-            _app.Command("term.paste", delegate() { On(delegate(TermWindow t) { t.Paste(EditorWindow.ClipboardText()); }); });
+            _app.Command("term.paste", delegate() { On(delegate(TermWindow t) { t.Paste(TextClipboard.Get()); }); });
             _app.Command("term.charsets", delegate() { On(delegate(TermWindow t) { t.AskCharsets(); }); });
             _app.Command("term.encoding", delegate() { On(delegate(TermWindow t) { t.AskEncoding(); }); });
             _app.Command("term.sendtext", delegate() { On(delegate(TermWindow t) { t.AskSendText(); }); });

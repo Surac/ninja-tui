@@ -233,12 +233,6 @@ namespace NjTui {
     /// <summary>The colour dialog: basic colours, the 256-colour palette and an RGB field with a preview.</summary>
     public static class ColorDialog {
 
-        /// <summary>The 16 basic colours (the VGA palette).</summary>
-        public static readonly int[] Basic = {
-            0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
-            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
-        };
-
         /// <summary>The 256-colour palette above the 16 basic entries: the 6x6x6 cube, then 24 grays.</summary>
         public static List<int> Palette256() {
             int[] lv = { 0, 95, 135, 175, 215, 255 };
@@ -297,7 +291,7 @@ namespace NjTui {
             Dialog d = new Dialog(title ?? "Color", w, h);
             d.Center(w, h, app);
             d.HelpContext = "menu:Color";
-            ColorGrid basic = new ColorGrid(3, 3, 8, 3, new List<int>(Basic));
+            ColorGrid basic = new ColorGrid(3, 3, 8, 3, new List<int>(ColorModels.Basic));
             ColorGrid pal = new ColorGrid(3, 7, 36, 1, Palette256().GetRange(0, 216));
             ColorGrid gray = new ColorGrid(3, 14, 24, 1, Palette256().GetRange(216, 24));
             InputLine text = new InputLine(3, 17, 12, Hex(rgb));

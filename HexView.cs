@@ -473,7 +473,7 @@ namespace NjTui {
                     b.Append(i > 0 ? " " : "").Append(bytes[i].ToString("X2"));
                 }
             }
-            EditorWindow.SetClipboard(b.ToString());
+            TextClipboard.Set(b.ToString());
             App.Message = "Copied " + n + " byte" + (n == 1 ? "" : "s") + (kind == "hex" ? " as hex" : kind == "c" ? " as a C array" : kind == "base64" ? " as Base64" : " as text");
         }
 

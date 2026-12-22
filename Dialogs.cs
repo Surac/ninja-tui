@@ -968,7 +968,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c' || e.Ch == 'X' || e.Ch == 'x')) {
                 if (Text.Length > 0 && !Password) {
-                    EditorWindow.SetClipboard(Text);        // the line has no partial selection: all of it
+                    TextClipboard.Set(Text);        // the line has no partial selection: all of it
                 }
                 if (e.Ch == 'X' || e.Ch == 'x') {
                     Text = "";
@@ -980,7 +980,7 @@ namespace NjTui {
             }
             bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'V' || e.Ch == 'v');
             if (e.Code == KeyCode.Paste || ctrlV) {
-                string raw = (ctrlV ? EditorWindow.ClipboardText() : e.Text).Replace("\r", "").Replace("\n", " ").Replace("\t", " ");
+                string raw = (ctrlV ? TextClipboard.Get() : e.Text).Replace("\r", "").Replace("\n", " ").Replace("\t", " ");
                 System.Text.StringBuilder pb = new System.Text.StringBuilder();
                 for (int i = 0; i < raw.Length; i++) {              // other control characters (NUL, ESC ...) never enter a line
                     if (raw[i] >= ' ' && raw[i] != '\x7f') {
@@ -1203,7 +1203,7 @@ namespace NjTui {
         bool EditKey(KeyEvent e) {
             ClampCursor();
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'C' || e.Ch == 'c')) {
-                EditorWindow.SetClipboard(Text);        // the field has no partial selection: all of it
+                TextClipboard.Set(Text);        // the field has no partial selection: all of it
                 return true;
             }
             if (ReadOnly && (e.Code == KeyCode.Char || e.Code == KeyCode.Paste || e.Code == KeyCode.Enter || e.Code == KeyCode.Backspace || e.Code == KeyCode.Del)) {
@@ -1212,7 +1212,7 @@ namespace NjTui {
             switch (e.Code) {
                 case KeyCode.Char:
                     if (e.Ctrl && !e.Alt && (e.Ch == 'V' || e.Ch == 'v')) {
-                        Insert(EditorWindow.ClipboardText().Replace("\r", ""));
+                        Insert(TextClipboard.Get().Replace("\r", ""));
                         return true;
                     }
                     if (e.Ctrl || e.Alt) {

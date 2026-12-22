@@ -1,7 +1,7 @@
 // The clipboard of the host system, so that text copied in the program can be pasted in other programs and the other way
 // round: Windows through the Win32 clipboard (CF_UNICODETEXT), macOS through pbcopy/pbpaste, Linux through
 // wl-copy/wl-paste (Wayland) or xclip (X11) when they are installed. Without any of them Get returns null and the
-// callers keep to their own clipboard; copies may still reach the terminal through OSC 52 (EditorWindow.ClipboardOut).
+// callers keep to their own clipboard; copies may still reach the terminal through OSC 52 (TextClipboard.Out).
 using System;
 using System.Diagnostics;
 using System.IO;

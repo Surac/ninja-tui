@@ -6,6 +6,12 @@ namespace NjTui {
 
     /// <summary>Colour model conversions on integers (RGB is 0xRRGGBB, every other channel 0..255, hue 0..359 degrees).</summary>
     public static class ColorModels {
+        /// <summary>The 16 basic colours (the VGA palette).</summary>
+        public static readonly int[] Basic = {
+            0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
+            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
+        };
+
 
         /// <summary>Packs three channels into 0xRRGGBB (each limited to 0..255).</summary>
         public static int Rgb(int r, int g, int b) {
@@ -123,12 +129,12 @@ namespace NjTui {
             return (((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114) / 1000;
         }
 
-        /// <summary>The colour of an entry 0..255 of the xterm 256 colour table (0..15 are the basic colours in the ANSI order: 1 red, 2 green, 4 blue; the colours are those of ColorDialog.Basic).</summary>
+        /// <summary>The colour of an entry 0..255 of the xterm 256 colour table (0..15 are the basic colours in the ANSI order: 1 red, 2 green, 4 blue; the colours are those of Basic).</summary>
         public static int Xterm(int i) {
-            return i < 16 ? ColorDialog.Basic[AnsiToDos[Math.Max(0, i)]] : Screen.Rgb256(Math.Min(255, i));
+            return i < 16 ? Basic[AnsiToDos[Math.Max(0, i)]] : Screen.Rgb256(Math.Min(255, i));
         }
 
-        /// <summary>The place of ANSI colour i (0 black, 1 red, 2 green, 3 yellow, 4 blue, ...) in ColorDialog.Basic (DOS order).</summary>
+        /// <summary>The place of ANSI colour i (0 black, 1 red, 2 green, 3 yellow, 4 blue, ...) in Basic (DOS order).</summary>
         static readonly int[] AnsiToDos = { 0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15 };
 
         /// <summary>The entry (0..255) of the xterm 256 colour table nearest to a colour (squared distance in RGB; the lower index wins a tie).</summary>
