@@ -70,6 +70,7 @@ namespace NjTui {
                 TextMate.Line(g, s, a, t, ref st);
             };
             SourceKind k = new SourceKind(id, Lang.Plain, ext, paint, true);
+            k.NewScanner = delegate() { return Scanner(scope); };
             k.Title = Text(l, "name") ?? id;
             k.Scope = scope;
             k.Stateful = true;
@@ -94,6 +95,41 @@ namespace NjTui {
                 return g == null ? new List<SourceSymbol>() : TextMate.Symbols(g, lines);
             };
             return k;
+        }
+
+        /// <summary>A scanner with its own copy of a grammar and of the grammars it includes, for one thread.</summary>
+        static LineScanner Scanner(string scope) {
+            Dictionary<string, TmGrammar> own = new Dictionary<string, TmGrammar>(StringComparer.Ordinal);
+            Func<string, TmGrammar> load = null;
+            load = delegate(string name) {
+                TmGrammar c;
+                if (own.TryGetValue(name, out c)) {
+                    return c;
+                }
+                string file = null;
+                lock (Lock) {
+                    GrammarFiles.TryGetValue(name, out file);
+                }
+                string json = file == null ? null : UiData.Text("syntax/grammars/" + file);
+                if (json != null) {
+                    try {
+                        c = TextMate.Parse(json);
+                        c.Load = load;
+                    } catch (Exception) {
+                        c = null;
+                    }
+                }
+                own[name] = c;
+                return c;
+            };
+            TmGrammar g = load(scope);
+            return delegate(string s, int number, byte[] a, Theme t, ref int st, List<SourceSymbol> symbols) {
+                if (g == null) {
+                    Array.Fill(a, t.EditText, 0, Math.Min(a.Length, s.Length));
+                    return;
+                }
+                TextMate.LinePrivate(g, s, number, a, t, ref st, symbols);
+            };
         }
 
         /// <summary>The grammar of a scope, read from data/syntax/grammars on first use; null when there is none.</summary>

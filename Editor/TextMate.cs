@@ -100,6 +100,8 @@ namespace NjTui {
         public string Pairs;
         /// <summary>non-standard key "lineComment": what Ctrl+/ inserts</summary>
         public string LineComment;
+        /// <summary>set for a private grammar: loads the private copy of an included grammar; null: the shared grammars</summary>
+        internal Func<string, TmGrammar> Load;
         internal TmRule Root = new TmRule();
         internal Dictionary<string, TmRule> Repository = new Dictionary<string, TmRule>(StringComparer.Ordinal);
         internal List<List<TmFrame>> Stacks = new List<List<TmFrame>>();
@@ -854,7 +856,7 @@ namespace NjTui {
         static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
 
         /// <summary>Counts the texts scanned; a pattern's remembered search (TmRx.Stamp) holds for one text only.</summary>
-        static int _stamp;
+        static int _stamp;              // numbers each searched text, unique over all threads
 
         /// <summary>
         /// The first match of a pattern from pos: its index (-1: none) and length, without making a Match object. The
@@ -889,7 +891,9 @@ namespace NjTui {
                 } catch (RegexMatchTimeoutException) {
                     if (Failures.Count < 1000) {
                         string s = x.Rx.ToString();
-                        Failures.Add("timeout: " + s.Substring(0, Math.Min(s.Length, 300)));
+                        lock (Failures) {
+                            Failures.Add("timeout: " + s.Substring(0, Math.Min(s.Length, 300)));
+                        }
                     }
                 }
             }
@@ -917,7 +921,9 @@ namespace NjTui {
             try {
                 return new Regex(Convert(src), RegexOptions.CultureInvariant, MatchTime);
             } catch (ArgumentException ex) {
-                Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
+                lock (Failures) {
+                    Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
+                }
                 return null;
             }
         }
@@ -1048,11 +1054,15 @@ namespace NjTui {
                     } else {
                         int hash = inc.IndexOf('#');
                         string scope = hash >= 0 ? inc.Substring(0, hash) : inc;
-                        lock (Lock) {
-                            ByScope.TryGetValue(scope, out owner);
-                        }
-                        if (owner == null && Resolve != null) {
-                            owner = Resolve(scope);
+                        if (g.Load != null) {
+                            owner = g.Load(scope);      // a private grammar includes private copies only
+                        } else {
+                            lock (Lock) {
+                                ByScope.TryGetValue(scope, out owner);
+                            }
+                            if (owner == null && Resolve != null) {
+                                owner = Resolve(scope);
+                            }
                         }
                         if (owner == null) {
                             continue;
@@ -1109,7 +1119,7 @@ namespace NjTui {
         }
 
         /// <summary>The colour kind of each scope name seen (AttrOf); scope names come from the grammars, so the table stays small.</summary>
-        static readonly Dictionary<string, int> ScopeKinds = new Dictionary<string, int>();
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> ScopeKinds = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
 
         /// <summary>
         /// The colour kind of a scope name (0 none, 1 comment, 2 string, 3 number or constant, 4 keyword, 5 name or
@@ -1206,6 +1216,20 @@ namespace NjTui {
             }
         }
 
+        /// <summary>
+        /// Colours one line with a private grammar (one that only the calling thread uses, so no lock is taken) and adds
+        /// the named things of the line to symbols (null: not wanted).
+        /// </summary>
+        internal static void LinePrivate(TmGrammar g, string s, int line, byte[] attrs, Theme t, ref int state, List<SourceSymbol> symbols) {
+            _symbols = symbols;
+            _symbolLine = line;
+            try {
+                LineLocked(g, s, attrs, t, ref state);
+            } finally {
+                _symbols = null;
+            }
+        }
+
         /// <summary>The work of Line.</summary>
         static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             int len = s.Length;
@@ -1217,7 +1241,7 @@ namespace NjTui {
             if (state > 0 && state < g.Stacks.Count) {
                 st.AddRange(g.Stacks[state]);
             }
-            int stamp = ++_stamp;
+            int stamp = System.Threading.Interlocked.Increment(ref _stamp);
             int pos = 0;
             int anchor = st.Count > 0 && st[st.Count - 1].CapturedEol ? 0 : -1;
             // begin/while regions that no longer hold end here; each while match moves the position and the anchor on
@@ -1383,7 +1407,7 @@ namespace NjTui {
                     f.ContentAttr = a;
                     sub.Add(f);
                     int limit = gr.Index + gr.Length;
-                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1, -1, ++_stamp);
+                    Tokenize(g, text.Substring(0, limit), gr.Index, limit, sub, attrs, t, depth + 1, -1, System.Threading.Interlocked.Increment(ref _stamp));
                 }
             }
         }

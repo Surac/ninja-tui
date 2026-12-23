@@ -30,6 +30,12 @@ namespace NjTui {
     /// <summary>Colours one line: attrs gets one attribute per character; state carries open block comments to the next line.</summary>
     public delegate void LinePainter(string line, byte[] attrs, Theme t, ref int state);
 
+    /// <summary>
+    /// Colours one line as LinePainter does, for one thread of its own, and adds the named things of the line to symbols
+    /// (null: not wanted; a module without its own scanner adds none).
+    /// </summary>
+    public delegate void LineScanner(string line, int number, byte[] attrs, Theme t, ref int state, List<SourceSymbol> symbols);
+
     /// <summary>One language module.</summary>
     public sealed class SourceKind {
         /// <summary>short name</summary>
@@ -76,7 +82,25 @@ namespace NjTui {
         /// <summary>Characters that belong to a word of this language besides letters, digits, _ and $ (CSS and Lisp: "-").</summary>
         public string WordChars = "";
 
-        static Theme _probe;            // a theme whose syntax colours are the numbers of TextClass
+        /// <summary>makes a scanner that shares nothing with other threads; null: Paint may run on several threads</summary>
+        public Func<LineScanner> NewScanner;
+
+        /// <summary>A theme whose syntax colours are the numbers of TextClass.</summary>
+        public static readonly Theme Probe = MakeProbe();
+
+        /// <summary>Builds Probe.</summary>
+        static Theme MakeProbe() {
+            Theme p = new Theme();
+            p.EditText = (byte)TextClass.Text;
+            p.EditComment = (byte)TextClass.Comment;
+            p.EditString = (byte)TextClass.String;
+            p.EditNumber = (byte)TextClass.Number;
+            p.EditKeyword = (byte)TextClass.Keyword;
+            p.EditDirective = (byte)TextClass.Name;
+            p.EditRegister = (byte)TextClass.Register;
+            p.EditError = (byte)TextClass.Error;
+            return p;
+        }
 
         /// <summary>
         /// The class of each character of a line. state is the paint state at the line's start (0 at the top of a text) and
@@ -87,20 +111,8 @@ namespace NjTui {
             if (Paint == null) {
                 return r;
             }
-            if (_probe == null) {
-                Theme p = new Theme();
-                p.EditText = (byte)TextClass.Text;
-                p.EditComment = (byte)TextClass.Comment;
-                p.EditString = (byte)TextClass.String;
-                p.EditNumber = (byte)TextClass.Number;
-                p.EditKeyword = (byte)TextClass.Keyword;
-                p.EditDirective = (byte)TextClass.Name;
-                p.EditRegister = (byte)TextClass.Register;
-                p.EditError = (byte)TextClass.Error;
-                _probe = p;
-            }
             byte[] attrs = new byte[line.Length + 1];
-            Paint(line, attrs, _probe, ref state);
+            Paint(line, attrs, Probe, ref state);
             for (int i = 0; i < r.Length; i++) {
                 r[i] = attrs[i] <= (byte)TextClass.Error ? (TextClass)attrs[i] : TextClass.Text;
             }
