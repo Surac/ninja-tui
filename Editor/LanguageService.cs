@@ -35,6 +35,16 @@ namespace NjTui {
         public string Snippet;
     }
 
+    /// <summary>What a program knows of the files of a project, for completion (LanguageServices.Index).</summary>
+    public interface ICompletionIndex {
+        /// <summary>True when only members of a type fit at column col (after "." or "->").</summary>
+        bool IsMemberPlace(EditorWindow e, int line, int col);
+        /// <summary>The members that fit at column col and start with prefix.</summary>
+        List<CompletionItem> Members(EditorWindow e, string prefix, int line, int col);
+        /// <summary>The names of the project's files that start with prefix.</summary>
+        List<CompletionItem> Names(EditorWindow e, string prefix);
+    }
+
     /// <summary>A place in an open text: a definition or a reference.</summary>
     public sealed class SourceLocation {
         /// <summary>The editor that holds the text.</summary>
@@ -129,6 +139,10 @@ namespace NjTui {
                     items.Add(it);
                 }
             }
+            ICompletionIndex index = LanguageServices.Index;
+            if (index != null && index.IsMemberPlace(e, line, col)) {
+                return index.Members(e, prefix, line, col);
+            }
             seen.Clear();                               // a keyword may share its word with a snippet
             seen.Add(prefix);
             List<string> keys = Keywords();
@@ -144,6 +158,14 @@ namespace NjTui {
                     string n = syms[i].Name;
                     if (n.Length > prefix.Length && n.StartsWith(prefix, StringComparison.Ordinal) && seen.Add(n)) {
                         items.Add(Item(n, CompletionKind.Symbol, syms[i].Kind.Length > 0 ? syms[i].Kind : "symbol"));
+                    }
+                }
+            }
+            if (index != null) {
+                List<CompletionItem> names = index.Names(e, prefix);
+                for (int i = 0; i < names.Count; i++) {
+                    if (seen.Add(names[i].Label)) {
+                        items.Add(names[i]);
                     }
                 }
             }
@@ -559,6 +581,9 @@ namespace NjTui {
     public static class LanguageServices {
         static readonly Dictionary<SourceKind, LanguageService> _by = new Dictionary<SourceKind, LanguageService>();
         static readonly object Lock = new object();
+
+        /// <summary>The program's index of project files that completion asks too; null: the open texts only.</summary>
+        public static ICompletionIndex Index;
 
         /// <summary>The service of a module (a LanguageService made on first use unless Set gave another).</summary>
         public static LanguageService For(SourceKind kind) {

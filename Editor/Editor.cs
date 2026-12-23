@@ -2102,13 +2102,13 @@ namespace NjTui {
             }
             int st;
             string prefix = PrefixAtCursor(out st);
-            if (prefix.Length == 0) {
+            if (prefix.Length == 0 && !(LanguageServices.Index != null && LanguageServices.Index.IsMemberPlace(this, CurL, st))) {
                 App.Message = "Type the start of a word, then Ctrl+Space lists what completes it";
                 return;
             }
             List<CompletionItem> items = Service.Complete(this, prefix, CurL, st);
             if (items.Count == 0) {
-                App.Message = "No completion for " + prefix;
+                App.Message = prefix.Length > 0 ? "No completion for " + prefix : "No members known here";
                 return;
             }
             ShowCompletions(items, st);
@@ -2156,6 +2156,9 @@ namespace NjTui {
                     TakeCompletion(item, st);
                 };
                 m.Items.Add(it);
+            }
+            if (items.Count > 15) {
+                App.Message = "15 of " + items.Count + " proposals: type more to narrow them";
             }
             App.OpenPopup(m, Math.Max(0, App.Screen.CursorX - prefix.Length), App.Screen.CursorY, true);
         }
