@@ -403,8 +403,9 @@ namespace NjTui {
         /// <summary>
         /// Shows the fields; true when OK ended it (the fields hold the new values). live runs on every change with the
         /// changed field; on Cancel the old values are put back and live runs once for each field that had changed.
+        /// startAtOk: the OK button has the focus, so that Enter takes the values as they stand.
         /// </summary>
-        public static bool Ask(UiApp app, string title, List<FormField> fields, Action<FormField> live) {
+        public static bool Ask(UiApp app, string title, List<FormField> fields, Action<FormField> live, bool startAtOk = false) {
             List<FormField> before = new List<FormField>();
             for (int i = 0; i < fields.Count; i++) {
                 before.Add(fields[i].Copy());
@@ -456,6 +457,9 @@ namespace NjTui {
             };
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, y + 1, "Cancel", 0));
+            if (startAtOk) {
+                d.FocusOn(ok);
+            }
             app.Exec(d);
             if (d.Result == 1) {
                 return true;

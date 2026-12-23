@@ -70,6 +70,23 @@ namespace NjTui {
         }
     }
 
+    /// <summary>A still frame over the picture, in its own colour.</summary>
+    public sealed class PixelBox {
+        /// <summary>The frame in picture pixels.</summary>
+        public Rect Area;
+        /// <summary>Its colour.</summary>
+        public int Rgb;
+        /// <summary>Squares mark the right edge, the bottom edge and the corner between them, where it can be sized.</summary>
+        public bool Grips;
+
+        /// <summary>A frame of a colour.</summary>
+        public PixelBox(Rect area, int rgb, bool grips) {
+            Area = area;
+            Rgb = rgb;
+            Grips = grips;
+        }
+    }
+
     /// <summary>A terminal character drawn over the picture at a picture pixel.</summary>
     public sealed class PixelText {
         /// <summary>The picture column.</summary>
@@ -89,7 +106,7 @@ namespace NjTui {
     /// <summary>A window with a zoomable, scrollable picture of an IPixelDocument.</summary>
     public class PixelCanvas : Window {
         /// <summary>The zoom steps in percent: 100 is one pixel per column and half row; below 100 the picture is sampled.</summary>
-        public static readonly int[] ZoomSteps = { 3, 6, 12, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200 };
+        public static readonly int[] ZoomSteps = { 1, 2, 3, 6, 12, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200 };
         /// <summary>The picture; set it again after a new document was made.</summary>
         public IPixelDocument Document;
         /// <summary>The whole picture for a small view of it (the navigator); a canvas that leaves pixels out under its Texts gives them here.</summary>
@@ -129,6 +146,10 @@ namespace NjTui {
         public int GridMinZoom = 300;
         /// <summary>Frames in picture pixels drawn over the picture with inverted colours (a selection, a tool outline).</summary>
         public readonly List<Rect> Overlay = new List<Rect>();
+        /// <summary>Still frames over the picture (they do not move as marching ants).</summary>
+        public readonly List<PixelBox> Boxes = new List<PixelBox>();
+        /// <summary>The colour of the guide lines.</summary>
+        public int GuideRgb = 0x00AFD7;
         /// <summary>Lines over the picture, drawn like the frames of Overlay.</summary>
         public readonly List<PixelPath> Paths = new List<PixelPath>();
         /// <summary>Grips over the picture; a left press on one starts a drag that goes to HandleDragged, not to Pressed.</summary>
@@ -703,7 +724,10 @@ namespace NjTui {
             Marks(mask, c.W, c.H * 2);
             for (int y = 0; y < rows; y++) {
                 for (int x = 0; x < cols; x++) {
-                    if (mask[(int)((long)y * 2 / ky) * c.W + x / kx] != 0) {
+                    int m = mask[(int)((long)y * 2 / ky) * c.W + x / kx];
+                    if ((m & OwnColour) != 0) {
+                        buf[y * cols + x] = m & 0xFFFFFF;
+                    } else if (m != 0) {
                         buf[y * cols + x] ^= 0xFFFFFF;
                     }
                 }
@@ -998,17 +1022,57 @@ namespace NjTui {
                     return _antsRunning;
                 });
             }
+            // guides are drawn on the picture only, dashed in their own colour
+            int left = Sample(0, _viewX), top = Sample(0, _viewY);
+            int right = Document == null ? cols : Math.Min(cols, Sample(Document.Width, _viewX));
+            int bottom = Document == null ? rows2 : Math.Min(rows2, Sample(Document.Height, _viewY));
             for (int i = 0; i < GuidesX.Count; i++) {
                 int x = Sample(GuidesX[i], _viewX);
-                for (int y = 0; y < rows2; y += 2) {
-                    Invert(buf, cols, rows2, x, y);
+                for (int y = Math.Max(0, top); y < bottom; y += 3) {
+                    Put(buf, cols, rows2, x, y, GuideRgb);
                 }
             }
             for (int i = 0; i < GuidesY.Count; i++) {
                 int y = Sample(GuidesY[i], _viewY);
-                for (int x = 0; x < cols; x += 2) {
-                    Invert(buf, cols, rows2, x, y);
+                for (int x = Math.Max(0, left); x < right; x += 3) {
+                    Put(buf, cols, rows2, x, y, GuideRgb);
                 }
+            }
+            for (int i = 0; i < Boxes.Count; i++) {
+                PixelBox b = Boxes[i];
+                int x0 = Sample(b.Area.X, _viewX), x1 = Math.Max(x0, Sample(b.Area.X + b.Area.W, _viewX) - 1);
+                int y0 = Sample(b.Area.Y, _viewY), y1 = Math.Max(y0, Sample(b.Area.Y + b.Area.H, _viewY) - 1);
+                for (int x = x0; x <= x1; x++) {
+                    Put(buf, cols, rows2, x, y0, b.Rgb);
+                    Put(buf, cols, rows2, x, y1, b.Rgb);
+                }
+                for (int y = y0 + 1; y < y1; y++) {
+                    Put(buf, cols, rows2, x0, y, b.Rgb);
+                    Put(buf, cols, rows2, x1, y, b.Rgb);
+                }
+                if (b.Grips) {
+                    Grip(buf, cols, rows2, x1, y1);
+                    Grip(buf, cols, rows2, x1, (y0 + y1) / 2);
+                    Grip(buf, cols, rows2, (x0 + x1) / 2, y1);
+                }
+            }
+        }
+
+        /// <summary>A yellow square of two by two samples around a point of a frame that can be dragged.</summary>
+        static void Grip(int[] buf, int cols, int rows2, int x, int y) {
+            for (int dy = -1; dy <= 0; dy++) {
+                for (int dx = -1; dx <= 0; dx++) {
+                    Put(buf, cols, rows2, x + dx, y + dy, 0xFFD000);
+                }
+            }
+        }
+
+        const int OwnColour = 0x1000000;       // a mark that brings its colour; other marks invert the picture
+
+        /// <summary>Colours one sample when it lies inside the buffer.</summary>
+        static void Put(int[] buf, int cols, int rows2, int x, int y, int rgb) {
+            if (x >= 0 && y >= 0 && x < cols && y < rows2) {
+                buf[y * cols + x] = rgb | OwnColour;
             }
         }
 
