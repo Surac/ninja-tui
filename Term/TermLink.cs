@@ -146,12 +146,76 @@ namespace NjTui {
         }
     }
 
+    /// <summary>Sends from a thread of its own, in small pieces, so that a host that holds the sender back (XON/XOFF) does not block the window.</summary>
+    sealed class FlowSender {
+        const int Piece = 16;                   // bytes per write: what is still on the way when the host says stop
+        readonly Queue<byte[]> _queue = new Queue<byte[]>();
+        readonly Action<byte[]> _write;
+        bool _stopped, _closed;
+
+        /// <summary>Starts the writing thread.</summary>
+        public FlowSender(Action<byte[]> write) {
+            _write = write;
+            Thread t = new Thread(Run);
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// <summary>Queues bytes to be sent.</summary>
+        public void Add(byte[] data) {
+            lock (_queue) {
+                for (int at = 0; at < data.Length; at += Piece) {
+                    byte[] part = new byte[Math.Min(Piece, data.Length - at)];
+                    Array.Copy(data, at, part, 0, part.Length);
+                    _queue.Enqueue(part);
+                }
+                Monitor.PulseAll(_queue);
+            }
+        }
+
+        /// <summary>True: XOFF has come, nothing more is written until it is set to false (XON).</summary>
+        public bool Stopped {
+            set {
+                lock (_queue) {
+                    _stopped = value;
+                    Monitor.PulseAll(_queue);
+                }
+            }
+        }
+
+        /// <summary>Ends the thread; what still waits is dropped.</summary>
+        public void Close() {
+            lock (_queue) {
+                _closed = true;
+                Monitor.PulseAll(_queue);
+            }
+        }
+
+        /// <summary>The writing thread.</summary>
+        void Run() {
+            while (true) {
+                byte[] part;
+                lock (_queue) {
+                    while (!_closed && (_stopped || _queue.Count == 0)) {
+                        Monitor.Wait(_queue);
+                    }
+                    if (_closed) {
+                        return;
+                    }
+                    part = _queue.Dequeue();
+                }
+                _write(part);
+            }
+        }
+    }
+
     /// <summary>A raw TCP connection (no Telnet negotiation).</summary>
     public sealed class TcpLink : ITermLink {
         readonly TcpClient _client;
         readonly NetworkStream _stream;
         readonly string _name;
         int _closed;
+        readonly FlowSender _flow;              // software flow control; null without it
 
         /// <inheritdoc/>
         public string Name { get { return _name; } }
@@ -168,7 +232,11 @@ namespace NjTui {
         }
 
         /// <summary>Connects (throws when the host does not answer within the timeout).</summary>
-        public TcpLink(string host, int port, int timeoutMs) {
+        public TcpLink(string host, int port, int timeoutMs) : this(host, port, timeoutMs, false) {
+        }
+
+        /// <summary>Connects; with xonxoff the link obeys XOFF and XON of the host and does not pass them on.</summary>
+        public TcpLink(string host, int port, int timeoutMs, bool xonxoff) {
             _name = "tcp " + host + ":" + port;
             _client = new TcpClient();
             if (!_client.ConnectAsync(host, port).Wait(timeoutMs)) {
@@ -177,6 +245,9 @@ namespace NjTui {
             }
             _client.NoDelay = true;
             _stream = _client.GetStream();
+            if (xonxoff) {
+                _flow = new FlowSender(Write);
+            }
             Thread t = new Thread(Read);
             t.IsBackground = true;
             t.Start();
@@ -191,6 +262,20 @@ namespace NjTui {
                     int n = _stream.Read(buf, 0, buf.Length);
                     if (n <= 0) {
                         break;
+                    }
+                    if (_flow != null) {
+                        int kept = 0;
+                        for (int i = 0; i < n; i++) {
+                            if (buf[i] == 0x11 || buf[i] == 0x13) {
+                                _flow.Stopped = buf[i] == 0x13;
+                            } else {
+                                buf[kept++] = buf[i];
+                            }
+                        }
+                        n = kept;
+                        if (n == 0) {
+                            continue;
+                        }
                     }
                     byte[] got = new byte[n];
                     Array.Copy(buf, got, n);
@@ -207,12 +292,24 @@ namespace NjTui {
             if (Interlocked.Exchange(ref _closed, 1) != 0) {
                 return;
             }
+            if (_flow != null) {
+                _flow.Close();
+            }
             _client.Dispose();
             _inbox.End(why);
         }
 
         /// <inheritdoc/>
         public void Send(byte[] data) {
+            if (_flow != null) {
+                _flow.Add(data);
+            } else {
+                Write(data);
+            }
+        }
+
+        /// <summary>Writes bytes to the connection now.</summary>
+        void Write(byte[] data) {
             try {
                 _stream.Write(data, 0, data.Length);
             } catch (Exception ex) {

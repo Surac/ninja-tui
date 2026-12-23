@@ -46,6 +46,7 @@ namespace NjTui {
         int _fd = -1;                           // Linux
         int _closed;
         readonly object _writeLock = new object();
+        FlowSender _flow;                       // with xonxoff: writes in the background
 
         /// <inheritdoc/>
         public string Name { get { return "serial " + _s; } }
@@ -72,6 +73,9 @@ namespace NjTui {
                 OpenLinux();
             } else {
                 throw new PlatformNotSupportedException("serial ports work on Windows and Linux");
+            }
+            if (s.Flow == "xonxoff") {
+                _flow = new FlowSender(Write);
             }
             Thread t = new Thread(Read);
             t.IsBackground = true;
@@ -352,6 +356,15 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public void Send(byte[] data) {
+            if (_flow != null) {
+                _flow.Add(data);
+            } else {
+                Write(data);
+            }
+        }
+
+        /// <summary>Writes bytes to the port now; with xonxoff the driver holds them back after XOFF.</summary>
+        void Write(byte[] data) {
             lock (_writeLock) {
                 int off = 0;
                 while (off < data.Length && Volatile.Read(ref _closed) == 0) {
@@ -420,6 +433,12 @@ namespace NjTui {
         void End(string why) {
             if (Interlocked.Exchange(ref _closed, 1) != 0) {
                 return;
+            }
+            if (_flow != null) {
+                _flow.Close();
+                if (!OperatingSystem.IsWindows()) {
+                    tcflush(_fd, 1);                    // TCOFLUSH: a write that XOFF holds back returns
+                }
             }
             lock (_writeLock) {
                 if (OperatingSystem.IsWindows()) {

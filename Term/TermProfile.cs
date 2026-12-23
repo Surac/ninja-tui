@@ -215,7 +215,7 @@ namespace NjTui {
                 if (Kind == "telnet") {
                     return new TelnetLink(host, port, 5000);
                 }
-                return new TcpLink(host, port, 5000);
+                return new TcpLink(host, port, 5000, Serial.Flow == "xonxoff");
             }
             if (Kind == "wsl") {
                 return new PtyLink(PtyLink.LinuxShell(Address.Trim()), folder, cols, rows, TermType(Emulation));
