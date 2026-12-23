@@ -59,6 +59,9 @@ namespace NjTui {
         public int From;
         public int Index;
         public int Length;
+        /// <summary>the pattern as compiled into Rx, and how often it has been run (see TextMate.Hot)</summary>
+        public string Source;
+        public int Runs;
     }
 
     /// <summary>A capture group of a rule: its scope and, optionally, patterns that colour the captured text.</summary>
@@ -882,6 +885,9 @@ namespace NjTui {
                 from = k < 0 ? -1 : (x.WithG ? pos : pos + k);     // with \G the search must start at pos
             }
             if (from >= 0) {
+                if (x.Runs < HotRuns && ++x.Runs == HotRuns) {
+                    x.Rx = Hot(x);
+                }
                 try {
                     foreach (ValueMatch vm in x.Rx.EnumerateMatches(text.AsSpan(), from)) {
                         index = vm.Index;
@@ -902,6 +908,17 @@ namespace NjTui {
             x.Index = index;
             x.Length = length;
             return index;
+        }
+
+        const int HotRuns = 4000;      // a pattern run this often (a long text) is worth compiling to code
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Regex>> HotRx = new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Regex>>(StringComparer.Ordinal);
+
+        /// <summary>The compiled form of a much used pattern, made once for all copies of a grammar.</summary>
+        static Regex Hot(TmRx x) {
+            string source = x.Source;
+            return HotRx.GetOrAdd(source, delegate(string s) {
+                return new Lazy<Regex>(delegate() { return new Regex(s, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTime); });
+            }).Value;
         }
 
         /// <summary>The Match object (with groups) of a pattern's last search, made only when groups are needed.</summary>
@@ -936,6 +953,7 @@ namespace NjTui {
             }
             TmRx x = new TmRx();
             x.Rx = rx;
+            x.Source = rx.ToString();
             x.WithG = withG;
             x.Bol = bol;
             x.Stamp = -1;
