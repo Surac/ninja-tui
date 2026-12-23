@@ -151,7 +151,7 @@ namespace NjTui {
             _kit = kit;
             Source = Items;
             List.Widths.Add(8);
-            List.Widths.Add(14);
+            List.Widths.Add(24);
             AutoRefresh = true;
             ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem;
                 DebugSession s = _kit.Session;
