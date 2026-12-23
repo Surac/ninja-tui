@@ -89,7 +89,7 @@ namespace NjTui {
     /// <summary>A window with a zoomable, scrollable picture of an IPixelDocument.</summary>
     public class PixelCanvas : Window {
         /// <summary>The zoom steps in percent: 100 is one pixel per column and half row; below 100 the picture is sampled.</summary>
-        public static readonly int[] ZoomSteps = { 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200 };
+        public static readonly int[] ZoomSteps = { 3, 6, 12, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200 };
         /// <summary>The picture; set it again after a new document was made.</summary>
         public IPixelDocument Document;
         /// <summary>The whole picture for a small view of it (the navigator); a canvas that leaves pixels out under its Texts gives them here.</summary>
