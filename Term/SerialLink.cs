@@ -145,7 +145,7 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool CloseHandle(IntPtr h);
 
-        /// <summary>Opens \\.\COMn and sets the DCB and the read timeouts (a read returns with what came within 100 ms).</summary>
+        /// <summary>Opens \\.\COMn and sets the DCB and the read timeouts (a read returns at once with what has come).</summary>
         void OpenWindows() {
             string name = _s.Port.StartsWith("\\\\", StringComparison.Ordinal) ? _s.Port : "\\\\.\\" + _s.Port;
             _handle = CreateFileW(name, 0xC0000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
@@ -185,7 +185,9 @@ namespace NjTui {
             if (!SetCommState(_handle, dcb)) {
                 Fail("SetCommState (" + _s + ")");
             }
-            uint[] to = { 0xFFFFFFFF, 0xFFFFFFFF, 100, 0, 2000 };
+            // The handle is synchronous, so Windows runs its calls one after the other (Microsoft Learn, "Synchronous and Overlapped
+            // Input and Output"): a read that waits for data would hold back every write, so reads do not wait.
+            uint[] to = { 0xFFFFFFFF, 0, 0, 0, 2000 };
             if (!SetCommTimeouts(_handle, to)) {
                 Fail("SetCommTimeouts");
             }
@@ -324,6 +326,9 @@ namespace NjTui {
                     if (!ReadFile(_handle, buf, buf.Length, out n, IntPtr.Zero)) {
                         why = "read failed (error " + Marshal.GetLastWin32Error() + ")";
                         break;
+                    }
+                    if (n == 0) {
+                        Thread.Sleep(2);
                     }
                 } else {
                     n = (int)read(_fd, buf, new IntPtr(buf.Length));
