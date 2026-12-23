@@ -46,6 +46,7 @@ namespace NjTui {
         int _fd = -1;                           // Linux
         int _closed;
         readonly object _writeLock = new object();
+        FlowSender _flow;                       // with xonxoff: writes in the background
 
         /// <inheritdoc/>
         public string Name { get { return "serial " + _s; } }
@@ -72,6 +73,9 @@ namespace NjTui {
                 OpenLinux();
             } else {
                 throw new PlatformNotSupportedException("serial ports work on Windows and Linux");
+            }
+            if (s.Flow == "xonxoff") {
+                _flow = new FlowSender(Write, s.Baud);
             }
             Thread t = new Thread(Read);
             t.IsBackground = true;
@@ -170,9 +174,6 @@ namespace NjTui {
             }
             if (_s.Dtr) {
                 flags |= 1u << 4;                               // DTR_CONTROL_ENABLE
-            }
-            if (_s.Flow == "xonxoff") {
-                flags |= (1u << 8) | (1u << 9);                 // fOutX, fInX
             }
             BitConverter.GetBytes(flags).CopyTo(dcb, 8);
             BitConverter.GetBytes((ushort)2048).CopyTo(dcb, 14);    // XonLim
@@ -279,9 +280,7 @@ namespace NjTui {
                 iflag |= 0x10u;                                                         // INPCK
             }
             iflag &= ~(0x400u | 0x800u | 0x1000u);                                      // IXON IXANY IXOFF
-            if (_s.Flow == "xonxoff") {
-                iflag |= 0x400u | 0x1000u;
-            } else if (_s.Flow == "rtscts") {
+            if (_s.Flow == "rtscts") {
                 cflag |= 0x80000000u;
             }
             BitConverter.GetBytes(iflag).CopyTo(t, 0);
@@ -341,6 +340,9 @@ namespace NjTui {
                         break;
                     }
                 }
+                if (_flow != null && n > 0) {
+                    n = _flow.Filter(buf, n);           // XON/XOFF here: not every driver does it (ST-LINK on usbser)
+                }
                 if (n > 0) {
                     byte[] got = new byte[n];
                     Array.Copy(buf, got, n);
@@ -352,6 +354,15 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public void Send(byte[] data) {
+            if (_flow != null) {
+                _flow.Add(data);
+            } else {
+                Write(data);
+            }
+        }
+
+        /// <summary>Writes bytes to the port now.</summary>
+        void Write(byte[] data) {
             lock (_writeLock) {
                 int off = 0;
                 while (off < data.Length && Volatile.Read(ref _closed) == 0) {
@@ -420,6 +431,12 @@ namespace NjTui {
         void End(string why) {
             if (Interlocked.Exchange(ref _closed, 1) != 0) {
                 return;
+            }
+            if (_flow != null) {
+                _flow.Close();
+                if (!OperatingSystem.IsWindows()) {
+                    tcflush(_fd, 1);                    // TCOFLUSH: a write that XOFF holds back returns
+                }
             }
             lock (_writeLock) {
                 if (OperatingSystem.IsWindows()) {

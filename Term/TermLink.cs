@@ -146,12 +146,92 @@ namespace NjTui {
         }
     }
 
+    /// <summary>Sends from a thread of its own, in small pieces, so that a host that holds the sender back (XON/XOFF) does not block the window.</summary>
+    sealed class FlowSender {
+        const int Piece = 16;                   // bytes per write: what is still on the way when the host says stop
+        readonly Queue<byte[]> _queue = new Queue<byte[]>();
+        const int Ahead = 64;                   // bytes that may be on their way (the smallest ring of a target is 128)
+        readonly Action<byte[]> _write;
+        readonly double _bytesPerMs;            // the line's speed (10 bits per byte)
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+        double _busyUntil;                      // the time (ms) the line needs for what has been written
+        bool _stopped, _closed;
+
+        /// <summary>Starts the writing thread; baud is the line's bit rate.</summary>
+        public FlowSender(Action<byte[]> write, int baud) {
+            _write = write;
+            _bytesPerMs = Math.Max(1, baud) / 10000.0;
+            Thread t = new Thread(Run);
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// <summary>Queues bytes to be sent.</summary>
+        public void Add(byte[] data) {
+            lock (_queue) {
+                for (int at = 0; at < data.Length; at += Piece) {
+                    byte[] part = new byte[Math.Min(Piece, data.Length - at)];
+                    Array.Copy(data, at, part, 0, part.Length);
+                    _queue.Enqueue(part);
+                }
+                Monitor.PulseAll(_queue);
+            }
+        }
+
+        /// <summary>Takes XOFF and XON out of the received bytes and obeys them; returns how many bytes are left.</summary>
+        public int Filter(byte[] data, int n) {
+            int kept = 0;
+            for (int i = 0; i < n; i++) {
+                if (data[i] == 0x11 || data[i] == 0x13) {
+                    lock (_queue) {
+                        _stopped = data[i] == 0x13;
+                        Monitor.PulseAll(_queue);
+                    }
+                } else {
+                    data[kept++] = data[i];
+                }
+            }
+            return kept;
+        }
+
+        /// <summary>Ends the thread; what still waits is dropped.</summary>
+        public void Close() {
+            lock (_queue) {
+                _closed = true;
+                Monitor.PulseAll(_queue);
+            }
+        }
+
+        /// <summary>The writing thread.</summary>
+        void Run() {
+            while (true) {
+                byte[] part;
+                // a driver takes a whole file at once: written at the line's speed, XOFF comes while most of it is still here
+                while (_busyUntil - _clock.Elapsed.TotalMilliseconds > Ahead / _bytesPerMs) {
+                    Thread.Sleep(1);
+                }
+                lock (_queue) {
+                    while (!_closed && (_stopped || _queue.Count == 0)) {
+                        Monitor.Wait(_queue);
+                    }
+                    if (_closed) {
+                        return;
+                    }
+                    part = _queue.Dequeue();
+                }
+                _write(part);
+                _busyUntil = Math.Max(_busyUntil, _clock.Elapsed.TotalMilliseconds) + part.Length / _bytesPerMs;
+            }
+        }
+    }
+
     /// <summary>A raw TCP connection (no Telnet negotiation).</summary>
     public sealed class TcpLink : ITermLink {
         readonly TcpClient _client;
         readonly NetworkStream _stream;
         readonly string _name;
         int _closed;
+        readonly FlowSender _flow;              // software flow control; null without it
 
         /// <inheritdoc/>
         public string Name { get { return _name; } }
@@ -168,7 +248,12 @@ namespace NjTui {
         }
 
         /// <summary>Connects (throws when the host does not answer within the timeout).</summary>
-        public TcpLink(string host, int port, int timeoutMs) {
+        public TcpLink(string host, int port, int timeoutMs) : this(host, port, timeoutMs, 0) {
+        }
+
+        /// <summary>Connects; with xonxoffBaud (the bit rate of the line behind the connection, not 0) the link obeys XOFF
+        /// and XON of the host, does not pass them on and sends no faster than that line.</summary>
+        public TcpLink(string host, int port, int timeoutMs, int xonxoffBaud) {
             _name = "tcp " + host + ":" + port;
             _client = new TcpClient();
             if (!_client.ConnectAsync(host, port).Wait(timeoutMs)) {
@@ -177,6 +262,9 @@ namespace NjTui {
             }
             _client.NoDelay = true;
             _stream = _client.GetStream();
+            if (xonxoffBaud > 0) {
+                _flow = new FlowSender(Write, xonxoffBaud);
+            }
             Thread t = new Thread(Read);
             t.IsBackground = true;
             t.Start();
@@ -191,6 +279,12 @@ namespace NjTui {
                     int n = _stream.Read(buf, 0, buf.Length);
                     if (n <= 0) {
                         break;
+                    }
+                    if (_flow != null) {
+                        n = _flow.Filter(buf, n);
+                        if (n == 0) {
+                            continue;
+                        }
                     }
                     byte[] got = new byte[n];
                     Array.Copy(buf, got, n);
@@ -207,12 +301,24 @@ namespace NjTui {
             if (Interlocked.Exchange(ref _closed, 1) != 0) {
                 return;
             }
+            if (_flow != null) {
+                _flow.Close();
+            }
             _client.Dispose();
             _inbox.End(why);
         }
 
         /// <inheritdoc/>
         public void Send(byte[] data) {
+            if (_flow != null) {
+                _flow.Add(data);
+            } else {
+                Write(data);
+            }
+        }
+
+        /// <summary>Writes bytes to the connection now.</summary>
+        void Write(byte[] data) {
             try {
                 _stream.Write(data, 0, data.Length);
             } catch (Exception ex) {
