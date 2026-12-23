@@ -328,7 +328,12 @@ namespace NjTui {
                     s.Col = from;
                     s.Name = text.Substring(from, to - from).Trim();
                     s.Kind = seg.Length > 2 ? seg[2] : "";
-                    if (s.Name.Length > 0 && !_symbols.Exists(delegate(SourceSymbol o) { return o.Line == s.Line && o.Col == s.Col; })) {
+                    // lines are scanned in order, so only the symbols at the end of the list can lie on this line
+                    bool known = false;
+                    for (int k = _symbols.Count - 1; k >= 0 && !known && _symbols[k].Line == s.Line; k--) {
+                        known = _symbols[k].Col == s.Col;
+                    }
+                    if (s.Name.Length > 0 && !known) {
                         _symbols.Add(s);
                     }
                     return;
