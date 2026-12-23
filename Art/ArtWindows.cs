@@ -526,7 +526,7 @@ namespace NjTui {
         /// <summary>Draws the picture reduced to the room, the frame and the buttons.</summary>
         public override void DrawContent(Screen s) {
             Rect v = ViewCells();
-            IPixelDocument d = Canvas.Document;
+            IPixelDocument d = Canvas.Overview;
             s.Fill(Inner, ' ', BodyAttr);
             if (d == null || d.Width <= 0 || d.Height <= 0) {
                 return;
