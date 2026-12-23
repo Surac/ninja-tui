@@ -41,6 +41,16 @@ namespace NjTui {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
         }
 
+        /// <summary>The character of a key that waits on the terminal, without waiting for one and without showing it;
+        /// -1 when there is none or standard input is a file or pipe.</summary>
+        public static int TakeKey() {
+            if (Console.IsInputRedirected || !Console.KeyAvailable) {
+                return -1;
+            }
+            ConsoleKeyInfo key = Console.ReadKey(true);
+            return key.KeyChar == 0 ? -1 : key.KeyChar;
+        }
+
         /// <summary>The raw bytes of standard input.</summary>
         public static Stream OpenInput() {
             return Console.OpenStandardInput();
