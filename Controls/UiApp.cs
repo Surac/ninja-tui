@@ -986,6 +986,14 @@ namespace NjTui {
 
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
 
+        /// <summary>Adds a menu to the bar in front of the last one (Help).</summary>
+        public void InsertMenu(Menu m) {
+            if (_menuMaster != null) {
+                _menuMaster.Insert(Math.Max(0, _menuMaster.Count - 1), m);
+            }
+            Menus.Insert(Math.Max(0, Menus.Count - 1), m);
+        }
+
         /// <summary>Shows the menus and entries that apply right now (Visible conditions); runs while no menu is open.</summary>
         public void SyncMenus() {
             if (_menuMaster == null) {
