@@ -440,6 +440,20 @@ namespace NjTui {
             return ToolButtonAt(x);
         }
 
+        readonly Queue<KeyEvent> _heldKeys = new Queue<KeyEvent>();
+        long _holdKeysEnd;
+
+        /// <summary>Keeps typed keys back for at most so many milliseconds (until ReleaseKeys), so that keys typed ahead reach what the running action opens; a dialog ends the hold.</summary>
+        public void HoldKeys(int milliseconds) {
+            _holdKeysEnd = Environment.TickCount64 + milliseconds;
+        }
+
+        /// <summary>Ends HoldKeys: the kept keys are handled in their order.</summary>
+        public void ReleaseKeys() {
+            _holdKeysEnd = 0;
+            Term?.Wake();
+        }
+
         /// <summary>Main loop until Quit.</summary>
         public void Run() {
             while (!Quit) {
@@ -493,6 +507,7 @@ namespace NjTui {
                 d.Icon = DialogIcon(d);
             }
             d.Done = false;
+            _holdKeysEnd = 0;           // the dialog asks: typed keys are its answer
             Modal.Add(d);
             d.App = this;
             while (!d.Done && !Quit) {
@@ -559,7 +574,12 @@ namespace NjTui {
                 ReportError(ex);
             }
             _quietMove = false;
-            KeyEvent e = Input.Read(InputTimeout);
+            bool holding = Environment.TickCount64 < _holdKeysEnd;
+            if (!holding && _heldKeys.Count > 0) {
+                Dispatch(_heldKeys.Dequeue());
+                return;
+            }
+            KeyEvent e = Input.Read(holding ? Math.Min(InputTimeout, 20) : InputTimeout);
             if (_keyLog != null && e.Code != KeyCode.Timeout) {
                 System.IO.File.AppendAllText(_keyLog, e.Code + " ch=" + (int)e.Ch + " c=" + e.Ctrl + " a=" + e.Alt + " s=" + e.Shift + "\n");
             }
@@ -572,6 +592,10 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Closed) {
                 Quit = true;
+                return;
+            }
+            if (e.Code != KeyCode.Mouse && Environment.TickCount64 < _holdKeysEnd) {
+                _heldKeys.Enqueue(e);
                 return;
             }
             if (e.Code == KeyCode.Mouse && e.Mouse == MouseKind.Move) {
@@ -985,6 +1009,9 @@ namespace NjTui {
         }
 
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
+
+        /// <summary>A text file was saved (the full path).</summary>
+        public Action<string> FileSaved;
 
         /// <summary>Adds a menu to the bar in front of the last one (Help).</summary>
         public void InsertMenu(Menu m) {

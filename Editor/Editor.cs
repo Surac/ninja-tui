@@ -558,6 +558,9 @@ namespace NjTui {
             Format.DiskTime = File.GetLastWriteTimeUtc(FileName);
             Modified = false;
             ShareName();
+            if (App != null && App.FileSaved != null) {
+                App.FileSaved(FileName);
+            }
             return true;
         }
 
