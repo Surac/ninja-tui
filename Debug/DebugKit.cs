@@ -2,7 +2,7 @@
 // windows (DebugViews.cs) placed in the workbench, the breakpoint margin and execution line of the editors, a debug
 // console. The program attaches a DebugSession (its own debugger behind it) and keeps everything else: starting a
 // program, its build, its files. Breakpoints and watches belong to the kit, so they exist before a session starts.
-// The keys are those of the ninja IDE (F5 continue, F7 into, F8 over, Ctrl+F8 breakpoint, ...); while no session is
+// The keys are those of the ninja IDE (F5 continue, F7 into, F8 over, F9 breakpoint, ...); while no session is
 // attached (and KeysAlways is off) a key does what it did before BindKeys.
 using System;
 using System.Collections.Generic;
@@ -722,7 +722,7 @@ namespace NjTui {
 
         /// <summary>
         /// Binds the keys of the ninja IDE: F5 start or continue, Alt+F5 pause, Shift+F5 stop, Ctrl+Shift+F5 restart,
-        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, Ctrl+F8 breakpoint (the memory, disassembly
+        /// F7 step into, F8 step over, Shift+F8 step out, F4 run to cursor, F9 breakpoint (the memory, disassembly
         /// and trace windows take Ctrl+G and their other keys themselves, before the program's bindings). Without a
         /// session (and KeysAlways off) a key runs the command it had before; F5 runs Start when the program set one.
         /// </summary>
@@ -735,7 +735,7 @@ namespace NjTui {
             BindKey("F8", "debug.over");
             BindKey("Shift+F8", "debug.out");
             BindKey("F4", "debug.cursor");
-            BindKey("Ctrl+F8", "debug.toggle");
+            BindKey("F9", "debug.toggle");
         }
 
         /// <summary>Binds a key to a debug command through a command that falls back to the key's earlier one.</summary>
@@ -773,7 +773,7 @@ namespace NjTui {
                 .Add("Step o~u~t", "Shift+F8", "debug.out", "Run until the current function returns").When(Paused, "The program does not stand at a stop")
                 .Add("Run to ~c~ursor", "F4", "debug.cursor", "Run until the cursor line or the selected instruction").When(Paused, "The program does not stand at a stop")
                 .Separator()
-                .Add("Toggle ~b~reakpoint", "Ctrl+F8", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
+                .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
                 .Add("Remove ~a~ll breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
                 .Add("R~e~cord trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
                 .Separator()

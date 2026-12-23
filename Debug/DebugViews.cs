@@ -276,7 +276,7 @@ namespace NjTui {
             List.Widths.Add(22);
             List.Widths.Add(14);
             AutoRefresh = true;
-            EmptyText.Add("Ctrl+F8 in an editor or the");
+            EmptyText.Add("F9 in an editor or the");
             EmptyText.Add("disassembly sets one");
             DeleteItem = delegate(ListViewItem it) {
                 _kit.Breakpoints.Remove(it.Tag as DebugBreakpoint);
@@ -716,7 +716,7 @@ namespace NjTui {
             }
             _sel = Math.Min(y - Inner.Y, _rows.Count - 1);
             return new Menu("")
-                .Add("Toggle ~b~reakpoint", "Ctrl+F8", "debug.toggle", "Set or remove a breakpoint on this address")
+                .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on this address")
                 .Add("~R~un to here", "F4", "debug.cursor", "Run until the program reaches this address")
                 .Separator()
                 .Add("~G~o to address...", "Ctrl+G", "debug.disasm.goto", "Show the code at an address")
