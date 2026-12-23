@@ -177,10 +177,26 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The text of a tree line: indentation, an open (▾) or closed (▸) mark and the name.</summary>
-        public string FolderText(int i) {
+        /// <summary>
+        /// The text of a tree line: indentation, an open (▾) or closed (▸) mark and the name. When the current folder or one
+        /// of its subfolders would not fit into width columns, the whole tree moves left, so that deep folders stay readable.
+        /// </summary>
+        public string FolderText(int i, int width) {
+            int depth = 0;
+            int need = 0;
+            for (int k = 0; k < Folders.Count; k++) {
+                if (Folders[k].Current) {
+                    depth = Folders[k].Depth;
+                }
+            }
+            for (int k = 0; k < Folders.Count; k++) {
+                if (Folders[k].Current || !Folders[k].OnPath && Folders[k].Depth > depth) {
+                    need = Math.Max(need, Folders[k].Depth * 2 + 2 + Folders[k].Name.Length);
+                }
+            }
+            int shift = Math.Max(0, Math.Min(depth * 2, need - width));
             FolderLine l = Folders[i];
-            return new string(' ', l.Depth * 2) + (l.OnPath ? "▾ " : "▸ ") + l.Name;
+            return new string(' ', Math.Max(0, l.Depth * 2 - shift)) + (l.OnPath ? "▾ " : "▸ ") + l.Name;
         }
 
         /// <summary>Goes to the parent folder; false at the root.</summary>

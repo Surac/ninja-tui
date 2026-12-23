@@ -1578,6 +1578,8 @@ namespace NjTui {
         public List<string> Items = new List<string>();
         /// <summary>the program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();
+        /// <summary>runs before each paint, when the list has its final size: item texts that depend on the width are made here</summary>
+        public Action Fitting;
         /// <summary>several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click</summary>
         public bool Multi;
         /// <summary>Multi: the marked items (kept as long as Items)</summary>
@@ -1802,6 +1804,9 @@ namespace NjTui {
         /// <summary>Draws the visible items and the scroll lane.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
+            if (Fitting != null) {
+                Fitting();
+            }
             Sync();
             Nav.Fit(_show);
             _show = false;
@@ -2146,6 +2151,18 @@ namespace NjTui {
             d.Add(new Button(w - 14, 9, "Cancel", 0));
             FileBrowser fb = new FileBrowser(start != null && Directory.Exists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
             string result = null;
+            int treeTexts = -1;                 // the tree width the folder texts were made for
+            Action folderTexts = delegate() {
+                treeTexts = tree.Width;
+                for (int i = 0; i < fb.Folders.Count; i++) {
+                    tree.Items[i] = fb.FolderText(i, treeTexts - 3);    // a margin left and right, one column for the scroll lane
+                }
+            };
+            tree.Fitting = delegate() {
+                if (tree.Width != treeTexts && tree.Items.Count == fb.Folders.Count) {
+                    folderTexts();
+                }
+            };
             Action fill = delegate() {
                 if (name.Text.IndexOfAny(new char[] { '*', '?' }) >= 0) {
                     fb.Masks = FileBrowser.SplitMasks(name.Text);
@@ -2155,8 +2172,9 @@ namespace NjTui {
                 }
                 tree.Items.Clear();
                 for (int i = 0; i < fb.Folders.Count; i++) {
-                    tree.Items.Add(fb.FolderText(i));
+                    tree.Items.Add("");
                 }
+                folderTexts();
                 tree.SelectedIndex = fb.CurrentIndex;
                 tree.TopIndex = Math.Max(0, tree.SelectedIndex - rows / 2);
                 list.Items.Clear();
