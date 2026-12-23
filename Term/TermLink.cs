@@ -150,12 +150,17 @@ namespace NjTui {
     sealed class FlowSender {
         const int Piece = 16;                   // bytes per write: what is still on the way when the host says stop
         readonly Queue<byte[]> _queue = new Queue<byte[]>();
+        const int Ahead = 64;                   // bytes that may be on their way (the smallest ring of a target is 128)
         readonly Action<byte[]> _write;
+        readonly double _bytesPerMs;            // the line's speed (10 bits per byte)
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+        double _busyUntil;                      // the time (ms) the line needs for what has been written
         bool _stopped, _closed;
 
-        /// <summary>Starts the writing thread.</summary>
-        public FlowSender(Action<byte[]> write) {
+        /// <summary>Starts the writing thread; baud is the line's bit rate.</summary>
+        public FlowSender(Action<byte[]> write, int baud) {
             _write = write;
+            _bytesPerMs = Math.Max(1, baud) / 10000.0;
             Thread t = new Thread(Run);
             t.IsBackground = true;
             t.Start();
@@ -173,14 +178,20 @@ namespace NjTui {
             }
         }
 
-        /// <summary>True: XOFF has come, nothing more is written until it is set to false (XON).</summary>
-        public bool Stopped {
-            set {
-                lock (_queue) {
-                    _stopped = value;
-                    Monitor.PulseAll(_queue);
+        /// <summary>Takes XOFF and XON out of the received bytes and obeys them; returns how many bytes are left.</summary>
+        public int Filter(byte[] data, int n) {
+            int kept = 0;
+            for (int i = 0; i < n; i++) {
+                if (data[i] == 0x11 || data[i] == 0x13) {
+                    lock (_queue) {
+                        _stopped = data[i] == 0x13;
+                        Monitor.PulseAll(_queue);
+                    }
+                } else {
+                    data[kept++] = data[i];
                 }
             }
+            return kept;
         }
 
         /// <summary>Ends the thread; what still waits is dropped.</summary>
@@ -195,6 +206,10 @@ namespace NjTui {
         void Run() {
             while (true) {
                 byte[] part;
+                // a driver takes a whole file at once: written at the line's speed, XOFF comes while most of it is still here
+                while (_busyUntil - _clock.Elapsed.TotalMilliseconds > Ahead / _bytesPerMs) {
+                    Thread.Sleep(1);
+                }
                 lock (_queue) {
                     while (!_closed && (_stopped || _queue.Count == 0)) {
                         Monitor.Wait(_queue);
@@ -205,6 +220,7 @@ namespace NjTui {
                     part = _queue.Dequeue();
                 }
                 _write(part);
+                _busyUntil = Math.Max(_busyUntil, _clock.Elapsed.TotalMilliseconds) + part.Length / _bytesPerMs;
             }
         }
     }
@@ -232,11 +248,12 @@ namespace NjTui {
         }
 
         /// <summary>Connects (throws when the host does not answer within the timeout).</summary>
-        public TcpLink(string host, int port, int timeoutMs) : this(host, port, timeoutMs, false) {
+        public TcpLink(string host, int port, int timeoutMs) : this(host, port, timeoutMs, 0) {
         }
 
-        /// <summary>Connects; with xonxoff the link obeys XOFF and XON of the host and does not pass them on.</summary>
-        public TcpLink(string host, int port, int timeoutMs, bool xonxoff) {
+        /// <summary>Connects; with xonxoffBaud (the bit rate of the line behind the connection, not 0) the link obeys XOFF
+        /// and XON of the host, does not pass them on and sends no faster than that line.</summary>
+        public TcpLink(string host, int port, int timeoutMs, int xonxoffBaud) {
             _name = "tcp " + host + ":" + port;
             _client = new TcpClient();
             if (!_client.ConnectAsync(host, port).Wait(timeoutMs)) {
@@ -245,8 +262,8 @@ namespace NjTui {
             }
             _client.NoDelay = true;
             _stream = _client.GetStream();
-            if (xonxoff) {
-                _flow = new FlowSender(Write);
+            if (xonxoffBaud > 0) {
+                _flow = new FlowSender(Write, xonxoffBaud);
             }
             Thread t = new Thread(Read);
             t.IsBackground = true;
@@ -264,15 +281,7 @@ namespace NjTui {
                         break;
                     }
                     if (_flow != null) {
-                        int kept = 0;
-                        for (int i = 0; i < n; i++) {
-                            if (buf[i] == 0x11 || buf[i] == 0x13) {
-                                _flow.Stopped = buf[i] == 0x13;
-                            } else {
-                                buf[kept++] = buf[i];
-                            }
-                        }
-                        n = kept;
+                        n = _flow.Filter(buf, n);
                         if (n == 0) {
                             continue;
                         }
