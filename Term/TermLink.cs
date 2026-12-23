@@ -150,6 +150,9 @@ namespace NjTui {
     sealed class FlowSender {
         const int Piece = 16;                   // bytes per write: what is still on the way when the host says stop
         readonly Queue<byte[]> _queue = new Queue<byte[]>();
+        // Sent a little slower than the line: an adapter that is a shade slower than the nominal rate would else pile up
+        // bytes behind the port, which XOFF cannot hold back (measured on an ST-LINK; 90 % was just not enough).
+        const double Share = 0.85;
         const int Ahead = 64;                   // bytes that may be on their way (the smallest ring of a target is 128)
         readonly Action<byte[]> _write;
         readonly double _bytesPerMs;            // the line's speed (10 bits per byte)
@@ -160,7 +163,7 @@ namespace NjTui {
         /// <summary>Starts the writing thread; baud is the line's bit rate.</summary>
         public FlowSender(Action<byte[]> write, int baud) {
             _write = write;
-            _bytesPerMs = Math.Max(1, baud) / 10000.0;
+            _bytesPerMs = Math.Max(1, baud) / 10000.0 * Share;
             Thread t = new Thread(Run);
             t.IsBackground = true;
             t.Start();
