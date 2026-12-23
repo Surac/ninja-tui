@@ -4,6 +4,7 @@
 // right click opens its menu. Disassembly and memory are windows of their own: addresses, bytes and text with the
 // execution marker, breakpoints and an editable byte cursor.
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 
 namespace NjTui {
@@ -494,6 +495,8 @@ namespace NjTui {
         readonly List<bool> _labelRow = new List<bool>();
         /// <summary>bytes shown per instruction before "…"</summary>
         public int MaxBytes = 6;
+        /// <summary>the recorded trace is woven in: before each instruction how often it ran and its last trace record</summary>
+        public bool ShowTrace;
 
         /// <summary>The disassembly window of a kit.</summary>
         public DisassemblyWindow(DebugKit kit) {
@@ -619,7 +622,15 @@ namespace NjTui {
             for (int i = 0; i < _rows.Count; i++) {
                 bw = Math.Max(bw, Math.Min(_rows[i].Bytes != null ? _rows[i].Bytes.Length : 0, Math.Max(0, MaxBytes)) * 3);
             }
-            bool showBytes = r.W - 2 - ses.AddressDigits - 2 >= bw + 1 + 16;      // a narrow window keeps the instructions, not the bytes
+            int hw = 0, lw = 0;
+            for (int i = 0; ShowTrace && i < _rows.Count; i++) {
+                if (_rows[i].TraceHits > 0) {
+                    hw = Math.Max(hw, _rows[i].TraceHits.ToString(CultureInfo.InvariantCulture).Length);
+                    lw = Math.Max(lw, _rows[i].TraceLast.ToString(CultureInfo.InvariantCulture).Length);
+                }
+            }
+            int tw = hw > 0 ? hw + lw + 4 : 0;                  // "x12 #3456 "
+            bool showBytes = r.W - 2 - tw - ses.AddressDigits - 2 >= bw + 1 + 16;      // a narrow window keeps the instructions, not the bytes
             for (int y = 0; y < _rows.Count && y < r.H; y++) {
                 DebugInstruction ins = _rows[y];
                 bool exec = !_labelRow[y] && ses.HasPc && ins.Address == ses.Pc;
@@ -640,7 +651,13 @@ namespace NjTui {
                 if (code.Length > MaxBytes && bytes.Length > 0) {
                     bytes = bytes.Substring(0, bytes.Length - 1) + "…";
                 }
-                string line = ses.Hex(ins.Address) + "  " + (showBytes ? bytes.PadRight(bw) + " " : "") + ins.Text;
+                string ran = "";
+                if (tw > 0) {
+                    ran = ins.TraceHits > 0
+                        ? "x" + ins.TraceHits.ToString(CultureInfo.InvariantCulture).PadRight(hw) + " #" + ins.TraceLast.ToString(CultureInfo.InvariantCulture).PadRight(lw) + " "
+                        : new string(' ', tw);
+                }
+                string line = ran + ses.Hex(ins.Address) + "  " + (showBytes ? bytes.PadRight(bw) + " " : "") + ins.Text;
                 s.Text(r.X + 2, r.Y + y, line.Length > r.W - 2 ? line.Substring(0, Math.Max(0, r.W - 2)) : line, a);
             }
         }
@@ -718,6 +735,7 @@ namespace NjTui {
             return new Menu("")
                 .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on this address")
                 .Add("~R~un to here", "F4", "debug.cursor", "Run until the program reaches this address")
+                .Add("~T~race in disassembly", "", "debug.trace.weave", "How often each instruction ran and its last trace record").Check(delegate() { return ShowTrace; })
                 .Separator()
                 .Add("~G~o to address...", "Ctrl+G", "debug.disasm.goto", "Show the code at an address")
                 .Add("Go to ~p~rogram counter", "Home", "debug.disasm.pc", "Show the code where the program stands")

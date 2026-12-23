@@ -650,6 +650,14 @@ namespace NjTui {
                     Touch();
                 }
             });
+            App.Command("debug.trace.weave", delegate() {
+                Make();
+                Disassembly.ShowTrace = !Disassembly.ShowTrace;
+                if (Disassembly.ShowTrace && !App.PanelShown(Disassembly)) {
+                    App.Execute("debug.disassembly");
+                }
+                Touch();
+            });
             App.Command("debug.trace.clear", delegate() {
                 if (_session != null) {
                     _session.ClearTrace();
@@ -776,6 +784,7 @@ namespace NjTui {
                 .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
                 .Add("Remove ~a~ll breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
                 .Add("R~e~cord trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
+                .Add("Wea~v~e trace into disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.ShowTrace; })
                 .Separator()
                 .Add("Debug ~w~indows...", "", "debug.windows", "Open or close one of the debugger windows")
                 .Add("Debug ~l~ayout", "", "debug.panes", "Open all debugger windows in their places");

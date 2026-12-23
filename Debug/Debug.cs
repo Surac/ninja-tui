@@ -90,6 +90,10 @@ namespace NjTui {
         public string File;
         /// <summary>the line in File, counted from 1 (0: none)</summary>
         public int Line;
+        /// <summary>how often the recorded trace ran it (0: never, or no trace)</summary>
+        public long TraceHits;
+        /// <summary>the trace record number of its last run, when TraceHits is not 0</summary>
+        public long TraceLast;
     }
 
     /// <summary>A breakpoint on a source line or on an address.</summary>
