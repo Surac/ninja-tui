@@ -12,9 +12,8 @@ namespace NjTui {
     /// <summary>The registers: name, hex and decimal (or the register's own text); Enter sets a value.</summary>
     public sealed class RegistersWindow : ListViewWindow {
         readonly DebugKit _kit;
-        int _kv = -1, _sv = -1, _stops = -1;
-        Dictionary<string, ulong> _before = new Dictionary<string, ulong>();
-        Dictionary<string, ulong> _now = new Dictionary<string, ulong>();
+        int _kv = -1, _sv = -1;
+        readonly ChangeAges<string, ulong> _ages = new ChangeAges<string, ulong>();
 
         /// <summary>The registers pane of a kit.</summary>
         public RegistersWindow(DebugKit kit) : base(kit.App, "Registers", null, "Register", "Hex", "Decimal") {
@@ -40,27 +39,20 @@ namespace NjTui {
             return r.Value.ToString("X" + Math.Max(1, (r.Bits + 3) / 4));
         }
 
-        /// <summary>The rows; a register whose value differs from the stop before is marked.</summary>
+        /// <summary>The rows; a register whose value changed is marked, fading over the next stops.</summary>
         List<ListViewItem> Items() {
             List<ListViewItem> l = new List<ListViewItem>();
             DebugSession s = _kit.Session;
-            List<DebugRegister> regs = s != null && s.State == DebugState.Paused ? s.Registers() : null;
+            List<DebugRegister> regs = s != null && s.ShowsData ? s.Registers() : null;
             EmptyText = _kit.EmptyText(s, regs != null, "registers");
             if (regs == null) {
                 return l;
             }
-            if (s.Stops != _stops) {
-                _stops = s.Stops;
-                _before = _now;
-                _now = new Dictionary<string, ulong>();
-            }
             for (int i = 0; i < regs.Count; i++) {
                 DebugRegister r = regs[i];
-                ulong old;
                 ListViewItem it = new ListViewItem(r.Name, r.Text ?? Hex(r), r.Text != null ? "" : r.Value.ToString());
-                it.Changed = _before.TryGetValue(r.Name, out old) && old != r.Value;
+                it.Heat = _ages.Note(r.Name, r.Value, s.Tick, _kit.FadeSteps);
                 it.Tag = r;
-                _now[r.Name] = r.Value;
                 l.Add(it);
             }
             return l;
@@ -194,9 +186,8 @@ namespace NjTui {
     /// <summary>The watch expressions with their values in the selected frame; Ins adds one, Del removes, Enter edits.</summary>
     public sealed class WatchWindow : ListViewWindow {
         readonly DebugKit _kit;
-        int _kv = -1, _sv = -1, _stops = -1;
-        Dictionary<string, string> _before = new Dictionary<string, string>();
-        Dictionary<string, string> _now = new Dictionary<string, string>();
+        int _kv = -1, _sv = -1;
+        readonly ChangeAges<string, string> _ages = new ChangeAges<string, string>();
 
         /// <summary>The watch pane of a kit.</summary>
         public WatchWindow(DebugKit kit) : base(kit.App, "Watch", null, "Expression", "Value") {
@@ -226,21 +217,14 @@ namespace NjTui {
             List<ListViewItem> l = new List<ListViewItem>();
             DebugSession s = _kit.Session;
             bool paused = s != null && s.State == DebugState.Paused;
-            if (paused && s.Stops != _stops) {
-                _stops = s.Stops;
-                _before = _now;
-                _now = new Dictionary<string, string>();
-            }
             for (int i = 0; i < _kit.Watches.Count; i++) {
                 string x = _kit.Watches[i];
                 string v = "";
                 if (paused) {
                     v = s.Evaluate(x) ?? "(cannot evaluate)";
-                    _now[x] = v;
                 }
-                string old;
                 ListViewItem it = new ListViewItem(x, v);
-                it.Changed = paused && _before.TryGetValue(x, out old) && old != v;
+                it.Heat = paused ? _ages.Note(x, v, s.Tick, _kit.FadeSteps) : 0;
                 it.Tag = i;
                 l.Add(it);
             }
@@ -369,12 +353,11 @@ namespace NjTui {
     /// <summary>The variables of the selected frame as a tree (members open with Right or a click); Enter sets a value.</summary>
     public sealed class VariablesWindow : TreeWindow {
         readonly DebugKit _kit;
-        int _kv = -1, _sv = -1, _stops = -1;
+        int _kv = -1, _sv = -1;
         bool _registersSeeded;          // the register scope is opened once, so that closing it stays
         readonly HashSet<string> _open = new HashSet<string>();
         readonly Dictionary<string, DebugVariable> _vars = new Dictionary<string, DebugVariable>();
-        Dictionary<string, string> _before = new Dictionary<string, string>();
-        Dictionary<string, string> _now = new Dictionary<string, string>();
+        readonly ChangeAges<string, string> _ages = new ChangeAges<string, string>();
 
         /// <summary>The variables pane of a kit.</summary>
         public VariablesWindow(DebugKit kit) : base(kit.App, "Variables", null) {
@@ -412,18 +395,13 @@ namespace NjTui {
             List<TreeNode> l = new List<TreeNode>();
             _vars.Clear();
             DebugSession s = _kit.Session;
-            List<DebugVariable> top = s != null && s.State == DebugState.Paused ? s.Variables(null) : null;
+            List<DebugVariable> top = s != null && s.ShowsData ? s.Variables(null) : null;
             if (top == null) {
                 List<string> why = _kit.EmptyText(s, false, "variables");
                 for (int i = 0; i < why.Count; i++) {
                     l.Add(new TreeNode(why[i]));
                 }
                 return l;
-            }
-            if (s.Stops != _stops) {
-                _stops = s.Stops;
-                _before = _now;
-                _now = new Dictionary<string, string>();
             }
             for (int i = 0; !_registersSeeded && i < top.Count; i++) {
                 if (top[i].Name == "Registers") {       // without source variables (assembler) the registers are what there is to see
@@ -441,11 +419,10 @@ namespace NjTui {
             for (int i = 0; vars != null && i < vars.Count; i++) {
                 DebugVariable v = vars[i];
                 string p = path + "/" + v.Name;
-                string old;
                 TreeNode n = new TreeNode(v.Name + (v.Value.Length > 0 ? " = " + v.Value : "") + (v.Type != null ? "  (" + v.Type + ")" : ""));
                 n.Tag = p;
-                n.Icon = _before.TryGetValue(p, out old) && old != v.Value ? '•' : ' ';
-                _now[p] = v.Value;
+                n.Heat = _ages.Note(p, v.Value, s.Tick, _kit.FadeSteps);
+                n.Icon = n.Heat > 0 ? '•' : ' ';
                 _vars[p] = v;
                 if (v.HasChildren && depth < 8) {
                     if (_open.Contains(p)) {
@@ -753,20 +730,18 @@ namespace NjTui {
     }
 
     /// <summary>
-    /// Memory as address, hex bytes and characters (16, 8 or 4 bytes a row, as many as fit); bytes that differ from the
-    /// stop before are marked, unreadable ones show "??". Hex digits overwrite the byte at the cursor, Ctrl+G goes to
+    /// Memory as address, hex bytes and characters (16, 8 or 4 bytes a row, as many as fit); changed bytes are marked and fade over the next
+    /// stops, unreadable ones show "??". Hex digits overwrite the byte at the cursor, Ctrl+G goes to
     /// an address (or a register, a symbol).
     /// </summary>
     public sealed class MemoryWindow : Window {
         readonly DebugKit _kit;
-        int _stops = -1;
         /// <summary>the address of the first byte shown</summary>
         public ulong Address;
         /// <summary>the address of the byte cursor</summary>
         public ulong Cursor;
         bool _low;                      // the next hex digit is the low half of the byte
-        Dictionary<ulong, byte> _before = new Dictionary<ulong, byte>();
-        Dictionary<ulong, byte> _now = new Dictionary<ulong, byte>();
+        readonly ChangeAges<ulong, byte> _ages = new ChangeAges<ulong, byte>();
 
         /// <summary>The memory window of a kit.</summary>
         public MemoryWindow(DebugKit kit) {
@@ -812,26 +787,18 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Draws the rows; the cursor byte in the selection colour, changed bytes bold with the warning colour.</summary>
+        /// <summary>Draws the rows; the cursor byte in the selection colour, changed bytes in the fading colour.</summary>
         public override void DrawContent(Screen s) {
             Rect r = Inner;
             Theme t = App.Theme;
             s.Fill(r, ' ', t.Tool);
             DebugSession ses = _kit.Session;
-            if (ses == null || ses.State != DebugState.Paused) {
+            if (ses == null || !ses.ShowsData) {
                 List<string> why = _kit.EmptyText(ses, false, "memory");
                 for (int i = 0; i < why.Count && i < r.H; i++) {
                     s.Text(r.X + 1, r.Y + i, why[i], t.Tool);
                 }
                 return;
-            }
-            if (ses.Stops != _stops) {
-                _stops = ses.Stops;
-                _before = _now;
-                _now = new Dictionary<ulong, byte>();
-            }
-            if (_now.Count > 65536) {
-                _now.Clear();
             }
             int per = PerRow;
             byte[] buf = new byte[per * r.H];
@@ -855,16 +822,13 @@ namespace NjTui {
                         continue;
                     }
                     byte b = buf[i];
-                    byte old;
-                    bool changed = _before.TryGetValue(a, out old) && old != b;
-                    _now[a] = b;
+                    int heat = _ages.Note(a, b, ses.Tick, _kit.FadeSteps);
                     s.Text(hx + k * 3, r.Y + y, b.ToString("X2"), at);
                     s.Put(cx + k, r.Y + y, b >= 32 && b < 127 ? (char)b : '.', at);
-                    if (changed) {
-                        s.SetStyle(hx + k * 3, r.Y + y, Screen.StyleBold);
-                        s.SetStyle(hx + k * 3 + 1, r.Y + y, Screen.StyleBold);
-                        s.SetStyle(cx + k, r.Y + y, Screen.StyleBold);
+                    if (heat > 0) {
                         if (!cur) {
+                            NjTui.Heat.Paint(s, hx + k * 3, r.Y + y, 2, heat);
+                            NjTui.Heat.Paint(s, cx + k, r.Y + y, 1, heat);
                             s.Put(hx + k * 3 - 1, r.Y + y, s.Ascii ? '*' : '•', t.Tool);
                         }
                     }

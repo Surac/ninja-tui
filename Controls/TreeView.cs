@@ -14,6 +14,8 @@ namespace NjTui {
         public string Text;
         /// <summary>a character before the text ('\0': none)</summary>
         public char Icon;
+        /// <summary>a changed value: the row is marked with colour, 100 just now, falling to 0</summary>
+        public int Heat;
         /// <summary>The child nodes.</summary>
         public List<TreeNode> Children = new List<TreeNode>();
         /// <summary>The node is expanded.</summary>
@@ -270,6 +272,9 @@ namespace NjTui {
                     int rgb = RowRgb != null && !(k == Nav.Selected && Focused) ? RowRgb(k) : -1;
                     for (int c = 0; rgb >= 0 && c < text.Length && c + 1 < tw; c++) {
                         s.SetFgRgb(Bounds.X + 1 + c, Bounds.Y + i, rgb);
+                    }
+                    if (_rows[k].Heat > 0 && !(k == Nav.Selected && Focused)) {
+                        NjTui.Heat.Paint(s, Bounds.X + 1, Bounds.Y + i, Math.Min(text.Length, tw - 1), _rows[k].Heat);
                     }
                 }
             }

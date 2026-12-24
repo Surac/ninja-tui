@@ -30,8 +30,8 @@ namespace NjTui {
         public List<string> Cells = new List<string>();
         /// <summary>Marked for a multiple selection.</summary>
         public bool Marked;
-        /// <summary>drawn with "•" and bold text (a value that changed, e.g. a watch)</summary>
-        public bool Changed;
+        /// <summary>a value that changed, marked with "•" and colour: 100 just now, falling to 0 as the mark fades</summary>
+        public int Heat;
         /// <summary>The program's own data.</summary>
         public object Tag;
 
@@ -417,13 +417,17 @@ namespace NjTui {
                     int w = c == ncol - 1 ? Bounds.X + iw - x : ColumnWidth(c);
                     string cell = _shown[k].Cell(c);
                     if (c == 0) {
-                        cell = Multi ? " " + Box(k) + cell : (_shown[k].Changed ? (s.Ascii ? '*' : '•') : ' ') + cell;
+                        cell = Multi ? " " + Box(k) + cell : (_shown[k].Heat > 0 ? (s.Ascii ? '*' : '•') : ' ') + cell;
                     }
                     s.Text(x + (c == 0 ? 0 : 1), Bounds.Y + 1 + i, Cut(cell, w - 1), a);
                     x += w;
                 }
-                for (int j = 0; _shown[k].Changed && j < iw; j++) {
-                    s.SetStyle(Bounds.X + j, Bounds.Y + 1 + i, Screen.StyleBold);
+                if (_shown[k].Heat > 0 && !(Focused && k == SelectedIndex)) {
+                    NjTui.Heat.Paint(s, Bounds.X, Bounds.Y + 1 + i, iw, _shown[k].Heat);
+                } else if (_shown[k].Heat >= 75) {
+                    for (int j = 0; j < iw; j++) {
+                        s.SetStyle(Bounds.X + j, Bounds.Y + 1 + i, Screen.StyleBold);
+                    }
                 }
             }
         }

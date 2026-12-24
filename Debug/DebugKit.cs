@@ -21,6 +21,8 @@ namespace NjTui {
         public Action Start;
         /// <summary>Opens a source file in an editor (the program's file handling); null: only open editors are found.</summary>
         public Func<string, EditorWindow> OpenSource;
+        /// <summary>the mark of a changed value lasts this many stops or samples, fading (1: only until the next)</summary>
+        public int FadeSteps = 4;
         /// <summary>The debug keys always belong to the debugger; false: without a session they keep their earlier commands.</summary>
         public bool KeysAlways;
         /// <summary>The editors get a breakpoint margin (a click sets or removes a breakpoint) and show the kit's breakpoints.</summary>

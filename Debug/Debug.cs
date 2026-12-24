@@ -207,6 +207,22 @@ namespace NjTui {
         public int Version;
         /// <summary>counts stops; windows mark what changed since the stop before</summary>
         public int Stops;
+        /// <summary>counts stops and samples of the running program; the fading marks of changed values age by it</summary>
+        public int Tick;
+        static int _ticks;          // one count for all sessions: a mark never sees an older tick
+        /// <summary>the running program is sampled: the windows show the values of the last sample</summary>
+        public bool Live;
+        /// <summary>the windows have values to show: the program stands, or runs and is sampled</summary>
+        public bool ShowsData {
+            get { return State == DebugState.Paused || State == DebugState.Running && Live; }
+        }
+
+        /// <summary>A sample of the running program arrived: counts it and tells the windows.</summary>
+        public void Sampled() {
+            Tick = System.Threading.Interlocked.Increment(ref _ticks);
+            Changed();
+        }
+
         /// <summary>the selected thread (Threads; the frames are those of this thread)</summary>
         public int Thread;
         /// <summary>the selected frame, 0 is the top one (variables and watches are read in it)</summary>
@@ -241,6 +257,7 @@ namespace NjTui {
             StopReason = reason ?? "";
             Frame = 0;
             Stops++;
+            Tick = System.Threading.Interlocked.Increment(ref _ticks);
             long n = TraceCount(DebugTraceKinds.All);
             TraceFrom = _traceAtStop >= 0 && n >= _traceAtStop ? _traceAtStop : long.MaxValue;
             _traceAtStop = n;
