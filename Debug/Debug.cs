@@ -212,6 +212,8 @@ namespace NjTui {
         static int _ticks;          // one count for all sessions: a mark never sees an older tick
         /// <summary>the running program is sampled: the windows show the values of the last sample</summary>
         public bool Live;
+        /// <summary>what the live view does at the moment (the windows show it in the status line)</summary>
+        public string LiveNote = "";
         /// <summary>the windows have values to show: the program stands, or runs and is sampled</summary>
         public bool ShowsData {
             get { return State == DebugState.Paused || State == DebugState.Running && Live; }

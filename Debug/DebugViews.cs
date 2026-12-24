@@ -826,11 +826,12 @@ namespace NjTui {
                     s.Text(hx + k * 3, r.Y + y, b.ToString("X2"), at);
                     s.Put(cx + k, r.Y + y, b >= 32 && b < 127 ? (char)b : '.', at);
                     if (heat > 0) {
+                        // the cursor keeps its colour; the marker shows its byte changed as well
                         if (!cur) {
                             NjTui.Heat.Paint(s, hx + k * 3, r.Y + y, 2, heat);
                             NjTui.Heat.Paint(s, cx + k, r.Y + y, 1, heat);
-                            s.Put(hx + k * 3 - 1, r.Y + y, s.Ascii ? '*' : '•', t.Tool);
                         }
+                        s.Put(hx + k * 3 - 1, r.Y + y, s.Ascii ? '*' : '•', t.Tool);
                     }
                 }
             }
@@ -954,6 +955,9 @@ namespace NjTui {
         public override string StatusInfo() {
             DebugSession s = _kit.Session;
             byte[] b = new byte[1];
+            if (s != null && s.Live && s.State == DebugState.Running) {
+                return s.LiveNote;
+            }
             if (s == null || s.State != DebugState.Paused || s.ReadMemory(Cursor, b) < 1) {
                 return "";
             }
