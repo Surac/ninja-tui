@@ -198,7 +198,69 @@ namespace NjTui {
     /// a default that does nothing or knows nothing, so a debugger offers only what it has (a window shows
     /// "not available" for a null answer).
     /// </summary>
+    /// <summary>A device of the target's board with its registers.</summary>
+    public sealed class DebugPeripheral {
+        /// <summary>the name on the board</summary>
+        public string Name;
+        /// <summary>the chip or device type</summary>
+        public string Title;
+        /// <summary>the read side effects were checked against the data sheet</summary>
+        public bool Checked;
+        /// <summary>the registers in the order of their addresses</summary>
+        public readonly List<DebugIoRegister> Registers = new List<DebugIoRegister>();
+    }
+
+    /// <summary>One peripheral register.</summary>
+    public sealed class DebugIoRegister {
+        /// <summary>device.register: the key a selection is kept by</summary>
+        public string Key;
+        /// <summary>the name</summary>
+        public string Name;
+        /// <summary>the address in memory or port space</summary>
+        public ulong Address;
+        /// <summary>the address is a port</summary>
+        public bool Io;
+        /// <summary>bytes of one access: 1, 2 or 4</summary>
+        public int Width;
+        /// <summary>it can be read</summary>
+        public bool Readable;
+        /// <summary>it can be written</summary>
+        public bool Writable;
+        /// <summary>reading changes the device: read only on request</summary>
+        public bool Effects;
+        /// <summary>reading it latches this register, which is read right after (name, or null)</summary>
+        public string Latches;
+        /// <summary>what it means</summary>
+        public string Text;
+    }
+
     public abstract class DebugSession {
+        /// <summary>Gives what a watch expression names a new value; false when that cannot be done.</summary>
+        public virtual bool SetExpression(string expression, string value) {
+            return false;
+        }
+
+        /// <summary>The devices of the board (null: the session knows none).</summary>
+        public virtual List<DebugPeripheral> Peripherals() {
+            return null;
+        }
+
+        /// <summary>The value of a register without read side effects at this stop or sample; false while it is not there.</summary>
+        public virtual bool ReadIo(DebugIoRegister r, out ulong value) {
+            value = 0;
+            return false;
+        }
+
+        /// <summary>Reads a register once, with its side effects; done gets false when it could not be read.</summary>
+        public virtual void FetchIo(DebugIoRegister r, Action<bool, ulong> done) {
+            done(false, 0);
+        }
+
+        /// <summary>Writes a register; false when it cannot be written.</summary>
+        public virtual bool WriteIo(DebugIoRegister r, ulong value) {
+            return false;
+        }
+
         /// <summary>where the program is</summary>
         public DebugState State = DebugState.Idle;
         /// <summary>why it stopped ("breakpoint", "step", "pause", "exception: ...")</summary>

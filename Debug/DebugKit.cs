@@ -17,6 +17,10 @@ namespace NjTui {
         public readonly List<DebugBreakpoint> Breakpoints = new List<DebugBreakpoint>();
         /// <summary>The watch expressions.</summary>
         public readonly List<string> Watches = new List<string>();
+        /// <summary>the peripheral registers the peripherals window reads (DebugIoRegister.Key)</summary>
+        public readonly HashSet<string> WatchedIo = new HashSet<string>();
+        /// <summary>WatchedIo changed: the program may keep it</summary>
+        public Action WatchedIoChanged;
         /// <summary>F5 or Debug &gt; Start without a session: the program starts one (and attaches it); null: nothing to start.</summary>
         public Action Start;
         /// <summary>Opens a source file in an editor (the program's file handling); null: only open editors are found.</summary>
@@ -35,6 +39,8 @@ namespace NjTui {
         public DisassemblyWindow Disassembly;
         /// <summary>The memory window (made on first use).</summary>
         public MemoryWindow Memory;
+        /// <summary>the peripherals window (null until made)</summary>
+        public PeripheralsWindow Peripherals;
         /// <summary>The call stack window (made on first use).</summary>
         public CallStackWindow CallStack;
         /// <summary>The threads window (made on first use).</summary>
@@ -505,6 +511,9 @@ namespace NjTui {
             if (Memory == null) {
                 Memory = new MemoryWindow(this);
             }
+            if (Peripherals == null) {
+                Peripherals = new PeripheralsWindow(this);
+            }
             if (CallStack == null) {
                 CallStack = new CallStackWindow(this);
             }
@@ -602,6 +611,7 @@ namespace NjTui {
             App.Command("debug.threads", delegate() { Make(); Toggle(Threads, DockSite.Right, 1); });
             App.Command("debug.breakpoints", delegate() { Make(); Toggle(BreakpointList, DockSite.Right, 1); });
             App.Command("debug.memory", delegate() { Make(); Toggle(Memory, DockSite.Bottom, 0); });
+            App.Command("debug.peripherals", delegate() { Make(); Toggle(Peripherals, DockSite.Right, 0); });
             App.Command("debug.console", delegate() { Make(); Toggle(Console, DockSite.Bottom, 0); });
             App.Command("debug.disassembly", delegate() {
                 Make();
@@ -799,6 +809,7 @@ namespace NjTui {
                 .Add("~D~isassembly", "", "debug.disassembly", "The code around the program counter").Check(delegate() { return App.PanelShown(Disassembly); })
                 .Add("~M~emory", "", "debug.memory", "Memory as bytes and characters").Check(delegate() { return App.PanelShown(Memory); })
                 .Add("Call stac~k~", "", "debug.calls", "The calls that led to the stop").Check(delegate() { return App.PanelShown(CallStack); })
+                .Add("Peri~p~herals", "", "debug.peripherals", "The registers of the board's devices").Check(delegate() { return App.PanelShown(Peripherals); })
                 .Add("T~h~reads", "", "debug.threads", "The threads of the program").Check(delegate() { return App.PanelShown(Threads); })
                 .Add("~V~ariables", "", "debug.variables", "The variables of the selected frame").Check(delegate() { return App.PanelShown(Variables); })
                 .Add("~W~atch", "", "debug.watch", "Expressions and their values").Check(delegate() { return App.PanelShown(Watch); })

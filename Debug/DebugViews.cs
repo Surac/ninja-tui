@@ -34,6 +34,15 @@ namespace NjTui {
             base.Refresh();
         }
 
+        /// <summary>= sets the selected register, like Enter.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ch == '=' && !e.Ctrl && !e.Alt && List.SelectedItem != null) {
+                Edit(List.SelectedItem.Tag as DebugRegister);
+                return true;
+            }
+            return base.OnKeyFirst(e);
+        }
+
         /// <summary>The hex text of a register's value with Bits / 4 digits.</summary>
         public static string Hex(DebugRegister r) {
             return r.Value.ToString("X" + Math.Max(1, (r.Bits + 3) / 4));
@@ -202,6 +211,45 @@ namespace NjTui {
                 _kit.Touch();
             };
             ItemActivate += delegate(object sender, EventArgs args) { ListViewItem it = List.SelectedItem; Edit((int)it.Tag); };
+            ItemMenu = Menu;
+        }
+
+        /// <summary>= gives the selected expression a new value.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ch == '=' && !e.Ctrl && !e.Alt && List.SelectedItem != null) {
+                SetValue((int)List.SelectedItem.Tag);
+                return true;
+            }
+            return base.OnKeyFirst(e);
+        }
+
+        /// <summary>Asks for a new value of what an expression names and sets it (at a stop).</summary>
+        void SetValue(int k) {
+            DebugSession s = _kit.Session;
+            if (s == null || s.State != DebugState.Paused || k < 0 || k >= _kit.Watches.Count) {
+                return;
+            }
+            string x = _kit.Watches[k];
+            string v = App.InputBox("Set value", "~V~alue of " + x, "");
+            if (v == null || v.Trim().Length == 0) {
+                return;
+            }
+            if (!s.SetExpression(x, v.Trim())) {
+                App.Message = "Cannot set " + x + " to " + v;
+            }
+        }
+
+        /// <summary>The right-click menu of an expression.</summary>
+        Menu Menu(ListViewItem it) {
+            if (it == null) {
+                return null;
+            }
+            int k = (int)it.Tag;
+            App.Command("debug.watch.set", delegate() { SetValue(k); });
+            App.Command("debug.watch.edit", delegate() { Edit(k); });
+            return new Menu("")
+                .Add("~S~et value...", "=", "debug.watch.set", "Give what the expression names a new value")
+                .Add("~E~dit expression...", "Enter", "debug.watch.edit", "Change the expression");
         }
 
         /// <summary>Fetches the values again when the session or the list changed.</summary>
@@ -390,6 +438,19 @@ namespace NjTui {
             base.Refresh();
         }
 
+        /// <summary>= sets the selected variable or register, like Enter.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ch == '=' && !e.Ctrl && !e.Alt) {
+                TreeNode n = Node(Selected);
+                DebugVariable v;
+                if (n != null && n.Tag is string && _vars.TryGetValue((string)n.Tag, out v)) {
+                    Edit(v);
+                    return true;
+                }
+            }
+            return base.OnKeyFirst(e);
+        }
+
         /// <summary>The top variables (or scopes) of the selected frame.</summary>
         List<TreeNode> Roots() {
             List<TreeNode> l = new List<TreeNode>();
@@ -462,6 +523,249 @@ namespace NjTui {
     /// The disassembly around the program counter: margin (▶ execution point, ● breakpoint), address, bytes, label and
     /// instruction. It follows the program counter at every stop; Ctrl+G goes to an address, Enter to the source line.
     /// </summary>
+    /// <summary>The devices of the board and their registers. Checked registers are read at each stop and sample; one
+    /// whose read changes the device shows ??????? until a click or Enter reads it once.</summary>
+    public sealed class PeripheralsWindow : TreeWindow {
+        readonly DebugKit _kit;
+        int _kv = -1, _sv = -1;
+        readonly HashSet<string> _open = new HashSet<string>();
+        readonly ChangeAges<string, ulong> _ages = new ChangeAges<string, ulong>();
+        readonly Dictionary<string, ulong> _once = new Dictionary<string, ulong>();      // values read on request
+        readonly Dictionary<string, int> _onceTick = new Dictionary<string, int>();     // the stop or sample they were read at
+
+        /// <summary>The peripherals pane of a kit.</summary>
+        public PeripheralsWindow(DebugKit kit) : base(kit.App, "Peripherals", null) {
+            _kit = kit;
+            HelpContext = "window:peripherals";
+            Build = Roots;
+            AutoRefresh = true;
+            Fold = delegate(TreeNode n, bool open) {
+                string name = n.Tag as string;
+                if (name != null && open) {
+                    _open.Add(name);
+                } else if (name != null) {
+                    _open.Remove(name);
+                }
+                _sv = -1;
+            };
+            Activate = delegate(int k) {
+                TreeNode n = Node(k);
+                DebugIoRegister r = n != null ? n.Tag as DebugIoRegister : null;
+                if (r == null) {
+                    return;
+                }
+                if (!_kit.WatchedIo.Contains(r.Key)) {
+                    Watch(r);
+                } else if (r.Effects) {
+                    Fetch(r);
+                } else {
+                    Write(r);
+                }
+            };
+            LineMenu = RowMenu;
+        }
+
+        /// <summary>Fetches the registers again when the session or the selection changed.</summary>
+        public override void Refresh() {
+            if (_kit.Fresh(ref _kv, ref _sv)) {
+                return;
+            }
+            base.Refresh();
+        }
+
+        /// <summary>One node per device, its registers below.</summary>
+        List<TreeNode> Roots() {
+            List<TreeNode> l = new List<TreeNode>();
+            DebugSession s = _kit.Session;
+            List<DebugPeripheral> devices = s != null ? s.Peripherals() : null;
+            if (devices == null || devices.Count == 0 || !s.ShowsData) {
+                List<string> why = _kit.EmptyText(s, false, "peripherals");
+                for (int i = 0; i < why.Count; i++) {
+                    l.Add(new TreeNode(why[i]));
+                }
+                if (s != null && s.ShowsData) {
+                    l.Clear();
+                    l.Add(new TreeNode("The board has no devices with registers."));
+                }
+                return l;
+            }
+            for (int i = 0; i < devices.Count; i++) {
+                DebugPeripheral d = devices[i];
+                TreeNode n = new TreeNode(d.Name + "  " + d.Title + (d.Checked ? "" : "  (unchecked)"));
+                n.Tag = d.Name;
+                if (_open.Contains(d.Name)) {
+                    n.Open = true;
+                    for (int k = 0; k < d.Registers.Count; k++) {
+                        n.Add(Row(s, d.Registers[k]));
+                    }
+                } else {
+                    n.HasLazyChildren = true;
+                }
+                l.Add(n);
+            }
+            return l;
+        }
+
+        /// <summary>The row of a register: its check box, name, address and value.</summary>
+        TreeNode Row(DebugSession s, DebugIoRegister r) {
+            bool watched = _kit.WatchedIo.Contains(r.Key);
+            string value = "";
+            int heat = 0;
+            ulong v;
+            int digits = r.Width * 2;
+            if (watched && !r.Readable) {
+                value = " (write only)";
+            } else if (watched && r.Effects) {
+                if (_once.TryGetValue(r.Key, out v)) {
+                    heat = _ages.Note(r.Key, v, s.Tick, _kit.FadeSteps);
+                    value = " = " + v.ToString("X" + digits) + (_onceTick[r.Key] == s.Tick ? "" : " (old)");
+                } else {
+                    value = " = ???????";
+                }
+            } else if (watched) {
+                if (s.ReadIo(r, out v)) {
+                    heat = _ages.Note(r.Key, v, s.Tick, _kit.FadeSteps);
+                    value = " = " + v.ToString("X" + digits);
+                } else {
+                    value = " = ..";
+                }
+            }
+            // the value stands before the address, which a narrow pane cuts first
+            string at = r.Io ? "port " + r.Address.ToString("X2") : s.Hex(r.Address);
+            TreeNode n = new TreeNode((watched ? "[x] " : "[ ] ") + r.Name + value + "  " + at);
+            n.Tag = r;
+            n.Heat = heat;
+            n.Icon = heat > 0 ? '•' : ' ';
+            return n;
+        }
+
+        /// <summary>Checks or unchecks a register.</summary>
+        void Watch(DebugIoRegister r) {
+            if (!_kit.WatchedIo.Remove(r.Key)) {
+                _kit.WatchedIo.Add(r.Key);
+            }
+            _once.Remove(r.Key);
+            if (_kit.WatchedIoChanged != null) {
+                _kit.WatchedIoChanged();
+            }
+            Changed();
+        }
+
+        /// <summary>Builds the rows again now.</summary>
+        void Changed() {
+            _sv = -1;
+            Refresh();
+        }
+
+        /// <summary>Reads a register once, and the one it latches right after it.</summary>
+        void Fetch(DebugIoRegister r) {
+            DebugSession s = _kit.Session;
+            if (s == null || !r.Readable) {
+                return;
+            }
+            if (s.State != DebugState.Paused) {
+                App.Message = "Pause the program to read " + r.Name;
+                return;
+            }
+            Once(s, r);
+            if (r.Latches == null) {
+                return;
+            }
+            List<DebugPeripheral> devices = s.Peripherals();
+            for (int i = 0; devices != null && i < devices.Count; i++) {
+                for (int k = 0; k < devices[i].Registers.Count; k++) {
+                    DebugIoRegister other = devices[i].Registers[k];
+                    if (other.Name == r.Latches && r.Key.StartsWith(devices[i].Name + ".", StringComparison.Ordinal)) {
+                        Once(s, other);
+                    }
+                }
+            }
+        }
+
+        /// <summary>One read with side effects; the value stays until the next request.</summary>
+        void Once(DebugSession s, DebugIoRegister r) {
+            s.FetchIo(r, delegate(bool ok, ulong value) {
+                if (!ok) {
+                    App.Message = "Cannot read " + r.Name;
+                    return;
+                }
+                _once[r.Key] = value;
+                _onceTick[r.Key] = s.Tick;
+                Changed();
+            });
+        }
+
+        /// <summary>Asks for a value and writes it.</summary>
+        void Write(DebugIoRegister r) {
+            DebugSession s = _kit.Session;
+            if (s == null || !r.Writable || s.State != DebugState.Paused) {
+                return;
+            }
+            string x = App.InputBox("Write register", "~V~alue for " + r.Name + " (hex; 10. decimal)", "");
+            ulong v;
+            if (x == null) {
+                return;
+            }
+            if (!s.ParseNumber(x, out v) || !s.WriteIo(r, v)) {
+                App.Message = "Cannot write " + x + " to " + r.Name;
+                return;
+            }
+            _once.Remove(r.Key);
+            s.Changed();
+        }
+
+        /// <summary>Space checks or unchecks the selected register, = writes a value to it.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ch == '=' && !e.Ctrl && !e.Alt) {
+                TreeNode n = Node(Selected);
+                if (n != null && n.Tag is DebugIoRegister) {
+                    Write((DebugIoRegister)n.Tag);
+                    return true;
+                }
+            }
+            if (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Ctrl && !e.Alt) {
+                TreeNode n = Node(Selected);
+                if (n != null && n.Tag is DebugIoRegister) {
+                    Watch((DebugIoRegister)n.Tag);
+                    return true;
+                }
+            }
+            return base.OnKeyFirst(e);
+        }
+
+        /// <summary>A click on a ??????? register reads it once.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            bool taken = base.OnMouse(e);
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && Inner.Contains(e.X, e.Y) && e.X < Inner.X + Inner.W - 1) {
+                int k = Tree.Nav.Top + e.Y - Tree.Bounds.Y;
+                TreeNode n = Node(k);
+                DebugIoRegister r = n != null ? n.Tag as DebugIoRegister : null;
+                if (r != null && r.Effects && _kit.WatchedIo.Contains(r.Key)) {
+                    Fetch(r);
+                }
+            }
+            return taken;
+        }
+
+        /// <summary>The right-click menu of a register.</summary>
+        Menu RowMenu(int k) {
+            TreeNode n = Node(k);
+            DebugIoRegister r = n != null ? n.Tag as DebugIoRegister : null;
+            if (r == null) {
+                return null;
+            }
+            App.Command("debug.io.watch", delegate() { Watch(r); });
+            App.Command("debug.io.read", delegate() { Fetch(r); });
+            App.Command("debug.io.write", delegate() { Write(r); });
+            App.Command("debug.io.info", delegate() { App.Message = r.Name + ": " + r.Text; });
+            return new Menu("")
+                .Add("~C~heck / uncheck", "Space", "debug.io.watch", "Read this register at each stop")
+                .Add("Read ~o~nce", "Enter", "debug.io.read", "Read it now, side effects included")
+                .Add("~W~rite value...", "=", "debug.io.write", "Write a value to the register")
+                .Add("~M~eaning", "", "debug.io.info", "What the register is for");
+        }
+    }
+
     public sealed class DisassemblyWindow : Window {
         readonly DebugKit _kit;
         int _kv = -1, _sv = -1, _stops = -1;
@@ -802,7 +1106,30 @@ namespace NjTui {
             }
             int per = PerRow;
             byte[] buf = new byte[per * r.H];
-            int got = ses.ReadMemory(Address, buf);
+            // bytes that are peripheral registers are not read here: reading them may change the device
+            bool[] skip = Registers(ses, buf.Length);
+            int got = 0;
+            int from = 0;
+            while (from < buf.Length) {
+                if (skip[from]) {
+                    from++;
+                    got = from;
+                    continue;
+                }
+                int to = from;
+                while (to < buf.Length && !skip[to]) {
+                    to++;
+                }
+                byte[] part = new byte[to - from];
+                int n = ses.ReadMemory(Address + (ulong)from, part);
+                Array.Copy(part, 0, buf, from, n);
+                if (n < part.Length) {
+                    got = from + n;
+                    break;
+                }
+                got = to;
+                from = to;
+            }
             int hx = r.X + ses.AddressDigits + 2;
             int cx = hx + per * 3 + 1;
             for (int y = 0; y < r.H; y++) {
@@ -821,6 +1148,11 @@ namespace NjTui {
                         s.Put(cx + k, r.Y + y, ' ', at);
                         continue;
                     }
+                    if (skip[i]) {
+                        s.Text(hx + k * 3, r.Y + y, "--", at);
+                        s.Put(cx + k, r.Y + y, ' ', at);
+                        continue;
+                    }
                     byte b = buf[i];
                     int heat = _ages.Note(a, b, ses.Tick, _kit.FadeSteps);
                     s.Text(hx + k * 3, r.Y + y, b.ToString("X2"), at);
@@ -835,6 +1167,24 @@ namespace NjTui {
                     }
                 }
             }
+        }
+
+        /// <summary>Which of the count bytes from Address belong to peripheral registers.</summary>
+        bool[] Registers(DebugSession s, int count) {
+            bool[] skip = new bool[count];
+            List<DebugPeripheral> devices = s.Peripherals();
+            for (int i = 0; devices != null && i < devices.Count; i++) {
+                for (int k = 0; k < devices[i].Registers.Count; k++) {
+                    DebugIoRegister g = devices[i].Registers[k];
+                    for (int b = 0; !g.Io && b < g.Width; b++) {
+                        ulong a = g.Address + (ulong)b;
+                        if (a >= Address && a - Address < (ulong)count) {
+                            skip[(int)(a - Address)] = true;
+                        }
+                    }
+                }
+            }
+            return skip;
         }
 
         /// <summary>Moves the cursor by n bytes (no wrap below 0).</summary>
