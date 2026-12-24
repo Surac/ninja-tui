@@ -425,6 +425,17 @@ namespace NjTui {
                     throw new IOException(_s.Port + ": GetCommState failed (error " + Marshal.GetLastWin32Error() + ")");
                 }
                 BitConverter.GetBytes((uint)baud).CopyTo(dcb, 4);
+                // EscapeCommFunction does not change the DCB: its DTR and RTS fields say what the lines were at the open
+                uint flags = BitConverter.ToUInt32(dcb, 8) & ~((3u << 4) | (3u << 12));
+                if (_s.Flow == "rtscts") {
+                    flags |= 2u << 12;
+                } else if (_s.Rts) {
+                    flags |= 1u << 12;
+                }
+                if (_s.Dtr) {
+                    flags |= 1u << 4;
+                }
+                BitConverter.GetBytes(flags).CopyTo(dcb, 8);
                 if (!SetCommState(_handle, dcb)) {
                     throw new IOException(_s.Port + ": " + baud + " bit/s not set (error " + Marshal.GetLastWin32Error() + ")");
                 }
