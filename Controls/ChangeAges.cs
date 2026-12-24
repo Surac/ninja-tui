@@ -1,10 +1,10 @@
-// How long ago each shown value changed: the debugger windows mark a changed value and let the mark fade over the next
-// ticks (a tick is a stop, or a sample of the running program).
+// How long ago each shown value changed: a view marks a changed value and lets the mark fade over the next ticks (in the
+// debugger a tick is a stop, or a sample of the running program).
 using System.Collections.Generic;
 
 namespace NjTui {
 
-    /// <summary>Remembers the values a window showed and gives each one a heat: 100 just changed, 0 faded.</summary>
+    /// <summary>Remembers the values a view showed and gives each one a heat: 100 just changed, 0 faded.</summary>
     public sealed class ChangeAges<TKey, TValue> {
         /// <summary>One remembered value.</summary>
         sealed class Entry {
