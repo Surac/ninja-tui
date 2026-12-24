@@ -416,6 +416,33 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Changes the bit rate of the open port; DTR and RTS stay as they are.</summary>
+        public void SetBaud(int baud) {
+            if (OperatingSystem.IsWindows()) {
+                byte[] dcb = new byte[28];
+                BitConverter.GetBytes(28u).CopyTo(dcb, 0);
+                if (!GetCommState(_handle, dcb)) {
+                    throw new IOException(_s.Port + ": GetCommState failed (error " + Marshal.GetLastWin32Error() + ")");
+                }
+                BitConverter.GetBytes((uint)baud).CopyTo(dcb, 4);
+                if (!SetCommState(_handle, dcb)) {
+                    throw new IOException(_s.Port + ": " + baud + " bit/s not set (error " + Marshal.GetLastWin32Error() + ")");
+                }
+            } else {
+                uint speed = SpeedCode(baud);
+                byte[] t = new byte[60];
+                if (speed == 0 || tcgetattr(_fd, t) != 0) {
+                    throw new IOException(_s.Port + ": " + baud + " bit/s not set");
+                }
+                cfsetispeed(t, speed);
+                cfsetospeed(t, speed);
+                if (tcsetattr(_fd, 1, t) != 0) {        // TCSADRAIN: what is queued goes out at the old speed
+                    throw new IOException(_s.Port + ": " + baud + " bit/s not set (errno " + Marshal.GetLastWin32Error() + ")");
+                }
+            }
+            _s.Baud = baud;
+        }
+
         /// <summary>Sends a break (the line held at space for about a quarter second).</summary>
         public void SendBreak() {
             if (OperatingSystem.IsWindows()) {
