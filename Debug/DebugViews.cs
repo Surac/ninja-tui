@@ -342,11 +342,20 @@ namespace NjTui {
             List<ListViewItem> l = new List<ListViewItem>();
             for (int i = 0; i < _kit.Breakpoints.Count; i++) {
                 DebugBreakpoint b = _kit.Breakpoints[i];
-                ListViewItem it = new ListViewItem((b.Enabled ? "● " : "○ ") + Place(b) + (b.Verified ? "" : " (not bound)"), b.Condition ?? "", b.Hits > 0 ? b.Hits.ToString() : "");
+                ListViewItem it = new ListViewItem((b.Enabled ? "● " : "○ ") + Place(b) + (b.Verified ? "" : " (not bound)"), Rule(b), b.Hits > 0 ? b.Hits.ToString() : "");
                 it.Tag = b;
                 l.Add(it);
             }
             return l;
+        }
+
+        /// <summary>The Condition column: the expression and the hit it stops from.</summary>
+        static string Rule(DebugBreakpoint b) {
+            string s = b.Condition ?? "";
+            if (b.FromHit > 1) {
+                s += (s.Length > 0 ? ", " : "") + "from hit " + b.FromHit;
+            }
+            return s;
         }
 
         /// <summary>Space turns the selected breakpoint on or off; the other keys as in every list pane.</summary>
@@ -366,7 +375,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The right-click menu: on or off, condition, remove, remove all.</summary>
+        /// <summary>The right-click menu: on or off, condition, hit count, remove, remove all.</summary>
         Menu Menu(ListViewItem it) {
             DebugBreakpoint b = it != null ? it.Tag as DebugBreakpoint : null;
             App.Command("debug.bp.flip", delegate() { Flip(b); });
@@ -380,6 +389,17 @@ namespace NjTui {
                     _kit.BreakpointsChanged();
                 }
             });
+            App.Command("debug.bp.hits", delegate() {
+                if (b == null) {
+                    return;
+                }
+                string c = App.InputBox("Hit count", "~S~top from hit number (empty: every hit)", b.FromHit > 1 ? b.FromHit.ToString() : "");
+                int n;
+                if (c != null) {
+                    b.FromHit = int.TryParse(c.Trim(), out n) && n > 1 ? n : 0;
+                    _kit.BreakpointsChanged();
+                }
+            });
             App.Command("debug.bp.remove", delegate() {
                 if (b != null) {
                     _kit.Breakpoints.Remove(b);
@@ -390,6 +410,7 @@ namespace NjTui {
             if (b != null) {
                 m.Add(b.Enabled ? "~D~isable" : "~E~nable", "Space", "debug.bp.flip", "Keep the breakpoint but let it stop or not")
                     .Add("~C~ondition...", "", "debug.bp.condition", "Stop only when an expression is true")
+                    .Add("~H~it count...", "", "debug.bp.hits", "Stop only from the N-th hit on")
                     .Add("~R~emove", "Del", "debug.bp.remove", "Remove the breakpoint")
                     .Separator();
             }

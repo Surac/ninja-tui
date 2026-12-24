@@ -114,6 +114,8 @@ namespace NjTui {
         public bool Enabled = true;
         /// <summary>stops only when this expression is true (null or empty: always)</summary>
         public string Condition;
+        /// <summary>the program stops from this hit on (0 or 1: at every hit)</summary>
+        public int FromHit;
         /// <summary>how often it was hit (the program counts)</summary>
         public int Hits;
         /// <summary>the debugger accepted it (false: shown as not bound)</summary>
