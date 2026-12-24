@@ -149,6 +149,14 @@ namespace NjTui {
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool CloseHandle(IntPtr h);
 
+        // Windows wakes a sleeping thread only every 15.6 ms unless a finer timer period is asked for (Microsoft Learn,
+        // "timeBeginPeriod function"; since Windows 10 2004 for the asking process alone). Every wait for an answer of a
+        // serial device sleeps a millisecond or two, so an open port asks for 1 ms.
+        [DllImport("winmm.dll")]
+        static extern uint timeBeginPeriod(uint milliseconds);
+        [DllImport("winmm.dll")]
+        static extern uint timeEndPeriod(uint milliseconds);
+
         /// <summary>Opens \\.\COMn and sets the DCB and the read timeouts (a read returns at once with what has come).</summary>
         void OpenWindows() {
             string name = _s.Port.StartsWith("\\\\", StringComparison.Ordinal) ? _s.Port : "\\\\.\\" + _s.Port;
@@ -192,6 +200,7 @@ namespace NjTui {
             if (!SetCommTimeouts(_handle, to)) {
                 Fail("SetCommTimeouts");
             }
+            timeBeginPeriod(1);
         }
 
         /// <summary>Closes the handle and throws with the last error.</summary>
@@ -327,7 +336,7 @@ namespace NjTui {
                         break;
                     }
                     if (n == 0) {
-                        Thread.Sleep(2);
+                        Thread.Sleep(1);
                     }
                 } else {
                     n = (int)read(_fd, buf, new IntPtr(buf.Length));
@@ -479,6 +488,7 @@ namespace NjTui {
             lock (_writeLock) {
                 if (OperatingSystem.IsWindows()) {
                     CloseHandle(_handle);
+                    timeEndPeriod(1);
                 } else if (_fd >= 0) {
                     close(_fd);
                 }
