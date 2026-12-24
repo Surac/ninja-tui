@@ -352,6 +352,9 @@ namespace NjTui {
         /// <summary>The Condition column: the expression and the hit it stops from.</summary>
         static string Rule(DebugBreakpoint b) {
             string s = b.Condition ?? "";
+            if (s.Length > 0 && b.ConditionPlace != null) {
+                s += " (" + b.ConditionPlace + ")";
+            }
             if (b.FromHit > 1) {
                 s += (s.Length > 0 ? ", " : "") + "from hit " + b.FromHit;
             }
@@ -386,6 +389,7 @@ namespace NjTui {
                 string c = App.InputBox("Breakpoint condition", "~S~top only when (empty: always)", b.Condition ?? "");
                 if (c != null) {
                     b.Condition = c.Trim().Length > 0 ? c.Trim() : null;
+                    b.ConditionPlace = null;
                     _kit.BreakpointsChanged();
                 }
             });

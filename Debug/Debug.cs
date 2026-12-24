@@ -114,6 +114,10 @@ namespace NjTui {
         public bool Enabled = true;
         /// <summary>stops only when this expression is true (null or empty: always)</summary>
         public string Condition;
+        /// <summary>who evaluates the condition, as the debugger said: "target", "host" or null (not known)</summary>
+        public string ConditionPlace;
+        /// <summary>the debugger's number of the breakpoint, 0: none yet</summary>
+        public int AdapterId;
         /// <summary>the program stops from this hit on (0 or 1: at every hit)</summary>
         public int FromHit;
         /// <summary>how often it was hit (the program counts)</summary>
