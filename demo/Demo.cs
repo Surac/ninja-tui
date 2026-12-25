@@ -43,6 +43,13 @@ namespace TuiDemo {
             double number;
             c.NoWrap = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number);
             c.Align = c.NoWrap ? SheetAlign.Right : SheetAlign.Left;
+            if (c.Text.StartsWith('=')) {       // the demo knows no formulas: each one is an error
+                c.Seal = SheetSeal.Error;
+            } else if (c.Text.EndsWith('?')) {
+                c.Seal = SheetSeal.Warning;
+            } else if (c.Text.EndsWith('*')) {
+                c.Seal = SheetSeal.Note;
+            }
             return c;
         }
 

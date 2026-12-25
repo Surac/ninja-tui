@@ -58,4 +58,13 @@ expect three
 # F2: Up moves to the line above, Home to its start
 keys \e[A\eOQ\e[A\e[HX\r
 expect Xtwo
+# seals: one mark at the left of a cell, also under the cursor
+keys \e[1;5H\e[C\e[C\e[C=x\r
+expect !=x
+keys maybe?\r
+expect ?maybe?
+keys see*\r
+expect *see*
+keys \e[A\e[A\e[A
+expect !=x
 keys \x11

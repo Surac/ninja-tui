@@ -18,6 +18,18 @@ namespace NjTui {
         Right
     }
 
+    /// <summary>The one mark a cell can carry at its left edge.</summary>
+    public enum SheetSeal {
+        /// <summary>No mark.</summary>
+        None,
+        /// <summary>Something is wrong with the cell ('!').</summary>
+        Error,
+        /// <summary>The cell is doubtful ('?').</summary>
+        Warning,
+        /// <summary>There is something to know about the cell ('*').</summary>
+        Note
+    }
+
     /// <summary>What a cell shows; the default value is an empty cell.</summary>
     public struct SheetCell {
         /// <summary>The shown text (null: empty).</summary>
@@ -32,6 +44,8 @@ namespace NjTui {
         public byte Attr;
         /// <summary>The text stays on one line and is cut at the column's edge (else it wraps and the row grows).</summary>
         public bool NoWrap;
+        /// <summary>The mark of the cell; it keeps its own colors under the cursor and in a selection.</summary>
+        public SheetSeal Seal;
     }
 
     /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -289,7 +303,7 @@ namespace NjTui {
             for (int c = 0; c < used && height < Body; c++) {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
-                int w = ColumnWidth(c) - 1;
+                int w = ColumnWidth(c) - 1 - (cell.Seal != SheetSeal.None ? 1 : 0);
                 if (cell.NoWrap || string.IsNullOrEmpty(text) || (text.Length <= w && text.IndexOf('\n') < 0)) {
                     continue;
                 }
@@ -492,8 +506,17 @@ namespace NjTui {
                     }
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
                     s.Fill(new Rect(x, sy, fill, high), ' ', a);
+                    int mark = cell.Seal != SheetSeal.None && shown > 0 ? 1 : 0;
+                    if (cell.Seal == SheetSeal.Error && mark > 0) {
+                        s.Put(x, sy, '!', t.Error);
+                    } else if (cell.Seal == SheetSeal.Warning && mark > 0) {
+                        s.Put(x, sy, '?', t.SealWarning);
+                    } else if (cell.Seal == SheetSeal.Note && mark > 0) {
+                        s.Put(x, sy, '*', t.SealNote);
+                    }
+                    int room = shown - mark;    // the text stands right of the mark
                     string all = cell.Text ?? "";
-                    List<int> starts = cell.NoWrap ? null : LineStarts(all, w - 1);
+                    List<int> starts = cell.NoWrap ? null : LineStarts(all, w - 1 - mark);
                     int count = starts == null ? 1 : Math.Min(high, starts.Count);
                     for (int k = 0; k < count; k++) {
                         string part = all;
@@ -501,12 +524,12 @@ namespace NjTui {
                             int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
                             part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
                         }
-                        string text = Fit(part, shown, s.Ascii);
-                        int tx = x;
+                        string text = Fit(part, room, s.Ascii);
+                        int tx = x + mark;
                         if (cell.Align == SheetAlign.Right) {
-                            tx = x + shown - text.Length;
+                            tx += room - text.Length;
                         } else if (cell.Align == SheetAlign.Center) {
-                            tx = x + (shown - text.Length) / 2;
+                            tx += (room - text.Length) / 2;
                         }
                         s.Text(tx, sy + k, text, a);
                         if (cell.Bold) {

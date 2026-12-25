@@ -129,6 +129,10 @@ namespace NjTui {
         public byte StatusHot = Color.Attr(Color.Red, Color.LightGray);
         /// <summary>Error message.</summary>
         public byte Error = Color.Attr(Color.White, Color.Red);
+        /// <summary>Warning mark in a sheet cell.</summary>
+        public byte SealWarning = Color.Attr(Color.Black, Color.Yellow);
+        /// <summary>Note mark in a sheet cell.</summary>
+        public byte SealNote = Color.Attr(Color.White, Color.Magenta);
         // workbench (docked layout)
         /// <summary>Activity bar of the workbench.</summary>
         public byte Activity = Color.Attr(Color.White, Color.DarkGray);
