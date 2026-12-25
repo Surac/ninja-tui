@@ -43,6 +43,11 @@ namespace TuiDemo {
             double number;
             c.NoWrap = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number);
             c.Align = c.NoWrap ? SheetAlign.Right : SheetAlign.Left;
+            if (c.Text.StartsWith("=", StringComparison.Ordinal)) {     // no formulas here: flag them
+                c.Seal = '!';
+                c.SealAttr = Color.Attr(Color.White, Color.Red);
+                c.SealBlinks = true;
+            }
             return c;
         }
 

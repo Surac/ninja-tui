@@ -127,6 +127,8 @@ namespace NjTui {
         public const int StyleUnderline = 4;
         /// <summary>Style bit: strike-through.</summary>
         public const int StyleStrike = 8;
+        /// <summary>Style bit: blinking (SGR 5; a terminal may show it steady).</summary>
+        public const int StyleBlink = 16;
 
         /// <summary>Buffer of this size.</summary>
         public Screen(int w, int h) {
@@ -1017,7 +1019,7 @@ namespace NjTui {
             return (v - 35) / 40;
         }
 
-        /// <summary>SGR parameters of the text style bits (bold 1, italic 3, underline 4, strike 9), each with a leading ';'.</summary>
+        /// <summary>SGR parameters of the text style bits (bold 1, italic 3, underline 4, blink 5, strike 9), each with a leading ';'.</summary>
         public static void AppendStyle(StringBuilder sb, int bits) {
             if ((bits & StyleBold) != 0) {
                 sb.Append(";1");
@@ -1027,6 +1029,9 @@ namespace NjTui {
             }
             if ((bits & StyleUnderline) != 0) {
                 sb.Append(";4");
+            }
+            if ((bits & StyleBlink) != 0) {
+                sb.Append(";5");
             }
             if ((bits & StyleStrike) != 0) {
                 sb.Append(";9");
