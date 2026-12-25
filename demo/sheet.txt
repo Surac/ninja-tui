@@ -62,4 +62,7 @@ expect Xtwo
 keys \e[1;5H\e[C\e[C=1+2\r
 expect =1+2
 expect !
+# a cell with a big font: the row grows, half blocks are drawn
+keys \e[1;5H\e[C\e[C\e[C# Hi\r
+expect █
 keys \x11

@@ -44,6 +44,10 @@ namespace TuiDemo {
             double number;
             c.NoWrap = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number);
             c.Align = c.NoWrap ? SheetAlign.Right : SheetAlign.Left;
+            if (c.Text.StartsWith("# ", StringComparison.Ordinal)) {    // a title in the big font
+                c.Text = c.Text.Substring(2);
+                c.Rows = 3;
+            }
             if (c.Text.StartsWith("=", StringComparison.Ordinal)) {     // no formulas here: flag them
                 c.Seal = new Seal('!', Color.Attr(Color.White, Color.Red), true);
             }

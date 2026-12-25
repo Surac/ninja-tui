@@ -34,6 +34,11 @@ namespace NjTui {
         public bool NoWrap;
         /// <summary>The seal in the cell's top right corner; it keeps its colors when the cell is selected.</summary>
         public Seal Seal;
+        /// <summary>
+        /// Screen rows of a line of text: 3 to 5 draw it in the big font (BigFont), with Bold in its bold face; anything
+        /// else is the terminal's font. A word wider than the column takes the next smaller size.
+        /// </summary>
+        public int Rows;
     }
 
     /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -59,7 +64,8 @@ namespace NjTui {
 
     /// <summary>
     /// A window with a sheet of cells under fixed column letters and row numbers. A row is as high as its tallest cell: text
-    /// wraps at the column's width and at line breaks. Keys: arrows, PgUp/PgDn, Home (first
+    /// wraps at the column's width and at line breaks, in the big font a cell asks for too (editing shows the terminal's
+    /// font). Keys: arrows, PgUp/PgDn, Home (first
     /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab; Shift with them selects. Typing replaces a
     /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too
     /// (else they move between its lines). Alt+Enter, Ctrl+Enter or Ctrl+J start a new line in the cell.
@@ -292,7 +298,15 @@ namespace NjTui {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
                 int w = ColumnWidth(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
-                if (cell.NoWrap || string.IsNullOrEmpty(text) || (text.Length <= w && text.IndexOf('\n') < 0)) {
+                if (string.IsNullOrEmpty(text)) {
+                    continue;
+                }
+                BigFont big = BigFont.Fit(text, cell.Rows, cell.Bold, w);
+                if (big != null) {
+                    height = Math.Max(height, (cell.NoWrap ? 1 : big.Wrap(text, w).Count) * big.Rows);
+                    continue;
+                }
+                if (cell.NoWrap || (text.Length <= w && text.IndexOf('\n') < 0)) {
                     continue;
                 }
                 List<int> starts = LineStarts(text, w);
@@ -496,8 +510,32 @@ namespace NjTui {
                     s.Fill(new Rect(x, sy, fill, high), ' ', a);
                     string all = cell.Text ?? "";
                     int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
-                    List<int> starts = cell.NoWrap ? null : LineStarts(all, cell.Seal.Mark == '\0' ? w - 1 : w - 2);
+                    int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
+                    BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap);
+                    List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
                     int count = starts == null ? 1 : Math.Min(high, starts.Count);
+                    if (big != null) {
+                        for (int k = 0; k < count; k++) {
+                            string part = all;
+                            if (starts != null) {
+                                int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
+                                part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
+                            }
+                            while (part.Length > 0 && big.Measure(part) > room) {
+                                part = part.Substring(0, part.Length - 1);
+                            }
+                            int tx = x;
+                            if (cell.Align == SheetAlign.Right) {
+                                tx = x + room - big.Measure(part);
+                            } else if (cell.Align == SheetAlign.Center) {
+                                tx = x + (room - big.Measure(part)) / 2;
+                            }
+                            for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < high; y2++) {
+                                s.Text(tx, sy + k * big.Rows + y2, big.Row(part, y2), a);
+                            }
+                        }
+                        count = 0;
+                    }
                     for (int k = 0; k < count; k++) {
                         string part = all;
                         if (starts != null) {
