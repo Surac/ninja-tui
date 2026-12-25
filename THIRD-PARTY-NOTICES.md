@@ -3599,6 +3599,27 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
+## Big block fonts (BigFont)
+
+The glyphs of `BigFont` are taken from the X11 fonts "misc-fixed" 4x6 and 5x8 (public domain) and, for the bold face of
+4 rows, "clean bold 8x8" by Dale Schumacher, converted to another format; some glyphs are changed or added.
+
+```
+Copyright 1989 Dale Schumacher, dal@syntel.mn.org
+               399 Beacon Ave.
+               St. Paul, MN  55104-3527
+
+Permission to use, copy, modify, and distribute this software and its
+documentation for any purpose and without fee is hereby granted, provided
+that the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation, and that the name of Dale Schumacher not be used in
+advertising or publicity pertaining to distribution of the software without
+specific, written prior permission.  Dale Schumacher makes no
+representations about the suitability of this software for any purpose.  It
+is provided "as is" without express or implied warranty.
+```
+
 ## Bitmap fonts (PixelFont)
 
 The glyphs of `PixelFont` are taken from the Terminus console fonts (4x6 is nj-tui's own), converted to another format (a modified version

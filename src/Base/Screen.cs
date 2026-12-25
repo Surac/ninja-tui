@@ -228,6 +228,25 @@ namespace NjTui {
             }
         }
 
+        /// <summary>
+        /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.
+        /// </summary>
+        public int Big(int x, int y, string text, BigFont font, byte a) {
+            int left = x;
+            for (int i = 0; i < text.Length; i++) {
+                int width = font.WidthOf(text[i]);
+                for (int column = 0; column < width; column++) {
+                    for (int row = 0; row < font.Rows; row++) {
+                        bool upper = font.Pixel(text[i], column, 2 * row);
+                        bool lower = font.Pixel(text[i], column, 2 * row + 1);
+                        Put(left + column, y + row, upper ? (lower ? '█' : '▀') : (lower ? '▄' : ' '), a);
+                    }
+                }
+                left += width;
+            }
+            return left - x;
+        }
+
         /// <summary>Puts a seal into a cell; nothing when it has no mark.</summary>
         public void PutSeal(int x, int y, Seal seal) {
             if (seal.Mark == '\0') {

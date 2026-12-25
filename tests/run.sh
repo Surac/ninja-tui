@@ -19,4 +19,5 @@ script sheet sheet:
 script rich rich:demo/notes.md
 script list list:demo/layers.md
 script page md:demo/page.md
+script big big:
 exit $fail

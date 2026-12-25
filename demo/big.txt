@@ -1,0 +1,6 @@
+# the big fonts are drawn: half blocks are on the screen
+expect Big fonts
+expect ▀▄
+expect █
+dump
+keys \x11

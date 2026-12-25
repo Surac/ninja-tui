@@ -1,5 +1,6 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines). tui-demo --script SCRIPT [FILE...] runs a test script
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines,
+// "big:" opens a sample of the big fonts). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
 using System.Collections.Generic;
@@ -82,6 +83,28 @@ namespace TuiDemo {
         }
     }
 
+    // A window with a line of every big font.
+    public sealed class BigSample : Window {
+        // Takes the colors of a tool window.
+        public BigSample(UiApp app) {
+            App = app;
+            Title = "Big fonts";
+            ColorRole = "tool";
+            UseTheme(app.Theme);
+        }
+
+        // Draws 3 and 4 rows, normal and bold.
+        public override void DrawContent(Screen s) {
+            int y = Inner.Y;
+            for (int rows = 3; rows <= 4; rows++) {
+                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, false), BodyAttr);
+                y += rows;
+                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, true), BodyAttr);
+                y += rows;
+            }
+        }
+    }
+
     // The demo program.
     public sealed class Demo : IFuzzTarget {
         // Builds the workbench with a File menu and a window per file, runs it until it quits.
@@ -97,6 +120,12 @@ namespace TuiDemo {
             app.Bind("Ctrl+Q", "demo.exit");
             app.Open(term);
             for (int i = 0; i < args.Length; i++) {
+                if (args[i] == "big:") {
+                    BigSample big = new BigSample(app);
+                    app.AddWindow(big);
+                    app.DockWindow(big, DockSite.Editor, 0);
+                    continue;
+                }
                 if (args[i] == "sheet:") {
                     SheetView sheet = new SheetView(app, "Sheet");
                     sheet.Model = new DemoSheet();
