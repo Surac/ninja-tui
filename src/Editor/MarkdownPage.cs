@@ -709,10 +709,10 @@ namespace NjTui {
                     continue;
                 }
                 if (c == '[') {
-                    int end = RichMemo.MatchBracket(s, i);
+                    int end = RichDocument.MatchBracket(s, i);
                     if (end > 0 && end + 1 < s.Length && s[end + 1] == '{') {       // [text]{c=196 bg=17}: a colour span
                         int fg, bg, brace = s.IndexOf('}', end + 2);
-                        if (brace > 0 && RichMemo.Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
+                        if (brace > 0 && RichDocument.Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
                             Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
                             cur.Clear();
                             int st = style;

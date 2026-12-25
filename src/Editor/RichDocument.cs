@@ -1,0 +1,935 @@
+// A rich text apart from the screen: paragraphs of characters with bold, italic, underline, strike, colour,
+// background, link and code, and the paragraph's kind (heading, quote, rule, code, list item, task, table row) with
+// size, alignment and pixels of the big font. It reads and writes Markdown, edits by paragraph and character position
+// and takes changes back: a step keeps the list of paragraphs and copies only those it changes. RichMemo shows and
+// edits it on the screen.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace NjTui {
+
+    /// <summary>One paragraph of a RichDocument: its characters with their attributes and what kind of line it is.</summary>
+    internal sealed class RichPar {
+        public StringBuilder Text = new StringBuilder();
+        public List<int> Style = new List<int>();       // per character: Bold, Italic, Underline bits
+        public List<int> Color = new List<int>();       // per character: 0xRRGGBB or -1
+        public bool Bullet;
+        public bool Number;
+        public bool Table;
+        public int Task;                                // a bullet item with a box: 1 open, 2 done
+        public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
+        public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
+        public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
+        public RichAlign Align;
+        public bool Smooth;                             // grey steps in the big font
+        public BigPixels Pixels;                        // what the big font is drawn with
+        public int Epoch;                               // the undo step the paragraph was last copied for
+
+        /// <summary>A copy with its own text and attributes.</summary>
+        public RichPar Clone() {
+            RichPar q = (RichPar)MemberwiseClone();
+            q.Text = new StringBuilder(Text.ToString());
+            q.Style = new List<int>(Style);
+            q.Color = new List<int>(Color);
+            return q;
+        }
+    }
+
+    /// <summary>A rich text: paragraphs with attributes, read and written as Markdown, edited with undo; no screen.</summary>
+    public sealed class RichDocument {
+        internal const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
+        internal const int CodeBg = 511;     // the background value that marks inline code
+        internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
+        const int UndoSteps = 1000;
+
+        internal readonly List<RichPar> Pars = new List<RichPar>();
+        readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the style bits
+        readonly List<Step> _undo = new List<Step>(), _redo = new List<Step>();
+        RichFeatures _features = RichFeatures.Lists;
+        string _kind = "";
+        int _row, _col, _epoch;
+
+        /// <summary>Counts the changes; a view lays out again when it differs.</summary>
+        public int Version { get; private set; }
+        /// <summary>The Markdown file the text was loaded from or saved to (null: none yet).</summary>
+        public string FileName;
+        /// <summary>The text changed since it was loaded or saved.</summary>
+        public bool Modified;
+
+        /// <summary>An empty document.</summary>
+        public RichDocument() {
+            Pars.Add(new RichPar());
+        }
+
+        /// <summary>The number of paragraphs.</summary>
+        public int ParagraphCount {
+            get { return Pars.Count; }
+        }
+
+        /// <summary>The features the document knows: what it edits, reads from and writes as Markdown. Switching one off removes it from the content (and from the steps to take back).</summary>
+        public RichFeatures Features {
+            get { return _features; }
+            set {
+                _features = value;
+                int keep = StyleMask;
+                for (int i = 0; i < Pars.Count; i++) {
+                    RichPar q = Pars[i];
+                    for (int c = 0; c < q.Style.Count; c++) {
+                        int st = q.Style[c];
+                        st = (st & keep) | (st & ~((1 << LinkShift) - 1));
+                        bool isCode = (st & BgMask) >> BgShift == CodeBg;
+                        if (isCode ? !Has(RichFeatures.Blocks) : !Has(RichFeatures.Background)) {
+                            st &= ~BgMask;
+                        }
+                        if (!Has(RichFeatures.Link)) {
+                            st &= (1 << LinkShift) - 1;
+                        }
+                        q.Style[c] = st;
+                        if (!Has(RichFeatures.Color)) {
+                            q.Color[c] = -1;
+                        }
+                    }
+                    q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
+                    q.Number = q.Number && Has(RichFeatures.Number);
+                    q.Table = q.Table && Has(RichFeatures.Table);
+                    if (!Has(RichFeatures.Layout)) {
+                        q.Size = 1;
+                        q.Align = RichAlign.Left;
+                        q.Smooth = false;
+                        q.Pixels = BigPixels.Default;
+                    }
+                    if (q.Kind > 0 && !Has(RichFeatures.Blocks)) {
+                        q.Kind = 0;
+                    }
+                }
+                Forget();
+            }
+        }
+
+        /// <summary>The style bits that the features leave.</summary>
+        internal int StyleMask {
+            get { return ((1 << LinkShift) - 1) & ~((Has(RichFeatures.Bold) ? 0 : Bold) | (Has(RichFeatures.Italic) ? 0 : Italic) | (Has(RichFeatures.Underline) ? 0 : Underline) | (Has(RichFeatures.Strike) ? 0 : Strike)); }
+        }
+
+        /// <summary>True when all the bits of f are on.</summary>
+        internal bool Has(RichFeatures f) {
+            return (_features & f) == f;
+        }
+
+        /// <summary>The number of an address in the table of links (from 1; 0 for none).</summary>
+        int LinkId(string url) {
+            if (string.IsNullOrEmpty(url)) {
+                return 0;
+            }
+            int i = _links.IndexOf(url);
+            if (i < 0) {
+                _links.Add(url);
+                i = _links.Count - 1;
+            }
+            return i + 1;
+        }
+
+        /// <summary>The address of a style value (null: none).</summary>
+        internal string LinkOf(int style) {
+            int id = style >> LinkShift;
+            return id > 0 && id <= _links.Count ? _links[id - 1] : null;
+        }
+
+        /// <summary>The text as Markdown at the control's level: **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, [text](address), "- " and "1. " list items and table rows as they are; colours have no Markdown form and are left out.</summary>
+        public string ToMarkdown() {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Pars.Count; i++) {
+                RichPar q = Pars[i];
+                if (i > 0) {
+                    sb.Append('\n');
+                }
+                if (q.Table && Has(RichFeatures.Table)) {
+                    sb.Append(q.Text.ToString());
+                    continue;
+                }
+                if (q.Kind == 9 && Has(RichFeatures.Blocks)) {
+                    if (i == 0 || Pars[i - 1].Kind != 9) {
+                        sb.Append("```\n");
+                    }
+                    sb.Append(q.Text.ToString());
+                    if (i + 1 >= Pars.Count || Pars[i + 1].Kind != 9) {
+                        sb.Append("\n```");
+                    }
+                    continue;
+                }
+                if (q.Kind == 8 && Has(RichFeatures.Blocks)) {
+                    sb.Append("---");
+                    continue;
+                }
+                if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
+                    sb.Append(new string('#', q.Kind)).Append(' ');
+                } else if (q.Kind == 7 && Has(RichFeatures.Blocks)) {
+                    sb.Append("> ");
+                }
+                if ((q.Bullet && Has(RichFeatures.Bullet)) || (q.Number && Has(RichFeatures.Number))) {
+                    sb.Append(' ', 2 * q.Depth);
+                }
+                if (q.Bullet && Has(RichFeatures.Bullet)) {
+                    sb.Append(q.Task == 1 && Has(RichFeatures.Blocks) ? "- [ ] " : q.Task == 2 && Has(RichFeatures.Blocks) ? "- [x] " : "- ");
+                } else if (q.Number && Has(RichFeatures.Number)) {
+                    sb.Append(NumberOf(i)).Append(". ");
+                }
+                List<RichRun> runs = Runs(i);
+                int k = 0;
+                while (k < runs.Count) {
+                    int e = k + 1;
+                    while (e < runs.Count && runs[e].Color == runs[k].Color && runs[e].Back == runs[k].Back) {
+                        e++;
+                    }
+                    StringBuilder grp = new StringBuilder();
+                    for (int g = k; g < e; g++) {
+                        grp.Append(RunMarkdown(runs[g]));
+                    }
+                    string gs = grp.ToString();
+                    if ((runs[k].Color >= 0 || runs[k].Back >= 0) && gs.Trim().Length > 0) {      // the colours wrap the words, not the blanks around them
+                        string core = gs.Trim();
+                        int lead = gs.IndexOf(core, StringComparison.Ordinal);
+                        string attr = runs[k].Color >= 0 ? "c=" + ColorModels.Nearest(runs[k].Color) : "";
+                        if (runs[k].Back >= 0) {
+                            attr += (attr.Length > 0 ? " " : "") + "bg=" + ColorModels.Nearest(runs[k].Back);
+                        }
+                        gs = gs.Substring(0, lead) + "[" + core + "]{" + attr + "}" + gs.Substring(lead + core.Length);
+                    }
+                    sb.Append(gs);
+                    k = e;
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>One run as Markdown without its colour: ** * &lt;u&gt; and [text](address) around the words, the blanks outside.</summary>
+        string RunMarkdown(RichRun run) {
+            string x = run.Text, core = x.Trim();
+            if (core.Length == 0) {
+                return x;
+            }
+            int lead = x.IndexOf(core, StringComparison.Ordinal);
+            string trail = x.Substring(lead + core.Length);
+            if (run.Code && Has(RichFeatures.Blocks)) {
+                return x.Substring(0, lead) + "`" + core + "`" + trail;
+            }
+            if (run.Bold && Has(RichFeatures.Bold)) {
+                core = "**" + core + "**";
+            }
+            if (run.Italic && Has(RichFeatures.Italic)) {
+                core = "*" + core + "*";
+            }
+            if (run.Strike && Has(RichFeatures.Strike)) {
+                core = "~~" + core + "~~";
+            }
+            if (run.Underline && Has(RichFeatures.Underline)) {
+                core = "<u>" + core + "</u>";
+            }
+            if (run.Link != null && Has(RichFeatures.Link)) {
+                core = "[" + core + "](" + run.Link + ")";
+            }
+            return x.Substring(0, lead) + core + trail;
+        }
+
+        /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
+        public void SetMarkdown(string md) {
+            Pars.Clear();
+            string[] lines = (md ?? "").Replace("\r", "").Split('\n');
+            bool code = false;
+            for (int i = 0; i < lines.Length; i++) {
+                string line = lines[i];
+                RichPar q = new RichPar();
+                if (Has(RichFeatures.Blocks)) {
+                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
+                        code = !code;           // the fences are not kept: the lines between them are code
+                        continue;
+                    }
+                    if (code) {
+                        q.Kind = 9;
+                        AppendPlain(q, line);
+                        Pars.Add(q);
+                        continue;
+                    }
+                    string tl = line.Trim();
+                    if (tl.Length >= 3 && (tl.Replace("-", "").Length == 0 || tl.Replace("*", "").Length == 0 || tl.Replace("_", "").Length == 0)) {
+                        q.Kind = 8;
+                        Pars.Add(q);
+                        continue;
+                    }
+                    int h = 0;
+                    while (h < line.Length && line[h] == '#') {
+                        h++;
+                    }
+                    if (h >= 1 && h <= 6 && h < line.Length && line[h] == ' ') {
+                        q.Kind = h;
+                        line = line.Substring(h + 1);
+                    } else if (line.StartsWith("> ", StringComparison.Ordinal)) {
+                        q.Kind = 7;
+                        line = line.Substring(2);
+                    }
+                }
+                if (Has(RichFeatures.Table) && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                    q.Table = true;
+                    AppendPlain(q, line.Trim());
+                    Pars.Add(q);
+                    continue;
+                }
+                {
+                    int lead = 0;
+                    while (lead < line.Length && line[lead] == ' ') {
+                        lead++;
+                    }
+                    string rest = line.Substring(lead);
+                    bool item = (Has(RichFeatures.Bullet) && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal)))
+                        || (Has(RichFeatures.Number) && rest.Length > 2 && char.IsDigit(rest[0]) && rest.IndexOf(". ", StringComparison.Ordinal) > 0 && rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal)).Trim().Length > 0 && IsDigits(rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal))));
+                    if (item && lead > 0) {
+                        q.Depth = Math.Min(6, lead / 2);
+                        line = rest;
+                    }
+                    if (Has(RichFeatures.Bullet) && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))) {
+                        q.Bullet = true;
+                        line = line.Substring(2);
+                        if (Has(RichFeatures.Blocks) && line.Length >= 4 && line[0] == '[' && (line[1] == ' ' || line[1] == 'x' || line[1] == 'X') && line[2] == ']' && line[3] == ' ') {
+                            q.Task = line[1] == ' ' ? 1 : 2;
+                            line = line.Substring(4);
+                        }
+                    } else {
+                        int d = 0;
+                        while (d < line.Length && char.IsDigit(line[d])) {
+                            d++;
+                        }
+                        if (Has(RichFeatures.Number) && d > 0 && d + 1 < line.Length && line[d] == '.' && line[d + 1] == ' ') {
+                            q.Number = true;
+                            line = line.Substring(d + 2);
+                        }
+                    }
+                }
+                Inline(q, line, 0, null, -1);
+                Pars.Add(q);
+            }
+            if (Pars.Count == 0) {
+                Pars.Add(new RichPar());
+            }
+            Forget();
+        }
+
+        /// <summary>True when s is not empty and only digits.</summary>
+        static bool IsDigits(string s) {
+            for (int i = 0; i < s.Length; i++) {
+                if (!char.IsDigit(s[i])) {
+                    return false;
+                }
+            }
+            return s.Length > 0;
+        }
+
+        /// <summary>Adds text without attributes.</summary>
+        static void AppendPlain(RichPar q, string s) {
+            for (int i = 0; i < s.Length; i++) {
+                q.Text.Append(s[i]);
+                q.Style.Add(0);
+                q.Color.Add(-1);
+            }
+        }
+
+        /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
+        internal static int MatchBracket(string s, int i) {
+            int depth = 0;
+            if (s.IndexOf(']', i) < 0) {
+                return -1;                  // a line full of "[" is not scanned once per bracket
+            }
+            for (int k = i; k < s.Length; k++) {
+                depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
+                if (depth == 0) {
+                    return k;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Reads the attributes of a colour span: "196", "c=196", "bg=17" or "c=196 bg=17" (entries 0..255); false for anything else.</summary>
+        internal static bool Attributes(string a, out int fg, out int bg) {
+            fg = -1;
+            bg = -1;
+            string[] parts = a.Trim().Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) {
+                return false;
+            }
+            for (int i = 0; i < parts.Length; i++) {
+                string key = "c", val = parts[i];
+                int eq = val.IndexOf('=');
+                if (eq >= 0) {
+                    key = val.Substring(0, eq);
+                    val = val.Substring(eq + 1);
+                }
+                int n;
+                if (!int.TryParse(val, out n) || n < 0 || n > 255 || key != "c" && key != "bg") {
+                    return false;
+                }
+                if (key == "c") {
+                    fg = n;
+                } else {
+                    bg = n;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
+        void Inline(RichPar q, string s, int style, string link, int color) {
+            int i = 0;
+            while (i < s.Length) {
+                int close;
+                if (Has(RichFeatures.Blocks) && s[i] == '`' && (close = s.IndexOf('`', i + 1)) > i + 1) {
+                    string code = s.Substring(i + 1, close - i - 1);
+                    for (int k = 0; k < code.Length; k++) {
+                        q.Text.Append(code[k]);
+                        q.Style.Add((style & ~BgMask) | (CodeBg << BgShift));
+                        q.Color.Add(-1);
+                    }
+                    i = close + 1;
+                    continue;
+                }
+                if (s[i] == '[') {
+                    int end = MatchBracket(s, i);
+                    if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
+                        int fg, bg, brace = s.IndexOf('}', end + 2);
+                        if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
+                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 && Has(RichFeatures.Background) ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 && Has(RichFeatures.Color) ? ColorModels.Xterm(fg) : color);
+                            i = brace + 1;
+                            continue;
+                        }
+                    }
+                    if (Has(RichFeatures.Link) && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
+                        int close2 = s.IndexOf(')', end + 2);
+                        if (close2 > 0) {
+                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(end + 2, close2 - end - 2), color);
+                            i = close2 + 1;
+                            continue;
+                        }
+                    }
+                }
+                if (Has(RichFeatures.Bold) && s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
+                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link, color);
+                    i = close + 2;
+                    continue;
+                }
+                if (Has(RichFeatures.Strike) && string.CompareOrdinal(s, i, "~~", 0, 2) == 0 && (close = s.IndexOf("~~", i + 2, StringComparison.Ordinal)) > i + 2) {
+                    Inline(q, s.Substring(i + 2, close - i - 2), style | Strike, link, color);
+                    i = close + 2;
+                    continue;
+                }
+                if (Has(RichFeatures.Strike) && s[i] == '~' && i + 2 < s.Length && s[i + 1] != '~' && s[i + 1] != ' ' && (close = s.IndexOf('~', i + 2)) > 0 && s[close - 1] != ' ' && (close + 1 >= s.Length || s[close + 1] != '~')) {
+                    Inline(q, s.Substring(i + 1, close - i - 1), style | Strike, link, color);        // GFM also allows one tilde: ~text~
+                    i = close + 1;
+                    continue;
+                }
+                if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
+                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
+                    i = close + 1;
+                    continue;
+                }
+                if (Has(RichFeatures.Underline) && string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
+                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link, color);
+                    i = close + 4;
+                    continue;
+                }
+                q.Text.Append(s[i]);
+                q.Style.Add(style | (LinkId(link) << LinkShift));
+                q.Color.Add(color);
+                i++;
+            }
+        }
+
+        /// <summary>The text without attributes, paragraphs separated by line feeds.</summary>
+        public string PlainText {
+            get {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < Pars.Count; i++) {
+                    if (i > 0) {
+                        sb.Append('\n');
+                    }
+                    sb.Append(Pars[i].Text.ToString());
+                }
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>The runs of paragraph p: stretches of characters with the same attributes.</summary>
+        public List<RichRun> Runs(int p) {
+            RichPar q = Pars[p];
+            List<RichRun> l = new List<RichRun>();
+            int i = 0;
+            while (i < q.Text.Length) {
+                int j = i + 1;
+                while (j < q.Text.Length && q.Style[j] == q.Style[i] && q.Color[j] == q.Color[i]) {
+                    j++;
+                }
+                int st = q.Style[i];
+                RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
+                run.Strike = (st & Strike) != 0;
+                run.Link = LinkOf(st);
+                int bgv = (st & BgMask) >> BgShift;
+                run.Code = bgv == CodeBg;
+                run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
+                l.Add(run);
+                i = j;
+            }
+            return l;
+        }
+
+        /// <summary>Replaces the content: the runs of each paragraph and whether it is a bullet item (bullets may be null).</summary>
+        public void SetContent(List<List<RichRun>> paragraphs, List<bool> bullets) {
+            Pars.Clear();
+            for (int i = 0; i < paragraphs.Count; i++) {
+                RichPar q = new RichPar();
+                q.Bullet = bullets != null && i < bullets.Count && bullets[i];
+                for (int k = 0; k < paragraphs[i].Count; k++) {
+                    RichRun r = paragraphs[i][k];
+                    for (int c = 0; c < r.Text.Length; c++) {
+                        q.Text.Append(r.Text[c]);
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
+                        q.Color.Add(r.Color);
+                    }
+                }
+                Pars.Add(q);
+            }
+            if (Pars.Count == 0) {
+                Pars.Add(new RichPar());
+            }
+            Forget();
+        }
+
+        /// <summary>The number of a numbered item: its place among the numbered paragraphs just above it.</summary>
+        internal int NumberOf(int par) {
+            int n = 1;
+            int depth = Pars[par].Depth;
+            for (int i = par - 1; i >= 0 && Pars[i].Number && Pars[i].Depth >= depth; i--) {
+                if (Pars[i].Depth == depth) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>The anchor of a heading as GitHub makes it: lower case, blanks to dashes, other punctuation dropped.</summary>
+        internal static string Slug(string heading) {
+            StringBuilder sb = new StringBuilder();
+            string h = heading.Trim().ToLowerInvariant();
+            for (int i = 0; i < h.Length; i++) {
+                if (char.IsLetterOrDigit(h[i]) || h[i] == '-' || h[i] == '_') {
+                    sb.Append(h[i]);
+                } else if (h[i] == ' ') {
+                    sb.Append('-');
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
+        public List<string> Headings() {
+            List<string> l = new List<string>();
+            for (int i = 0; i < Pars.Count; i++) {
+                if (Pars[i].Kind >= 1 && Pars[i].Kind <= 6) {
+                    l.Add(Pars[i].Kind + " " + Pars[i].Text.ToString());
+                }
+            }
+            return l;
+        }
+
+        /// <summary>The positions of the cell bars of a table row.</summary>
+        internal static List<int> Bars(RichPar q) {
+            List<int> l = new List<int>();
+            for (int i = 0; i < q.Text.Length; i++) {
+                if (q.Text[i] == '|') {
+                    l.Add(i);
+                }
+            }
+            return l;
+        }
+
+        /// <summary>True for a row of dashes (the line under a table's header).</summary>
+        internal static bool IsSeparator(RichPar q) {
+            string s = q.Text.ToString().Replace("|", "").Replace("-", "").Replace(":", "").Trim();
+            return s.Length == 0 && q.Text.ToString().Contains("-");
+        }
+
+        // ---- undo ----
+
+        /// <summary>One state: the paragraphs (shared until changed) and where the caret was.</summary>
+        sealed class Step {
+            public RichPar[] Pars;
+            public int Row, Col;
+        }
+
+        /// <summary>The number of steps Undo can take back.</summary>
+        public int UndoCount {
+            get { return _undo.Count; }
+        }
+
+        /// <summary>Starts a change: keeps the state before it. A kind ("type", "back", "del") continues the step before when the caret is where that one ended.</summary>
+        public void Begin(int row, int col, string kind) {
+            _redo.Clear();
+            Version++;
+            if (kind.Length > 0 && kind == _kind && row == _row && col == _col && _undo.Count > 0) {
+                return;
+            }
+            _undo.Add(Keep(row, col));
+            if (_undo.Count > UndoSteps) {
+                _undo.RemoveAt(0);
+            }
+            _kind = kind;
+            _epoch++;
+        }
+
+        /// <summary>Ends a change that may be continued: where the caret is now.</summary>
+        public void End(int row, int col) {
+            _row = row;
+            _col = col;
+        }
+
+        /// <summary>The next change is a step of its own.</summary>
+        public void Break() {
+            _kind = "";
+        }
+
+        /// <summary>The content changed: views lay out again.</summary>
+        internal void Touched() {
+            Version++;
+        }
+
+        /// <summary>Takes the last step back and gives the caret of then; false when there is none.</summary>
+        public bool Undo(ref int row, ref int col) {
+            return Swap(_undo, _redo, ref row, ref col);
+        }
+
+        /// <summary>Makes the step again that Undo took back.</summary>
+        public bool Redo(ref int row, ref int col) {
+            return Swap(_redo, _undo, ref row, ref col);
+        }
+
+        /// <summary>The state as it is.</summary>
+        Step Keep(int row, int col) {
+            Step s = new Step();
+            s.Pars = Pars.ToArray();
+            s.Row = row;
+            s.Col = col;
+            return s;
+        }
+
+        /// <summary>Goes to the last state of one stack and keeps the present one on the other.</summary>
+        bool Swap(List<Step> from, List<Step> to, ref int row, ref int col) {
+            if (from.Count == 0) {
+                return false;
+            }
+            Step s = from[from.Count - 1];
+            from.RemoveAt(from.Count - 1);
+            to.Add(Keep(row, col));
+            Pars.Clear();
+            Pars.AddRange(s.Pars);
+            row = s.Row;
+            col = s.Col;
+            _kind = "";
+            _epoch++;               // the paragraphs are shared with the steps: copy before the next change
+            Version++;
+            return true;
+        }
+
+        /// <summary>Paragraph i, ready to be changed: a copy when a step still holds it.</summary>
+        RichPar Own(int i) {
+            RichPar p = Pars[i];
+            if (p.Epoch != _epoch) {
+                p = p.Clone();
+                p.Epoch = _epoch;
+                Pars[i] = p;
+            }
+            return p;
+        }
+
+        /// <summary>A new paragraph that belongs to the present step.</summary>
+        RichPar New() {
+            RichPar p = new RichPar();
+            p.Epoch = _epoch;
+            return p;
+        }
+
+        /// <summary>New content: no steps to take back.</summary>
+        void Forget() {
+            _undo.Clear();
+            _redo.Clear();
+            _kind = "";
+            Version++;
+        }
+
+        // ---- edits by position ----
+
+        /// <summary>Puts one character with its attributes into paragraph r at c.</summary>
+        internal void Insert(int r, int c, char ch, int style, int color) {
+            RichPar p = Own(r);
+            p.Text.Insert(c, ch);
+            p.Style.Insert(c, style);
+            p.Color.Insert(c, color);
+        }
+
+        /// <summary>Takes the character at c out of paragraph r.</summary>
+        internal void Remove(int r, int c) {
+            RichPar p = Own(r);
+            p.Text.Remove(c, 1);
+            p.Style.RemoveAt(c);
+            p.Color.RemoveAt(c);
+        }
+
+        /// <summary>Deletes from one position to a later one.</summary>
+        internal void Delete(int r0, int c0, int r1, int c1) {
+            RichPar a = Own(r0), b = Pars[r1];
+            if (r0 == r1) {
+                a.Text.Remove(c0, c1 - c0);
+                a.Style.RemoveRange(c0, c1 - c0);
+                a.Color.RemoveRange(c0, c1 - c0);
+                return;
+            }
+            string rest = b.Text.ToString(c1, b.Text.Length - c1);
+            List<int> styles = b.Style.GetRange(c1, b.Style.Count - c1), colors = b.Color.GetRange(c1, b.Color.Count - c1);
+            a.Text.Length = c0;
+            a.Style.RemoveRange(c0, a.Style.Count - c0);
+            a.Color.RemoveRange(c0, a.Color.Count - c0);
+            a.Text.Append(rest);
+            a.Style.AddRange(styles);
+            a.Color.AddRange(colors);
+            Pars.RemoveRange(r0 + 1, r1 - r0);
+        }
+
+        /// <summary>Splits paragraph r at c; the new one is of the same kind of list, table and layout.</summary>
+        internal void Split(int r, int c) {
+            RichPar p = Own(r), q = New();
+            q.Bullet = p.Bullet;
+            q.Number = p.Number;
+            q.Table = p.Table;
+            q.Size = p.Size;
+            q.Align = p.Align;
+            q.Smooth = p.Smooth;
+            q.Pixels = p.Pixels;
+            q.Text.Append(p.Text.ToString(c, p.Text.Length - c));
+            q.Style.AddRange(p.Style.GetRange(c, p.Style.Count - c));
+            q.Color.AddRange(p.Color.GetRange(c, p.Color.Count - c));
+            p.Text.Length = c;
+            p.Style.RemoveRange(c, p.Style.Count - c);
+            p.Color.RemoveRange(c, p.Color.Count - c);
+            Pars.Insert(r + 1, q);
+        }
+
+        /// <summary>Appends paragraph r + 1 to paragraph r.</summary>
+        internal void Join(int r) {
+            RichPar a = Own(r), b = Pars[r + 1];
+            a.Text.Append(b.Text.ToString());
+            a.Style.AddRange(b.Style);
+            a.Color.AddRange(b.Color);
+            Pars.RemoveAt(r + 1);
+        }
+
+        /// <summary>Puts copied paragraphs in at a position and moves it behind them.</summary>
+        internal void Paste(ref int row, ref int col, List<RichPar> clip) {
+            for (int i = 0; i < clip.Count; i++) {
+                RichPar src = clip[i];
+                if (i > 0) {
+                    Split(row, col);
+                    row++;
+                    col = 0;
+                    if (Has(RichFeatures.Layout)) {
+                        RichPar n = Own(row);
+                        n.Size = src.Size;
+                        n.Align = src.Align;
+                        n.Smooth = src.Smooth;
+                        n.Pixels = src.Pixels;
+                    }
+                }
+                RichPar p = Own(row);
+                p.Text.Insert(col, src.Text.ToString());
+                p.Style.InsertRange(col, src.Style);
+                p.Color.InsertRange(col, src.Color);
+                col += src.Text.Length;
+            }
+        }
+
+        /// <summary>The characters of paragraph r that a range from (r0, c0) to (r1, c1) covers.</summary>
+        static void Span(RichPar p, int r, int r0, int c0, int r1, int c1, out int from, out int to) {
+            from = r == r0 ? c0 : 0;
+            to = r == r1 ? c1 : p.Text.Length;
+        }
+
+        /// <summary>Sets a style bit on a range, or clears it when every character has it.</summary>
+        internal void ToggleStyle(int r0, int c0, int r1, int c1, int bit) {
+            bool all = true;
+            for (int r = r0; r <= r1 && all; r++) {
+                int from, to;
+                Span(Pars[r], r, r0, c0, r1, c1, out from, out to);
+                for (int c = from; c < to && all; c++) {
+                    all = (Pars[r].Style[c] & bit) != 0;
+                }
+            }
+            for (int r = r0; r <= r1; r++) {
+                RichPar p = Own(r);
+                int from, to;
+                Span(p, r, r0, c0, r1, c1, out from, out to);
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = all ? p.Style[c] & ~bit : p.Style[c] | bit;
+                }
+            }
+        }
+
+        /// <summary>Colours a range; -1 takes the colour off.</summary>
+        internal void SetColor(int r0, int c0, int r1, int c1, int rgb) {
+            for (int r = r0; r <= r1; r++) {
+                RichPar p = Own(r);
+                int from, to;
+                Span(p, r, r0, c0, r1, c1, out from, out to);
+                for (int c = from; c < to; c++) {
+                    p.Color[c] = rgb;
+                }
+            }
+        }
+
+        /// <summary>The style bits of a background colour (the nearest of the 256 colour table; -1: none).</summary>
+        internal static int BackBits(int rgb) {
+            return rgb >= 0 ? (ColorModels.Nearest(rgb) + 1) << BgShift : 0;
+        }
+
+        /// <summary>Gives a range a background colour; -1 takes it off.</summary>
+        internal void SetBack(int r0, int c0, int r1, int c1, int rgb) {
+            int bits = BackBits(rgb);
+            for (int r = r0; r <= r1; r++) {
+                RichPar p = Own(r);
+                int from, to;
+                Span(p, r, r0, c0, r1, c1, out from, out to);
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = (p.Style[c] & ~BgMask) | bits;
+                }
+            }
+        }
+
+        /// <summary>Makes a range a link to an address (null or empty removes the link).</summary>
+        internal void SetLink(int r0, int c0, int r1, int c1, string url) {
+            int id = LinkId(url);
+            for (int r = r0; r <= r1; r++) {
+                RichPar p = Own(r);
+                int from, to;
+                Span(p, r, r0, c0, r1, c1, out from, out to);
+                for (int c = from; c < to; c++) {
+                    p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
+                }
+            }
+        }
+
+        /// <summary>Turns paragraphs into a list (bullets or numbers), or back when all are items already; table rows stay.</summary>
+        internal void ToggleList(int r0, int r1, bool numbered) {
+            bool all = true;
+            for (int r = r0; r <= r1; r++) {
+                all = all && (numbered ? Pars[r].Number : Pars[r].Bullet) && !Pars[r].Table;
+            }
+            for (int r = r0; r <= r1; r++) {
+                if (!Pars[r].Table) {
+                    RichPar p = Own(r);
+                    p.Bullet = !all && !numbered;
+                    p.Number = !all && numbered;
+                }
+            }
+        }
+
+        /// <summary>A list item becomes a plain paragraph.</summary>
+        internal void LeaveList(int r) {
+            RichPar p = Own(r);
+            p.Bullet = false;
+            p.Number = false;
+        }
+
+        /// <summary>Ticks or unticks the box of a task item.</summary>
+        internal void ToggleTask(int r) {
+            RichPar p = Own(r);
+            p.Task = 3 - p.Task;
+        }
+
+        /// <summary>Sets size, alignment and grey steps of paragraph p; needs the Layout feature.</summary>
+        public void SetParagraph(int p, int size, RichAlign align, bool smooth) {
+            if (!Has(RichFeatures.Layout)) {
+                return;
+            }
+            RichPar q = Own(p);
+            q.Size = size >= 3 && size <= 5 && !q.Table ? size : 1;
+            q.Align = q.Table ? RichAlign.Left : align;
+            q.Smooth = smooth;
+            Version++;
+        }
+
+        /// <summary>Sets what the big text of a paragraph is drawn with.</summary>
+        internal void SetPixels(int r, BigPixels pixels) {
+            Own(r).Pixels = pixels;
+        }
+
+        /// <summary>A table row of one paragraph with a text without attributes, put in at a place.</summary>
+        void TableRow(int at, string text) {
+            RichPar q = New();
+            q.Table = true;
+            AppendPlain(q, text);
+            Pars.Insert(at, q);
+        }
+
+        /// <summary>Puts a table of rows by cols cells (a header row, a separator row and rows - 1 empty rows) in at a paragraph.</summary>
+        internal void InsertTable(int at, int cols, int rows) {
+            cols = Math.Max(1, Math.Min(12, cols));
+            rows = Math.Max(1, Math.Min(100, rows));
+            for (int i = 0; i < rows + 1; i++) {
+                string cell = i == 1 ? "---" : "   ";
+                string text = "|";
+                for (int c = 0; c < cols; c++) {
+                    text += (i == 1 ? "-" : " ") + cell + (i == 1 ? "-" : " ") + "|";
+                }
+                TableRow(at + i, text);
+            }
+        }
+
+        /// <summary>Puts an empty row in with the cell widths that the bars of another row give.</summary>
+        internal void AddRow(int at, List<int> bars) {
+            string text = "|";
+            for (int c = 0; c + 1 < bars.Count; c++) {
+                text += new string(' ', Math.Max(1, bars[c + 1] - bars[c] - 1)) + "|";
+            }
+            TableRow(at, text);
+        }
+
+        /// <summary>Pads the cells of the table around a row to equal widths per column (separator rows with dashes).</summary>
+        internal void AlignTable(int row) {
+            int a = row, b = row;
+            while (a > 0 && Pars[a - 1].Table) {
+                a--;
+            }
+            while (b + 1 < Pars.Count && Pars[b + 1].Table) {
+                b++;
+            }
+            int cols = 0;
+            for (int r = a; r <= b; r++) {
+                cols = Math.Max(cols, Bars(Pars[r]).Count - 1);
+            }
+            int[] width = new int[Math.Max(1, cols)];
+            for (int r = a; r <= b; r++) {
+                List<int> bars = Bars(Pars[r]);
+                for (int c = 0; c + 1 < bars.Count; c++) {
+                    width[c] = Math.Max(width[c], bars[c + 1] - bars[c] - 1);
+                }
+            }
+            for (int r = a; r <= b; r++) {
+                RichPar q = Own(r);
+                List<int> bars = Bars(q);
+                bool sep = IsSeparator(q);
+                for (int c = bars.Count - 2; c >= 0; c--) {
+                    int need = width[c] - (bars[c + 1] - bars[c] - 1);
+                    for (int k = 0; k < need; k++) {
+                        q.Text.Insert(bars[c + 1], sep ? '-' : ' ');
+                        q.Style.Insert(bars[c + 1], 0);
+                        q.Color.Insert(bars[c + 1], -1);
+                    }
+                }
+            }
+        }
+    }
+}

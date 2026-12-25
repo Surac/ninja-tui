@@ -3,9 +3,10 @@
 // the control knows (Features is a bit pattern the program sets: Bold, Italic, Underline, Color, Background, Link, Bullet, Number, Table, Image;
 // presets Text, Links, Lists, Tables and All); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
-// keys Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
+// keys Ctrl+Z and Ctrl+Y (undo and redo), Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
+// The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -111,25 +112,9 @@ namespace NjTui {
 
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control {
-        const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
-        const int CodeBg = 511;     // the background value that marks inline code
-        const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
-
-        sealed class Par {
-            public StringBuilder Text = new StringBuilder();
-            public List<int> Style = new List<int>();       // per character: Bold, Italic, Underline bits
-            public List<int> Color = new List<int>();       // per character: 0xRRGGBB or -1
-            public bool Bullet;
-            public bool Number;
-            public bool Table;
-            public int Task;                                // a bullet item with a box: 1 open, 2 done
-            public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
-            public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
-            public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
-            public RichAlign Align;
-            public bool Smooth;                             // grey steps in the big font
-            public BigPixels Pixels;                        // what the big font is drawn with
-        }
+        const int Bold = RichDocument.Bold, Italic = RichDocument.Italic, Underline = RichDocument.Underline, Strike = RichDocument.Strike;
+        const int BgShift = RichDocument.BgShift, BgMask = RichDocument.BgMask, LinkShift = RichDocument.LinkShift;
+        const int CodeBg = RichDocument.CodeBg;
 
         sealed class VisualLine {
             public int Par, At, Length, Indent;
@@ -137,18 +122,39 @@ namespace NjTui {
             public int[] X;                                 // column of each character from the text's start, and of the end
         }
 
-        readonly List<Par> _pars = new List<Par>();
-        readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the three style bits
-        RichFeatures _features = RichFeatures.Lists;
+        RichDocument _doc = new RichDocument();
         int _row, _col;                 // the caret: paragraph and character
         int _ar = -1, _ac;              // the other end of the selection (-1: none)
         int _pendStyle, _pendColor = -1;    // what the next typed character gets
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
-        int _wrapW = -1, _wrapVersion = -1, _wrapRoom, _version;
+        int _wrapW = -1, _wrapVersion = -1, _wrapRoom;
         readonly List<VisualLine> _lines = new List<VisualLine>();
         static string _clipText = "";
-        static List<Par> _clipPars;
+        static List<RichPar> _clipPars;
+
+        /// <summary>The paragraphs of the document.</summary>
+        List<RichPar> _pars {
+            get { return _doc.Pars; }
+        }
+
+        /// <summary>The text with its attributes, apart from the screen: what this control shows and edits.</summary>
+        public RichDocument Document {
+            get { return _doc; }
+            set {
+                _doc = value ?? new RichDocument();
+                Home();
+                _wrapVersion = -1;
+            }
+        }
+
+        /// <summary>The caret to the start, nothing selected.</summary>
+        void Home() {
+            _row = 0;
+            _col = 0;
+            _ar = -1;
+            _top = 0;
+        }
 
         /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
         public RichBar Bar = RichBar.None;
@@ -200,7 +206,7 @@ namespace NjTui {
                 l.Add(new int[] { id, all[i].Length + 2 });
             }
             if (Has(RichFeatures.Layout)) {
-                Par p = _pars[_row];
+                RichPar p = _pars[_row];
                 string[] layout = { "Size " + p.Size, p.Align.ToString(), "Grey", p.Pixels == BigPixels.Default ? "Pixels" : p.Pixels.ToString() };
                 for (int i = 0; i < layout.Length; i++) {
                     n.Add(layout[i]);
@@ -263,7 +269,7 @@ namespace NjTui {
 
         /// <summary>True when the caret is in a paragraph of the kind of button id (bullet, numbers) or the pending style has its bit.</summary>
         bool ButtonOn(int id) {
-            Par p = _pars[_row];
+            RichPar p = _pars[_row];
             switch (id) {
                 case 0: return (_pendStyle & Bold) != 0;
                 case 1: return (_pendStyle & Italic) != 0;
@@ -326,71 +332,20 @@ namespace NjTui {
 
         /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
         public RichFeatures Features {
-            get { return _features; }
+            get { return _doc.Features; }
             set {
-                _features = value;
-                int keep = ((1 << LinkShift) - 1) & ~((Has(RichFeatures.Bold) ? 0 : Bold) | (Has(RichFeatures.Italic) ? 0 : Italic) | (Has(RichFeatures.Underline) ? 0 : Underline) | (Has(RichFeatures.Strike) ? 0 : Strike));
-                for (int i = 0; i < _pars.Count; i++) {
-                    Par q = _pars[i];
-                    for (int c = 0; c < q.Style.Count; c++) {
-                        int st = q.Style[c];
-                        st = (st & keep) | (st & ~((1 << LinkShift) - 1));
-                        bool isCode = (st & BgMask) >> BgShift == CodeBg;
-                        if (isCode ? !Has(RichFeatures.Blocks) : !Has(RichFeatures.Background)) {
-                            st &= ~BgMask;
-                        }
-                        if (!Has(RichFeatures.Link)) {
-                            st &= (1 << LinkShift) - 1;
-                        }
-                        q.Style[c] = st;
-                        if (!Has(RichFeatures.Color)) {
-                            q.Color[c] = -1;
-                        }
-                    }
-                    q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
-                    q.Number = q.Number && Has(RichFeatures.Number);
-                    q.Table = q.Table && Has(RichFeatures.Table);
-                    if (!Has(RichFeatures.Layout)) {
-                        q.Size = 1;
-                        q.Align = RichAlign.Left;
-                        q.Smooth = false;
-                        q.Pixels = BigPixels.Default;
-                    }
-                    if (q.Kind > 0 && !Has(RichFeatures.Blocks)) {
-                        q.Kind = 0;
-                    }
-                }
-                _pendStyle &= keep;
-                _version++;
+                _doc.Features = value;
+                _pendStyle &= _doc.StyleMask;
             }
         }
 
         /// <summary>True when all the bits of f are on.</summary>
         bool Has(RichFeatures f) {
-            return (_features & f) == f;
-        }
-
-        /// <summary>The number of an address in the table of links (from 1; 0 for none).</summary>
-        int LinkId(string url) {
-            if (string.IsNullOrEmpty(url)) {
-                return 0;
-            }
-            int i = _links.IndexOf(url);
-            if (i < 0) {
-                _links.Add(url);
-                i = _links.Count - 1;
-            }
-            return i + 1;
-        }
-
-        /// <summary>The address of a style value (null: none).</summary>
-        string LinkOf(int style) {
-            int id = style >> LinkShift;
-            return id > 0 && id <= _links.Count ? _links[id - 1] : null;
+            return _doc.Has(f);
         }
 
         /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
-        static int Indent(Par p) {
+        static int Indent(RichPar p) {
             return (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
         }
 
@@ -400,7 +355,6 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
-            _pars.Add(new Par());
         }
 
         /// <summary>The number of paragraphs.</summary>
@@ -423,375 +377,54 @@ namespace NjTui {
             return _pars[p].Table;
         }
 
-        /// <summary>The text as Markdown at the control's level: **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, [text](address), "- " and "1. " list items and table rows as they are; colours have no Markdown form and are left out.</summary>
+        // ---- the content (RichDocument) ----
+
+        /// <summary>The text as Markdown at the control's level (see RichDocument.ToMarkdown).</summary>
         public string ToMarkdown() {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < _pars.Count; i++) {
-                Par q = _pars[i];
-                if (i > 0) {
-                    sb.Append('\n');
-                }
-                if (q.Table && Has(RichFeatures.Table)) {
-                    sb.Append(q.Text.ToString());
-                    continue;
-                }
-                if (q.Kind == 9 && Has(RichFeatures.Blocks)) {
-                    if (i == 0 || _pars[i - 1].Kind != 9) {
-                        sb.Append("```\n");
-                    }
-                    sb.Append(q.Text.ToString());
-                    if (i + 1 >= _pars.Count || _pars[i + 1].Kind != 9) {
-                        sb.Append("\n```");
-                    }
-                    continue;
-                }
-                if (q.Kind == 8 && Has(RichFeatures.Blocks)) {
-                    sb.Append("---");
-                    continue;
-                }
-                if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
-                    sb.Append(new string('#', q.Kind)).Append(' ');
-                } else if (q.Kind == 7 && Has(RichFeatures.Blocks)) {
-                    sb.Append("> ");
-                }
-                if ((q.Bullet && Has(RichFeatures.Bullet)) || (q.Number && Has(RichFeatures.Number))) {
-                    sb.Append(' ', 2 * q.Depth);
-                }
-                if (q.Bullet && Has(RichFeatures.Bullet)) {
-                    sb.Append(q.Task == 1 && Has(RichFeatures.Blocks) ? "- [ ] " : q.Task == 2 && Has(RichFeatures.Blocks) ? "- [x] " : "- ");
-                } else if (q.Number && Has(RichFeatures.Number)) {
-                    sb.Append(NumberOf(i)).Append(". ");
-                }
-                List<RichRun> runs = Runs(i);
-                int k = 0;
-                while (k < runs.Count) {
-                    int e = k + 1;
-                    while (e < runs.Count && runs[e].Color == runs[k].Color && runs[e].Back == runs[k].Back) {
-                        e++;
-                    }
-                    StringBuilder grp = new StringBuilder();
-                    for (int g = k; g < e; g++) {
-                        grp.Append(RunMarkdown(runs[g]));
-                    }
-                    string gs = grp.ToString();
-                    if ((runs[k].Color >= 0 || runs[k].Back >= 0) && gs.Trim().Length > 0) {      // the colours wrap the words, not the blanks around them
-                        string core = gs.Trim();
-                        int lead = gs.IndexOf(core, StringComparison.Ordinal);
-                        string attr = runs[k].Color >= 0 ? "c=" + ColorModels.Nearest(runs[k].Color) : "";
-                        if (runs[k].Back >= 0) {
-                            attr += (attr.Length > 0 ? " " : "") + "bg=" + ColorModels.Nearest(runs[k].Back);
-                        }
-                        gs = gs.Substring(0, lead) + "[" + core + "]{" + attr + "}" + gs.Substring(lead + core.Length);
-                    }
-                    sb.Append(gs);
-                    k = e;
-                }
-            }
-            return sb.ToString();
+            return _doc.ToMarkdown();
         }
 
-        /// <summary>One run as Markdown without its colour: ** * &lt;u&gt; and [text](address) around the words, the blanks outside.</summary>
-        string RunMarkdown(RichRun run) {
-            string x = run.Text, core = x.Trim();
-            if (core.Length == 0) {
-                return x;
-            }
-            int lead = x.IndexOf(core, StringComparison.Ordinal);
-            string trail = x.Substring(lead + core.Length);
-            if (run.Code && Has(RichFeatures.Blocks)) {
-                return x.Substring(0, lead) + "`" + core + "`" + trail;
-            }
-            if (run.Bold && Has(RichFeatures.Bold)) {
-                core = "**" + core + "**";
-            }
-            if (run.Italic && Has(RichFeatures.Italic)) {
-                core = "*" + core + "*";
-            }
-            if (run.Strike && Has(RichFeatures.Strike)) {
-                core = "~~" + core + "~~";
-            }
-            if (run.Underline && Has(RichFeatures.Underline)) {
-                core = "<u>" + core + "</u>";
-            }
-            if (run.Link != null && Has(RichFeatures.Link)) {
-                core = "[" + core + "](" + run.Link + ")";
-            }
-            return x.Substring(0, lead) + core + trail;
-        }
-
-        /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
+        /// <summary>Replaces the content with Markdown.</summary>
         public void SetMarkdown(string md) {
-            _pars.Clear();
-            string[] lines = (md ?? "").Replace("\r", "").Split('\n');
-            bool code = false;
-            for (int i = 0; i < lines.Length; i++) {
-                string line = lines[i];
-                Par q = new Par();
-                if (Has(RichFeatures.Blocks)) {
-                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
-                        code = !code;           // the fences are not kept: the lines between them are code
-                        continue;
-                    }
-                    if (code) {
-                        q.Kind = 9;
-                        AppendPlain(q, line);
-                        _pars.Add(q);
-                        continue;
-                    }
-                    string tl = line.Trim();
-                    if (tl.Length >= 3 && (tl.Replace("-", "").Length == 0 || tl.Replace("*", "").Length == 0 || tl.Replace("_", "").Length == 0)) {
-                        q.Kind = 8;
-                        _pars.Add(q);
-                        continue;
-                    }
-                    int h = 0;
-                    while (h < line.Length && line[h] == '#') {
-                        h++;
-                    }
-                    if (h >= 1 && h <= 6 && h < line.Length && line[h] == ' ') {
-                        q.Kind = h;
-                        line = line.Substring(h + 1);
-                    } else if (line.StartsWith("> ", StringComparison.Ordinal)) {
-                        q.Kind = 7;
-                        line = line.Substring(2);
-                    }
-                }
-                if (Has(RichFeatures.Table) && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
-                    q.Table = true;
-                    AppendPlain(q, line.Trim());
-                    _pars.Add(q);
-                    continue;
-                }
-                {
-                    int lead = 0;
-                    while (lead < line.Length && line[lead] == ' ') {
-                        lead++;
-                    }
-                    string rest = line.Substring(lead);
-                    bool item = (Has(RichFeatures.Bullet) && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal)))
-                        || (Has(RichFeatures.Number) && rest.Length > 2 && char.IsDigit(rest[0]) && rest.IndexOf(". ", StringComparison.Ordinal) > 0 && rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal)).Trim().Length > 0 && IsDigits(rest.Substring(0, rest.IndexOf(". ", StringComparison.Ordinal))));
-                    if (item && lead > 0) {
-                        q.Depth = Math.Min(6, lead / 2);
-                        line = rest;
-                    }
-                    if (Has(RichFeatures.Bullet) && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))) {
-                        q.Bullet = true;
-                        line = line.Substring(2);
-                        if (Has(RichFeatures.Blocks) && line.Length >= 4 && line[0] == '[' && (line[1] == ' ' || line[1] == 'x' || line[1] == 'X') && line[2] == ']' && line[3] == ' ') {
-                            q.Task = line[1] == ' ' ? 1 : 2;
-                            line = line.Substring(4);
-                        }
-                    } else {
-                        int d = 0;
-                        while (d < line.Length && char.IsDigit(line[d])) {
-                            d++;
-                        }
-                        if (Has(RichFeatures.Number) && d > 0 && d + 1 < line.Length && line[d] == '.' && line[d + 1] == ' ') {
-                            q.Number = true;
-                            line = line.Substring(d + 2);
-                        }
-                    }
-                }
-                Inline(q, line, 0, null, -1);
-                _pars.Add(q);
-            }
-            if (_pars.Count == 0) {
-                _pars.Add(new Par());
-            }
-            _row = 0;
-            _col = 0;
-            _ar = -1;
-            _version++;
-        }
-
-        /// <summary>True when s is not empty and only digits.</summary>
-        static bool IsDigits(string s) {
-            for (int i = 0; i < s.Length; i++) {
-                if (!char.IsDigit(s[i])) {
-                    return false;
-                }
-            }
-            return s.Length > 0;
-        }
-
-        /// <summary>Adds text without attributes.</summary>
-        static void AppendPlain(Par q, string s) {
-            for (int i = 0; i < s.Length; i++) {
-                q.Text.Append(s[i]);
-                q.Style.Add(0);
-                q.Color.Add(-1);
-            }
-        }
-
-        /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
-        internal static int MatchBracket(string s, int i) {
-            int depth = 0;
-            if (s.IndexOf(']', i) < 0) {
-                return -1;                  // a line full of "[" is not scanned once per bracket
-            }
-            for (int k = i; k < s.Length; k++) {
-                depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
-                if (depth == 0) {
-                    return k;
-                }
-            }
-            return -1;
-        }
-
-        /// <summary>Reads the attributes of a colour span: "196", "c=196", "bg=17" or "c=196 bg=17" (entries 0..255); false for anything else.</summary>
-        internal static bool Attributes(string a, out int fg, out int bg) {
-            fg = -1;
-            bg = -1;
-            string[] parts = a.Trim().Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) {
-                return false;
-            }
-            for (int i = 0; i < parts.Length; i++) {
-                string key = "c", val = parts[i];
-                int eq = val.IndexOf('=');
-                if (eq >= 0) {
-                    key = val.Substring(0, eq);
-                    val = val.Substring(eq + 1);
-                }
-                int n;
-                if (!int.TryParse(val, out n) || n < 0 || n > 255 || key != "c" && key != "bg") {
-                    return false;
-                }
-                if (key == "c") {
-                    fg = n;
-                } else {
-                    bg = n;
-                }
-            }
-            return true;
-        }
-
-        /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
-        void Inline(Par q, string s, int style, string link, int color) {
-            int i = 0;
-            while (i < s.Length) {
-                int close;
-                if (Has(RichFeatures.Blocks) && s[i] == '`' && (close = s.IndexOf('`', i + 1)) > i + 1) {
-                    string code = s.Substring(i + 1, close - i - 1);
-                    for (int k = 0; k < code.Length; k++) {
-                        q.Text.Append(code[k]);
-                        q.Style.Add((style & ~BgMask) | (CodeBg << BgShift));
-                        q.Color.Add(-1);
-                    }
-                    i = close + 1;
-                    continue;
-                }
-                if (s[i] == '[') {
-                    int end = MatchBracket(s, i);
-                    if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
-                        int fg, bg, brace = s.IndexOf('}', end + 2);
-                        if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
-                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 && Has(RichFeatures.Background) ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 && Has(RichFeatures.Color) ? ColorModels.Xterm(fg) : color);
-                            i = brace + 1;
-                            continue;
-                        }
-                    }
-                    if (Has(RichFeatures.Link) && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
-                        int close2 = s.IndexOf(')', end + 2);
-                        if (close2 > 0) {
-                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(end + 2, close2 - end - 2), color);
-                            i = close2 + 1;
-                            continue;
-                        }
-                    }
-                }
-                if (Has(RichFeatures.Bold) && s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link, color);
-                    i = close + 2;
-                    continue;
-                }
-                if (Has(RichFeatures.Strike) && string.CompareOrdinal(s, i, "~~", 0, 2) == 0 && (close = s.IndexOf("~~", i + 2, StringComparison.Ordinal)) > i + 2) {
-                    Inline(q, s.Substring(i + 2, close - i - 2), style | Strike, link, color);
-                    i = close + 2;
-                    continue;
-                }
-                if (Has(RichFeatures.Strike) && s[i] == '~' && i + 2 < s.Length && s[i + 1] != '~' && s[i + 1] != ' ' && (close = s.IndexOf('~', i + 2)) > 0 && s[close - 1] != ' ' && (close + 1 >= s.Length || s[close + 1] != '~')) {
-                    Inline(q, s.Substring(i + 1, close - i - 1), style | Strike, link, color);        // GFM also allows one tilde: ~text~
-                    i = close + 1;
-                    continue;
-                }
-                if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
-                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
-                    i = close + 1;
-                    continue;
-                }
-                if (Has(RichFeatures.Underline) && string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link, color);
-                    i = close + 4;
-                    continue;
-                }
-                q.Text.Append(s[i]);
-                q.Style.Add(style | (LinkId(link) << LinkShift));
-                q.Color.Add(color);
-                i++;
-            }
+            _doc.SetMarkdown(md);
+            Home();
         }
 
         /// <summary>The text without attributes, paragraphs separated by line feeds.</summary>
         public string PlainText {
-            get {
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < _pars.Count; i++) {
-                    if (i > 0) {
-                        sb.Append('\n');
-                    }
-                    sb.Append(_pars[i].Text.ToString());
-                }
-                return sb.ToString();
-            }
+            get { return _doc.PlainText; }
         }
 
         /// <summary>The runs of paragraph p: stretches of characters with the same attributes.</summary>
         public List<RichRun> Runs(int p) {
-            Par q = _pars[p];
-            List<RichRun> l = new List<RichRun>();
-            int i = 0;
-            while (i < q.Text.Length) {
-                int j = i + 1;
-                while (j < q.Text.Length && q.Style[j] == q.Style[i] && q.Color[j] == q.Color[i]) {
-                    j++;
-                }
-                int st = q.Style[i];
-                RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
-                run.Strike = (st & Strike) != 0;
-                run.Link = LinkOf(st);
-                int bgv = (st & BgMask) >> BgShift;
-                run.Code = bgv == CodeBg;
-                run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
-                l.Add(run);
-                i = j;
-            }
-            return l;
+            return _doc.Runs(p);
         }
 
         /// <summary>Replaces the content: the runs of each paragraph and whether it is a bullet item (bullets may be null).</summary>
         public void SetContent(List<List<RichRun>> paragraphs, List<bool> bullets) {
-            _pars.Clear();
-            for (int i = 0; i < paragraphs.Count; i++) {
-                Par q = new Par();
-                q.Bullet = bullets != null && i < bullets.Count && bullets[i];
-                for (int k = 0; k < paragraphs[i].Count; k++) {
-                    RichRun r = paragraphs[i][k];
-                    for (int c = 0; c < r.Text.Length; c++) {
-                        q.Text.Append(r.Text[c]);
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
-                        q.Color.Add(r.Color);
-                    }
-                }
-                _pars.Add(q);
+            _doc.SetContent(paragraphs, bullets);
+            Home();
+        }
+
+        /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents; GoToAnchor takes their index.</summary>
+        public List<string> Headings() {
+            return _doc.Headings();
+        }
+
+        /// <summary>Takes the last change back.</summary>
+        public void Undo() {
+            if (_doc.Undo(ref _row, ref _col)) {
+                _ar = -1;
+                Changed();
             }
-            if (_pars.Count == 0) {
-                _pars.Add(new Par());
+        }
+
+        /// <summary>Makes the change again that Undo took back.</summary>
+        public void Redo() {
+            if (_doc.Redo(ref _row, ref _col)) {
+                _ar = -1;
+                Changed();
             }
-            _row = 0;
-            _col = 0;
-            _ar = -1;
-            _version++;
         }
 
         // ---- the edits ----
@@ -799,9 +432,15 @@ namespace NjTui {
         // ---- the file and the commands ----
 
         /// <summary>The Markdown file the text was loaded from or saved to (null: none yet).</summary>
-        public string FileName;
+        public string FileName {
+            get { return _doc.FileName; }
+            set { _doc.FileName = value; }
+        }
         /// <summary>The text changed since it was loaded or saved.</summary>
-        public bool Modified;
+        public bool Modified {
+            get { return _doc.Modified; }
+            set { _doc.Modified = value; }
+        }
         /// <summary>Called after the text was saved to a file.</summary>
         public Action<string> Saved;
 
@@ -877,9 +516,9 @@ namespace NjTui {
             m.All[m.All.Count - 1].Run = run;
         }
 
-        /// <summary>Tells the program and the layout that something changed.</summary>
-        void Touch() {
-            _version++;
+        /// <summary>Tells the program that the document changed.</summary>
+        void Changed() {
+            _doc.Touched();
             Modified = true;
             OnTextChanged();
         }
@@ -910,20 +549,7 @@ namespace NjTui {
                 _ar = -1;
                 return false;
             }
-            Par a = _pars[r0], b = _pars[r1];
-            if (r0 == r1) {
-                a.Text.Remove(c0, c1 - c0);
-                a.Style.RemoveRange(c0, c1 - c0);
-                a.Color.RemoveRange(c0, c1 - c0);
-            } else {
-                a.Text.Length = c0;
-                a.Style.RemoveRange(c0, a.Style.Count - c0);
-                a.Color.RemoveRange(c0, a.Color.Count - c0);
-                a.Text.Append(b.Text.ToString(c1, b.Text.Length - c1));
-                a.Style.AddRange(b.Style.GetRange(c1, b.Style.Count - c1));
-                a.Color.AddRange(b.Color.GetRange(c1, b.Color.Count - c1));
-                _pars.RemoveRange(r0 + 1, r1 - r0);
-            }
+            _doc.Delete(r0, c0, r1, c1);
             _row = r0;
             _col = c0;
             _ar = -1;
@@ -932,6 +558,10 @@ namespace NjTui {
 
         /// <summary>Inserts text at the caret with the pending attributes (a line feed starts a new paragraph that keeps the bullet).</summary>
         void InsertText(string text) {
+            if (text.Length != 1 || _ar >= 0) {
+                _doc.Break();
+            }
+            _doc.Begin(_row, _col, text.Length == 1 && text != " " ? "type" : "");
             DeleteSelection();
             for (int i = 0; i < text.Length; i++) {
                 char ch = text[i];
@@ -942,40 +572,23 @@ namespace NjTui {
                     Split();
                     continue;
                 }
-                Par p = _pars[_row];
-                p.Text.Insert(_col, ch);
-                p.Style.Insert(_col, _pendStyle);
-                p.Color.Insert(_col, _pendColor);
+                _doc.Insert(_row, _col, ch, _pendStyle, _pendColor);
                 _col++;
             }
-            Touch();
+            _doc.End(_row, _col);
+            Changed();
         }
 
         /// <summary>Splits the paragraph at the caret.</summary>
         void Split() {
-            Par p = _pars[_row];
-            Par q = new Par();
-            q.Bullet = p.Bullet;
-            q.Number = p.Number;
-            q.Table = p.Table;
-            q.Size = p.Size;
-            q.Align = p.Align;
-            q.Smooth = p.Smooth;
-                q.Pixels = p.Pixels;
-            q.Text.Append(p.Text.ToString(_col, p.Text.Length - _col));
-            q.Style.AddRange(p.Style.GetRange(_col, p.Style.Count - _col));
-            q.Color.AddRange(p.Color.GetRange(_col, p.Color.Count - _col));
-            p.Text.Length = _col;
-            p.Style.RemoveRange(_col, p.Style.Count - _col);
-            p.Color.RemoveRange(_col, p.Color.Count - _col);
-            _pars.Insert(_row + 1, q);
+            _doc.Split(_row, _col);
             _row++;
             _col = 0;
         }
 
         /// <summary>The attributes of the character before the caret (or after it at the start): what typing continues with.</summary>
         void TakePending() {
-            Par p = _pars[_row];
+            RichPar p = _pars[_row];
             int k = _col > 0 ? _col - 1 : 0;
             if (k < p.Text.Length) {
                 _pendStyle = p.Style[k];
@@ -985,7 +598,7 @@ namespace NjTui {
 
         /// <summary>Sets or clears a style bit on the selection; without a selection on what is typed next.</summary>
         void Style(int bit) {
-            if (((int)_features & bit) == 0) {
+            if (((int)Features & bit) == 0) {
                 return;
             }
             int r0, c0, r1, c1;
@@ -993,25 +606,9 @@ namespace NjTui {
                 _pendStyle ^= bit;
                 return;
             }
-            bool all = true;                        // every selected character has it: then it is taken off
-            for (int r = r0; r <= r1 && all; r++) {
-                Par p = _pars[r];
-                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                for (int c = from; c < to; c++) {
-                    if ((p.Style[c] & bit) == 0) {
-                        all = false;
-                        break;
-                    }
-                }
-            }
-            for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r];
-                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                for (int c = from; c < to; c++) {
-                    p.Style[c] = all ? p.Style[c] & ~bit : p.Style[c] | bit;
-                }
-            }
-            Touch();
+            _doc.Begin(_row, _col, "");
+            _doc.ToggleStyle(r0, c0, r1, c1, bit);
+            Changed();
         }
 
         /// <summary>The size of paragraph p: 1 (the terminal's font) or 3 to 5 rows of the big font.</summary>
@@ -1031,14 +628,7 @@ namespace NjTui {
 
         /// <summary>Sets the size, alignment and grey steps of paragraph p (a loaded document); needs the Layout feature.</summary>
         public void SetParagraph(int p, int size, RichAlign align, bool smooth) {
-            if (!Has(RichFeatures.Layout)) {
-                return;
-            }
-            Par q = _pars[p];
-            q.Size = size >= 3 && size <= 5 && !q.Table ? size : 1;
-            q.Align = q.Table ? RichAlign.Left : align;
-            q.Smooth = smooth;
-            _version++;
+            _doc.SetParagraph(p, size, align, smooth);
         }
 
         /// <summary>Sets the size (1, 3, 4 or 5 rows) of the paragraphs of the selection, else of the caret's.</summary>
@@ -1067,30 +657,34 @@ namespace NjTui {
             if (!Has(RichFeatures.Layout)) {
                 return;
             }
-            int r0, c0, r1, c1;
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
+            for (int r = r0; r <= r1; r++) {
+                _doc.SetPixels(r, pixels);
+            }
+            Changed();
+        }
+
+        /// <summary>The paragraphs of the selection, else the caret's.</summary>
+        void Paragraphs(out int r0, out int r1) {
+            int c0, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
                 r0 = _row;
                 r1 = _row;
             }
-            for (int r = r0; r <= r1; r++) {
-                _pars[r].Pixels = pixels;
-            }
-            _version++;
-            Touch();
         }
 
         /// <summary>Sets what is given on every paragraph the selection touches.</summary>
         void LayoutSelected(int? size, RichAlign? align, bool? smooth) {
-            int r0, c0, r1, c1;
-            if (!Selection(out r0, out c0, out r1, out c1)) {
-                r0 = _row;
-                r1 = _row;
-            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
             for (int r = r0; r <= r1; r++) {
-                Par q = _pars[r];
-                SetParagraph(r, size ?? q.Size, align ?? q.Align, smooth ?? q.Smooth);
+                RichPar q = _pars[r];
+                _doc.SetParagraph(r, size ?? q.Size, align ?? q.Align, smooth ?? q.Smooth);
             }
-            Touch();
+            Changed();
         }
 
         /// <summary>Bold on the selection (or the next typed text), off when it is all bold already.</summary>
@@ -1123,14 +717,9 @@ namespace NjTui {
                 _pendColor = rgb;
                 return;
             }
-            for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r];
-                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                for (int c = from; c < to; c++) {
-                    p.Color[c] = rgb;
-                }
-            }
-            Touch();
+            _doc.Begin(_row, _col, "");
+            _doc.SetColor(r0, c0, r1, c1, rgb);
+            Changed();
         }
 
         /// <summary>Gives the selection (or the next typed text) a background colour, the nearest entry of the 256 colour table; -1 takes it off.</summary>
@@ -1138,20 +727,14 @@ namespace NjTui {
             if (!Has(RichFeatures.Background)) {
                 return;
             }
-            int bits = rgb >= 0 ? (ColorModels.Nearest(rgb) + 1) << BgShift : 0;
             int r0, c0, r1, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
-                _pendStyle = (_pendStyle & ~BgMask) | bits;
+                _pendStyle = (_pendStyle & ~BgMask) | RichDocument.BackBits(rgb);
                 return;
             }
-            for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r];
-                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                for (int c = from; c < to; c++) {
-                    p.Style[c] = (p.Style[c] & ~BgMask) | bits;
-                }
-            }
-            Touch();
+            _doc.Begin(_row, _col, "");
+            _doc.SetBack(r0, c0, r1, c1, rgb);
+            Changed();
         }
 
         /// <summary>Turns the paragraphs of the selection (or the caret's) into a bullet list, or back when all are items already.</summary>
@@ -1169,23 +752,11 @@ namespace NjTui {
             if (!Has(numbered ? RichFeatures.Number : RichFeatures.Bullet)) {
                 return;
             }
-            int r0, c0, r1, c1;
-            if (!Selection(out r0, out c0, out r1, out c1)) {
-                r0 = _row;
-                r1 = _row;
-            }
-            bool all = true;
-            for (int r = r0; r <= r1; r++) {
-                all = all && (numbered ? _pars[r].Number : _pars[r].Bullet) && !_pars[r].Table;
-            }
-            for (int r = r0; r <= r1; r++) {
-                if (_pars[r].Table) {
-                    continue;
-                }
-                _pars[r].Bullet = !all && !numbered;
-                _pars[r].Number = !all && numbered;
-            }
-            Touch();
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
+            _doc.ToggleList(r0, r1, numbered);
+            Changed();
         }
 
         /// <summary>Makes the selection a link to an address (null or empty removes the link); without a selection nothing happens.</summary>
@@ -1194,22 +765,16 @@ namespace NjTui {
             if (!Has(RichFeatures.Link) || !Selection(out r0, out c0, out r1, out c1)) {
                 return;
             }
-            int id = LinkId(url);
-            for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r];
-                int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                for (int c = from; c < to; c++) {
-                    p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
-                }
-            }
-            Touch();
+            _doc.Begin(_row, _col, "");
+            _doc.SetLink(r0, c0, r1, c1, url);
+            Changed();
         }
 
         /// <summary>The address of the link under the caret (null: none).</summary>
         public string LinkAtCaret() {
-            Par p = _pars[_row];
+            RichPar p = _pars[_row];
             int k = _col < p.Text.Length ? _col : _col - 1;
-            return k >= 0 && k < p.Text.Length ? LinkOf(p.Style[k]) : null;
+            return k >= 0 && k < p.Text.Length ? _doc.LinkOf(p.Style[k]) : null;
         }
 
         /// <summary>Starts a table of rows by cols cells (a header row, a separator row and rows - 1 empty rows) below the caret's paragraph; Tables level.</summary>
@@ -1217,28 +782,12 @@ namespace NjTui {
             if (!Has(RichFeatures.Table)) {
                 return;
             }
-            cols = Math.Max(1, Math.Min(12, cols));
-            rows = Math.Max(1, Math.Min(100, rows));
-            int at = _row + 1;
-            for (int i = 0; i < rows + 1; i++) {
-                Par q = new Par();
-                q.Table = true;
-                string cell = i == 1 ? "---" : "   ";
-                string text = "|";
-                for (int c = 0; c < cols; c++) {
-                    text += (i == 1 ? "-" : " ") + cell + (i == 1 ? "-" : " ") + "|";
-                }
-                q.Text.Append(text);
-                for (int k = 0; k < text.Length; k++) {
-                    q.Style.Add(0);
-                    q.Color.Add(-1);
-                }
-                _pars.Insert(at + i, q);
-            }
-            _row = at;
+            _doc.Begin(_row, _col, "");
+            _doc.InsertTable(_row + 1, cols, rows);
+            _row++;
             _col = 2;
             _ar = -1;
-            Touch();
+            Changed();
         }
 
         /// <summary>Pads the cells of the table the caret is in to equal widths per column (separator rows with dashes).</summary>
@@ -1246,38 +795,10 @@ namespace NjTui {
             if (!_pars[_row].Table) {
                 return;
             }
-            int a = _row, b = _row;
-            while (a > 0 && _pars[a - 1].Table) {
-                a--;
-            }
-            while (b + 1 < _pars.Count && _pars[b + 1].Table) {
-                b++;
-            }
-            int cols = 0;
-            for (int r = a; r <= b; r++) {
-                cols = Math.Max(cols, Bars(_pars[r]).Count - 1);
-            }
-            int[] width = new int[Math.Max(1, cols)];
-            for (int r = a; r <= b; r++) {
-                List<int> bars = Bars(_pars[r]);
-                for (int c = 0; c + 1 < bars.Count; c++) {
-                    width[c] = Math.Max(width[c], bars[c + 1] - bars[c] - 1);
-                }
-            }
-            for (int r = a; r <= b; r++) {
-                Par q = _pars[r];
-                List<int> bars = Bars(q);
-                bool sep = IsSeparator(q);
-                for (int c = bars.Count - 2; c >= 0; c--) {
-                    int need = width[c] - (bars[c + 1] - bars[c] - 1);
-                    for (int k = 0; k < need; k++) {
-                        q.Text.Insert(bars[c + 1], sep ? '-' : ' ');
-                        q.Style.Insert(bars[c + 1], 0);
-                        q.Color.Insert(bars[c + 1], -1);
-                    }
-                }
-            }
-            Touch();
+            _doc.Begin(_row, _col, "");
+            _doc.AlignTable(_row);
+            _col = Math.Min(_col, _pars[_row].Text.Length);
+            Changed();
         }
 
         /// <summary>Finds the next occurrence of text after the caret (before it when backward), selects it and scrolls there; false when there is none (the search wraps around once).</summary>
@@ -1321,40 +842,15 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>The anchor of a heading as GitHub makes it: lower case, blanks to dashes, other punctuation dropped.</summary>
-        static string Slug(string heading) {
-            StringBuilder sb = new StringBuilder();
-            string h = heading.Trim().ToLowerInvariant();
-            for (int i = 0; i < h.Length; i++) {
-                if (char.IsLetterOrDigit(h[i]) || h[i] == '-' || h[i] == '_') {
-                    sb.Append(h[i]);
-                } else if (h[i] == ' ') {
-                    sb.Append('-');
-                }
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
-        public List<string> Headings() {
-            List<string> l = new List<string>();
-            for (int i = 0; i < _pars.Count; i++) {
-                if (_pars[i].Kind >= 1 && _pars[i].Kind <= 6) {
-                    l.Add(_pars[i].Kind + " " + _pars[i].Text.ToString());
-                }
-            }
-            return l;
-        }
-
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
-            string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
+            string want = RichDocument.Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
             for (int i = 0; i < _pars.Count; i++) {
                 if (_pars[i].Kind < 1 || _pars[i].Kind > 6) {
                     continue;
                 }
-                string slug = Slug(_pars[i].Text.ToString());
+                string slug = RichDocument.Slug(_pars[i].Text.ToString());
                 if (slug == raw || slug == want) {
                     Rewrap();
                     for (int k = 0; k < _lines.Count; k++) {
@@ -1370,30 +866,13 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>The positions of the cell bars of a table row.</summary>
-        static List<int> Bars(Par q) {
-            List<int> l = new List<int>();
-            for (int i = 0; i < q.Text.Length; i++) {
-                if (q.Text[i] == '|') {
-                    l.Add(i);
-                }
-            }
-            return l;
-        }
-
-        /// <summary>True for a row of dashes (the line under a table's header).</summary>
-        static bool IsSeparator(Par q) {
-            string s = q.Text.ToString().Replace("|", "").Replace("-", "").Replace(":", "").Trim();
-            return s.Length == 0 && q.Text.ToString().Contains("-");
-        }
-
         /// <summary>Moves the caret to the next cell of a table row (to the next row at the last one, a new row at the end of the table); false outside a table.</summary>
         bool NextCell(bool back) {
-            Par q = _pars[_row];
+            RichPar q = _pars[_row];
             if (!q.Table) {
                 return false;
             }
-            List<int> bars = Bars(q);
+            List<int> bars = RichDocument.Bars(q);
             if (back) {
                 for (int i = bars.Count - 1; i >= 0; i--) {
                     if (bars[i] < _col - 1 && i > 0) {
@@ -1402,11 +881,11 @@ namespace NjTui {
                     }
                 }
                 int up = _row - 1;
-                if (up > 0 && _pars[up].Table && IsSeparator(_pars[up])) {
+                if (up > 0 && _pars[up].Table && RichDocument.IsSeparator(_pars[up])) {
                     up--;                   // the dash row has no cells
                 }
                 if (up >= 0 && _pars[up].Table) {
-                    List<int> pb = Bars(_pars[up]);
+                    List<int> pb = RichDocument.Bars(_pars[up]);
                     Go(up, pb.Count >= 2 ? pb[pb.Count - 2] + 1 : 0, false, false);
                 }
                 return true;
@@ -1418,26 +897,16 @@ namespace NjTui {
                 }
             }
             int down = _row + 1;
-            if (down < _pars.Count && _pars[down].Table && IsSeparator(_pars[down])) {
+            if (down < _pars.Count && _pars[down].Table && RichDocument.IsSeparator(_pars[down])) {
                 down++;                     // the dash row has no cells
             }
             if (down < _pars.Count && _pars[down].Table) {
-                Go(down, Bars(_pars[down]).Count > 0 ? Bars(_pars[down])[0] + 1 : 0, false, false);
+                Go(down, RichDocument.Bars(_pars[down]).Count > 0 ? RichDocument.Bars(_pars[down])[0] + 1 : 0, false, false);
             } else {
-                Par n = new Par();
-                n.Table = true;
-                string text = "|";
-                for (int c = 0; c + 1 < bars.Count; c++) {
-                    text += new string(' ', Math.Max(1, bars[c + 1] - bars[c] - 1)) + "|";
-                }
-                n.Text.Append(text);
-                for (int k = 0; k < text.Length; k++) {
-                    n.Style.Add(0);
-                    n.Color.Add(-1);
-                }
-                _pars.Insert(down, n);
+                _doc.Begin(_row, _col, "");
+                _doc.AddRow(down, bars);
                 Go(down, 1, false, false);
-                Touch();
+                Changed();
             }
             return true;
         }
@@ -1458,7 +927,7 @@ namespace NjTui {
             }
             StringBuilder sb = new StringBuilder();
             for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r];
+                RichPar p = _pars[r];
                 int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
                 if (r > r0) {
                     sb.Append('\n');
@@ -1474,9 +943,9 @@ namespace NjTui {
             if (!Selection(out r0, out c0, out r1, out c1)) {
                 return;
             }
-            _clipPars = new List<Par>();
+            _clipPars = new List<RichPar>();
             for (int r = r0; r <= r1; r++) {
-                Par p = _pars[r], q = new Par();
+                RichPar p = _pars[r], q = new RichPar();
                 int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
                 q.Bullet = p.Bullet;
                 q.Number = p.Number;
@@ -1494,28 +963,35 @@ namespace NjTui {
             TextClipboard.Set(_clipText);
         }
 
+        /// <summary>Takes the selection out as one undo step; false when nothing is selected.</summary>
+        bool Remove() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                _ar = -1;
+                return false;
+            }
+            _doc.Begin(_row, _col, "");
+            DeleteSelection();
+            Changed();
+            return true;
+        }
+
+        /// <summary>The caret's list item becomes a plain paragraph.</summary>
+        void LeaveList() {
+            _doc.Begin(_row, _col, "");
+            _doc.LeaveList(_row);
+            Changed();
+        }
+
         /// <summary>Pastes: with the attributes when the clipboard still holds what this control copied, else plain text.</summary>
         void Paste(string text) {
             text = text.Replace("\r", "");
             if (_clipPars != null && text == _clipText) {
+                _doc.Break();
+                _doc.Begin(_row, _col, "");
                 DeleteSelection();
-                for (int i = 0; i < _clipPars.Count; i++) {
-                    if (i > 0) {
-                        Split();
-                        if (Has(RichFeatures.Layout)) {
-                            _pars[_row].Size = _clipPars[i].Size;
-                            _pars[_row].Align = _clipPars[i].Align;
-                            _pars[_row].Smooth = _clipPars[i].Smooth;
-                            _pars[_row].Pixels = _clipPars[i].Pixels;
-                        }
-                    }
-                    Par src = _clipPars[i], p = _pars[_row];
-                    p.Text.Insert(_col, src.Text.ToString());
-                    p.Style.InsertRange(_col, src.Style);
-                    p.Color.InsertRange(_col, src.Color);
-                    _col += src.Text.Length;
-                }
-                Touch();
+                _doc.Paste(ref _row, ref _col, _clipPars);
+                Changed();
                 return;
             }
             InsertText(text);
@@ -1524,32 +1000,32 @@ namespace NjTui {
         // ---- layout ----
 
         /// <summary>Width in characters of the text of a paragraph (the bullet takes two).</summary>
-        int TextWidth(Par p) {
+        int TextWidth(RichPar p) {
             return Math.Max(1, Width - 2 - SealRoom - Indent(p));
         }
 
         /// <summary>The big font of a character (null: the terminal's font).</summary>
-        static BigFont FontOf(Par p, int c) {
+        static BigFont FontOf(RichPar p, int c) {
             return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & Bold) != 0) : null;
         }
 
         /// <summary>The columns character c of a paragraph takes.</summary>
-        static int CharWidth(Par p, int c) {
+        static int CharWidth(RichPar p, int c) {
             BigFont f = FontOf(p, c);
             return f == null ? 1 : f.WidthOf(p.Text[c]);
         }
 
         /// <summary>The visual lines: each paragraph wrapped at spaces to the width and aligned.</summary>
         void Rewrap() {
-            if (_wrapW == Width && _wrapVersion == _version && _wrapRoom == SealRoom) {
+            if (_wrapW == Width && _wrapVersion == _doc.Version && _wrapRoom == SealRoom) {
                 return;
             }
             _wrapW = Width;
             _wrapRoom = SealRoom;
-            _wrapVersion = _version;
+            _wrapVersion = _doc.Version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
-                Par p = _pars[i];
+                RichPar p = _pars[i];
                 int w = TextWidth(p), n = p.Text.Length, at = 0;
                 do {
                     int end = at, used = 0;
@@ -1573,7 +1049,7 @@ namespace NjTui {
 
         /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
         VisualLine MakeLine(int par, int at, int length, int width) {
-            Par p = _pars[par];
+            RichPar p = _pars[par];
             VisualLine l = new VisualLine();
             l.Par = par;
             l.At = at;
@@ -1670,18 +1146,6 @@ namespace NjTui {
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
         }
 
-        /// <summary>The number of a numbered item: its place among the numbered paragraphs just above it.</summary>
-        int NumberOf(int par) {
-            int n = 1;
-            int depth = _pars[par].Depth;
-            for (int i = par - 1; i >= 0 && _pars[i].Number && _pars[i].Depth >= depth; i--) {
-                if (_pars[i].Depth == depth) {
-                    n++;
-                }
-            }
-            return n;
-        }
-
         // ---- drawing ----
 
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
@@ -1726,7 +1190,7 @@ namespace NjTui {
         void DrawLine(Screen s, VisualLine l, int y, bool sel, int r0, int c0, int r1, int c1) {
             Theme t = App.Theme;
             byte field = t.Input;
-            Par p = _pars[l.Par];
+            RichPar p = _pars[l.Par];
             bool first = l.At == 0;
             Seal seal = first && LineSeal != null ? LineSeal(l.Par) : new Seal();
             if (p.Kind == 8) {
@@ -1749,7 +1213,7 @@ namespace NjTui {
             if (p.Bullet && first) {
                 s.Put(Bounds.X + 1 + 2 * p.Depth, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
             } else if (p.Number && first) {
-                s.Text(Bounds.X + 1 + 2 * p.Depth, y, NumberOf(l.Par) + ".", field);
+                s.Text(Bounds.X + 1 + 2 * p.Depth, y, _doc.NumberOf(l.Par) + ".", field);
             }
             for (int i = 0; i < l.Length; i++) {
                 int c = l.At + i;
@@ -1761,7 +1225,7 @@ namespace NjTui {
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        void DrawChar(Screen s, Par p, int c, int x, int y, int advance, bool inSel) {
+        void DrawChar(Screen s, RichPar p, int c, int x, int y, int advance, bool inSel) {
             Theme t = App.Theme;
             byte a = inSel ? t.EditSel : t.Input;
             bool link = (p.Style[c] >> LinkShift) > 0;
@@ -1809,7 +1273,7 @@ namespace NjTui {
         // ---- keys ----
 
         /// <summary>The start of the previous word before column c of a paragraph.</summary>
-        static int WordLeft(Par p, int c) {
+        static int WordLeft(RichPar p, int c) {
             while (c > 0 && p.Text[c - 1] == ' ') {
                 c--;
             }
@@ -1820,7 +1284,7 @@ namespace NjTui {
         }
 
         /// <summary>The start of the next word after column c of a paragraph.</summary>
-        static int WordRight(Par p, int c) {
+        static int WordRight(RichPar p, int c) {
             int n = p.Text.Length;
             while (c < n && p.Text[c] != ' ') {
                 c++;
@@ -1833,6 +1297,7 @@ namespace NjTui {
 
         /// <summary>Moves the caret; with Shift the selection grows from where it was.</summary>
         void Go(int row, int col, bool shift, bool keepWant) {
+            _doc.Break();
             if (shift) {
                 if (_ar < 0) {
                     _ar = _row;
@@ -1852,7 +1317,7 @@ namespace NjTui {
         /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             Rewrap();
-            Par p = _pars[_row];
+            RichPar p = _pars[_row];
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
                 char c = char.ToUpperInvariant(e.Ch);
                 if (c == 'C') {
@@ -1869,9 +1334,13 @@ namespace NjTui {
                 switch (c) {
                     case 'X':
                         Copy();
-                        if (DeleteSelection()) {
-                            Touch();
-                        }
+                        Remove();
+                        return true;
+                    case 'Z':
+                        Undo();
+                        return true;
+                    case 'Y':
+                        Redo();
                         return true;
                     case 'V':
                         Paste(TextClipboard.Get());
@@ -1959,9 +1428,7 @@ namespace NjTui {
                     return true;
                 case KeyCode.Enter:
                     if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
-                        p.Bullet = false;
-                        p.Number = false;
-                        Touch();
+                        LeaveList();
                         return true;
                     }
                     if (p.Table) {                              // Enter in a table row goes to the same cell of the next row
@@ -1971,44 +1438,38 @@ namespace NjTui {
                     InsertText("\n");
                     return true;
                 case KeyCode.Backspace:
-                    if (DeleteSelection()) {
-                        Touch();
-                    } else if (_col == 0 && (p.Bullet || p.Number)) {
-                        p.Bullet = false;                       // at the start of an item it leaves the list first
-                        p.Number = false;
-                        Touch();
+                    if (Remove()) {
+                        return true;
+                    }
+                    if (_col == 0 && (p.Bullet || p.Number)) {
+                        LeaveList();                            // at the start of an item it leaves the list first
                     } else if (_col > 0) {
-                        p.Text.Remove(_col - 1, 1);
-                        p.Style.RemoveAt(_col - 1);
-                        p.Color.RemoveAt(_col - 1);
+                        _doc.Begin(_row, _col, "back");
+                        _doc.Remove(_row, _col - 1);
                         _col--;
-                        Touch();
+                        _doc.End(_row, _col);
+                        Changed();
                     } else if (_row > 0) {
-                        Par a = _pars[_row - 1];
-                        _col = a.Text.Length;
-                        a.Text.Append(p.Text.ToString());
-                        a.Style.AddRange(p.Style);
-                        a.Color.AddRange(p.Color);
-                        _pars.RemoveAt(_row);
+                        _doc.Begin(_row, _col, "");
                         _row--;
-                        Touch();
+                        _col = _pars[_row].Text.Length;
+                        _doc.Join(_row);
+                        Changed();
                     }
                     return true;
                 case KeyCode.Del:
-                    if (DeleteSelection()) {
-                        Touch();
-                    } else if (_col < p.Text.Length) {
-                        p.Text.Remove(_col, 1);
-                        p.Style.RemoveAt(_col);
-                        p.Color.RemoveAt(_col);
-                        Touch();
+                    if (Remove()) {
+                        return true;
+                    }
+                    if (_col < p.Text.Length) {
+                        _doc.Begin(_row, _col, "del");
+                        _doc.Remove(_row, _col);
+                        _doc.End(_row, _col);
+                        Changed();
                     } else if (_row + 1 < _pars.Count) {
-                        Par b = _pars[_row + 1];
-                        p.Text.Append(b.Text.ToString());
-                        p.Style.AddRange(b.Style);
-                        p.Color.AddRange(b.Color);
-                        _pars.RemoveAt(_row + 1);
-                        Touch();
+                        _doc.Begin(_row, _col, "");
+                        _doc.Join(_row);
+                        Changed();
                     }
                     return true;
                 case KeyCode.Left:
@@ -2095,18 +1556,19 @@ namespace NjTui {
             int x = e.X - Bounds.X - 1 - l.Indent;
             int col = ColumnAt(k, x);
             if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == 2 * _pars[l.Par].Depth && e.Ctrl) {
-                _pars[l.Par].Task = 3 - _pars[l.Par].Task;        // a click on the box ticks it
-                Touch();
+                _doc.Begin(_row, _col, "");
+                _doc.ToggleTask(l.Par);                         // a click on the box ticks it
+                Changed();
                 return true;
             }
             if (press && LinkClicked != null && e.Ctrl && x >= l.X[0] && x < l.X[l.Length]) {
-                int ln = _pars[l.Par].Style[col] >> LinkShift;
-                if (ln > 0 && ln <= _links.Count) {
-                    if (_links[ln - 1].StartsWith("#", StringComparison.Ordinal) && GoToAnchor(_links[ln - 1])) {
+                string url = col < _pars[l.Par].Style.Count ? _doc.LinkOf(_pars[l.Par].Style[col]) : null;
+                if (url != null) {
+                    if (url.StartsWith("#", StringComparison.Ordinal) && GoToAnchor(url)) {
                         return true;            // a link to a heading of the same text
                     }
                     if (LinkClicked != null) {
-                        LinkClicked(_links[ln - 1]);
+                        LinkClicked(url);
                     }
                     return true;
                 }
@@ -2114,7 +1576,7 @@ namespace NjTui {
             if (press) {
                 App.Capture = this;
                 if (e.Clicks >= 2) {
-                    Par p = _pars[l.Par];
+                    RichPar p = _pars[l.Par];
                     int a = col, b = col;
                     while (a > 0 && p.Text[a - 1] != ' ') {
                         a--;

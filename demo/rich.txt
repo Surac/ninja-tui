@@ -6,4 +6,15 @@ absent !
 dump
 keys \x7f
 expect !TODO write more
+# undo and redo: typed letters are one step, Ctrl+Z takes it back, Ctrl+Y makes it again
+keys \e[1;5Hqqq
+expect qqq
+keys \x1a
+absent qqq
+keys \x19
+expect qqq
+keys \x1a
+absent qqq
+keys \r\rzz\x1a\x1a
+absent zz
 keys \x11
