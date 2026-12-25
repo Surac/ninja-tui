@@ -1,0 +1,890 @@
+// A grid of cells for a spreadsheet or any table that is edited in place, as a control: column letters and row numbers
+// that stay, a cursor and a rectangular selection by keys and mouse, editing in the cell and columns sized by dragging.
+// The box knows nothing about what a cell means: an ISheetModel gives the cells in view and takes what was typed.
+// SheetView (SheetView.cs) is a window around it.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace NjTui {
+
+    /// <summary>Where the text of a cell stands.</summary>
+    public enum SheetAlign {
+        /// <summary>At the left edge.</summary>
+        Left,
+        /// <summary>In the middle.</summary>
+        Center,
+        /// <summary>At the right edge (numbers).</summary>
+        Right
+    }
+
+    /// <summary>What a cell shows; the default value is an empty cell.</summary>
+    public struct SheetCell {
+        /// <summary>The shown text (null: empty).</summary>
+        public string Text;
+        /// <summary>Where the text stands.</summary>
+        public SheetAlign Align;
+        /// <summary>Drawn bold.</summary>
+        public bool Bold;
+        /// <summary>The colors are Attr, not the theme's.</summary>
+        public bool Colored;
+        /// <summary>Color attribute (Color.Attr) used when Colored is set and the cell is not selected.</summary>
+        public byte Attr;
+        /// <summary>The text stays on one line and is cut at the column's edge (else it wraps and the row grows).</summary>
+        public bool NoWrap;
+        /// <summary>The seal in the cell's top right corner; it keeps its colors when the cell is selected.</summary>
+        public Seal Seal;
+        /// <summary>
+        /// Screen rows of a line of text: 3 to 5 draw it in the big font (BigFont), with Bold in its bold face; anything
+        /// else is the terminal's font. A word wider than the column takes the next smaller size.
+        /// </summary>
+        public int Rows;
+        /// <summary>Big text with grey steps (256-color terminals).</summary>
+        public bool Smooth;
+        /// <summary>What the big font is drawn with (Default: the screen's choice).</summary>
+        public BigPixels Pixels;
+    }
+
+    /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
+    public interface ISheetModel {
+        /// <summary>One past the last row that holds something (0: the sheet is empty).</summary>
+        int UsedRows { get; }
+
+        /// <summary>One past the last column that holds something (0: the sheet is empty).</summary>
+        int UsedColumns { get; }
+
+        /// <summary>What a cell shows; asked for the cells in view only.</summary>
+        SheetCell Cell(int row, int column);
+
+        /// <summary>The text that editing a cell starts with (a formula, say); "" for an empty cell.</summary>
+        string EditText(int row, int column);
+
+        /// <summary>Takes what was typed into a cell; false refuses it and the cell stays in editing.</summary>
+        bool SetText(int row, int column, string text);
+
+        /// <summary>Empties all cells of a rectangle, both corners included.</summary>
+        void Clear(int firstRow, int firstColumn, int lastRow, int lastColumn);
+    }
+
+    /// <summary>
+    /// A sheet of cells under fixed column letters and row numbers. A row is as high as its tallest cell: text
+    /// wraps at the column's width and at line breaks, in the big font a cell asks for too (editing shows the terminal's
+    /// font). Keys: arrows, PgUp/PgDn, Home (first
+    /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab; Shift with them selects. Typing replaces a
+    /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too
+    /// (else they move between its lines). Alt+Enter, Ctrl+Enter or Ctrl+J start a new line in the cell.
+    /// Del empties the selection. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
+    /// select a column or row, the line after a column head drags its width, the wheel scrolls.
+    /// </summary>
+    public sealed class SheetBox : Control {
+        const int MinColumnWidth = 3;
+
+        /// <summary>The data; without it the sheet is empty and cannot be edited.</summary>
+        public ISheetModel Model;
+        /// <summary>The width of a column that has none of its own, in cells with the line after it.</summary>
+        public int DefaultColumnWidth = 10;
+        /// <summary>The cells can be read and selected, not changed.</summary>
+        public bool ReadOnly;
+        /// <summary>The cursor or the selection changed.</summary>
+        public Action CursorChanged;
+        /// <summary>Editing started or ended, or the keys changed the edited text (see Editing and EditBuffer).</summary>
+        public Action EditChanged;
+        /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
+        public Action<int, int, int, int> CellsChanged;
+        /// <summary>The width of a column was changed by dragging: column, width.</summary>
+        public Action<int, int> ColumnResized;
+        /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
+        public Func<int, int, Menu> CellMenu;
+
+        readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
+        int _top;                       // first row in view
+        int _left;                      // first column in view
+        int _row;                       // cursor
+        int _col;
+        int _anchorRow;                 // other corner of the selection
+        int _anchorCol;
+        bool _editing;
+        bool _typed;                    // editing was started by typing: Up and Down take the text
+        string _edit = "";
+        int _caret;
+        int _editWidth = 1;             // the width the edited text wraps at, as drawn
+        int _sizing = -1;               // the column whose width is dragged
+        bool _selecting;                // the mouse drags a selection
+        DateTime _lastClick = DateTime.MinValue;
+
+        /// <summary>A sheet at a position with a size in cells; set Model before it is drawn.</summary>
+        public SheetBox(int x, int y, int w, int h) {
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
+        }
+
+        /// <summary>The control's rectangle: where it was laid, else its size.</summary>
+        Rect Rectangle {
+            get { return Bounds.W > 0 ? Bounds : new Rect(Bounds.X, Bounds.Y, Width, Height); }
+        }
+
+        /// <summary>Row of the cursor.</summary>
+        public int CursorRow {
+            get { return _row; }
+        }
+
+        /// <summary>Column of the cursor.</summary>
+        public int CursorColumn {
+            get { return _col; }
+        }
+
+        /// <summary>First row of the selection.</summary>
+        public int FirstRow {
+            get { return Math.Min(_row, _anchorRow); }
+        }
+
+        /// <summary>Last row of the selection.</summary>
+        public int LastRow {
+            get { return Math.Max(_row, _anchorRow); }
+        }
+
+        /// <summary>First column of the selection.</summary>
+        public int FirstColumn {
+            get { return Math.Min(_col, _anchorCol); }
+        }
+
+        /// <summary>Last column of the selection.</summary>
+        public int LastColumn {
+            get { return Math.Max(_col, _anchorCol); }
+        }
+
+        /// <summary>A cell is being edited.</summary>
+        public bool Editing {
+            get { return _editing; }
+        }
+
+        /// <summary>
+        /// The text in the edited cell so far ("" when not editing). Setting it (from a formula bar, say) starts editing
+        /// when needed and puts the caret at the end; it does not raise EditChanged for the text.
+        /// </summary>
+        public string EditBuffer {
+            get { return _editing ? _edit : ""; }
+            set {
+                BeginEdit();
+                if (!_editing) {
+                    return;
+                }
+                _edit = value ?? "";
+                _caret = _edit.Length;
+                _typed = false;
+            }
+        }
+
+        /// <summary>The letters of a column: A to Z, then AA, AB and so on.</summary>
+        public static string ColumnName(int column) {
+            StringBuilder b = new StringBuilder();
+            long n = (long)column + 1;
+            while (n > 0) {
+                n--;
+                b.Insert(0, (char)('A' + (int)(n % 26)));
+                n /= 26;
+            }
+            return b.ToString();
+        }
+
+        /// <summary>The width of a column in cells, with the line after it.</summary>
+        public int ColumnWidth(int column) {
+            int w;
+            return _widths.TryGetValue(column, out w) ? w : Math.Max(MinColumnWidth, DefaultColumnWidth);
+        }
+
+        /// <summary>Gives a column a width of its own (at least 3).</summary>
+        public void SetColumnWidth(int column, int width) {
+            _widths[column] = Math.Max(MinColumnWidth, width);
+        }
+
+        /// <summary>Selects from the anchor cell to the cursor cell and scrolls the cursor into view.</summary>
+        public void Select(int anchorRow, int anchorColumn, int row, int column) {
+            if (_editing && !CommitEdit()) {
+                return;
+            }
+            Move(anchorRow, anchorColumn, row, column);
+            ShowCursor();
+        }
+
+        /// <summary>Puts the cursor on a cell and scrolls it into view.</summary>
+        public void GoTo(int row, int column) {
+            Select(row, column, row, column);
+        }
+
+        /// <summary>Starts editing the cursor cell with its text.</summary>
+        public void BeginEdit() {
+            if (Model == null || ReadOnly || _editing) {
+                return;
+            }
+            Start(Model.EditText(_row, _col) ?? "", false);
+        }
+
+        /// <summary>Gives the edited text to the model; false when it refused and the cell stays in editing.</summary>
+        public bool CommitEdit() {
+            if (!_editing) {
+                return true;
+            }
+            if (!Model.SetText(_row, _col, _edit)) {
+                return false;
+            }
+            _editing = false;
+            Edited();
+            if (CellsChanged != null) {
+                CellsChanged(_row, _col, _row, _col);
+            }
+            return true;
+        }
+
+        /// <summary>Ends editing and keeps the cell as it was.</summary>
+        public void CancelEdit() {
+            if (_editing) {
+                _editing = false;
+                Edited();
+            }
+        }
+
+        /// <summary>Empties the selected cells.</summary>
+        public void ClearSelection() {
+            if (Model == null || ReadOnly || _editing) {
+                return;
+            }
+            Model.Clear(FirstRow, FirstColumn, LastRow, LastColumn);
+            if (CellsChanged != null) {
+                CellsChanged(FirstRow, FirstColumn, LastRow, LastColumn);
+            }
+        }
+
+        /// <summary>Opens the editor in the cursor cell.</summary>
+        void Start(string text, bool typed) {
+            _anchorRow = _row;
+            _anchorCol = _col;
+            _editing = true;
+            _typed = typed;
+            _edit = text;
+            _caret = text.Length;
+            ShowCursor();
+            Edited();
+        }
+
+        /// <summary>Tells about a change of the editing.</summary>
+        void Edited() {
+            if (EditChanged != null) {
+                EditChanged();
+            }
+        }
+
+        /// <summary>Where the lines of a text start when it wraps at blanks and line breaks to a width.</summary>
+        static List<int> LineStarts(string text, int width) {
+            List<int> starts = new List<int>();
+            starts.Add(0);
+            int start = 0;
+            width = Math.Max(1, width);
+            while (true) {
+                int end = text.IndexOf('\n', start);
+                if (end >= 0 && end - start <= width) {
+                    start = end + 1;
+                } else if (text.Length - start <= width) {
+                    return starts;
+                } else {
+                    int blank = text.LastIndexOf(' ', start + width, width + 1);
+                    start = blank >= start ? blank + 1 : start + width;
+                }
+                starts.Add(start);
+            }
+        }
+
+        /// <summary>Screen lines of a row: as many as its tallest cell needs, at most the rows in view.</summary>
+        int RowHeight(int row) {
+            int height = 1;
+            int used = Model != null ? Model.UsedColumns : 0;
+            for (int c = 0; c < used && height < Body; c++) {
+                SheetCell cell = Model.Cell(row, c);
+                string text = cell.Text;
+                int w = ColumnWidth(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
+                if (string.IsNullOrEmpty(text)) {
+                    continue;
+                }
+                BigFont big = BigFont.Fit(text, cell.Rows, cell.Bold, w);
+                if (big != null) {
+                    height = Math.Max(height, (cell.NoWrap ? 1 : big.Wrap(text, w).Count) * big.Rows);
+                    continue;
+                }
+                if (cell.NoWrap || (text.Length <= w && text.IndexOf('\n') < 0)) {
+                    continue;
+                }
+                List<int> starts = LineStarts(text, w);
+                int n = starts.Count;
+                if (starts[n - 1] == text.Length && text[text.Length - 1] != '\n') {
+                    n--;                // only the blank at the end did not fit
+                }
+                height = Math.Max(height, n);
+            }
+            return Math.Min(height, Body);
+        }
+
+        /// <summary>The row at a screen line below the column heads; one above and below the view count too.</summary>
+        int RowAt(int y) {
+            int line = y - Rectangle.Y - 1;
+            if (line < 0) {
+                return _top - 1;
+            }
+            int row = _top;
+            for (int done = 0; done < Body; row++) {
+                done += RowHeight(row);
+                if (line < done) {
+                    break;
+                }
+            }
+            return row;
+        }
+
+        /// <summary>Sets cursor and anchor, keeping both on the sheet, and tells about a change.</summary>
+        void Move(int anchorRow, int anchorColumn, int row, int column) {
+            anchorRow = Math.Max(0, anchorRow);
+            anchorColumn = Math.Max(0, anchorColumn);
+            row = Math.Max(0, row);
+            column = Math.Max(0, column);
+            bool same = anchorRow == _anchorRow && anchorColumn == _anchorCol && row == _row && column == _col;
+            _anchorRow = anchorRow;
+            _anchorCol = anchorColumn;
+            _row = row;
+            _col = column;
+            if (!same && CursorChanged != null) {
+                CursorChanged();
+            }
+        }
+
+        /// <summary>Moves the cursor by a key: extend keeps the anchor.</summary>
+        void Step(long row, long column, bool extend) {
+            int r = (int)Math.Max(0, Math.Min(int.MaxValue - 1, row));
+            int c = (int)Math.Max(0, Math.Min(int.MaxValue - 1, column));
+            Move(extend ? _anchorRow : r, extend ? _anchorCol : c, r, c);
+            ShowCursor();
+        }
+
+        /// <summary>Screen lines below the column heads.</summary>
+        int Body {
+            get { return Math.Max(1, Rectangle.H - 1); }
+        }
+
+        /// <summary>The width of the row numbers with the line after them.</summary>
+        int HeadWidth {
+            get { return Math.Max(5, ((long)_top + Body).ToString(CultureInfo.InvariantCulture).Length + 2); }
+        }
+
+        /// <summary>The room for cells right of the row numbers.</summary>
+        int Area {
+            get { return Math.Max(1, Rectangle.W - HeadWidth); }
+        }
+
+        /// <summary>Scrolls as little as needed to have the cursor in view.</summary>
+        void ShowCursor() {
+            if (_row < _top) {
+                _top = _row;
+            } else {
+                int high = _row;        // the topmost row that still leaves the cursor's row whole
+                int lines = RowHeight(_row);
+                while (high > _top && lines + RowHeight(high - 1) <= Body) {
+                    high--;
+                    lines += RowHeight(high);
+                }
+                _top = high;
+            }
+            if (_col < _left) {
+                _left = _col;
+                return;
+            }
+            int first = _col;           // the leftmost column that still leaves the cursor's column whole
+            int sum = ColumnWidth(_col);
+            while (first > 0 && sum + ColumnWidth(first - 1) <= Area) {
+                first--;
+                sum += ColumnWidth(first);
+            }
+            _left = Math.Max(_left, first);
+        }
+
+        /// <summary>The columns that are at least partly in view.</summary>
+        int VisibleColumns() {
+            int n = 0;
+            for (int x = 0; x < Area; x += ColumnWidth(_left + n), n++) {
+            }
+            return n;
+        }
+
+        /// <summary>The column at a screen column, or -1 on the row numbers.</summary>
+        int ColumnAt(int x) {
+            int cx = Rectangle.X + HeadWidth;
+            if (x < cx) {
+                return -1;
+            }
+            int c = _left;
+            while (x >= cx + ColumnWidth(c)) {
+                cx += ColumnWidth(c);
+                c++;
+            }
+            return c;
+        }
+
+        /// <summary>The column whose line (the last cell of its head) is at a screen column, or -1.</summary>
+        int EdgeAt(int x) {
+            int cx = Rectangle.X + HeadWidth;
+            for (int c = _left; cx <= x; c++) {
+                cx += ColumnWidth(c);
+                if (x == cx - 1) {
+                    return c;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>A cell's text cut to a width, with line breaks and other control characters as blanks.</summary>
+        static string Fit(string text, int width, bool ascii) {
+            if (width <= 0) {
+                return "";
+            }
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < text.Length && b.Length <= width; i++) {
+                b.Append(text[i] < ' ' || text[i] == '\x7f' ? ' ' : text[i]);
+            }
+            if (b.Length > width) {
+                b.Length = width - 1;
+                b.Append(ascii ? '~' : '…');
+            }
+            return b.ToString();
+        }
+
+        /// <summary>Draws the heads, the cells in view and the edited cell.</summary>
+        public override void Draw(Screen s) {
+            Rect r = Rectangle;
+            Theme t = App.Theme;
+            s.Fill(r, ' ', t.Tool);
+            if (r.H < 2 || r.W < HeadWidth + 1) {
+                return;
+            }
+            int head = HeadWidth;
+            char line = s.Ascii ? '|' : '│';
+            int rows = r.H - 1;
+            s.Fill(new Rect(r.X, r.Y, r.W, 1), ' ', t.ToolHot);
+            s.Put(r.X + head - 1, r.Y, line, t.ToolHot);
+            int x = r.X + head;
+            for (int c = _left; x < r.X + r.W; c++) {
+                int w = ColumnWidth(c);
+                int shown = Math.Min(w - 1, r.X + r.W - x);
+                bool picked = c >= FirstColumn && c <= LastColumn;
+                byte a = picked ? t.ListSel : t.ToolHot;
+                string name = Fit(ColumnName(c), shown, s.Ascii);
+                s.Fill(new Rect(x, r.Y, shown, 1), ' ', a);
+                s.Text(x + (shown - name.Length) / 2, r.Y, name, a);
+                for (int k = 0; k < shown; k++) {
+                    s.SetStyle(x + k, r.Y, Screen.StyleBold);
+                }
+                if (x + w - 1 < r.X + r.W) {
+                    s.Put(x + w - 1, r.Y, line, t.ToolHot);
+                }
+                x += w;
+            }
+            int row = _top;
+            for (int y = 0; y < rows; row++) {
+                int sy = r.Y + 1 + y;
+                int high = Math.Min(RowHeight(row), rows - y);
+                y += high;
+                bool rowPicked = row >= FirstRow && row <= LastRow;
+                byte h = rowPicked ? t.ListSel : t.ToolHot;
+                s.Fill(new Rect(r.X, sy, head - 1, high), ' ', h);
+                string number = ((long)row + 1).ToString(CultureInfo.InvariantCulture);
+                s.Text(r.X + head - 2 - number.Length, sy, number, h);
+                for (int k = 0; k < high; k++) {
+                    s.Put(r.X + head - 1, sy + k, line, t.ToolHot);
+                }
+                x = r.X + head;
+                for (int c = _left; x < r.X + r.W; c++) {
+                    int w = ColumnWidth(c);
+                    int shown = Math.Min(w - 1, r.X + r.W - x);
+                    SheetCell cell = Model != null ? Model.Cell(row, c) : new SheetCell();
+                    bool cursor = row == _row && c == _col;
+                    bool picked = rowPicked && c >= FirstColumn && c <= LastColumn;
+                    byte a = cell.Colored ? cell.Attr : t.Tool;
+                    if (cursor) {
+                        a = Focused ? t.ListFocusSel : t.ListIdleSel;
+                    } else if (picked) {
+                        a = t.ListSel;
+                    }
+                    int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
+                    s.Fill(new Rect(x, sy, fill, high), ' ', a);
+                    string all = cell.Text ?? "";
+                    int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
+                    int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
+                    BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap);
+                    List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
+                    int count = starts == null ? 1 : Math.Min(high, starts.Count);
+                    if (big != null) {
+                        for (int k = 0; k < count; k++) {
+                            string part = all;
+                            if (starts != null) {
+                                int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
+                                part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
+                            }
+                            while (part.Length > 0 && big.Measure(part) > room) {
+                                part = part.Substring(0, part.Length - 1);
+                            }
+                            int tx = x;
+                            if (cell.Align == SheetAlign.Right) {
+                                tx = x + room - big.Measure(part);
+                            } else if (cell.Align == SheetAlign.Center) {
+                                tx = x + (room - big.Measure(part)) / 2;
+                            }
+                            for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < high; y2++) {
+                                s.BigRow(tx, sy + k * big.Rows + y2, part, big, y2, a, cell.Smooth, -1, cell.Pixels);
+                            }
+                        }
+                        count = 0;
+                    }
+                    for (int k = 0; k < count; k++) {
+                        string part = all;
+                        if (starts != null) {
+                            int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
+                            part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
+                        }
+                        string text = Fit(part, room, s.Ascii);
+                        int tx = x;
+                        if (cell.Align == SheetAlign.Right) {
+                            tx = x + room - text.Length;
+                        } else if (cell.Align == SheetAlign.Center) {
+                            tx = x + (room - text.Length) / 2;
+                        }
+                        s.Text(tx, sy + k, text, a);
+                        if (cell.Bold) {
+                            for (int i = 0; i < text.Length; i++) {
+                                s.SetStyle(tx + i, sy + k, Screen.StyleBold);
+                            }
+                        }
+                    }
+                    if (x + w - 2 < r.X + r.W) {
+                        s.PutSeal(x + w - 2, sy, cell.Seal);
+                    }
+                    x += w;
+                }
+            }
+            if (_editing) {
+                DrawEditor(s);
+            }
+        }
+
+        /// <summary>Draws the edited text over the neighbours, as wide and high as it needs, with the caret.</summary>
+        void DrawEditor(Screen s) {
+            Rect r = Rectangle;
+            if (_row < _top || _col < _left) {
+                return;
+            }
+            int y = r.Y + 1;
+            for (int row = _top; row < _row && y < r.Y + r.H; row++) {
+                y += RowHeight(row);
+            }
+            int x = r.X + HeadWidth;
+            for (int c = _left; c < _col && x < r.X + r.W; c++) {
+                x += ColumnWidth(c);
+            }
+            int room = r.X + r.W - x;
+            if (room <= 0 || y >= r.Y + r.H) {
+                return;
+            }
+            int longest = 0;
+            string[] paragraphs = _edit.Split('\n');
+            for (int i = 0; i < paragraphs.Length; i++) {
+                longest = Math.Max(longest, paragraphs[i].Length);
+            }
+            int w = Math.Min(room, Math.Max(ColumnWidth(_col) - 1, longest + 1));
+            _editWidth = Math.Max(1, w - 1);                    // the last cell is the caret's
+            List<int> starts = LineStarts(_edit, _editWidth);
+            int high = Math.Min(Body, starts.Count);
+            y = Math.Min(y, r.Y + r.H - high);
+            int at = LineOf(starts);
+            int first = Math.Max(0, at - high + 1);
+            byte field = App.Theme.Input;
+            s.Fill(new Rect(x, y, w, high), ' ', field);
+            for (int k = 0; k < high; k++) {
+                int from = starts[first + k];
+                int end = first + k + 1 < starts.Count ? starts[first + k + 1] : _edit.Length;
+                for (int i = 0; i < w && from + i < end; i++) {
+                    char ch = _edit[from + i];
+                    s.Put(x + i, y + k, ch < ' ' || ch == '\x7f' ? ' ' : ch, field);
+                }
+            }
+            if (Focused) {
+                s.CursorX = x + Math.Min(w - 1, _caret - starts[at]);
+                s.CursorY = y + at - first;
+                s.CursorBlock = false;
+            }
+        }
+
+        /// <summary>The line of the edited text that holds the caret.</summary>
+        int LineOf(List<int> starts) {
+            int at = starts.Count - 1;
+            while (starts[at] > _caret) {
+                at--;
+            }
+            return at;
+        }
+
+        /// <summary>Rows at least partly in view.</summary>
+        int VisibleRows() {
+            int n = 0;
+            for (int lines = 0; lines < Body; n++) {
+                lines += RowHeight(_top + n);
+            }
+            return n;
+        }
+
+        /// <summary>Vertical scroll state: the used rows and at least one row past the view and the cursor.</summary>
+        public void VScroll(out int total, out int top, out int visible) {
+            top = _top;
+            visible = VisibleRows();
+            int used = Model != null ? Model.UsedRows : 0;
+            total = (int)Math.Min(int.MaxValue, Math.Max(Math.Max(used, _row + 1L), (long)_top + visible) + 1);
+        }
+
+        /// <summary>Scrolls by a bar.</summary>
+        public void SetVTop(int top) {
+            _top = Math.Max(0, top);
+        }
+
+        /// <summary>Horizontal scroll state, counted in columns.</summary>
+        public void HScroll(out int total, out int left, out int visible) {
+            left = _left;
+            visible = Math.Max(1, VisibleColumns() - 1);
+            int used = Model != null ? Model.UsedColumns : 0;
+            total = (int)Math.Min(int.MaxValue, Math.Max(Math.Max(used, _col + 1L), (long)_left + visible) + 1);
+        }
+
+        /// <summary>Scrolls by a bar.</summary>
+        public void SetHLeft(int left) {
+            _left = Math.Max(0, left);
+        }
+
+        /// <summary>While a cell is edited it takes every key before the program's bindings.</summary>
+        public bool OnKeyFirst(KeyEvent e) {
+            if (!_editing) {
+                return false;
+            }
+            EditKey(e);
+            return true;
+        }
+
+        /// <summary>The keys of the cell editor.</summary>
+        void EditKey(KeyEvent e) {
+            bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'v' || e.Ch == 'V' || e.Ch == '\x16');
+            bool newLine = (e.Code == KeyCode.Enter && (e.Alt || e.Ctrl || e.LineFeed))
+                || (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'j' || e.Ch == 'J'));
+            List<int> starts = LineStarts(_edit, _editWidth);
+            int at = LineOf(starts);
+            string before = _edit;
+            if (e.Code == KeyCode.Esc) {
+                CancelEdit();
+            } else if (newLine) {
+                _edit = _edit.Insert(_caret, "\n");
+                _caret++;
+            } else if (e.Code == KeyCode.Enter) {
+                if (CommitEdit()) {
+                    Step(e.Shift ? _row - 1L : _row + 1L, _col, false);
+                }
+            } else if (e.Code == KeyCode.Tab) {
+                if (CommitEdit()) {
+                    Step(_row, e.Shift ? _col - 1L : _col + 1L, false);
+                }
+            } else if (_typed && (e.Code == KeyCode.Up || e.Code == KeyCode.Down)) {
+                if (CommitEdit()) {
+                    Step(e.Code == KeyCode.Up ? _row - 1L : _row + 1L, _col, false);
+                }
+            } else if (e.Code == KeyCode.Up || e.Code == KeyCode.Down) {
+                int to = at + (e.Code == KeyCode.Up ? -1 : 1);
+                if (to >= 0 && to < starts.Count) {
+                    int end = to + 1 < starts.Count ? starts[to + 1] - 1 : _edit.Length;
+                    _caret = Math.Min(end, starts[to] + _caret - starts[at]);
+                }
+            } else if (e.Code == KeyCode.Left) {
+                _caret = Math.Max(0, _caret - 1);
+            } else if (e.Code == KeyCode.Right) {
+                _caret = Math.Min(_edit.Length, _caret + 1);
+            } else if (e.Code == KeyCode.Home) {
+                _caret = starts[at];
+            } else if (e.Code == KeyCode.End) {
+                _caret = at + 1 < starts.Count ? starts[at + 1] - 1 : _edit.Length;
+            } else if (e.Code == KeyCode.Backspace) {
+                if (_caret > 0) {
+                    _edit = _edit.Remove(_caret - 1, 1);
+                    _caret--;
+                }
+            } else if (e.Code == KeyCode.Del) {
+                if (_caret < _edit.Length) {
+                    _edit = _edit.Remove(_caret, 1);
+                }
+            } else if (e.Code == KeyCode.Paste || ctrlV) {
+                string raw = (ctrlV ? TextClipboard.Get() : e.Text) ?? "";
+                for (int i = 0; i < raw.Length; i++) {
+                    char c = raw[i] == '\t' ? ' ' : raw[i];
+                    if (c == '\n' || (c >= ' ' && c != '\x7f')) {
+                        _edit = _edit.Insert(_caret, c.ToString());
+                        _caret++;
+                    }
+                }
+            } else if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt && e.Ch >= ' ' && e.Ch != '\x7f') {
+                _edit = _edit.Insert(_caret, e.Ch.ToString());
+                _caret++;
+            }
+            if (_editing && _edit != before) {
+                Edited();
+            }
+        }
+
+        /// <summary>Moving, selecting, emptying and the start of editing.</summary>
+        public override bool OnKey(KeyEvent e) {
+            if (_editing) {
+                EditKey(e);
+                return true;
+            }
+            if (e.Alt) {
+                return false;
+            }
+            int page = Math.Max(1, VisibleRows() - 1);
+            int lastRow = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
+            int lastCol = Math.Max(0, (Model != null ? Model.UsedColumns : 0) - 1);
+            if (e.Ctrl) {
+                if (e.Code == KeyCode.Home) {
+                    Step(0, 0, e.Shift);
+                    return true;
+                }
+                if (e.Code == KeyCode.End) {
+                    Step(lastRow, lastCol, e.Shift);
+                    return true;
+                }
+                return false;
+            }
+            switch (e.Code) {
+                case KeyCode.Up: Step(_row - 1L, _col, e.Shift); return true;
+                case KeyCode.Down: Step(_row + 1L, _col, e.Shift); return true;
+                case KeyCode.Left: Step(_row, _col - 1L, e.Shift); return true;
+                case KeyCode.Right: Step(_row, _col + 1L, e.Shift); return true;
+                case KeyCode.PgUp: Step((long)_row - page, _col, e.Shift); return true;
+                case KeyCode.PgDn: Step((long)_row + page, _col, e.Shift); return true;
+                case KeyCode.Home: Step(_row, 0, e.Shift); return true;
+                case KeyCode.End: Step(_row, lastCol, e.Shift); return true;
+                case KeyCode.Tab: Step(_row, e.Shift ? _col - 1L : _col + 1L, false); return true;
+                case KeyCode.Enter:
+                case KeyCode.F2: BeginEdit(); return true;
+                case KeyCode.Del: ClearSelection(); return true;
+                case KeyCode.Char:
+                    if (Model != null && !ReadOnly && e.Ch >= ' ' && e.Ch != '\x7f') {
+                        Start(e.Ch.ToString(), true);
+                        return true;
+                    }
+                    return false;
+            }
+            return false;
+        }
+
+        /// <summary>Selecting, editing, sizing columns and the wheel.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Rect r = Rectangle;
+            if (_sizing >= 0 || _selecting) {
+                if (e.Mouse == MouseKind.Drag) {
+                    if (_sizing >= 0) {
+                        int x = r.X + HeadWidth;
+                        for (int c = _left; c < _sizing; c++) {
+                            x += ColumnWidth(c);
+                        }
+                        SetColumnWidth(_sizing, e.X - x + 1);
+                    } else {
+                        int column = ColumnAt(Math.Min(e.X, r.X + r.W));     // one past the edge scrolls
+                        int row = RowAt(Math.Min(e.Y, r.Y + r.H));
+                        Move(_anchorRow, _anchorCol, row, column < 0 ? _left - 1 : column);
+                        ShowCursor();
+                    }
+                } else if (e.Mouse == MouseKind.Release) {
+                    if (_sizing >= 0 && ColumnResized != null) {
+                        ColumnResized(_sizing, ColumnWidth(_sizing));
+                    }
+                    _sizing = -1;
+                    _selecting = false;
+                    if (App.Capture == this) {
+                        App.Capture = null;
+                    }
+                }
+                return true;
+            }
+            if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown)) {
+                _top = Math.Max(0, _top + (e.Mouse == MouseKind.WheelUp ? -3 : 3));
+                return true;
+            }
+            if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight)) {
+                _left = Math.Max(0, _left + (e.Mouse == MouseKind.WheelLeft ? -1 : 1));
+                return true;
+            }
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y)) {
+                int c = ColumnAt(e.X);
+                int row = e.Y == r.Y ? -1 : RowAt(e.Y);
+                if (_editing && row == _row && c == _col) {
+                    return true;
+                }
+                if (row < 0) {
+                    int edge = EdgeAt(e.X);
+                    if (edge >= 0) {
+                        _sizing = edge;
+                        App.Capture = this;
+                        return true;
+                    }
+                }
+                if (!CommitEdit()) {
+                    return true;
+                }
+                int used = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
+                int wide = Math.Max(0, (Model != null ? Model.UsedColumns : 0) - 1);
+                if (row < 0 && c < 0) {
+                    Move(used, wide, 0, 0);
+                } else if (row < 0) {
+                    Move(used, e.Shift ? _anchorCol : c, 0, c);
+                } else if (c < 0) {
+                    Move(e.Shift ? _anchorRow : row, wide, row, 0);
+                } else {
+                    bool again = row == _row && c == _col && (DateTime.Now - _lastClick).TotalMilliseconds < 500;
+                    _lastClick = DateTime.Now;
+                    Move(e.Shift ? _anchorRow : row, e.Shift ? _anchorCol : c, row, c);
+                    if (again) {
+                        BeginEdit();
+                    } else {
+                        _selecting = true;
+                        App.Capture = this;
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Right click on a cell: the program's CellMenu; a cell outside the selection gets the cursor first.</summary>
+        public Menu MenuAt(int x, int y) {
+            Rect r = Rectangle;
+            int c = r.Contains(x, y) && y > r.Y ? ColumnAt(x) : -1;
+            if (c < 0 || CellMenu == null || !CommitEdit()) {
+                return null;
+            }
+            int row = RowAt(y);
+            if (row < FirstRow || row > LastRow || c < FirstColumn || c > LastColumn) {
+                Move(row, c, row, c);
+            }
+            return CellMenu(row, c);
+        }
+
+        /// <summary>The cursor cell, or the corners of the selection.</summary>
+        public string StatusText() {
+            string first = ColumnName(FirstColumn) + ((long)FirstRow + 1).ToString(CultureInfo.InvariantCulture);
+            if (FirstRow == LastRow && FirstColumn == LastColumn) {
+                return first;
+            }
+            return first + ":" + ColumnName(LastColumn) + ((long)LastRow + 1).ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}
