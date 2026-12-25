@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -158,6 +158,19 @@ namespace TuiDemo {
                     list.Refresh();
                     app.AddWindow(list);
                     app.DockWindow(list, DockSite.Editor, 0);
+                    continue;
+                }
+                if (args[i].StartsWith("wave:", StringComparison.Ordinal)) {
+                    WaveView wave = new WaveView(app, VcdReader.Parse(File.ReadAllText(args[i].Substring(5))));
+                    app.AddWindow(wave);
+                    app.DockWindow(wave, DockSite.Editor, 0);
+                    continue;
+                }
+                if (args[i] == "term:") {
+                    TermWindow shell = new TermWindow(app);
+                    app.AddWindow(shell);
+                    app.DockWindow(shell, DockSite.Editor, 0);
+                    shell.Box.Connect(new LoopbackLink());
                     continue;
                 }
                 if (args[i].StartsWith("write:", StringComparison.Ordinal)) {

@@ -1,0 +1,9 @@
+# WaveView over WaveBox: names with values, the cursor moves, a status line
+expect clk
+expect data
+expect A5
+keys \e[C\e[C\e[C\e[F
+wait 200
+expect 0F
+dump
+keys \x11

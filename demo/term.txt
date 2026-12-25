@@ -1,0 +1,6 @@
+# TermWindow over TermBox: what is typed comes back over the loopback link
+keys hello
+wait 300
+expect hello
+dump
+keys \e[21~

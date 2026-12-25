@@ -21,4 +21,6 @@ script write write:demo/write.md
 script list list:demo/layers.md
 script page md:demo/page.md
 script big big:
+script wave wave:demo/wave.vcd
+script term term:
 exit $fail
