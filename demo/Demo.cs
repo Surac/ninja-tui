@@ -194,8 +194,8 @@ namespace TuiDemo {
                     topic.BaseDir = Path.GetDirectoryName(w.FileName);
                     MarkdownWindow page = new MarkdownWindow(app);
                     page.ShowLive(topic, w.GetText);
-                    page.Page.SealsRight = true;
-                    page.Page.LineSeal = delegate(int line) {
+                    page.View.SealsRight = true;
+                    page.View.LineSeal = delegate(int line) {
                         string[] source = w.GetText().Split('\n');
                         bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
                         return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();

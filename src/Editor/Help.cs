@@ -341,11 +341,9 @@ namespace NjTui {
 
     /// <summary>The help window: a Markdown page from a help system; links also lead to its topics.</summary>
     public sealed class HelpWindow : MarkdownWindow {
-        readonly HelpSystem _help;
-
         /// <summary>Help window on the help system.</summary>
         public HelpWindow(UiApp app, HelpSystem help) : base(app) {
-            _help = help;
+            View.Help = help;
             Title = "Help";
             TitlePrefix = "Help - ";
         }
@@ -357,23 +355,7 @@ namespace NjTui {
 
         /// <summary>Shows a topic of the help system; false when it does not exist.</summary>
         public bool Show(string id) {
-            HelpTopic t;
-            if (!_help.Topics.TryGetValue(id, out t)) {
-                return false;
-            }
-            Show(t);
-            return true;
-        }
-
-        /// <inheritdoc/>
-        protected override HelpTopic FilePage(string id, string title, string markdown) {
-            return _help.AddText(id, title, markdown);
-        }
-
-        /// <inheritdoc/>
-        protected override HelpTopic Resolve(string target, HelpTopic from) {
-            string id = _help.Resolve(target, from);
-            return id != null ? _help.Topics[id] : null;
+            return Fit().Show(id);
         }
     }
 }

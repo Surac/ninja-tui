@@ -1,0 +1,424 @@
+// The Markdown viewer as a control: the laid out page with scrolling, search, links and history, and a live preview of a
+// text that is being edited. It works in a dialog or a pane; MarkdownWindow (MarkdownWindow.cs) is a window around it.
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace NjTui {
+
+    /// <summary>
+    /// A control that shows a Markdown page: it scrolls, searches, follows links to anchors and files and goes back; with
+    /// ShowLive it follows a text while it is edited.
+    /// </summary>
+    public sealed class MarkdownView : Control {
+        readonly MarkdownPage _page = new MarkdownPage();
+        HelpTopic _topic;
+        readonly List<HelpTopic> _history = new List<HelpTopic>();
+        HelpTopic _liveTopic;           // the topic the live text goes to
+        string _liveText;
+
+        /// <summary>The help system links are resolved in and linked files are kept in (null: none).</summary>
+        public HelpSystem Help;
+        /// <summary>shows an external URL (status line)</summary>
+        public Action<string> External;
+        /// <summary>opens a linked non-Markdown file at a line (0 = top)</summary>
+        public Action<string, int> OpenFile;
+        /// <summary>a page from a file is shown (after a link or Back): its path</summary>
+        public Action<string> PageShown;
+        /// <summary>a topic was put on the page (a window takes its title)</summary>
+        public Action<HelpTopic> TopicShown;
+        /// <summary>Ctrl+E: edits the Markdown file of the page</summary>
+        public Action<string> EditSource;
+        /// <summary>live preview: the current text of an edited Markdown file</summary>
+        public Func<string> LiveSource;
+        /// <summary>The seal of a source line, shown in a margin (null: no seals).</summary>
+        public Func<int, Seal> LineSeal;
+        /// <summary>The seals stand at the right edge instead of the left one.</summary>
+        public bool SealsRight;
+
+        /// <summary>A viewer at a position with a size.</summary>
+        public MarkdownView(int x, int y, int w, int h) {
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
+            _page.BigHeadings = true;
+        }
+
+        /// <summary>The topic shown, or null.</summary>
+        public HelpTopic Topic {
+            get { return _topic; }
+        }
+
+        /// <summary>The file of the page shown, or null.</summary>
+        public string PagePath {
+            get { return _topic != null ? _topic.SourcePath : null; }
+        }
+
+        /// <summary>The page's area: without the column of its own scroll lane (a window has the lanes in its frame).</summary>
+        Rect Area {
+            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, Bounds.W - (Host == null ? 1 : 0)), Bounds.H); }
+        }
+
+        /// <summary>The columns the seals take from the text (the left margin is free anyway).</summary>
+        int SealRoom {
+            get { return LineSeal != null && SealsRight ? 1 : 0; }
+        }
+
+        /// <summary>The page laid out for the control as it is now.</summary>
+        MarkdownPage Laid() {
+            _page.Layout(App.Theme, Math.Max(1, Bounds.W - 2 - SealRoom));
+            return _page;
+        }
+
+        /// <summary>New lines for the page; the view stays.</summary>
+        void ChangeSource(List<string> lines) {
+            _page.Source = lines;
+            _page.Width = -1;
+        }
+
+        /// <summary>Shows a topic; the one shown before goes to the history.</summary>
+        public void Show(HelpTopic topic) {
+            if (_topic != null && !string.Equals(_topic.Id, topic.Id, StringComparison.OrdinalIgnoreCase)) {
+                _history.Add(_topic);
+            }
+            Display(topic);
+        }
+
+        /// <summary>Puts a topic on the page and tells about it.</summary>
+        void Display(HelpTopic topic) {
+            topic.Realize();
+            _topic = topic;
+            _page.Reset();
+            _page.TaskLinks = false;
+            ChangeSource(topic.Source);
+            if (TopicShown != null) {
+                TopicShown(topic);
+            }
+            if (PageShown != null && topic.SourcePath != null) {
+                PageShown(topic.SourcePath);
+            }
+        }
+
+        /// <summary>Goes back to the previous topic (Alt+F1).</summary>
+        public void Back() {
+            if (_history.Count == 0) {
+                return;
+            }
+            HelpTopic topic = _history[_history.Count - 1];
+            _history.RemoveAt(_history.Count - 1);
+            Display(topic);
+        }
+
+        /// <summary>Makes this window a live preview of an edited Markdown text: the topic follows the text as it changes.</summary>
+        public void ShowLive(HelpTopic topic, Func<string> source) {
+            LiveSource = source;
+            _liveTopic = topic;
+            _liveText = null;
+            if (_topic != topic) {
+                Show(topic);
+            }
+        }
+
+        /// <summary>The topic for a Markdown file that a link leads to (kept in Help when one is set).</summary>
+        HelpTopic FilePage(string id, string title, string markdown) {
+            return (Help ?? new HelpSystem()).AddText(id, title, markdown);
+        }
+
+        /// <summary>The topic of Help a link names that is neither a file nor on this page, or null.</summary>
+        HelpTopic Resolve(string target, HelpTopic from) {
+            string id = Help != null ? Help.Resolve(target, from) : null;
+            return id != null ? Help.Topics[id] : null;
+        }
+
+        /// <summary>Shows a topic of Help; false when there is none of that name.</summary>
+        public bool Show(string id) {
+            HelpTopic t;
+            if (Help == null || !Help.Topics.TryGetValue(id, out t)) {
+                return false;
+            }
+            Show(t);
+            return true;
+        }
+
+        /// <summary>Shows a Markdown text; its task boxes can be ticked by a click.</summary>
+        public void SetMarkdown(string markdown) {
+            _topic = null;
+            LiveSource = null;
+            _history.Clear();
+            _page.Source = new List<string>((markdown ?? "").Replace("\r", "").Split('\n'));
+            _page.TaskLinks = true;
+            _page.Width = -1;
+        }
+
+        /// <summary>The Markdown text shown, with the boxes as they are ticked.</summary>
+        public string Markdown {
+            get { return string.Join("\n", _page.Source); }
+        }
+
+        /// <summary>Ticks or unticks the task box in a line of the page's source.</summary>
+        void TickTask(int line) {
+            if (line < 0 || line >= _page.Source.Count) {
+                return;
+            }
+            string s = _page.Source[line];
+            int at = s.IndexOf('[');           // the box is the first bracket of the item; later ones are its text
+            if (at < 0 || at + 3 > s.Length) {
+                return;
+            }
+            _page.Source[line] = s.Substring(0, at) + (s[at + 1] == ' ' ? "[x]" : "[ ]") + s.Substring(at + 3);
+            _page.Width = -1;
+            OnTextChanged();
+        }
+
+        /// <summary>Draws the page, the seals of its lines and, outside a window, its scroll lane.</summary>
+        public override void Draw(Screen s) {
+            if (LiveSource != null && _topic == _liveTopic) {
+                string txt = LiveSource();
+                if (txt != null && txt != _liveText) {
+                    _liveText = txt;
+                    _topic.Source.Clear();
+                    _topic.Source.AddRange(txt.Replace("\r\n", "\n").Split('\n'));
+                    ChangeSource(_topic.Source);
+                }
+            }
+            MarkdownPage p = Laid();
+            Rect area = Area;
+            p.Draw(s, new Rect(area.X, area.Y, Math.Max(0, area.W - SealRoom), area.H));
+            if (LineSeal != null && area.W >= 2) {
+                int x = SealsRight ? area.X + area.W - 1 : area.X;
+                if (SealsRight) {
+                    s.Fill(new Rect(x, area.Y, 1, area.H), ' ', App.Theme.Tool);
+                }
+                for (int y = 0; y < area.H; y++) {
+                    int source = p.SourceAt(p.Top + y);
+                    if (source >= 0) {
+                        s.PutSeal(x, area.Y + y, LineSeal(source));
+                    }
+                }
+            }
+            if (Host == null && Bounds.W > 2) {
+                Theme t = App.Theme;
+                s.Fill(new Rect(Bounds.X + Bounds.W - 1, Bounds.Y, 1, Bounds.H), ' ', t.Tool);
+                if (p.LineCount > Bounds.H) {
+                    ScrollLane.DrawV(s, t, Bounds.X + Bounds.W - 1, Bounds.Y, Bounds.H, (t.Tool >> 4) & 15, p.LineCount, p.Top, Bounds.H);
+                }
+            }
+        }
+
+        static readonly SearchOptions HelpSearch = new SearchOptions();
+        static readonly List<string> HelpHistory = new List<string>();
+
+        /// <summary>Ctrl+F: asks for a text (Find dialog of the library) and finds it on the page.</summary>
+        public void Find() {
+            HelpSearch.FromCursor = true;
+            if (FindDialog.Ask(App, HelpSearch, false, "", HelpHistory, true, null) < 1) {
+                return;
+            }
+            FindNext(!HelpSearch.FromCursor);
+        }
+
+        /// <summary>F3: the next match on the page (from the top when top); a message when there is none.</summary>
+        public void FindNext(bool top) {
+            MarkdownPage p = Laid();
+            if (HelpSearch.Find.Length > 0 && p.LineCount > 0 && !p.FindNext(HelpSearch, top, Area)) {
+                App.MessageBox("Find", "Not found: " + HelpSearch.Find, "O~K~");
+            }
+        }
+
+        /// <summary>The lines of the page, the first one shown and how many fit (a vertical scroll bar).</summary>
+        public void VScroll(out int total, out int top, out int visible) {
+            MarkdownPage p = Laid();
+            total = p.LineCount;
+            top = p.Top;
+            visible = Bounds.H;
+        }
+
+        /// <summary>The columns of the page (code blocks and tables do not wrap), the first one shown and how many fit.</summary>
+        public void HScroll(out int total, out int left, out int visible) {
+            MarkdownPage p = Laid();
+            total = p.WidestLine();
+            left = p.Left;
+            visible = Math.Max(Bounds.W - 1, p.Width + 1);     // text wrapped to the page never needs the bar, only wider code
+        }
+
+        /// <summary>Scrolls to a line.</summary>
+        public void ScrollTo(int top) {
+            Laid().ScrollTo(Area, top);
+        }
+
+        /// <summary>Scrolls sideways to a column.</summary>
+        public void ScrollSideways(int left) {
+            Laid().ScrollSideways(Area, left);
+        }
+
+        /// <summary>Follows a link target.</summary>
+        void Follow(string target) {
+            if (target.StartsWith("task:", StringComparison.Ordinal)) {
+                TickTask(int.Parse(target.Substring(5)));
+                return;
+            }
+            if (target.StartsWith("http", StringComparison.Ordinal)) {
+                if (External != null) {
+                    External(target);
+                }
+                return;
+            }
+            if (target.StartsWith("#", StringComparison.Ordinal)) {
+                if (Laid().GoToAnchor(target)) {
+                    return;
+                }
+            }
+            if (_topic != null && _topic.BaseDir != null && FollowFile(target)) {
+                return;
+            }
+            HelpTopic linked = Resolve(target, _topic);
+            if (linked != null) {
+                Show(linked);
+            } else {
+                App.Message = "No page for " + target;
+            }
+        }
+
+        /// <summary>
+        /// Follows a link to a file next to the page: Markdown opens as a page, other files in the editor
+        /// ("file.asm#L12" or "file.asm:12" go to a line, "page.md#heading" to a heading).
+        /// </summary>
+        bool FollowFile(string target) {
+            string path = target;
+            string anchor = null;
+            int hash = target.IndexOf('#');
+            if (hash >= 0) {
+                path = target.Substring(0, hash);
+                anchor = target.Substring(hash + 1);
+            }
+            int line = 0;
+            int colon = path.LastIndexOf(':');
+            if (colon > 1 && int.TryParse(path.Substring(colon + 1), out line)) {
+                path = path.Substring(0, colon);
+            } else {
+                line = 0;
+            }
+            if (anchor != null && anchor.Length > 1 && (anchor[0] == 'L' || anchor[0] == 'l')) {
+                int n;
+                if (int.TryParse(anchor.Substring(1), out n)) {
+                    line = n;
+                    anchor = null;
+                }
+            }
+            if (path.Length == 0) {
+                return false;
+            }
+            string full;
+            try {
+                full = Path.GetFullPath(Path.Combine(_topic.BaseDir, path.Replace('/', Path.DirectorySeparatorChar)));
+            } catch (Exception) {
+                return false;
+            }
+            if (!System.IO.File.Exists(full)) {
+                App.Message = "File not found: " + path;
+                return true;
+            }
+            if (full.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) {
+                string text;
+                try {
+                    text = System.IO.File.ReadAllText(full);
+                } catch (Exception ex) {
+                    App.Message = ex.Message;
+                    return true;
+                }
+                string id = "file:" + full;
+                HelpTopic pt = FilePage(id, Path.GetFileName(full), text);
+                pt.BaseDir = Path.GetDirectoryName(full);
+                pt.SourcePath = full;
+                Show(pt);
+                _page.PendingAnchor = anchor;
+                return true;
+            }
+            if (OpenFile != null) {
+                OpenFile(full, line);
+            } else {
+                App.Message = full;
+            }
+            return true;
+        }
+
+        /// <summary>Keys: scrolling, Tab/Shift+Tab between links, Enter follows, Ctrl+F finds, Alt+F1/Backspace goes back.</summary>
+        public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'F' || e.Ch == 'f')) {
+                Find();
+                return true;
+            }
+            if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt && e.Ch == '/') {
+                Find();
+                return true;
+            }
+            if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
+                bool back = HelpSearch.Backward;
+                HelpSearch.Backward = e.Shift ? !back : back;
+                FindNext(false);
+                HelpSearch.Backward = back;
+                return true;
+            }
+            MarkdownPage p = Laid();
+            if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
+                return false;                   // the dialog's next field
+            }
+            if (p.Key(e, Area)) {
+                return true;
+            }
+            switch (e.Code) {
+                case KeyCode.Enter:
+                    if (p.SelectedTarget != null) {
+                        Follow(p.SelectedTarget);
+                        return true;
+                    }
+                    return false;
+                case KeyCode.Backspace:
+                    Back();
+                    return true;
+                case KeyCode.Char:
+                    if (e.Ctrl && char.ToUpperInvariant(e.Ch) == 'E' && _topic != null && _topic.SourcePath != null && EditSource != null) {
+                        EditSource(_topic.SourcePath);
+                        return true;
+                    }
+                    if (e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'C') {
+                        TextClipboard.Set(p.Text());        // the whole page as plain text
+                        return true;
+                    }
+                    break;
+                case KeyCode.F1:
+                    if (e.Alt) {
+                        Back();
+                        return true;
+                    }
+                    break;
+            }
+            return false;
+        }
+
+        /// <summary>Click on a link follows it; the wheel scrolls.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Rect r = Area;
+            MarkdownPage p = Laid();
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                p.ScrollTo(r, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
+                return true;
+            }
+            if (e.Mouse == MouseKind.Press && r.Contains(e.X, e.Y)) {
+                string target = p.TargetAt(r, e.X, e.Y);
+                if (target != null) {
+                    Follow(target);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Plain text of the rendered page (tests).</summary>
+        public string RenderedText() {
+            _page.Layout(App.Theme, Math.Max(20, Bounds.W - 2));
+            return _page.Text();
+        }
+    }
+}

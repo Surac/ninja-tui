@@ -144,17 +144,10 @@ namespace NjTui {
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
         int _wrapW = -1, _wrapVersion = -1, _wrapRoom, _version;
-        MarkdownPage _page;             // the layout of a read-only text
-        int _pageVersion = -1;          // the content version the page was made from
-        string _source = "";            // the Markdown of SetMarkdown
-        int _sourceVersion = -1;        // the content version it belongs to
-        bool _given;                    // the page's lines were given directly, not made from the content
         readonly List<VisualLine> _lines = new List<VisualLine>();
         static string _clipText = "";
         static List<Par> _clipPars;
 
-        /// <summary>The control is for reading and copying only.</summary>
-        public bool ReadOnly;
         /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
         public RichBar Bar = RichBar.None;
         /// <summary>
@@ -324,7 +317,7 @@ namespace NjTui {
             }
             return -1;
         }
-        /// <summary>Called with the address when a link is clicked (a click in a read-only field, Ctrl+click in an editable one).</summary>
+        /// <summary>Called with the address when a link is clicked with Ctrl.</summary>
         public Action<string> LinkClicked;
 
         /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
@@ -523,9 +516,6 @@ namespace NjTui {
 
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
         public void SetMarkdown(string md) {
-            _source = (md ?? "").Replace("\r", "");
-            _given = false;
-            int keepTop = _page != null ? _page.Top : 0;
             _pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
@@ -607,10 +597,6 @@ namespace NjTui {
             _col = 0;
             _ar = -1;
             _version++;
-            _sourceVersion = _version;
-            if (_page != null) {
-                _page.Top = keepTop;            // a page that gets a changed text keeps its view
-            }
         }
 
         /// <summary>True when s is not empty and only digits.</summary>
@@ -1188,13 +1174,6 @@ namespace NjTui {
             if (string.IsNullOrEmpty(text)) {
                 return false;
             }
-            if (ReadOnly) {
-                SearchOptions o = new SearchOptions();
-                o.Find = text;
-                o.CaseSensitive = caseSensitive;
-                o.Backward = backward;
-                return LayPage(Math.Max(1, Width - 2 - SealRoom)).FindNext(o, false, PageRect);
-            }
             StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int n = _pars.Count;
             int selStart = _ar == _row && _ar >= 0 ? Math.Min(_ac, _col) : _col;
@@ -1247,9 +1226,6 @@ namespace NjTui {
 
         /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
         public List<string> Headings() {
-            if (ReadOnly) {
-                return new List<string>(LayPage(Math.Max(1, Width - 2 - SealRoom)).Headings);
-            }
             List<string> l = new List<string>();
             for (int i = 0; i < _pars.Count; i++) {
                 if (_pars[i].Kind >= 1 && _pars[i].Kind <= 6) {
@@ -1261,9 +1237,6 @@ namespace NjTui {
 
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
-            if (ReadOnly) {
-                return LayPage(Math.Max(1, Width - 2 - SealRoom)).GoToAnchor(anchor);
-            }
             string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1356,173 +1329,6 @@ namespace NjTui {
                 Touch();
             }
             return true;
-        }
-
-        // ---- the read-only page ----
-
-        /// <summary>The text last searched for in a read-only page (F3 finds it again).</summary>
-        public string FindText = "";
-
-        /// <summary>
-        /// A read-only page shows headings "#" to "####" in the big fonts (4, 4, 3 and 3 rows) and every level in its own
-        /// color of the theme (Heading1 to Heading6).
-        /// </summary>
-        public bool BigHeadings {
-            get { return PageView.BigHeadings; }
-            set {
-                PageView.BigHeadings = value;
-                PageView.Width = -1;
-            }
-        }
-
-        internal MarkdownPage PageView {
-            get {
-                if (_page == null) {
-                    _page = new MarkdownPage();
-                }
-                return _page;
-            }
-        }
-
-        /// <summary>Where a read-only text is drawn: the last column is left for the scroll bar.</summary>
-        Rect PageRect {
-            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1 - SealRoom), Math.Max(0, Height)); }
-        }
-
-        /// <summary>Shows Markdown lines as they are (the help window's topics), from the top.</summary>
-        internal void ShowSource(List<string> lines) {
-            PageView.Reset();
-            ChangeSource(lines);
-        }
-
-        /// <summary>New lines for the page; the view stays.</summary>
-        internal void ChangeSource(List<string> lines) {
-            PageView.Source = lines;
-            _page.Width = -1;
-            _given = true;
-        }
-
-        /// <summary>The page laid out for a width, from the current content.</summary>
-        internal MarkdownPage LayPage(int width) {
-            MarkdownPage p = PageView;
-            if (!_given && _pageVersion != _version) {
-                string md = _sourceVersion == _version ? _source : ToMarkdown();
-                p.Source = new List<string>(md.Split('\n'));
-                p.TaskLinks = true;
-                p.Width = -1;
-                _pageVersion = _version;
-            }
-            p.Layout(App.Theme, width);
-            return p;
-        }
-
-        /// <summary>Draws a page and the seals of its lines into an area that has no scroll bar in it.</summary>
-        internal void DrawPage(Screen s, MarkdownPage p, Rect area) {
-            p.Draw(s, new Rect(area.X, area.Y, Math.Max(0, area.W - SealRoom), area.H));
-            if (LineSeal == null || area.W < 2) {
-                return;
-            }
-            int x = SealsRight ? area.X + area.W - 1 : area.X;
-            if (SealsRight) {
-                s.Fill(new Rect(x, area.Y, 1, area.H), ' ', App.Theme.Tool);
-            }
-            for (int y = 0; y < area.H; y++) {
-                int source = p.SourceAt(p.Top + y);
-                if (source >= 0) {
-                    s.PutSeal(x, area.Y + y, LineSeal(source));
-                }
-            }
-        }
-
-        /// <summary>A read-only text: the page, with a scroll bar when it is longer than the control.</summary>
-        void DrawReadOnly(Screen s) {
-            Theme t = App.Theme;
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
-            DrawPage(s, p, new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1), Math.Max(0, Height)));
-            if (Width > 2) {
-                s.Fill(new Rect(Bounds.X + Width - 1, Bounds.Y, 1, Math.Max(0, Height)), ' ', t.Tool);
-                if (p.LineCount > Height) {
-                    ScrollLane.DrawV(s, t, Bounds.X + Width - 1, Bounds.Y, Height, (t.Tool >> 4) & 15, p.LineCount, p.Top, Height);
-                }
-            }
-        }
-
-        /// <summary>The keys of a page: scrolling, Tab between links, Enter follows, Ctrl+F or / finds, F3 goes on.</summary>
-        bool PageKey(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
-            if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
-                return false;                   // the dialog's next field
-            }
-            if (p.Key(e, PageRect)) {
-                return true;
-            }
-            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'C') {
-                TextClipboard.Set(p.Text());        // the whole page as plain text
-                return true;
-            }
-            if (e.Code == KeyCode.Enter && p.SelectedTarget != null) {
-                FollowTarget(p.SelectedTarget);
-                return true;
-            }
-            if (e.Code == KeyCode.F3) {
-                if (FindText.Length > 0 && !Find(FindText, false, e.Shift)) {
-                    App.Message = "Not found: " + FindText;
-                }
-                return true;
-            }
-            if (e.Code == KeyCode.Char && ((e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'F') || (!e.Ctrl && !e.Alt && e.Ch == '/'))) {
-                string q = App.InputBox("Find", "~T~ext", FindText);
-                if (q != null && q.Length > 0) {
-                    FindText = q;
-                    p.HitLine = -1;
-                    if (!Find(FindText, false, false)) {
-                        App.Message = "Not found: " + FindText;
-                    }
-                }
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>Wheel and clicks of a page.</summary>
-        bool PageMouse(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
-            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                p.ScrollTo(PageRect, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
-                return true;
-            }
-            if (e.Mouse == MouseKind.Press && e.Button == 0) {
-                string target = p.TargetAt(PageRect, e.X, e.Y);
-                if (target != null) {
-                    FollowTarget(target);
-                }
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>A followed link: a task box is ticked, a heading of the page is scrolled to, anything else goes to LinkClicked.</summary>
-        void FollowTarget(string target) {
-            if (target.StartsWith("task:", StringComparison.Ordinal)) {
-                TickTask(int.Parse(target.Substring(5)));
-            } else if (!(target.StartsWith("#", StringComparison.Ordinal) && _page.GoToAnchor(target)) && LinkClicked != null) {
-                LinkClicked(target);
-            }
-        }
-
-        /// <summary>Ticks or unticks the task box in a line of the page's source.</summary>
-        void TickTask(int line) {
-            if (line < 0 || line >= _page.Source.Count) {
-                return;
-            }
-            string s = _page.Source[line];
-            int at = s.IndexOf('[');           // the box is the first bracket of the item; later ones are its text
-            if (at < 0 || at + 3 > s.Length) {
-                return;
-            }
-            _page.Source[line] = s.Substring(0, at) + (s[at + 1] == ' ' ? "[x]" : "[ ]") + s.Substring(at + 3);
-            SetMarkdown(string.Join("\n", _page.Source));
-            Touch();
         }
 
         /// <summary>The attributes at the caret (what typing adds): for a tool bar that shows them.</summary>
@@ -1768,13 +1574,9 @@ namespace NjTui {
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
-            if (ReadOnly) {
-                DrawReadOnly(s);
-                return;
-            }
             Rewrap();
             Follow();
-            byte field = ReadOnly ? t.List : t.Input;
+            byte field = t.Input;
             s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height)), ' ', field);
             if (Bar != RichBar.None) {
                 DrawBar(s);
@@ -1791,7 +1593,7 @@ namespace NjTui {
                 y += l.Height;
             }
             s.Clip = clip;
-            if (Focused && !ReadOnly) {
+            if (Focused) {
                 int k = CaretLine();
                 VisualLine l = _lines[k];
                 int row = l.Height - 1;
@@ -1936,9 +1738,6 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
-            if (ReadOnly) {
-                return PageKey(e);
-            }
             Rewrap();
             Par p = _pars[_row];
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
@@ -1953,9 +1752,6 @@ namespace NjTui {
                     _row = _pars.Count - 1;
                     _col = _pars[_row].Text.Length;
                     return true;
-                }
-                if (ReadOnly) {
-                    return false;
                 }
                 switch (c) {
                     case 'X':
@@ -1985,7 +1781,7 @@ namespace NjTui {
                 }
                 return false;
             }
-            if (e.Alt && !e.Ctrl && e.Code == KeyCode.Char && !ReadOnly) {
+            if (e.Alt && !e.Ctrl && e.Code == KeyCode.Char) {
                 char a = char.ToLowerInvariant(e.Ch);
                 if (a == 'i') {
                     ToggleItalic();             // Ctrl+I is the Tab key in a terminal
@@ -2032,10 +1828,10 @@ namespace NjTui {
                     return true;
                 }
             }
-            if (e.Code == KeyCode.Tab && !ReadOnly && !e.Ctrl && !e.Alt && _pars[_row].Table) {
+            if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && _pars[_row].Table) {
                 return NextCell(e.Shift);
             }
-            if (e.Code == KeyCode.Tab && e.Shift && !ReadOnly && _pars[_row].Table) {
+            if (e.Code == KeyCode.Tab && e.Shift && _pars[_row].Table) {
                 return NextCell(true);
             }
             if (e.Alt) {
@@ -2043,20 +1839,12 @@ namespace NjTui {
             }
             switch (e.Code) {
                 case KeyCode.Char:
-                    if (ReadOnly) {
-                        return true;
-                    }
                     InsertText(e.Ch.ToString());
                     return true;
                 case KeyCode.Paste:
-                    if (!ReadOnly) {
-                        Paste(e.Text);
-                    }
+                    Paste(e.Text);
                     return true;
                 case KeyCode.Enter:
-                    if (ReadOnly) {
-                        return false;
-                    }
                     if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
                         p.Bullet = false;
                         p.Number = false;
@@ -2070,9 +1858,6 @@ namespace NjTui {
                     InsertText("\n");
                     return true;
                 case KeyCode.Backspace:
-                    if (ReadOnly) {
-                        return true;
-                    }
                     if (DeleteSelection()) {
                         Touch();
                     } else if (_col == 0 && (p.Bullet || p.Number)) {
@@ -2097,9 +1882,6 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Del:
-                    if (ReadOnly) {
-                        return true;
-                    }
                     if (DeleteSelection()) {
                         Touch();
                     } else if (_col < p.Text.Length) {
@@ -2175,9 +1957,6 @@ namespace NjTui {
 
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
-            if (ReadOnly) {
-                return PageMouse(e);
-            }
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
@@ -2186,7 +1965,7 @@ namespace NjTui {
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
             if (press && Bar != RichBar.None && e.Y == BarY) {
                 int id = ButtonAt(e.X);
-                if (id >= 0 && !ReadOnly) {
+                if (id >= 0) {
                     PressButton(id);
                 }
                 return true;
