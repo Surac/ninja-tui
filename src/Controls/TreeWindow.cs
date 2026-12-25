@@ -13,13 +13,22 @@ namespace NjTui {
         /// <summary>The tree view that fills the pane.</summary>
         public readonly TreeView Tree = new TreeView(1, 1, 1, 1);
         /// <summary>the root nodes, built again by Refresh</summary>
-        public Func<List<TreeNode>> Build;
+        public Func<List<TreeNode>> Build {
+            get { return Tree.Build; }
+            set { Tree.Build = value; }
+        }
         /// <summary>a node opens (true) or closes; null: only the node's Open flips</summary>
         public Action<TreeNode, bool> Fold;
         /// <summary>Enter or a double click on a line</summary>
-        public Action<int> Activate;
+        public Action<int> Activate {
+            get { return Tree.Activate; }
+            set { Tree.Activate = value; }
+        }
         /// <summary>right click on a line (the line is selected first)</summary>
-        public Func<int, Menu> LineMenu;
+        public Func<int, Menu> LineMenu {
+            get { return Tree.LineMenu; }
+            set { Tree.LineMenu = value; }
+        }
 
         /// <summary>Tree pane with a title and a function that builds the roots.</summary>
         public TreeWindow(UiApp app, string title, Func<List<TreeNode>> build) : base(app, title, 1, 1) {
@@ -102,25 +111,13 @@ namespace NjTui {
 
         /// <summary>Builds the tree again; the selection keeps its line.</summary>
         public override void Refresh() {
-            Tree.Roots = Build != null ? Build() : new List<TreeNode>();
-            int count = Tree.Rows.Count;
-            if (Tree.Nav.Selected >= count) {
-                Tree.Nav.Selected = Math.Max(0, count - 1);
-            }
+            Tree.Refresh();
         }
 
-        /// <summary>Right click: the line under the pointer gets selected, its menu opens.</summary>
+        /// <summary>Right click: the tree's menu (LineMenu).</summary>
         public override Menu ContextMenu(int x, int y) {
-            if (LineMenu == null || !Inner.Contains(x, y)) {
-                return null;
-            }
             Arrange();
-            int k = Tree.Nav.Top + y - Tree.Bounds.Y;
-            if (k < 0 || k >= Tree.Rows.Count) {
-                return null;
-            }
-            Tree.Nav.Selected = k;
-            return LineMenu(k);
+            return Tree.MenuAt(x, y);
         }
     }
 }

@@ -93,6 +93,16 @@ namespace NjTui {
         public Action<TreeNode, bool> Fold;
         /// <summary>RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray</summary>
         public Func<int, int> RowRgb;
+        /// <summary>the root nodes, built again by Refresh (null: Roots are set directly)</summary>
+        public Func<List<TreeNode>> Build;
+        /// <summary>Enter or a double click on a line, for the program that sets Nav.Activate to it</summary>
+        public Action<int> Activate;
+        /// <summary>right click on a line (the line is selected first)</summary>
+        public Func<int, Menu> LineMenu;
+        /// <summary>Sees a key before the tree does; true when it took it.</summary>
+        public Func<KeyEvent, bool> KeyHook;
+        /// <summary>Sees a mouse event after the tree handled it.</summary>
+        public Action<KeyEvent> AfterMouse;
         List<TreeNode> _rows = new List<TreeNode>();
         List<TreeNode> _builtRoots;     // the rows were built from this list, with this many roots, at this TreeNode.Version
         int _builtCount = -1;
@@ -122,6 +132,28 @@ namespace NjTui {
             };
             Nav.Activate = delegate(int k) { ActivateRow(k); };
             Nav.Fold = delegate(int k, bool open) { FoldRow(k, open); };
+        }
+
+        /// <summary>Builds the tree again from Build; the selection keeps its line.</summary>
+        public void Refresh() {
+            Roots = Build != null ? Build() : Roots;
+            int count = Rows.Count;
+            if (Nav.Selected >= count) {
+                Nav.Selected = Math.Max(0, count - 1);
+            }
+        }
+
+        /// <summary>The menu of a right click: the line under the pointer gets selected, its menu opens (LineMenu).</summary>
+        public Menu MenuAt(int x, int y) {
+            if (LineMenu == null || !Bounds.Contains(x, y)) {
+                return null;
+            }
+            int k = Nav.Top + y - Bounds.Y;
+            if (k < 0 || k >= Rows.Count) {
+                return null;
+            }
+            Nav.Selected = k;
+            return LineMenu(k);
         }
 
         /// <summary>Adds a root node; returns it.</summary>
@@ -299,6 +331,9 @@ namespace NjTui {
 
         /// <summary>Tree keys: + - * besides the list keys.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (KeyHook != null && KeyHook(e)) {
+                return true;
+            }
             Rebuild();
             TreeNode n = SelectedNode;
             if (n != null && e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) {
@@ -320,6 +355,15 @@ namespace NjTui {
 
         /// <summary>A click on ▸/▾ opens or closes the node; other clicks go to the list behaviour.</summary>
         public override bool OnMouse(KeyEvent e) {
+            bool taken = Point(e);
+            if (AfterMouse != null) {
+                AfterMouse(e);
+            }
+            return taken;
+        }
+
+        /// <summary>The tree's own mouse: wheel, scroll lane, rows.</summary>
+        bool Point(KeyEvent e) {
             Rebuild();
             int row = e.Y - Bounds.Y;
             int top = Nav.Top;
