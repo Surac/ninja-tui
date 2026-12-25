@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ninja-tui: text user interface library (namespace NjTui). Base: screen, input, terminal I/O. Controls: main loop,
+       windows, dialogs, controls, workbench docking. Editor: editor, syntax colouring, hex view, Markdown, help.
+       Debug: debugger windows, waveforms. Term: terminal emulator, pty, serial links. Art: painting. Workbench: the
+       standard workbench and the input fuzzer. Needs only .NET and the files of data/syntax. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NjTui</RootNamespace>
+    <AssemblyName>ninja-tui</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Base/Resources/*" LogicalName="NjTui.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
