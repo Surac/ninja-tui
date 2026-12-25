@@ -43,6 +43,9 @@ namespace NjTui {
         [DllImport("libc", SetLastError = true)]
         static extern int poll(byte[] fds, uint nfds, int timeout);
 
+        [DllImport("libc", SetLastError = true)]
+        static extern int ioctl(int fd, nuint request, ushort[] size);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern IntPtr GetStdHandle(int which);
 
@@ -424,7 +427,7 @@ namespace NjTui {
             if (HasKeyRecords) {
                 return;
             }
-            Write("\x1b[?69$p\x1b[c");
+            Write("\x1b[16t\x1b[?69$p\x1b[c");
             // Keys typed meanwhile are kept: only the reports (ESC [ ? ... final byte) are taken out, the other
             // bytes go back to the input. A report that comes later is dropped by the key reader.
             StringBuilder r = new StringBuilder();
@@ -446,12 +449,17 @@ namespace NjTui {
                     continue;
                 }
                 seq.Add((byte)b);
-                if ((seq.Count == 2 && b != '[') || (seq.Count == 3 && b != '?') || seq.Count > 64) {
+                if ((seq.Count == 2 && b != '[') || (seq.Count == 3 && b != '?' && b != '6') || seq.Count > 64) {
                     keys.AddRange(seq);          // not a report: a key sequence
                     seq.Clear();
                     continue;
                 }
-                if (seq.Count > 3 && b >= 0x40 && b <= 0x7E) {
+                if (seq.Count >= 3 && b >= 0x40 && b <= 0x7E) {
+                    if (seq[2] == '6' && b != 't') {
+                        keys.AddRange(seq);      // PgDn (ESC [ 6 ~) and the like
+                        seq.Clear();
+                        continue;
+                    }
                     for (int i = 0; i < seq.Count; i++) {
                         r.Append((char)seq[i]);
                     }
@@ -479,6 +487,38 @@ namespace NjTui {
         internal bool HasMargins() {
             Ask();
             return _answer.Contains("\x1b[?69;1$y") || _answer.Contains("\x1b[?69;2$y");
+        }
+
+        /// <summary>
+        /// The pixel size of a character cell, as the terminal reports it to CSI 16 t (xterm control sequences, window
+        /// operations: the answer is CSI 6 ; height ; width t), else on Linux from the window size of the tty
+        /// (TIOCGWINSZ, ioctl_tty(2): xterm fills the pixel fields); false when neither tells it.
+        /// </summary>
+        public bool CellPixels(out int w, out int h) {
+            w = 0;
+            h = 0;
+            if (HasKeyRecords) {
+                return false;
+            }
+            Ask();
+            int at = _answer.IndexOf("\x1b[6;", StringComparison.Ordinal);
+            if (at < 0) {
+                // rows, columns, width and height in pixels
+                ushort[] size = new ushort[4];
+                const int TiocgWinsz = 0x5413;
+                if (!OperatingSystem.IsLinux() || ioctl(1, TiocgWinsz, size) != 0 || size[0] == 0 || size[1] == 0) {
+                    return false;
+                }
+                w = size[2] / size[1];
+                h = size[3] / size[0];
+                return w > 0 && h > 0;
+            }
+            int end = _answer.IndexOf('t', at);
+            if (end < 0) {
+                return false;
+            }
+            string[] p = _answer.Substring(at + 4, end - at - 4).Split(';');
+            return p.Length == 2 && int.TryParse(p[0], out h) && int.TryParse(p[1], out w) && w > 0 && h > 0;
         }
 
         /// <summary>

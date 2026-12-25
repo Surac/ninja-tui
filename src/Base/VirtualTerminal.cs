@@ -181,6 +181,13 @@ namespace NjTui {
             }
         }
 
+        /// <summary>A virtual terminal has no pixels: false.</summary>
+        public bool CellPixels(out int w, out int h) {
+            w = 0;
+            h = 0;
+            return false;
+        }
+
         /// <summary>What Sixel says.</summary>
         public bool HasSixel() {
             return Sixel;

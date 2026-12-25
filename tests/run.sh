@@ -23,4 +23,5 @@ script page md:demo/page.md
 script big big:
 script wave wave:demo/wave.vcd
 script term term:
+script dots dots:
 exit $fail

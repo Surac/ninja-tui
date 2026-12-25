@@ -27,7 +27,7 @@ Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the
 | `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer |
 | `src/Debug/` | debugger windows, waveforms, device views |
 | `src/Term/` | terminal emulator and windows, pty, serial links |
-| `src/Art/` | picture display (blocks, Sixel, kitty), pixel art |
+| `src/Art/` | picture display (blocks, Sixel, kitty), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |
 | `src/Workbench/` | `WorkbenchApp`, the standard workbench look; `Testing/` holds the input driver and fuzzer |
 | `data/syntax/` | TextMate grammars, languages, snippets, word lists |
 

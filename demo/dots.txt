@@ -1,0 +1,5 @@
+# A dot bitmap in a picture window: the title and, on a terminal without Sixel, quadrant blocks
+expect Dots
+expect ▚
+dump
+keys \x11

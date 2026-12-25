@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -164,6 +164,21 @@ namespace TuiDemo {
                     WaveView wave = new WaveView(app, VcdReader.Parse(File.ReadAllText(args[i].Substring(5))));
                     app.AddWindow(wave);
                     app.DockWindow(wave, DockSite.Editor, 0);
+                    continue;
+                }
+                if (args[i] == "dots:") {
+                    DotBitmap dots = new DotBitmap(640, 480);
+                    for (int k = 0; k <= 16; k++) {
+                        dots.Line(0, k * 479 / 16, k * 639 / 16, 479);
+                        dots.Line(639, k * 479 / 16, 639 - k * 639 / 16, 0);
+                    }
+                    PictureWindow picture = new PictureWindow(app, "Dots");
+                    picture.Picture.Mode = app.HasSixel ? PictureMode.Sixel : PictureMode.Blocks;
+                    picture.Picture.Cells = PictureCells.Quadrant;
+                    picture.Picture.KeepLit = true;
+                    picture.Picture.SetPicture(dots.Pixels(640, 480, 0x40FF40, 0x000000), 640, 480, 1.0);
+                    app.AddWindow(picture);
+                    app.DockWindow(picture, DockSite.Editor, 0);
                     continue;
                 }
                 if (args[i] == "term:") {

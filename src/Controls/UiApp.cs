@@ -398,6 +398,11 @@ namespace NjTui {
             if (t != null) {
                 Screen.Margins = t.HasMargins();
             }
+            int cellW, cellH;
+            if (Term.CellPixels(out cellW, out cellH)) {
+                CellPixelW = cellW;
+                CellPixelH = cellH;
+            }
         }
 
         /// <summary>Leaves the UI and restores the terminal.</summary>

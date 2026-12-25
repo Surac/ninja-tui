@@ -47,6 +47,9 @@ namespace NjTui {
         /// <summary>Next input byte; -1 when none arrives within ms milliseconds, -2 when the input ended.</summary>
         int ReadByte(int ms);
 
+        /// <summary>The pixel size of a character cell; false when the terminal does not tell it.</summary>
+        bool CellPixels(out int w, out int h);
+
         /// <summary>True when the terminal can show Sixel graphics.</summary>
         bool HasSixel();
 

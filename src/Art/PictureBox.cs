@@ -58,6 +58,11 @@ namespace NjTui {
     public static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
+        /// <summary>The block character of a 2 x 2 pattern: bit 0 top left, 1 top right, 2 bottom left, 3 bottom right.</summary>
+        public static char Quadrant(int bits) {
+            return QuadChars[bits & 15];
+        }
+
         static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
 
         /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 Sixel.</summary>
@@ -154,6 +159,9 @@ namespace NjTui {
         /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel and kitty, half cells in half
         /// blocks); a picture too big for that is fitted as usual.</summary>
         public bool WholeScale;
+        /// <summary>For line drawings and dot screens: where the picture shrinks, a cell or pixel takes the brightest of the
+        /// pixels it covers instead of one of them, so that thin lines stay whole.</summary>
+        public bool KeepLit;
         /// <summary>a mouse event on the picture: its pixel</summary>
         public Action<int, int, KeyEvent> PictureMouse;
 
@@ -309,6 +317,25 @@ namespace NjTui {
             return px[Math.Min(h - 1, sy) * w + Math.Min(w - 1, sx)];
         }
 
+        /// <summary>The brightest of the picture pixels that a position of a cols x rows grid covers.</summary>
+        static int Brightest(int[] px, int w, int h, int gx, int gy, int cols, int rows) {
+            int x0 = (int)((long)gx * w / cols), y0 = (int)((long)gy * h / rows);
+            int x1 = Math.Min(w, Math.Max(x0 + 1, (int)((long)(gx + 1) * w / cols)));
+            int y1 = Math.Min(h, Math.Max(y0 + 1, (int)((long)(gy + 1) * h / rows)));
+            int best = px[Math.Min(h - 1, y0) * w + Math.Min(w - 1, x0)], light = -1;
+            for (int y = y0; y < y1; y++) {
+                for (int x = x0; x < x1; x++) {
+                    int c = px[y * w + x];
+                    int l = 3 * ((c >> 16) & 255) + 6 * ((c >> 8) & 255) + (c & 255);
+                    if (l > light) {
+                        light = l;
+                        best = c;
+                    }
+                }
+            }
+            return best;
+        }
+
         /// <summary>Block characters as Cells says, each pixel part the nearest picture pixel.</summary>
         void DrawBlocks(Screen s, Rect r, int[] px, int w, int h) {
             int nx = BlockCells.Across(Cells), ny = BlockCells.Down(Cells);
@@ -320,6 +347,7 @@ namespace NjTui {
                     for (int k = 0; k < nx * ny; k++) {
                         int gy = ny * y + k / nx;
                         q[k] = whole > 0 ? (gy < h * whole ? Sample(px, w, h, x, gy, r.W, h * whole) : Background)
+                            : KeepLit ? Brightest(px, w, h, nx * x + k % nx, gy, nx * r.W, ny * r.H)
                             : Sample(px, w, h, nx * x + k % nx, gy, nx * r.W, ny * r.H);
                     }
                     BlockCells.Draw(s, r.X + x, r.Y + y, q, Cells, App.Theme.Dialog);
@@ -372,7 +400,7 @@ namespace NjTui {
                 long key = unchecked(pw * 31L + high * 7919L + (kitty ? 1 : 0));
                 for (int y = 0; y < high; y++) {
                     for (int x = 0; x < pw; x++) {
-                        int c = Sample(px, w, h, x, row * cellH + y, pw, ph);
+                        int c = KeepLit ? Brightest(px, w, h, x, row * cellH + y, pw, ph) : Sample(px, w, h, x, row * cellH + y, pw, ph);
                         q[y * pw + x] = c;
                         key = unchecked(key * 1099511628211L ^ c);
                     }
