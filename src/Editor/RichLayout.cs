@@ -1,0 +1,246 @@
+// The layout of a RichDocument: paragraphs wrapped at blanks to a width, aligned (also justified, with big-font
+// characters of their own widths) and drawn into a rectangle from any line on.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    /// <summary>One visual line of a RichLayout: a stretch of a paragraph and the columns of its characters.</summary>
+    internal sealed class RichLine {
+        public int Par, At, Length, Indent;
+        public int Height;                              // screen rows
+        public int[] X;                                 // column of each character from the text's start, and of the end
+    }
+
+    /// <summary>A RichDocument wrapped to a width: its visual lines, and drawing them into a rectangle from any line on.
+    /// RichMemo adds caret and selection; printing or a preview draws a document with this alone.</summary>
+    public sealed class RichLayout {
+        RichDocument _doc;
+        int _width = -1, _version = -1;
+        internal readonly List<RichLine> Lines = new List<RichLine>();
+
+        /// <summary>The layout of a document.</summary>
+        public RichLayout(RichDocument document) {
+            _doc = document;
+        }
+
+        /// <summary>The document that is laid out.</summary>
+        public RichDocument Document {
+            get { return _doc; }
+            set {
+                _doc = value;
+                _version = -1;
+            }
+        }
+
+        /// <summary>The number of visual lines of the last Wrap.</summary>
+        public int LineCount {
+            get { return Lines.Count; }
+        }
+
+        /// <summary>The screen rows of visual line k (a big-font line takes several).</summary>
+        public int RowsOf(int k) {
+            return Lines[k].Height;
+        }
+
+        /// <summary>The paragraph visual line k belongs to.</summary>
+        public int ParagraphOf(int k) {
+            return Lines[k].Par;
+        }
+
+        /// <summary>Wraps each paragraph at blanks to a width (one column of margin on both sides included) and aligns it.</summary>
+        public void Wrap(int width) {
+            if (_width == width && _version == _doc.Version) {
+                return;
+            }
+            _width = width;
+            _version = _doc.Version;
+            Lines.Clear();
+            for (int i = 0; i < _doc.Pars.Count; i++) {
+                RichPar p = _doc.Pars[i];
+                int w = Math.Max(1, width - 2 - Indent(p)), n = p.Text.Length, at = 0;
+                do {
+                    int end = at, used = 0;
+                    while (end < n && (end == at || used + CharWidth(p, end) <= w)) {
+                        used += CharWidth(p, end);
+                        end++;
+                    }
+                    if (end < n && p.Text[end] != ' ') {
+                        for (int k = end; k > at; k--) {
+                            if (p.Text[k - 1] == ' ') {
+                                end = k;
+                                break;
+                            }
+                        }
+                    }
+                    Lines.Add(MakeLine(i, at, end - at, w));
+                    at = end;
+                } while (at < n);
+            }
+        }
+
+        /// <summary>Wraps to the rectangle's width and draws the lines from firstLine on, as far as whole or part of them fit.</summary>
+        public void Draw(Screen s, Theme t, Rect r, int firstLine) {
+            Wrap(r.W);
+            s.Fill(r, ' ', t.Input);
+            Rect clip = s.Clip;
+            int x = Math.Max(clip.X, r.X), y = Math.Max(clip.Y, r.Y);
+            s.Clip = new Rect(x, y, Math.Max(0, Math.Min(clip.X + clip.W, r.X + r.W) - x), Math.Max(0, Math.Min(clip.Y + clip.H, r.Y + r.H) - y));
+            int row = 0;
+            for (int k = Math.Max(0, firstLine); k < Lines.Count && row < r.H; k++) {
+                DrawLine(s, t, Lines[k], r.X, r.W, r.Y + row, r.X, new Seal(), false, 0, 0, 0, 0);
+                row += Lines[k].Height;
+            }
+            s.Clip = clip;
+        }
+
+        /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
+        internal static int Indent(RichPar p) {
+            return (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
+        }
+
+        /// <summary>The big font of a character (null: the terminal's font).</summary>
+        static BigFont FontOf(RichPar p, int c) {
+            return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & RichDocument.Bold) != 0) : null;
+        }
+
+        /// <summary>The columns character c of a paragraph takes.</summary>
+        static int CharWidth(RichPar p, int c) {
+            BigFont f = FontOf(p, c);
+            return f == null ? 1 : f.WidthOf(p.Text[c]);
+        }
+
+        /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
+        RichLine MakeLine(int par, int at, int length, int width) {
+            RichPar p = _doc.Pars[par];
+            RichLine l = new RichLine();
+            l.Par = par;
+            l.At = at;
+            l.Length = length;
+            l.Indent = Indent(p);
+            l.Height = p.Size;
+            l.X = new int[length + 1];
+            int shown = length;                 // blanks at the end do not count for the alignment
+            while (shown > 0 && p.Text[at + shown - 1] == ' ') {
+                shown--;
+            }
+            int used = 0, blanks = 0;
+            for (int i = 0; i < shown; i++) {
+                used += CharWidth(p, at + i);
+                if (p.Text[at + i] == ' ') {
+                    blanks++;
+                }
+            }
+            if (shown > 0 && p.Size > 1) {
+                used--;                         // the blank column after the last big character
+            }
+            int free = Math.Max(0, width - used);
+            int x = p.Align == RichAlign.Center ? free / 2 : p.Align == RichAlign.Right ? free : 0;
+            bool justify = p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0;
+            int blank = 0;
+            for (int i = 0; i < length; i++) {
+                l.X[i] = x;
+                x += CharWidth(p, at + i);
+                if (justify && i < shown && p.Text[at + i] == ' ') {
+                    x += free * (blank + 1) / blanks - free * blank / blanks;
+                    blank++;
+                }
+            }
+            l.X[length] = x;
+            return l;
+        }
+
+        /// <summary>The caret position of line k at screen column x from the text's start.</summary>
+        internal int ColumnAt(int k, int x) {
+            RichLine l = Lines[k];
+            bool last = k + 1 >= Lines.Count || Lines[k + 1].Par != l.Par;
+            int max = last ? l.Length : Math.Max(0, l.Length - 1);
+            int i = 0;
+            while (i < max && l.X[i + 1] <= x) {
+                i++;
+            }
+            return l.At + i;
+        }
+
+        /// <summary>Draws one visual line with its mark and seal from screen row y; the text starts one column right of left.</summary>
+        internal void DrawLine(Screen s, Theme t, RichLine l, int left, int width, int y, int sealX, Seal seal, bool sel, int r0, int c0, int r1, int c1) {
+            byte field = t.Input;
+            RichPar p = _doc.Pars[l.Par];
+            bool first = l.At == 0;
+            if (p.Kind == 8) {
+                for (int rx = 1; rx < width - 1; rx++) {
+                    s.Put(left + rx, y, s.Ascii ? '-' : '─', field);
+                }
+                s.PutSeal(sealX, y, seal);
+                return;
+            }
+            for (int row = 0; row < l.Height; row++) {
+                if (p.Kind == 7) {
+                    s.Put(left + 1, y + row, s.Ascii ? '|' : '│', field);
+                }
+                if (p.Kind == 9) {
+                    for (int rx = 1; rx < width - 1; rx++) {
+                        s.SetBgRgb(left + rx, y + row, 0x262626);
+                    }
+                }
+            }
+            if (p.Bullet && first) {
+                s.Put(left + 1 + 2 * p.Depth, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
+            } else if (p.Number && first) {
+                s.Text(left + 1 + 2 * p.Depth, y, _doc.NumberOf(l.Par) + ".", field);
+            }
+            for (int i = 0; i < l.Length; i++) {
+                int c = l.At + i;
+                int x = left + 1 + l.Indent + l.X[i];
+                bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
+                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel);
+            }
+            s.PutSeal(sealX, y, seal);
+        }
+
+        /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
+        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel) {
+            byte a = inSel ? t.EditSel : t.Input;
+            bool link = (p.Style[c] >> RichDocument.LinkShift) > 0;
+            int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
+            bool heading = p.Kind >= 1 && p.Kind <= 6;
+            int fg = -1, bg = -1;
+            if (!inSel && bgi == RichDocument.CodeBg) {
+                bg = 0x303030;
+                fg = p.Color[c] >= 0 ? p.Color[c] : 0xE0A070;
+            } else if (!inSel) {
+                bg = bgi != 0 ? ColorModels.Xterm(bgi - 1) : -1;
+                fg = p.Color[c] >= 0 ? p.Color[c] : link ? 0x5599FF : heading ? (p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787) : p.Kind == 9 ? 0xD0D0D0 : p.Kind == 7 ? 0xA8A8A8 : -1;
+            }
+            int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (link ? Screen.StyleUnderline : 0);
+            BigFont font = FontOf(p, c);
+            if (font == null) {
+                for (int i = 0; i < advance; i++) {         // a justified blank is wider than one column
+                    s.Put(x + i, y, i == 0 ? p.Text[c] : ' ', a);
+                    s.SetStyle(x + i, y, style);
+                    if (bg >= 0) {
+                        s.SetBgRgb(x + i, y, bg);
+                    }
+                    if (fg >= 0) {
+                        s.SetFgRgb(x + i, y, fg);
+                    }
+                }
+                return;
+            }
+            // big: bold has its own face; underline and strike go on one row, italic has no big form
+            for (int row = 0; row < font.Rows; row++) {
+                int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & RichDocument.Strike : 0);
+                for (int i = 0; i < advance; i++) {
+                    s.Put(x + i, y + row, ' ', a);
+                }
+                s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                for (int i = 0; i < advance; i++) {
+                    s.SetStyle(x + i, y + row, line);
+                    if (bg >= 0) {
+                        s.SetBgRgb(x + i, y + row, bg);
+                    }
+                }
+            }
+        }
+    }
+}

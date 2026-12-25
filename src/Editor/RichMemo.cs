@@ -6,7 +6,7 @@
 // keys Ctrl+Z and Ctrl+Y (undo and redo), Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
-// The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it.
+// The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -116,20 +116,18 @@ namespace NjTui {
         const int BgShift = RichDocument.BgShift, BgMask = RichDocument.BgMask, LinkShift = RichDocument.LinkShift;
         const int CodeBg = RichDocument.CodeBg;
 
-        sealed class VisualLine {
-            public int Par, At, Length, Indent;
-            public int Height;                              // screen rows
-            public int[] X;                                 // column of each character from the text's start, and of the end
-        }
-
-        RichDocument _doc = new RichDocument();
+        RichDocument _doc;
+        readonly RichLayout _layout;
         int _row, _col;                 // the caret: paragraph and character
         int _ar = -1, _ac;              // the other end of the selection (-1: none)
         int _pendStyle, _pendColor = -1;    // what the next typed character gets
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
-        int _wrapW = -1, _wrapVersion = -1, _wrapRoom;
-        readonly List<VisualLine> _lines = new List<VisualLine>();
+
+        /// <summary>The visual lines as last wrapped.</summary>
+        List<RichLine> _lines {
+            get { return _layout.Lines; }
+        }
         static string _clipText = "";
         static List<RichPar> _clipPars;
 
@@ -143,8 +141,8 @@ namespace NjTui {
             get { return _doc; }
             set {
                 _doc = value ?? new RichDocument();
+                _layout.Document = _doc;
                 Home();
-                _wrapVersion = -1;
             }
         }
 
@@ -344,17 +342,14 @@ namespace NjTui {
             return _doc.Has(f);
         }
 
-        /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
-        static int Indent(RichPar p) {
-            return (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
-        }
-
         /// <summary>A rich text field at a position with a size.</summary>
         public RichMemo(int x, int y, int w, int h) {
             Left = x;
             Top = y;
             Width = w;
             Height = h;
+            _doc = new RichDocument();
+            _layout = new RichLayout(_doc);
         }
 
         /// <summary>The number of paragraphs.</summary>
@@ -999,99 +994,16 @@ namespace NjTui {
 
         // ---- layout ----
 
-        /// <summary>Width in characters of the text of a paragraph (the bullet takes two).</summary>
-        int TextWidth(RichPar p) {
-            return Math.Max(1, Width - 2 - SealRoom - Indent(p));
-        }
-
-        /// <summary>The big font of a character (null: the terminal's font).</summary>
-        static BigFont FontOf(RichPar p, int c) {
-            return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & Bold) != 0) : null;
-        }
-
-        /// <summary>The columns character c of a paragraph takes.</summary>
-        static int CharWidth(RichPar p, int c) {
-            BigFont f = FontOf(p, c);
-            return f == null ? 1 : f.WidthOf(p.Text[c]);
-        }
-
-        /// <summary>The visual lines: each paragraph wrapped at spaces to the width and aligned.</summary>
+        /// <summary>Wraps the document to the control's width.</summary>
         void Rewrap() {
-            if (_wrapW == Width && _wrapVersion == _doc.Version && _wrapRoom == SealRoom) {
-                return;
-            }
-            _wrapW = Width;
-            _wrapRoom = SealRoom;
-            _wrapVersion = _doc.Version;
-            _lines.Clear();
-            for (int i = 0; i < _pars.Count; i++) {
-                RichPar p = _pars[i];
-                int w = TextWidth(p), n = p.Text.Length, at = 0;
-                do {
-                    int end = at, used = 0;
-                    while (end < n && (end == at || used + CharWidth(p, end) <= w)) {
-                        used += CharWidth(p, end);
-                        end++;
-                    }
-                    if (end < n && p.Text[end] != ' ') {
-                        for (int k = end; k > at; k--) {
-                            if (p.Text[k - 1] == ' ') {
-                                end = k;
-                                break;
-                            }
-                        }
-                    }
-                    _lines.Add(MakeLine(i, at, end - at, w));
-                    at = end;
-                } while (at < n);
-            }
-        }
-
-        /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
-        VisualLine MakeLine(int par, int at, int length, int width) {
-            RichPar p = _pars[par];
-            VisualLine l = new VisualLine();
-            l.Par = par;
-            l.At = at;
-            l.Length = length;
-            l.Indent = Indent(p);
-            l.Height = p.Size;
-            l.X = new int[length + 1];
-            int shown = length;                 // blanks at the end do not count for the alignment
-            while (shown > 0 && p.Text[at + shown - 1] == ' ') {
-                shown--;
-            }
-            int used = 0, blanks = 0;
-            for (int i = 0; i < shown; i++) {
-                used += CharWidth(p, at + i);
-                if (p.Text[at + i] == ' ') {
-                    blanks++;
-                }
-            }
-            if (shown > 0 && p.Size > 1) {
-                used--;                         // the blank column after the last big character
-            }
-            int free = Math.Max(0, width - used);
-            int x = p.Align == RichAlign.Center ? free / 2 : p.Align == RichAlign.Right ? free : 0;
-            bool justify = p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0;
-            int blank = 0;
-            for (int i = 0; i < length; i++) {
-                l.X[i] = x;
-                x += CharWidth(p, at + i);
-                if (justify && i < shown && p.Text[at + i] == ' ') {
-                    x += free * (blank + 1) / blanks - free * blank / blanks;
-                    blank++;
-                }
-            }
-            l.X[length] = x;
-            return l;
+            _layout.Wrap(Width - SealRoom);
         }
 
         /// <summary>The visual line the caret is on.</summary>
         int CaretLine() {
             Rewrap();
             for (int i = 0; i < _lines.Count; i++) {
-                VisualLine l = _lines[i];
+                RichLine l = _lines[i];
                 if (l.Par == _row && _col >= l.At && (_col < l.At + l.Length || i + 1 >= _lines.Count || _lines[i + 1].Par != _row)) {
                     return i;
                 }
@@ -1099,24 +1011,12 @@ namespace NjTui {
             return 0;
         }
 
-        /// <summary>The caret position of line k at screen column x from the text's start.</summary>
-        int ColumnAt(int k, int x) {
-            VisualLine l = _lines[k];
-            bool last = k + 1 >= _lines.Count || _lines[k + 1].Par != l.Par;
-            int max = last ? l.Length : Math.Max(0, l.Length - 1);
-            int i = 0;
-            while (i < max && l.X[i + 1] <= x) {
-                i++;
-            }
-            return l.At + i;
-        }
-
         /// <summary>Puts the caret on visual line k at the screen column x from the text's start.</summary>
         void MoveToLine(int k, int x) {
             Rewrap();
             k = Math.Max(0, Math.Min(_lines.Count - 1, k));
             _row = _lines[k].Par;
-            _col = ColumnAt(k, x);
+            _col = _layout.ColumnAt(k, x);
         }
 
         /// <summary>The first line from which everything up to line k still fits the control.</summary>
@@ -1165,14 +1065,15 @@ namespace NjTui {
             s.Clip = new Rect(left, top, Math.Max(0, Math.Min(clip.X + clip.W, Bounds.X + Width - 1) - left), Math.Max(0, Math.Min(clip.Y + clip.H, TextY + Rows) - top));
             int y = 0;
             for (int k = _top; k < _lines.Count && y < Rows; k++) {
-                VisualLine l = _lines[k];
-                DrawLine(s, l, TextY + y, sel, r0, c0, r1, c1);
+                RichLine l = _lines[k];
+                Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
+                _layout.DrawLine(s, t, l, Bounds.X, Width, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
                 y += l.Height;
             }
             s.Clip = clip;
             if (Focused) {
                 int k = CaretLine();
-                VisualLine l = _lines[k];
+                RichLine l = _lines[k];
                 int row = l.Height - 1;
                 for (int i = _top; i < k; i++) {
                     row += _lines[i].Height;
@@ -1183,90 +1084,6 @@ namespace NjTui {
             }
             if (FirstTopFor(_lines.Count - 1) > 0 && Width > 2) {
                 ScrollLane.DrawV(s, t, Bounds.X + Width - 1, TextY, Rows, (t.List >> 4) & 15, _lines.Count, _top, _lines.Count - FirstTopFor(_lines.Count - 1));
-            }
-        }
-
-        /// <summary>Draws one visual line with its mark and seal from screen row y.</summary>
-        void DrawLine(Screen s, VisualLine l, int y, bool sel, int r0, int c0, int r1, int c1) {
-            Theme t = App.Theme;
-            byte field = t.Input;
-            RichPar p = _pars[l.Par];
-            bool first = l.At == 0;
-            Seal seal = first && LineSeal != null ? LineSeal(l.Par) : new Seal();
-            if (p.Kind == 8) {
-                for (int rx = 1; rx < Width - 1; rx++) {
-                    s.Put(Bounds.X + rx, y, s.Ascii ? '-' : '─', field);
-                }
-                s.PutSeal(SealX, y, seal);
-                return;
-            }
-            for (int row = 0; row < l.Height; row++) {
-                if (p.Kind == 7) {
-                    s.Put(Bounds.X + 1, y + row, s.Ascii ? '|' : '│', field);
-                }
-                if (p.Kind == 9) {
-                    for (int rx = 1; rx < Width - 1; rx++) {
-                        s.SetBgRgb(Bounds.X + rx, y + row, 0x262626);
-                    }
-                }
-            }
-            if (p.Bullet && first) {
-                s.Put(Bounds.X + 1 + 2 * p.Depth, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
-            } else if (p.Number && first) {
-                s.Text(Bounds.X + 1 + 2 * p.Depth, y, _doc.NumberOf(l.Par) + ".", field);
-            }
-            for (int i = 0; i < l.Length; i++) {
-                int c = l.At + i;
-                int x = Bounds.X + 1 + l.Indent + l.X[i];
-                bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
-                DrawChar(s, p, c, x, y, l.X[i + 1] - l.X[i], inSel);
-            }
-            s.PutSeal(SealX, y, seal);
-        }
-
-        /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        void DrawChar(Screen s, RichPar p, int c, int x, int y, int advance, bool inSel) {
-            Theme t = App.Theme;
-            byte a = inSel ? t.EditSel : t.Input;
-            bool link = (p.Style[c] >> LinkShift) > 0;
-            int bgi = (p.Style[c] & BgMask) >> BgShift;
-            bool heading = p.Kind >= 1 && p.Kind <= 6;
-            int fg = -1, bg = -1;
-            if (!inSel && bgi == CodeBg) {
-                bg = 0x303030;
-                fg = p.Color[c] >= 0 ? p.Color[c] : 0xE0A070;
-            } else if (!inSel) {
-                bg = bgi != 0 ? ColorModels.Xterm(bgi - 1) : -1;
-                fg = p.Color[c] >= 0 ? p.Color[c] : link ? 0x5599FF : heading ? (p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787) : p.Kind == 9 ? 0xD0D0D0 : p.Kind == 7 ? 0xA8A8A8 : -1;
-            }
-            int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (link ? Screen.StyleUnderline : 0);
-            BigFont font = FontOf(p, c);
-            if (font == null) {
-                for (int i = 0; i < advance; i++) {         // a justified blank is wider than one column
-                    s.Put(x + i, y, i == 0 ? p.Text[c] : ' ', a);
-                    s.SetStyle(x + i, y, style);
-                    if (bg >= 0) {
-                        s.SetBgRgb(x + i, y, bg);
-                    }
-                    if (fg >= 0) {
-                        s.SetFgRgb(x + i, y, fg);
-                    }
-                }
-                return;
-            }
-            // big: bold has its own face; underline and strike go on one row, italic has no big form
-            for (int row = 0; row < font.Rows; row++) {
-                int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & Strike : 0);
-                for (int i = 0; i < advance; i++) {
-                    s.Put(x + i, y + row, ' ', a);
-                }
-                s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
-                for (int i = 0; i < advance; i++) {
-                    s.SetStyle(x + i, y + row, line);
-                    if (bg >= 0) {
-                        s.SetBgRgb(x + i, y + row, bg);
-                    }
-                }
             }
         }
 
@@ -1499,7 +1316,7 @@ namespace NjTui {
                     return true;
                 case KeyCode.End: {
                     int k = CaretLine();
-                    VisualLine l = _lines[k];
+                    RichLine l = _lines[k];
                     bool last = k + 1 >= _lines.Count || _lines[k + 1].Par != l.Par;
                     if (e.Ctrl) {
                         Go(_pars.Count - 1, _pars[_pars.Count - 1].Text.Length, e.Shift, false);
@@ -1552,9 +1369,9 @@ namespace NjTui {
                 return false;
             }
             int k = LineAtRow(e.Y - TextY);
-            VisualLine l = _lines[k];
+            RichLine l = _lines[k];
             int x = e.X - Bounds.X - 1 - l.Indent;
-            int col = ColumnAt(k, x);
+            int col = _layout.ColumnAt(k, x);
             if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == 2 * _pars[l.Par].Depth && e.Ctrl) {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it

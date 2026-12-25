@@ -31,7 +31,7 @@ of Windows 11 drops it over SSH, so leave it unset there.
 |---|---|
 | `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`, optional grey steps: per call, `SheetCell.Smooth`, `Screen.SmoothHeadings`) |
 | `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetView`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench |
-| `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, undo; its text is a `RichDocument` that works without a screen), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer |
+| `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, undo; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer |
 | `src/Debug/` | debugger windows, waveforms, device views |
 | `src/Term/` | terminal emulator and windows, pty, serial links |
 | `src/Art/` | picture display (blocks, Sixel, kitty), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |
