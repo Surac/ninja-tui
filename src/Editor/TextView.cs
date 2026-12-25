@@ -1,8 +1,5 @@
-// A pane of text lines produced by a function (the IDE's registers, CPU, call stack, locals, watches, console,
-// messages, Solution Explorer and Start page build on it): the lines come from Source (again before each paint with
-// AutoRefresh), a list with a selection (ListNav: keys, type-ahead, mouse, Enter, Del) or, with Pick off, an output
-// pane that only scrolls (Follow keeps the end in view); MarkChanges marks lines that changed since the last fetch,
-// LineRgb colours a line, LineMenu opens a menu on a right click.
+// A window around a TextBox (TextBox.cs): frame, scroll bar and the right-click menu. The IDE's registers, CPU, call
+// stack, locals, watches, console, messages and Start page build on it.
 using System;
 using System.Collections.Generic;
 
@@ -10,58 +7,8 @@ namespace NjTui {
 
     /// <summary>A window that shows text lines produced by a function (registers, CPU, call stack, locals, watches, console).</summary>
     public class TextView : Window {
-        /// <summary>Gives the lines; called by Refresh (null: Lines are set directly).</summary>
-        public Func<List<string>> Source;
-        /// <summary>The lines shown.</summary>
-        public List<string> Lines = new List<string>();
-        /// <summary>the program's one list behaviour</summary>
-        public readonly ListNav Nav = new ListNav();
-        /// <summary>a list with a selection; false: an output pane that only scrolls (console)</summary>
-        public bool Pick = true;
-        /// <summary>keep the end visible (console)</summary>
-        public bool Follow;
-        /// <summary>lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
-        public bool MarkChanges;
-        /// <summary>RGB text color of line k (-1: the pane's), e.g. errors red in Messages</summary>
-        public Func<int, int> LineRgb;
-        /// <summary>The seal of line k at the right edge (null: no seals); it keeps its colors when the line is selected.</summary>
-        public Func<int, Seal> LineSeal;
-        HashSet<int> _changed = new HashSet<int>();
-
-        /// <summary>The first visible line.</summary>
-        public int Top {
-            get { return Nav.Top; }
-            set { Nav.Top = value; }
-        }
-
-        /// <summary>The highlighted line (-1: none).</summary>
-        public int Selected {
-            get { return Nav.Selected; }
-            set { Nav.Selected = value; }
-        }
-
-        /// <summary>Enter or double click on a line.</summary>
-        public Action<int> Activate {
-            get { return Nav.Activate; }
-            set { Nav.Activate = value; }
-        }
-
-        /// <summary>Del on a line.</summary>
-        public Action<int> DeleteLine {
-            get { return Nav.Delete; }
-            set { Nav.Delete = value; }
-        }
-
-        /// <summary>Selects a line and scrolls it into view (without taking the focus).</summary>
-        public void ShowLine(int line) {
-            Sync();
-            Nav.Selected = line;
-            Nav.Fit(true);
-        }
-        /// <summary>right click on a line (the line is selected first)</summary>
-        public Func<int, Menu> LineMenu;
-        /// <summary>fetch the lines again before each paint</summary>
-        public bool AutoRefresh;
+        /// <summary>The text box that fills the window.</summary>
+        public readonly TextBox Box;
         /// <summary>where the workbench docks the pane</summary>
         public DockSite Site = DockSite.Right;
 
@@ -69,142 +16,160 @@ namespace NjTui {
         public TextView(UiApp app, string title, Func<List<string>> source) {
             App = app;
             Title = title;
-            Source = source;
+            Box = new TextBox(0, 0, 1, 1, source);
+            Box.App = app;
+            Box.Host = this;
             Theme t = app.Theme;
             ColorRole = "tool";
             UseTheme(t);
             HelpContext = "window:" + title.ToLowerInvariant();
             VBar = true;
-            Nav.Label = delegate(int k) { return k < Lines.Count ? Lines[k] : null; };
+        }
+
+        /// <summary>The box, laid into the window as it is now.</summary>
+        TextBox Fit() {
+            Box.App = App;
+            Box.Bounds = new Rect(Inner.X, Inner.Y, Inner.W, TextRows);
+            return Box;
+        }
+
+        /// <summary>Gives the lines; called by Refresh (null: Lines are set directly).</summary>
+        public Func<List<string>> Source {
+            get { return Box.Source; }
+            set { Box.Source = value; }
+        }
+
+        /// <summary>The lines shown.</summary>
+        public List<string> Lines {
+            get { return Box.Lines; }
+            set { Box.Lines = value; }
+        }
+
+        /// <summary>the program's one list behaviour</summary>
+        public ListNav Nav {
+            get { return Box.Nav; }
+        }
+
+        /// <summary>a list with a selection; false: an output pane that only scrolls (console)</summary>
+        public bool Pick {
+            get { return Box.Pick; }
+            set { Box.Pick = value; }
+        }
+
+        /// <summary>keep the end visible (console)</summary>
+        public bool Follow {
+            get { return Box.Follow; }
+            set { Box.Follow = value; }
+        }
+
+        /// <summary>lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
+        public bool MarkChanges {
+            get { return Box.MarkChanges; }
+            set { Box.MarkChanges = value; }
+        }
+
+        /// <summary>RGB text color of line k (-1: the pane's), e.g. errors red in Messages</summary>
+        public Func<int, int> LineRgb {
+            get { return Box.LineRgb; }
+            set { Box.LineRgb = value; }
+        }
+
+        /// <summary>The seal of line k at the right edge (null: no seals).</summary>
+        public Func<int, Seal> LineSeal {
+            get { return Box.LineSeal; }
+            set { Box.LineSeal = value; }
+        }
+
+        /// <summary>right click on a line (the line is selected first)</summary>
+        public Func<int, Menu> LineMenu {
+            get { return Box.LineMenu; }
+            set { Box.LineMenu = value; }
+        }
+
+        /// <summary>fetch the lines again before each paint</summary>
+        public bool AutoRefresh {
+            get { return Box.AutoRefresh; }
+            set { Box.AutoRefresh = value; }
+        }
+
+        /// <summary>The first visible line.</summary>
+        public int Top {
+            get { return Box.FirstLine; }
+            set { Box.FirstLine = value; }
+        }
+
+        /// <summary>The highlighted line (-1: none).</summary>
+        public int Selected {
+            get { return Box.Selected; }
+            set { Box.Selected = value; }
+        }
+
+        /// <summary>Enter or double click on a line.</summary>
+        public Action<int> Activate {
+            get { return Box.Nav.Activate; }
+            set { Box.Nav.Activate = value; }
+        }
+
+        /// <summary>Del on a line.</summary>
+        public Action<int> DeleteLine {
+            get { return Box.Nav.Delete; }
+            set { Box.Nav.Delete = value; }
+        }
+
+        /// <summary>Selects a line and scrolls it into view (without taking the focus).</summary>
+        public void ShowLine(int line) {
+            Fit().ShowLine(line);
         }
 
         /// <summary>Brings the list's numbers up to date.</summary>
         protected void Sync() {
-            Nav.Count = Lines.Count;
-            Nav.Rows = Math.Max(1, TextRows);
-        }
-
-        /// <summary>Vertical scroll bar: the lines of the pane.</summary>
-        public override void VScroll(out int total, out int top, out int visible) {
-            total = Lines.Count;
-            top = Top;
-            visible = TextRows;
-        }
-
-        /// <summary>Scrolls by the bar.</summary>
-        public override void SetVTop(int top) {
-            Sync();
-            Top = top;
-            Nav.Fit(false);
+            Fit().Sync();
         }
 
         /// <summary>Adds a line at the end (a view without Source: a log that grows); with Follow the view stays at the end.</summary>
         public void Append(string line) {
-            Lines.Add(line ?? "");
-            if (Follow) {
-                Top = Math.Max(0, Lines.Count - TextRows);
-            }
+            Fit().Append(line);
         }
 
         /// <summary>Fetches the lines again; with MarkChanges the lines that changed are remembered.</summary>
         public void Refresh() {
-            if (Source != null) {
-                List<string> old = Lines;
-                Lines = Source();
-                if (MarkChanges) {
-                    _changed.Clear();
-                    for (int i = 0; i < Lines.Count && old.Count > 0; i++) {
-                        if (i >= old.Count || old[i] != Lines[i]) {
-                            _changed.Add(i);
-                        }
-                    }
-                }
-            }
-            if (Follow) {
-                Top = Math.Max(0, Lines.Count - TextRows);
-            }
-            if (Selected >= Lines.Count) {
-                Selected = Lines.Count - 1;
-            }
+            Fit().Refresh();
         }
 
-        /// <summary>Rows available for text.</summary>
+        /// <summary>Rows available for text (a view that adds rows of its own gives fewer).</summary>
         protected virtual int TextRows {
             get { return Inner.H; }
         }
 
-        /// <summary>Right click: the line under the pointer gets selected, its menu opens.</summary>
+        /// <inheritdoc/>
+        public override void VScroll(out int total, out int top, out int visible) {
+            Fit().VScroll(out total, out top, out visible);
+        }
+
+        /// <inheritdoc/>
+        public override void SetVTop(int top) {
+            Fit().SetVTop(top);
+        }
+
+        /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
-            if (LineMenu == null || !Inner.Contains(x, y)) {
-                return null;
-            }
-            int k = Top + y - Inner.Y;
-            if (k >= Lines.Count) {
-                k = -1;
-            }
-            Selected = k;
-            return LineMenu(k);
+            return Fit().MenuAt(x, y);
         }
 
-        /// <summary>Draws the lines; the selected one in the list selection colours.</summary>
+        /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            if (AutoRefresh) {
-                Refresh();
-            }
-            Sync();
-            Nav.Fit(false);
-            Rect r = Inner;
-            Theme t = App.Theme;
-            for (int y = 0; y < TextRows; y++) {
-                int k = Top + y;
-                byte a = ListNav.RowAttr(t, Pick && k == Selected && k < Lines.Count, Active, t.Tool);
-                s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', a);
-                if (k < Lines.Count) {
-                    string txt = Lines[k].Replace('\t', ' ');
-                    s.Text(r.X + 1, r.Y + y, txt, a);
-                    int rgb = LineRgb != null && !(Pick && k == Selected && Active) ? LineRgb(k) : -1;
-                    for (int i = 0; rgb >= 0 && i < txt.Length && i + 1 < r.W; i++) {
-                        s.SetFgRgb(r.X + 1 + i, r.Y + y, rgb);
-                    }
-                    if (_changed.Contains(k)) {
-                        s.Put(r.X, r.Y + y, '•', a);
-                        for (int i = 0; i < txt.Length && i + 1 < r.W; i++) {
-                            s.SetStyle(r.X + 1 + i, r.Y + y, Screen.StyleBold);
-                        }
-                    }
-                    if (LineSeal != null && r.W > 1) {
-                        s.PutSeal(r.X + r.W - 1, r.Y + y, LineSeal(k));
-                    }
-                }
-            }
+            Fit().Draw(s);
         }
 
-        /// <summary>The list keys (see ListNav); an output pane only scrolls.</summary>
+        /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            Sync();
-            if (Pick) {
-                return Nav.Key(e);
-            }
-            int h = Nav.Rows;
-            switch (e.Code) {
-                case KeyCode.Up: Nav.Scroll(-1); return true;
-                case KeyCode.Down: Nav.Scroll(1); return true;
-                case KeyCode.PgUp: Nav.Scroll(-Math.Max(1, h - 1)); return true;
-                case KeyCode.PgDn: Nav.Scroll(Math.Max(1, h - 1)); return true;
-                case KeyCode.Home: Nav.Scroll(-Lines.Count); return true;
-                case KeyCode.End: Nav.Scroll(Lines.Count); return true;
-            }
-            return false;
+            return Fit().OnKey(e);
         }
 
-        /// <summary>The list mouse (see ListNav): the wheel scrolls, a click selects, a double click opens.</summary>
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            Sync();
-            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                return Nav.Mouse(e, -1);
-            }
-            if (Pick && e.Mouse == MouseKind.Press && e.Button == 0 && Inner.Contains(e.X, e.Y) && !Dragging) {
-                return Nav.Mouse(e, e.Y - Inner.Y);
+            if (!Dragging && Fit().OnMouse(e)) {
+                return true;
             }
             return base.OnMouse(e);
         }
