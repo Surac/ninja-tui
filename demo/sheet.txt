@@ -1,0 +1,49 @@
+# SheetView: heads, typing into cells, keys, selection, edit and cancel, emptying, scrolling far out
+expect │    A    │
+expect Sheet
+keys hello\r
+expect hello
+keys 42\r
+expect 42
+keys \e[A\e[A
+expect A1
+# F2 edits, Esc drops the change
+keys \eOQ there\e
+wait 300
+absent hello there
+# F2 edits, Enter takes it
+keys \eOQ you\r
+expect hello you
+# select down and empty
+keys \e[A\e[1;2B
+expect A1:A2
+keys \e[3~
+absent hello you
+# far to the right and down: heads follow
+keys \e[6~\e[6~\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C
+expect AA
+keys \e[1;5H
+expect A1
+# Enter starts editing; typing after it appends
+keys \rabc\t
+expect abc
+expect B1
+resize 80 24
+expect abc
+# mouse: a click moves, a drag selects, a double click edits, the line after head A drags the width, the head selects
+keys \e[<0;12;4M\e[<0;12;4m
+row 24 A1
+wait 600
+keys \e[<0;12;4M\e[<32;22;5M\e[<0;22;5m
+expect A1:B2
+wait 600
+keys \e[<0;12;6M\e[<0;12;6m\e[<0;12;6M\e[<0;12;6m
+keys zz\r
+expect zz
+keys \e[<0;16;3M\e[<32;24;3M\e[<0;24;3m
+# right click on zz (A3): the program's menu; E empties
+keys \e[<2;12;6M\e[<2;12;6m
+expect Empty
+keys e
+absent zz
+keys \x11

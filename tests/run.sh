@@ -4,9 +4,16 @@ cd "$(dirname "$0")/.." || exit 1
 art=$(mktemp -d)
 trap 'rm -rf "$art"' EXIT
 dotnet build ninja-tui.slnx -c Release -nologo -v quiet --artifacts-path "$art" || exit 1
-if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script demo/smoke.txt demo/Demo.cs; then
-    echo "ok   smoke"
-else
-    echo "FAIL smoke"
-    exit 1
-fi
+fail=0
+# script NAME FILE: runs demo/NAME.txt against the demo opened with FILE
+script() {
+    if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script "demo/$1.txt" "$2"; then
+        echo "ok   $1"
+    else
+        echo "FAIL $1"
+        fail=1
+    fi
+}
+script smoke demo/Demo.cs
+script sheet sheet:
+exit $fail

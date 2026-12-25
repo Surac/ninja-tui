@@ -1,11 +1,81 @@
-// tui-demo [FILE...]: a small editor built on ninja-tui alone. tui-demo --script SCRIPT [FILE...] runs a test script
+// tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using NjTui;
 using NjTui.Testing;
 
 namespace TuiDemo {
+
+    // The cells of the demo sheet: texts by place, numbers aligned to the right.
+    public sealed class DemoSheet : ISheetModel {
+        readonly Dictionary<long, string> _cells = new Dictionary<long, string>();
+
+        // One past the last used row.
+        public int UsedRows {
+            get {
+                int n = 0;
+                foreach (long k in _cells.Keys) {
+                    n = Math.Max(n, (int)(k >> 32) + 1);
+                }
+                return n;
+            }
+        }
+
+        // One past the last used column.
+        public int UsedColumns {
+            get {
+                int n = 0;
+                foreach (long k in _cells.Keys) {
+                    n = Math.Max(n, (int)k + 1);
+                }
+                return n;
+            }
+        }
+
+        // The text of a cell and where it stands.
+        public SheetCell Cell(int row, int column) {
+            SheetCell c = new SheetCell();
+            c.Text = EditText(row, column);
+            double number;
+            c.Align = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number) ? SheetAlign.Right : SheetAlign.Left;
+            return c;
+        }
+
+        // The stored text.
+        public string EditText(int row, int column) {
+            string text;
+            return _cells.TryGetValue(((long)row << 32) | (uint)column, out text) ? text : "";
+        }
+
+        // Stores or removes a text.
+        public bool SetText(int row, int column, string text) {
+            long key = ((long)row << 32) | (uint)column;
+            if (text.Length == 0) {
+                _cells.Remove(key);
+            } else {
+                _cells[key] = text;
+            }
+            return true;
+        }
+
+        // Removes the stored cells inside the rectangle.
+        public void Clear(int firstRow, int firstColumn, int lastRow, int lastColumn) {
+            List<long> gone = new List<long>();
+            foreach (long k in _cells.Keys) {
+                int row = (int)(k >> 32);
+                int column = (int)k;
+                if (row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn) {
+                    gone.Add(k);
+                }
+            }
+            for (int i = 0; i < gone.Count; i++) {
+                _cells.Remove(gone[i]);
+            }
+        }
+    }
 
     // The demo program.
     public sealed class Demo : IFuzzTarget {
@@ -22,6 +92,21 @@ namespace TuiDemo {
             app.Bind("Ctrl+Q", "demo.exit");
             app.Open(term);
             for (int i = 0; i < args.Length; i++) {
+                if (args[i] == "sheet:") {
+                    SheetView sheet = new SheetView(app, "Sheet");
+                    sheet.Model = new DemoSheet();
+                    sheet.CellMenu = delegate(int row, int column) {
+                        Menu cell = new Menu("");
+                        MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
+                        empty.Run = sheet.ClearSelection;
+                        cell.Items.Add(empty);
+                        cell.All.Add(empty);
+                        return cell;
+                    };
+                    app.AddWindow(sheet);
+                    app.DockWindow(sheet, DockSite.Editor, 0);
+                    continue;
+                }
                 EditorWindow w = new EditorWindow(app, new EditorOptions());
                 w.Load(args[i]);
                 app.AddWindow(w);
