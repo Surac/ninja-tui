@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -158,6 +158,18 @@ namespace TuiDemo {
                     list.Refresh();
                     app.AddWindow(list);
                     app.DockWindow(list, DockSite.Editor, 0);
+                    continue;
+                }
+                if (args[i].StartsWith("write:", StringComparison.Ordinal)) {
+                    RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout);
+                    write.Load(args[i].Substring(6));
+                    write.Memo.Bar = RichBar.Top;
+                    write.Memo.SetParagraph(0, 4, RichAlign.Center, true);
+                    if (write.Memo.ParagraphCount > 2) {
+                        write.Memo.SetParagraph(2, 3, RichAlign.Justify, false);
+                    }
+                    app.AddWindow(write);
+                    app.DockWindow(write, DockSite.Editor, 0);
                     continue;
                 }
                 if (args[i].StartsWith("rich:", StringComparison.Ordinal)) {

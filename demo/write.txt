@@ -1,0 +1,6 @@
+# RichMemo: a big centred heading and a justified paragraph; typing works in them
+expect █
+expect Danach normaler Text
+keys X
+dump
+keys \x11

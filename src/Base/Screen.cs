@@ -245,17 +245,20 @@ namespace NjTui {
         /// <summary>
         /// Draws one screen row of a text in a big font; returns its width in columns. smooth adds a grey step (half way
         /// between text and background color, from the 256-color palette) in slanted and round strokes; without 256
-        /// colors it changes nothing.
+        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal.
         /// </summary>
-        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false) {
+        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1) {
             string line = font.Row(text, row);
             for (int i = 0; i < line.Length; i++) {
                 Put(x + i, y, line[i], a);
+                if (color >= 0 && line[i] != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
+                    SetFgRgb(x + i, y, color);
+                }
             }
             if (!smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
                 return line.Length;
             }
-            int fg = Rgb[a & 15];
+            int fg = color >= 0 ? color : Rgb[a & 15];
             int bg = Rgb[(a >> 4) & 15];
             int half = Rgb256(Index256((((fg >> 1) & 0x7F7F7F) + ((bg >> 1) & 0x7F7F7F)) & 0xFFFFFF));
             int column = x;
@@ -272,6 +275,9 @@ namespace NjTui {
                     if (upper != 2 && lower != 2) {
                         SetFgRgb(column, y, half);
                     } else {
+                        if (color >= 0) {
+                            SetFgRgb(column, y, color);
+                        }
                         SetBgRgb(column, y, half);
                     }
                 }
