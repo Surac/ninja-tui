@@ -86,7 +86,9 @@ namespace NjTui {
             int width = Math.Max(30, Math.Min(70, App.Screen.Width - 10));
             for (int i = 0; i < l.Count && i < 20; i++) {
                 SourceLocation at = l[i];
-                string where = (at.View.FileName != null ? Path.GetFileName(at.View.FileName) : at.View.TabTitle ?? "text") + ":" + (at.Line + 1);
+                EditorWindow w = at.View.Host as EditorWindow;
+                string tab = w != null ? w.TabTitle : null;
+                string where = (at.View.FileName != null ? Path.GetFileName(at.View.FileName) : tab ?? "text") + ":" + (at.Line + 1);
                 string text = at.View.Lines[at.Line].Trim();
                 if (at.Kind.Length > 0) {
                     text = at.Kind + "  " + text;
@@ -105,10 +107,11 @@ namespace NjTui {
 
         /// <summary>Activates the editor of a place and puts the cursor on the name there.</summary>
         void Jump(SourceLocation at) {
-            if (!App.Windows.Contains(at.View)) {
+            EditorWindow w = at.View.Host as EditorWindow;
+            if (w == null || !App.Windows.Contains(w)) {
                 return;
             }
-            App.Activate(at.View);
+            App.Activate(w);
             at.View.GotoLine(at.Line, at.Col);
         }
     }

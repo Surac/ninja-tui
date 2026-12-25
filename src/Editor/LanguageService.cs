@@ -38,17 +38,17 @@ namespace NjTui {
     /// <summary>What a program knows of the files of a project, for completion (LanguageServices.Index).</summary>
     public interface ICompletionIndex {
         /// <summary>True when only members of a type fit at column col (after "." or "->").</summary>
-        bool IsMemberPlace(EditorWindow e, int line, int col);
+        bool IsMemberPlace(EditorBox e, int line, int col);
         /// <summary>The members that fit at column col and start with prefix.</summary>
-        List<CompletionItem> Members(EditorWindow e, string prefix, int line, int col);
+        List<CompletionItem> Members(EditorBox e, string prefix, int line, int col);
         /// <summary>The names of the project's files that start with prefix.</summary>
-        List<CompletionItem> Names(EditorWindow e, string prefix);
+        List<CompletionItem> Names(EditorBox e, string prefix);
     }
 
     /// <summary>A place in an open text: a definition or a reference.</summary>
     public sealed class SourceLocation {
         /// <summary>The editor that holds the text.</summary>
-        public EditorWindow View;
+        public EditorBox View;
         /// <summary>Line (0-based).</summary>
         public int Line;
         /// <summary>Column of the name (0-based).</summary>
@@ -124,7 +124,7 @@ namespace NjTui {
         /// The proposals for the word part prefix that starts at column col of line line in e: snippets, keywords, symbols
         /// of the open texts of this language, then words of the open texts (the nearest first); each label once.
         /// </summary>
-        public virtual List<CompletionItem> Complete(EditorWindow e, string prefix, int line, int col) {
+        public virtual List<CompletionItem> Complete(EditorBox e, string prefix, int line, int col) {
             List<CompletionItem> items = new List<CompletionItem>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             List<string> snips = SnippetNames();
@@ -151,7 +151,7 @@ namespace NjTui {
                     items.Add(Item(keys[i], CompletionKind.Keyword, "keyword"));
                 }
             }
-            List<EditorWindow> texts = Texts(e);
+            List<EditorBox> texts = Texts(e);
             for (int t = 0; t < texts.Count; t++) {
                 List<SourceSymbol> syms = Symbols(texts[t].Lines);
                 for (int i = 0; i < syms.Count; i++) {
@@ -179,9 +179,9 @@ namespace NjTui {
         }
 
         /// <summary>The definitions of name in the open texts of this language (e's own first): symbols with that name.</summary>
-        public virtual List<SourceLocation> Definitions(EditorWindow e, string name) {
+        public virtual List<SourceLocation> Definitions(EditorBox e, string name) {
             List<SourceLocation> found = new List<SourceLocation>();
-            List<EditorWindow> texts = Texts(e);
+            List<EditorBox> texts = Texts(e);
             for (int t = 0; t < texts.Count; t++) {
                 List<SourceSymbol> syms = Symbols(texts[t].Lines);
                 for (int i = 0; i < syms.Count; i++) {
@@ -200,12 +200,12 @@ namespace NjTui {
         }
 
         /// <summary>Every use of name as a whole word in the open texts of this language (e's own first), not in comments or strings.</summary>
-        public virtual List<SourceLocation> References(EditorWindow e, string name) {
+        public virtual List<SourceLocation> References(EditorBox e, string name) {
             List<SourceLocation> found = new List<SourceLocation>();
             if (name == null || name.Length == 0) {
                 return found;                   // an empty name is found everywhere: the search would never end
             }
-            List<EditorWindow> texts = Texts(e);
+            List<EditorBox> texts = Texts(e);
             Theme th = new Theme();
             for (int t = 0; t < texts.Count; t++) {
                 List<string> lines = texts[t].Lines;
@@ -225,7 +225,7 @@ namespace NjTui {
                     int at = s.IndexOf(name, StringComparison.Ordinal);
                     while (at >= 0) {
                         int end = at + name.Length;
-                        bool whole = (at == 0 || !EditorWindow.IsWordChar(s[at - 1])) && (end >= s.Length || !EditorWindow.IsWordChar(s[end]));
+                        bool whole = (at == 0 || !EditorBox.IsWordChar(s[at - 1])) && (end >= s.Length || !EditorBox.IsWordChar(s[end]));
                         bool code = !Colors || attrs[at] != th.EditComment && attrs[at] != th.EditString;
                         if (whole && code) {
                             SourceLocation l = new SourceLocation();
@@ -254,7 +254,7 @@ namespace NjTui {
         }
 
         /// <summary>The paint state before the first line of a text (e: its editor, null for a code block in help): 0 unless a program's service knows more (an assembler's CPU).</summary>
-        public virtual int StartState(EditorWindow e) {
+        public virtual int StartState(EditorBox e) {
             return 0;
         }
 
@@ -541,8 +541,8 @@ namespace NjTui {
         }
 
         /// <summary>e, then the other open editors of this language (each text once, split views share one).</summary>
-        protected List<EditorWindow> Texts(EditorWindow e) {
-            List<EditorWindow> l = new List<EditorWindow>();
+        protected List<EditorBox> Texts(EditorBox e) {
+            List<EditorBox> l = new List<EditorBox>();
             List<List<string>> seen = new List<List<string>>();
             l.Add(e);
             seen.Add(e.Lines);
@@ -550,7 +550,7 @@ namespace NjTui {
                 EditorWindow o = e.App.Windows[i] as EditorWindow;
                 if (o != null && o.Kind == Kind && !seen.Contains(o.Lines)) {
                     seen.Add(o.Lines);
-                    l.Add(o);
+                    l.Add(o.Box);
                 }
             }
             return l;
