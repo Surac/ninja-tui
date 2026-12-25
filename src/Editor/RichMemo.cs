@@ -8,6 +8,7 @@
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace NjTui {
@@ -791,9 +792,91 @@ namespace NjTui {
 
         // ---- the edits ----
 
+        // ---- the file and the commands ----
+
+        /// <summary>The Markdown file the text was loaded from or saved to (null: none yet).</summary>
+        public string FileName;
+        /// <summary>The text changed since it was loaded or saved.</summary>
+        public bool Modified;
+        /// <summary>Called after the text was saved to a file.</summary>
+        public Action<string> Saved;
+
+        /// <summary>Loads a Markdown file (UTF-8).</summary>
+        public void Load(string path) {
+            SetMarkdown(File.ReadAllText(path, Encoding.UTF8));
+            FileName = Path.GetFullPath(path);
+            Modified = false;
+        }
+
+        /// <summary>Saves the text as a Markdown file (UTF-8, line feeds); false when the write failed (the user has been told).</summary>
+        public bool Save(string path) {
+            try {
+                FileSave.ReplaceText(path, ToMarkdown() + "\n");
+            } catch (IOException ex) {
+                App.MessageBox("Save", "Cannot write " + path + ":\n" + ex.Message, "O~K~");
+                return false;
+            } catch (UnauthorizedAccessException ex) {
+                App.MessageBox("Save", "Cannot write " + path + ":\n" + ex.Message, "O~K~");
+                return false;
+            }
+            FileName = Path.GetFullPath(path);
+            Modified = false;
+            if (Saved != null) {
+                Saved(FileName);
+            }
+            return true;
+        }
+
+        /// <summary>Saves under the current name, or asks for one; false when cancelled or failed.</summary>
+        public bool SaveOrAsk(bool asName) {
+            string f = FileName;
+            if (asName || f == null) {
+                f = FileDialog.Ask(App, "Save Rich Text As", "*.md", true, FileName != null ? Path.GetDirectoryName(FileName) : null);
+                if (f == null) {
+                    return false;
+                }
+            }
+            return Save(f);
+        }
+
+        /// <summary>Asks to save a changed text before it goes away; false when the user wants to keep it.</summary>
+        public bool AskSave(string title) {
+            if (!Modified) {
+                return true;
+            }
+            int r = App.MessageBox("Rich text", title + " has changes that are not saved.", "~S~ave", "~D~iscard", "Cancel");
+            if (r == 0) {
+                return SaveOrAsk(false);
+            }
+            return r == 1;
+        }
+
+        /// <summary>The formatting commands as a menu (right click; a program can add it to its Format menu).</summary>
+        public Menu FormatMenu() {
+            Menu m = new Menu("Format");
+            Entry(m, "~B~old", "Alt+B", delegate() { ToggleBold(); });
+            Entry(m, "~I~talic", "Alt+I", delegate() { ToggleItalic(); });
+            Entry(m, "~U~nderline", "Alt+U", delegate() { ToggleUnderline(); });
+            Entry(m, "~C~olor...", "Alt+R", delegate() { AskColor(); });
+            Entry(m, "~L~ink...", "Alt+K", delegate() { AskLink(); });
+            m.Separator();
+            Entry(m, "~B~ullet list", "Alt+N", delegate() { ToggleBullet(); });
+            Entry(m, "~N~umbered list", "Alt+L", delegate() { ToggleNumbered(); });
+            Entry(m, "Insert ~t~able", "Alt+T", delegate() { InsertTable(2, 2); });
+            Entry(m, "~A~lign table", "Alt+A", delegate() { AlignTable(); });
+            return m;
+        }
+
+        /// <summary>Adds a menu entry: its text, its key (shown only), what it does.</summary>
+        static void Entry(Menu m, string text, string keys, Action run) {
+            m.Add(text, keys, null, "");
+            m.All[m.All.Count - 1].Run = run;
+        }
+
         /// <summary>Tells the program and the layout that something changed.</summary>
         void Touch() {
             _version++;
+            Modified = true;
             OnTextChanged();
         }
 
