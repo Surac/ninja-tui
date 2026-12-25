@@ -1,0 +1,7 @@
+# TextView: a seal at the right edge of the lines that have one
+expect List
+row 4 shadow fx
+row 4 *
+row 5 plain
+dump
+keys \x11

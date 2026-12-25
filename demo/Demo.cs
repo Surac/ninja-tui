@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "rich:FILE" as rich text with a seal on TODO lines). tui-demo --script SCRIPT [FILE...] runs a test script
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
 using System.Collections.Generic;
@@ -110,6 +110,17 @@ namespace TuiDemo {
                     };
                     app.AddWindow(sheet);
                     app.DockWindow(sheet, DockSite.Editor, 0);
+                    continue;
+                }
+                if (args[i].StartsWith("list:", StringComparison.Ordinal)) {
+                    string[] rows = File.ReadAllLines(args[i].Substring(5));
+                    TextView list = new TextView(app, "List", delegate() { return new List<string>(rows); });
+                    list.LineSeal = delegate(int line) {        // lines that name an effect carry a seal
+                        return rows[line].Contains("fx") ? new Seal('*', Color.Attr(Color.Yellow, Color.Magenta), false) : new Seal();
+                    };
+                    list.Refresh();
+                    app.AddWindow(list);
+                    app.DockWindow(list, DockSite.Editor, 0);
                     continue;
                 }
                 if (args[i].StartsWith("rich:", StringComparison.Ordinal)) {

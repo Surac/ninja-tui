@@ -24,6 +24,8 @@ namespace NjTui {
         public bool MarkChanges;
         /// <summary>RGB text color of line k (-1: the pane's), e.g. errors red in Messages</summary>
         public Func<int, int> LineRgb;
+        /// <summary>The seal of line k at the right edge (null: no seals); it keeps its colors when the line is selected.</summary>
+        public Func<int, Seal> LineSeal;
         HashSet<int> _changed = new HashSet<int>();
 
         /// <summary>The first visible line.</summary>
@@ -169,6 +171,9 @@ namespace NjTui {
                         for (int i = 0; i < txt.Length && i + 1 < r.W; i++) {
                             s.SetStyle(r.X + 1 + i, r.Y + y, Screen.StyleBold);
                         }
+                    }
+                    if (LineSeal != null && r.W > 1) {
+                        s.PutSeal(r.X + r.W - 1, r.Y + y, LineSeal(k));
                     }
                 }
             }
