@@ -46,4 +46,16 @@ keys \e[<2;12;6M\e[<2;12;6m
 expect Empty
 keys e
 absent zz
+# a long text wraps and the row grows; Ctrl+J and Alt+Enter start new lines in a cell
+keys \e[1;5H\e[B\e[B\e[B\e[B\e[Balpha beta gamma delta epsilon\r
+expect alpha
+expect epsilon
+absent gamma delta epsilon
+keys one\ntwo\e\rthree\r
+expect one
+expect two
+expect three
+# F2: Up moves to the line above, Home to its start
+keys \e[A\eOQ\e[A\e[HX\r
+expect Xtwo
 keys \x11

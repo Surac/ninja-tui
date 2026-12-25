@@ -30,6 +30,8 @@ namespace NjTui {
         public bool Colored;
         /// <summary>Color attribute (Color.Attr) used when Colored is set and the cell is not selected.</summary>
         public byte Attr;
+        /// <summary>The text stays on one line and is cut at the column's edge (else it wraps and the row grows).</summary>
+        public bool NoWrap;
     }
 
     /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -54,9 +56,11 @@ namespace NjTui {
     }
 
     /// <summary>
-    /// A window with a sheet of cells under fixed column letters and row numbers. Keys: arrows, PgUp/PgDn, Home (first
+    /// A window with a sheet of cells under fixed column letters and row numbers. A row is as high as its tallest cell: text
+    /// wraps at the column's width and at line breaks. Keys: arrows, PgUp/PgDn, Home (first
     /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab; Shift with them selects. Typing replaces a
-    /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too.
+    /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too
+    /// (else they move between its lines). Alt+Enter, Ctrl+Enter or Ctrl+J start a new line in the cell.
     /// Del empties the selection. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
     /// select a column or row, the line after a column head drags its width, the wheel scrolls.
     /// </summary>
@@ -71,6 +75,8 @@ namespace NjTui {
         public bool ReadOnly;
         /// <summary>The cursor or the selection changed.</summary>
         public Action CursorChanged;
+        /// <summary>Editing started or ended, or the keys changed the edited text (see Editing and EditBuffer).</summary>
+        public Action EditChanged;
         /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
         public Action<int, int, int, int> CellsChanged;
         /// <summary>The width of a column was changed by dragging: column, width.</summary>
@@ -89,6 +95,7 @@ namespace NjTui {
         bool _typed;                    // editing was started by typing: Up and Down take the text
         string _edit = "";
         int _caret;
+        int _editWidth = 1;             // the width the edited text wraps at, as drawn
         int _sizing = -1;               // the column whose width is dragged
         bool _selecting;                // the mouse drags a selection
         DateTime _lastClick = DateTime.MinValue;
@@ -139,9 +146,21 @@ namespace NjTui {
             get { return _editing; }
         }
 
-        /// <summary>The text in the edited cell so far.</summary>
+        /// <summary>
+        /// The text in the edited cell so far ("" when not editing). Setting it (from a formula bar, say) starts editing
+        /// when needed and puts the caret at the end; it does not raise EditChanged for the text.
+        /// </summary>
         public string EditBuffer {
             get { return _editing ? _edit : ""; }
+            set {
+                BeginEdit();
+                if (!_editing) {
+                    return;
+                }
+                _edit = value ?? "";
+                _caret = _edit.Length;
+                _typed = false;
+            }
         }
 
         /// <summary>The letters of a column: A to Z, then AA, AB and so on.</summary>
@@ -198,6 +217,7 @@ namespace NjTui {
                 return false;
             }
             _editing = false;
+            Edited();
             if (CellsChanged != null) {
                 CellsChanged(_row, _col, _row, _col);
             }
@@ -206,7 +226,10 @@ namespace NjTui {
 
         /// <summary>Ends editing and keeps the cell as it was.</summary>
         public void CancelEdit() {
-            _editing = false;
+            if (_editing) {
+                _editing = false;
+                Edited();
+            }
         }
 
         /// <summary>Empties the selected cells.</summary>
@@ -229,6 +252,71 @@ namespace NjTui {
             _edit = text;
             _caret = text.Length;
             ShowCursor();
+            Edited();
+        }
+
+        /// <summary>Tells about a change of the editing.</summary>
+        void Edited() {
+            if (EditChanged != null) {
+                EditChanged();
+            }
+        }
+
+        /// <summary>Where the lines of a text start when it wraps at blanks and line breaks to a width.</summary>
+        static List<int> LineStarts(string text, int width) {
+            List<int> starts = new List<int>();
+            starts.Add(0);
+            int start = 0;
+            width = Math.Max(1, width);
+            while (true) {
+                int end = text.IndexOf('\n', start);
+                if (end >= 0 && end - start <= width) {
+                    start = end + 1;
+                } else if (text.Length - start <= width) {
+                    return starts;
+                } else {
+                    int blank = text.LastIndexOf(' ', start + width, width + 1);
+                    start = blank >= start ? blank + 1 : start + width;
+                }
+                starts.Add(start);
+            }
+        }
+
+        /// <summary>Screen lines of a row: as many as its tallest cell needs, at most the rows in view.</summary>
+        int RowHeight(int row) {
+            int height = 1;
+            int used = Model != null ? Model.UsedColumns : 0;
+            for (int c = 0; c < used && height < Body; c++) {
+                SheetCell cell = Model.Cell(row, c);
+                string text = cell.Text;
+                int w = ColumnWidth(c) - 1;
+                if (cell.NoWrap || string.IsNullOrEmpty(text) || (text.Length <= w && text.IndexOf('\n') < 0)) {
+                    continue;
+                }
+                List<int> starts = LineStarts(text, w);
+                int n = starts.Count;
+                if (starts[n - 1] == text.Length && text[text.Length - 1] != '\n') {
+                    n--;                // only the blank at the end did not fit
+                }
+                height = Math.Max(height, n);
+            }
+            return Math.Min(height, Body);
+        }
+
+        /// <summary>The row at a screen line below the column heads; one above and below the view count too.</summary>
+        int RowAt(int y) {
+            int line = y - Inner.Y - 1;
+            if (line < 0) {
+                return _top - 1;
+            }
+            int row = _top;
+            for (int done = 0; done < Body; row++) {
+                done += RowHeight(row);
+                if (line < done) {
+                    break;
+                }
+            }
+            return row;
         }
 
         /// <summary>Sets cursor and anchor, keeping both on the sheet, and tells about a change.</summary>
@@ -255,7 +343,7 @@ namespace NjTui {
             ShowCursor();
         }
 
-        /// <summary>Rows in view below the column heads.</summary>
+        /// <summary>Screen lines below the column heads.</summary>
         int Body {
             get { return Math.Max(1, Inner.H - 1); }
         }
@@ -274,8 +362,14 @@ namespace NjTui {
         void ShowCursor() {
             if (_row < _top) {
                 _top = _row;
-            } else if (_row >= _top + Body) {
-                _top = _row - Body + 1;
+            } else {
+                int high = _row;        // the topmost row that still leaves the cursor's row whole
+                int lines = RowHeight(_row);
+                while (high > _top && lines + RowHeight(high - 1) <= Body) {
+                    high--;
+                    lines += RowHeight(high);
+                }
+                _top = high;
             }
             if (_col < _left) {
                 _left = _col;
@@ -370,15 +464,19 @@ namespace NjTui {
                 }
                 x += w;
             }
-            for (int y = 0; y < rows; y++) {
-                int row = _top + y;
+            int row = _top;
+            for (int y = 0; y < rows; row++) {
                 int sy = r.Y + 1 + y;
+                int high = Math.Min(RowHeight(row), rows - y);
+                y += high;
                 bool rowPicked = row >= FirstRow && row <= LastRow;
                 byte h = rowPicked ? t.ListSel : t.ToolHot;
-                s.Fill(new Rect(r.X, sy, head - 1, 1), ' ', h);
+                s.Fill(new Rect(r.X, sy, head - 1, high), ' ', h);
                 string number = ((long)row + 1).ToString(CultureInfo.InvariantCulture);
                 s.Text(r.X + head - 2 - number.Length, sy, number, h);
-                s.Put(r.X + head - 1, sy, line, t.ToolHot);
+                for (int k = 0; k < high; k++) {
+                    s.Put(r.X + head - 1, sy + k, line, t.ToolHot);
+                }
                 x = r.X + head;
                 for (int c = _left; x < r.X + r.W; c++) {
                     int w = ColumnWidth(c);
@@ -393,18 +491,28 @@ namespace NjTui {
                         a = t.ListSel;
                     }
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
-                    s.Fill(new Rect(x, sy, fill, 1), ' ', a);
-                    string text = Fit(cell.Text ?? "", shown, s.Ascii);
-                    int tx = x;
-                    if (cell.Align == SheetAlign.Right) {
-                        tx = x + shown - text.Length;
-                    } else if (cell.Align == SheetAlign.Center) {
-                        tx = x + (shown - text.Length) / 2;
-                    }
-                    s.Text(tx, sy, text, a);
-                    if (cell.Bold) {
-                        for (int k = 0; k < text.Length; k++) {
-                            s.SetStyle(tx + k, sy, Screen.StyleBold);
+                    s.Fill(new Rect(x, sy, fill, high), ' ', a);
+                    string all = cell.Text ?? "";
+                    List<int> starts = cell.NoWrap ? null : LineStarts(all, w - 1);
+                    int count = starts == null ? 1 : Math.Min(high, starts.Count);
+                    for (int k = 0; k < count; k++) {
+                        string part = all;
+                        if (starts != null) {
+                            int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
+                            part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
+                        }
+                        string text = Fit(part, shown, s.Ascii);
+                        int tx = x;
+                        if (cell.Align == SheetAlign.Right) {
+                            tx = x + shown - text.Length;
+                        } else if (cell.Align == SheetAlign.Center) {
+                            tx = x + (shown - text.Length) / 2;
+                        }
+                        s.Text(tx, sy + k, text, a);
+                        if (cell.Bold) {
+                            for (int i = 0; i < text.Length; i++) {
+                                s.SetStyle(tx + i, sy + k, Screen.StyleBold);
+                            }
                         }
                     }
                     x += w;
@@ -415,40 +523,75 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Draws the edited cell over its neighbours as wide as the text needs, with the caret.</summary>
+        /// <summary>Draws the edited text over the neighbours, as wide and high as it needs, with the caret.</summary>
         void DrawEditor(Screen s) {
             Rect r = Inner;
-            if (_row < _top || _row >= _top + r.H - 1 || _col < _left) {
+            if (_row < _top || _col < _left) {
                 return;
+            }
+            int y = r.Y + 1;
+            for (int row = _top; row < _row && y < r.Y + r.H; row++) {
+                y += RowHeight(row);
             }
             int x = r.X + HeadWidth;
             for (int c = _left; c < _col && x < r.X + r.W; c++) {
                 x += ColumnWidth(c);
             }
             int room = r.X + r.W - x;
-            if (room <= 0) {
+            if (room <= 0 || y >= r.Y + r.H) {
                 return;
             }
-            int w = Math.Min(room, Math.Max(ColumnWidth(_col) - 1, _edit.Length + 1));
-            int scroll = Math.Max(0, _caret - w + 1);
-            int y = r.Y + 1 + _row - _top;
+            int longest = 0;
+            string[] paragraphs = _edit.Split('\n');
+            for (int i = 0; i < paragraphs.Length; i++) {
+                longest = Math.Max(longest, paragraphs[i].Length);
+            }
+            int w = Math.Min(room, Math.Max(ColumnWidth(_col) - 1, longest + 1));
+            _editWidth = Math.Max(1, w - 1);                    // the last cell is the caret's
+            List<int> starts = LineStarts(_edit, _editWidth);
+            int high = Math.Min(Body, starts.Count);
+            y = Math.Min(y, r.Y + r.H - high);
+            int at = LineOf(starts);
+            int first = Math.Max(0, at - high + 1);
             byte field = App.Theme.Input;
-            s.Fill(new Rect(x, y, w, 1), ' ', field);
-            for (int i = 0; i < w && scroll + i < _edit.Length; i++) {
-                char ch = _edit[scroll + i];
-                s.Put(x + i, y, ch < ' ' || ch == '\x7f' ? ' ' : ch, field);
+            s.Fill(new Rect(x, y, w, high), ' ', field);
+            for (int k = 0; k < high; k++) {
+                int from = starts[first + k];
+                int end = first + k + 1 < starts.Count ? starts[first + k + 1] : _edit.Length;
+                for (int i = 0; i < w && from + i < end; i++) {
+                    char ch = _edit[from + i];
+                    s.Put(x + i, y + k, ch < ' ' || ch == '\x7f' ? ' ' : ch, field);
+                }
             }
             if (Active) {
-                s.CursorX = x + _caret - scroll;
-                s.CursorY = y;
+                s.CursorX = x + Math.Min(w - 1, _caret - starts[at]);
+                s.CursorY = y + at - first;
                 s.CursorBlock = false;
             }
+        }
+
+        /// <summary>The line of the edited text that holds the caret.</summary>
+        int LineOf(List<int> starts) {
+            int at = starts.Count - 1;
+            while (starts[at] > _caret) {
+                at--;
+            }
+            return at;
+        }
+
+        /// <summary>Rows at least partly in view.</summary>
+        int VisibleRows() {
+            int n = 0;
+            for (int lines = 0; lines < Body; n++) {
+                lines += RowHeight(_top + n);
+            }
+            return n;
         }
 
         /// <summary>Vertical scroll state: the used rows and at least one row past the view and the cursor.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
             top = _top;
-            visible = Body;
+            visible = VisibleRows();
             int used = Model != null ? Model.UsedRows : 0;
             total = (int)Math.Min(int.MaxValue, Math.Max(Math.Max(used, _row + 1L), (long)_top + visible) + 1);
         }
@@ -483,8 +626,16 @@ namespace NjTui {
         /// <summary>The keys of the cell editor.</summary>
         void EditKey(KeyEvent e) {
             bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'v' || e.Ch == 'V' || e.Ch == '\x16');
+            bool newLine = (e.Code == KeyCode.Enter && (e.Alt || e.Ctrl || e.LineFeed))
+                || (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'j' || e.Ch == 'J'));
+            List<int> starts = LineStarts(_edit, _editWidth);
+            int at = LineOf(starts);
+            string before = _edit;
             if (e.Code == KeyCode.Esc) {
                 CancelEdit();
+            } else if (newLine) {
+                _edit = _edit.Insert(_caret, "\n");
+                _caret++;
             } else if (e.Code == KeyCode.Enter) {
                 if (CommitEdit()) {
                     Step(e.Shift ? _row - 1L : _row + 1L, _col, false);
@@ -497,14 +648,20 @@ namespace NjTui {
                 if (CommitEdit()) {
                     Step(e.Code == KeyCode.Up ? _row - 1L : _row + 1L, _col, false);
                 }
+            } else if (e.Code == KeyCode.Up || e.Code == KeyCode.Down) {
+                int to = at + (e.Code == KeyCode.Up ? -1 : 1);
+                if (to >= 0 && to < starts.Count) {
+                    int end = to + 1 < starts.Count ? starts[to + 1] - 1 : _edit.Length;
+                    _caret = Math.Min(end, starts[to] + _caret - starts[at]);
+                }
             } else if (e.Code == KeyCode.Left) {
                 _caret = Math.Max(0, _caret - 1);
             } else if (e.Code == KeyCode.Right) {
                 _caret = Math.Min(_edit.Length, _caret + 1);
             } else if (e.Code == KeyCode.Home) {
-                _caret = 0;
+                _caret = starts[at];
             } else if (e.Code == KeyCode.End) {
-                _caret = _edit.Length;
+                _caret = at + 1 < starts.Count ? starts[at + 1] - 1 : _edit.Length;
             } else if (e.Code == KeyCode.Backspace) {
                 if (_caret > 0) {
                     _edit = _edit.Remove(_caret - 1, 1);
@@ -517,8 +674,8 @@ namespace NjTui {
             } else if (e.Code == KeyCode.Paste || ctrlV) {
                 string raw = (ctrlV ? TextClipboard.Get() : e.Text) ?? "";
                 for (int i = 0; i < raw.Length; i++) {
-                    char c = raw[i] == '\n' || raw[i] == '\t' ? ' ' : raw[i];
-                    if (c >= ' ' && c != '\x7f') {
+                    char c = raw[i] == '\t' ? ' ' : raw[i];
+                    if (c == '\n' || (c >= ' ' && c != '\x7f')) {
                         _edit = _edit.Insert(_caret, c.ToString());
                         _caret++;
                     }
@@ -526,6 +683,9 @@ namespace NjTui {
             } else if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt && e.Ch >= ' ' && e.Ch != '\x7f') {
                 _edit = _edit.Insert(_caret, e.Ch.ToString());
                 _caret++;
+            }
+            if (_editing && _edit != before) {
+                Edited();
             }
         }
 
@@ -538,7 +698,7 @@ namespace NjTui {
             if (e.Alt) {
                 return false;
             }
-            int page = Math.Max(1, Body - 1);
+            int page = Math.Max(1, VisibleRows() - 1);
             int lastRow = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
             int lastCol = Math.Max(0, (Model != null ? Model.UsedColumns : 0) - 1);
             if (e.Ctrl) {
@@ -588,7 +748,7 @@ namespace NjTui {
                         SetColumnWidth(_sizing, e.X - x + 1);
                     } else {
                         int column = ColumnAt(Math.Min(e.X, r.X + r.W));     // one past the edge scrolls
-                        int row = _top + Math.Max(-1, Math.Min(Body, e.Y - r.Y - 1));
+                        int row = RowAt(Math.Min(e.Y, r.Y + r.H));
                         Move(_anchorRow, _anchorCol, row, column < 0 ? _left - 1 : column);
                         ShowCursor();
                     }
@@ -614,7 +774,7 @@ namespace NjTui {
             }
             if (e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y) && !Dragging) {
                 int c = ColumnAt(e.X);
-                int row = e.Y == r.Y ? -1 : _top + e.Y - r.Y - 1;
+                int row = e.Y == r.Y ? -1 : RowAt(e.Y);
                 if (_editing && row == _row && c == _col) {
                     return true;
                 }
@@ -660,7 +820,7 @@ namespace NjTui {
             if (c < 0 || CellMenu == null || !CommitEdit()) {
                 return null;
             }
-            int row = _top + y - r.Y - 1;
+            int row = RowAt(y);
             if (row < FirstRow || row > LastRow || c < FirstColumn || c > LastColumn) {
                 Move(row, c, row, c);
             }

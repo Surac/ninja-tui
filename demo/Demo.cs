@@ -41,7 +41,8 @@ namespace TuiDemo {
             SheetCell c = new SheetCell();
             c.Text = EditText(row, column);
             double number;
-            c.Align = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number) ? SheetAlign.Right : SheetAlign.Left;
+            c.NoWrap = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number);
+            c.Align = c.NoWrap ? SheetAlign.Right : SheetAlign.Left;
             return c;
         }
 

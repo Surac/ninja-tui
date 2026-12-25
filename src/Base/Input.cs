@@ -105,6 +105,8 @@ namespace NjTui {
         public bool Ctrl;
         /// <summary>Alt was held (or ESC came before the key).</summary>
         public bool Alt;
+        /// <summary>Enter came as a line feed: Ctrl+J, or Ctrl+Enter in terminals that send it so.</summary>
+        public bool LineFeed;
         /// <summary>Shift was held.</summary>
         public bool Shift;
         /// <summary>The mouse action (Code Mouse).</summary>
@@ -204,6 +206,7 @@ namespace NjTui {
             KeyEvent e = new KeyEvent();
             if (b == 13 || b == 10) {
                 e.Code = KeyCode.Enter;
+                e.LineFeed = b == 10;
             } else if (b == 9) {
                 e.Code = KeyCode.Tab;
             } else if (b == 127 || b == 8) {
