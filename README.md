@@ -20,6 +20,11 @@ Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the
 Big text is drawn with half blocks, quadrant blocks or Sixel pixels: `Screen.DefaultBigPixels` sets it for all, and
 `BigPixels` of a call, a sheet cell or a paragraph follows that default or chooses its own. Environment variables are `NJTUI_*`.
 
+Sixel is found by asking the terminal (in a Windows console: Windows Terminal by `WT_SESSION`). Where that fails,
+`NJTUI_SIXEL=on` or `off` sets it, and `NJTUI_CELL=WxH` (pixels of one cell, e.g. `9x18`) sets the cell size. With
+`on`, the whole way to the screen has to pass Sixel on; a part that drops it leaves the big text empty. The console
+of Windows 11 drops it over SSH, so leave it unset there.
+
 ## Layout
 
 | Path | What |

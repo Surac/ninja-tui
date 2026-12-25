@@ -492,9 +492,15 @@ namespace NjTui {
         /// <summary>
         /// The pixel size of a character cell, as the terminal reports it to CSI 16 t (xterm control sequences, window
         /// operations: the answer is CSI 6 ; height ; width t), else on Linux from the window size of the tty
-        /// (TIOCGWINSZ, ioctl_tty(2): xterm fills the pixel fields); false when neither tells it.
+        /// (TIOCGWINSZ, ioctl_tty(2): xterm fills the pixel fields); false when neither tells it. NJTUI_CELL=WxH (e.g. 9x18) says it instead.
         /// </summary>
         public bool CellPixels(out int w, out int h) {
+            w = 0;
+            h = 0;
+            string[] cell = (Environment.GetEnvironmentVariable("NJTUI_CELL") ?? "").Split('x');
+            if (cell.Length == 2 && int.TryParse(cell[0], out w) && int.TryParse(cell[1], out h) && w > 0 && h > 0) {
+                return true;
+            }
             w = 0;
             h = 0;
             if (HasKeyRecords) {
@@ -524,8 +530,13 @@ namespace NjTui {
         /// <summary>
         /// Asks the terminal for its attributes (DA1); true when it lists Sixel graphics (attribute 4). Windows key-record
         /// consoles cannot answer: there Windows Terminal (WT_SESSION, version 1.22 and later draws Sixel) counts.
+        /// NJTUI_SIXEL=on or off says it instead (a terminal behind SSH that no query reaches).
         /// </summary>
         public bool HasSixel() {
+            string set = Environment.GetEnvironmentVariable("NJTUI_SIXEL");
+            if (set == "on" || set == "off") {
+                return set == "on";
+            }
             if (HasKeyRecords) {
                 return Environment.GetEnvironmentVariable("WT_SESSION") != null;
             }
