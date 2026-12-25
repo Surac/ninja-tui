@@ -1,0 +1,4 @@
+# Forth words the built-in Forth module colours and completes.
+: ; code end-code if else then begin until while repeat again do ?do loop +loop leave unloop exit recurse
+variable constant value create does> to immediate headerless [if] [else] [then] [ifdef] [ifndef] [defined] [undefined] postpone literal ['] ' [char]
+char hex decimal allot , c, w, here

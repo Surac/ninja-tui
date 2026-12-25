@@ -1,0 +1,6 @@
+# the menu bar is drawn, the file is loaded, typing changes the text, the program ends without an error
+expect File
+expect using NjTui.Testing;
+keys X
+expect X// tui-demo
+keys \x11

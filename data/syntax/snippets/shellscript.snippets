@@ -1,0 +1,18 @@
+# script head
+sh=#!/bin/sh\nset -eu\n\n$0
+# bash script head
+bash=#!/usr/bin/env bash\nset -euo pipefail\n\n$0
+# function
+fn=${1:name}() {\n\t$0\n}
+# if
+if=if [ ${1:condition} ]; then\n\t$0\nfi
+# if / else
+ife=if [ ${1:condition} ]; then\n\t${2}\nelse\n\t$0\nfi
+# for loop
+for=for ${1:item} in ${2:items}; do\n\t$0\ndone
+# while loop
+while=while ${1:condition}; do\n\t$0\ndone
+# case statement
+case=case ${1:"$x"} in\n\t${2:pattern})\n\t\t$0\n\t\t;;\nesac
+# read lines of a file
+readl=while IFS= read -r ${1:line}; do\n\t$0\ndone < ${2:file}

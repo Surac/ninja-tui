@@ -1,0 +1,238 @@
+{
+  "displayName": "KDL",
+  "name": "kdl",
+  "patterns": [
+    {
+      "include": "#forbidden_ident"
+    },
+    {
+      "include": "#null"
+    },
+    {
+      "include": "#boolean"
+    },
+    {
+      "include": "#float_keyword"
+    },
+    {
+      "include": "#float_fraction"
+    },
+    {
+      "include": "#float_exp"
+    },
+    {
+      "include": "#decimal"
+    },
+    {
+      "include": "#hexadecimal"
+    },
+    {
+      "include": "#octal"
+    },
+    {
+      "include": "#binary"
+    },
+    {
+      "include": "#raw-string"
+    },
+    {
+      "include": "#string_multi_line"
+    },
+    {
+      "include": "#string_single_line"
+    },
+    {
+      "include": "#block_comment"
+    },
+    {
+      "include": "#block_doc_comment"
+    },
+    {
+      "include": "#slashdash_block_comment"
+    },
+    {
+      "include": "#slashdash_comment"
+    },
+    {
+      "include": "#slashdash_node_comment"
+    },
+    {
+      "include": "#slashdash_node_with_children_comment"
+    },
+    {
+      "include": "#line_comment"
+    },
+    {
+      "include": "#attribute"
+    },
+    {
+      "include": "#node_name"
+    },
+    {
+      "include": "#ident_string"
+    }
+  ],
+  "repository": {
+    "attribute": {
+      "captures": {
+        "1": {
+          "name": "punctuation.separator.key-value.kdl"
+        }
+      },
+      "match": "(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*(=)",
+      "name": "entity.other.attribute-name.kdl",
+      "ninjaFirst": "!$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
+    },
+    "binary": {
+      "match": "\\b0b[01][01_]*\\b",
+      "name": "constant.numeric.integer.binary.rust",
+      "ninjaFirst": "0"
+    },
+    "block_comment": {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block.kdl",
+      "patterns": [
+        {
+          "include": "#block_doc_comment"
+        },
+        {
+          "include": "#block_comment"
+        }
+      ],
+      "ninjaFirst": "/"
+    },
+    "block_doc_comment": {
+      "begin": "/\\*[!*](?![*/])",
+      "end": "\\*/",
+      "name": "comment.block.documentation.kdl",
+      "patterns": [
+        {
+          "include": "#block_doc_comment"
+        },
+        {
+          "include": "#block_comment"
+        }
+      ],
+      "ninjaFirst": "/"
+    },
+    "boolean": {
+      "match": "#(?:true|false)",
+      "name": "constant.language.boolean.kdl",
+      "ninjaFirst": "#"
+    },
+    "decimal": {
+      "match": "\\b[-+0-9][0-9_]*\\b",
+      "name": "constant.numeric.integer.decimal.rust",
+      "ninjaFirst": "+-0123456789"
+    },
+    "float_exp": {
+      "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?[Ee][-+]?[0-9_]+\\b",
+      "name": "constant.numeric.float.rust",
+      "ninjaFirst": "0123456789"
+    },
+    "float_fraction": {
+      "match": "\\b([-+0-9])[0-9_]*\\.[0-9][0-9_]*([Ee][-+]?[0-9_]+)?\\b",
+      "name": "constant.numeric.float.rust",
+      "ninjaFirst": "+-0123456789"
+    },
+    "float_keyword": {
+      "match": "#(?:nan|inf|-inf)",
+      "name": "constant.language.other.kdl",
+      "ninjaFirst": "#"
+    },
+    "forbidden_ident": {
+      "match": "(?<!#)(?:true|false|null|nan|-?inf)",
+      "name": "invalid.illegal.kdl.bad-ident",
+      "ninjaFirst": "-fint"
+    },
+    "hexadecimal": {
+      "match": "\\b0x\\h[_\\h]*\\b",
+      "name": "constant.numeric.integer.hexadecimal.rust",
+      "ninjaFirst": "0"
+    },
+    "ident_string": {
+      "match": "(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*",
+      "name": "string.unquoted",
+      "ninjaFirst": "!$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
+    },
+    "line_comment": {
+      "begin": "//",
+      "end": "$",
+      "name": "comment.line.double-slash.kdl",
+      "ninjaFirst": "/"
+    },
+    "node_name": {
+      "match": "((?<=[;{])|^)\\s*(?![]#/;=\\[\\\\{}])[!$-.:<>?@^_`|~\\w]+\\d*[!$-.:<>?@^_`|~\\w]*",
+      "name": "entity.name.tag",
+      "ninjaFirst": "\t\n\u000B\f\r !$%&'()*+,-.0123456789:<>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\u0080"
+    },
+    "null": {
+      "match": "#null",
+      "name": "constant.language.null.kdl",
+      "ninjaFirst": "#"
+    },
+    "octal": {
+      "match": "\\b0o[0-7][0-7_]*\\b",
+      "name": "constant.numeric.integer.octal.rust",
+      "ninjaFirst": "0"
+    },
+    "raw-string": {
+      "begin": "(#+)(\"(?:\"\"|))",
+      "end": "\\2\\1",
+      "name": "string.quoted.other.raw.kdl",
+      "ninjaFirst": "#"
+    },
+    "slashdash_block_comment": {
+      "begin": "/-\\s*\\{",
+      "end": "}",
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "/"
+    },
+    "slashdash_comment": {
+      "begin": "(?<!^)\\s*/-\\s*",
+      "end": "\\s",
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
+    },
+    "slashdash_node_comment": {
+      "begin": "(?<=^)\\s*/-[^{]+$",
+      "end": ";|(?<!\\\\)$",
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
+    },
+    "slashdash_node_with_children_comment": {
+      "begin": "(?<=^)\\s*/-[^{]+\\{",
+      "end": "}",
+      "name": "comment.block.slashdash.kdl",
+      "ninjaFirst": "\t\n\u000B\f\r /\u0080"
+    },
+    "string_multi_line": {
+      "begin": "\"\"\"",
+      "end": "\"\"\"",
+      "name": "string.quoted.triple.kdl",
+      "patterns": [
+        {
+          "match": "\\\\(:?[\"\\\\bfnrst]|u\\{\\h{1,6}})",
+          "name": "constant.character.escape.kdl",
+          "ninjaFirst": "\\"
+        }
+      ],
+      "ninjaFirst": "\""
+    },
+    "string_single_line": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.kdl",
+      "patterns": [
+        {
+          "match": "\\\\(:?[\"\\\\bfnrst]|u\\{\\h{1,6}})",
+          "name": "constant.character.escape.kdl",
+          "ninjaFirst": "\\"
+        }
+      ],
+      "ninjaFirst": "\""
+    }
+  },
+  "scopeName": "source.kdl"
+}

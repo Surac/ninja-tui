@@ -1,0 +1,4 @@
+# Directives of the common assembler syntax.
+section segment global extern common bits org align alignb times equ db dw dd dq dt do dy dz resb
+resw resd resq rest reso resy resz incbin struc endstruc istruc iend at default cpu arch option import export forth
+use absolute float warning

@@ -1,0 +1,27 @@
+# Builds ninja-tui into output\: ninja-tui.dll, its XML documentation, data\syntax, README.md,
+# THIRD-PARTY-NOTICES.md and VERSION.txt. The build outputs stay in ..\test\publish-tui (or $env:NINJA_TUI_BUILD_DIR).
+# Usage: .\build.ps1   (Windows PowerShell 5.1 or PowerShell 7; .NET 10 SDK)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$art = $env:NINJA_TUI_BUILD_DIR
+if (-not $art) {
+    $art = Join-Path (Split-Path $root -Parent) 'test\publish-tui'
+}
+$out = Join-Path $root 'output'
+& dotnet build (Join-Path $root 'src\ninja-tui.csproj') -c Release --artifacts-path $art -nologo
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet build failed ($LASTEXITCODE)"
+}
+if (Test-Path $out) {
+    Remove-Item -Recurse -Force $out
+}
+New-Item -ItemType Directory $out | Out-Null
+Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.dll') $out
+Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.xml') $out
+Copy-Item -Recurse (Join-Path $root 'data') (Join-Path $out 'data')
+Copy-Item (Join-Path $root 'README.md') $out
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') $out
+$commit = (& git -C $root rev-parse --short HEAD)
+$stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
+[IO.File]::WriteAllText((Join-Path $out 'VERSION.txt'), "ninja-tui`r`ncommit $commit`r`nbuilt $stamp`r`n")
+Write-Host "output\ filled: ninja-tui.dll, commit $commit"

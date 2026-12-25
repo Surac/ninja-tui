@@ -1,0 +1,1329 @@
+{
+  "displayName": "Solidity",
+  "fileTypes": [
+    "sol"
+  ],
+  "name": "solidity",
+  "patterns": [
+    {
+      "include": "#natspec"
+    },
+    {
+      "include": "#declaration-userType"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#operator"
+    },
+    {
+      "include": "#global"
+    },
+    {
+      "include": "#control"
+    },
+    {
+      "include": "#constant"
+    },
+    {
+      "include": "#primitive"
+    },
+    {
+      "include": "#type-primitive"
+    },
+    {
+      "include": "#type-modifier-extended-scope"
+    },
+    {
+      "include": "#declaration"
+    },
+    {
+      "include": "#function-call"
+    },
+    {
+      "include": "#assembly"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "assembly": {
+      "patterns": [
+        {
+          "match": "\\b(assembly)\\b",
+          "name": "keyword.control.assembly",
+          "ninjaFirst": "a"
+        },
+        {
+          "match": "\\b(let)\\b",
+          "name": "storage.type.assembly",
+          "ninjaFirst": "l"
+        }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "include": "#comment-line"
+        },
+        {
+          "include": "#comment-block"
+        }
+      ]
+    },
+    "comment-block": {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block",
+      "patterns": [
+        {
+          "include": "#comment-todo"
+        }
+      ],
+      "ninjaFirst": "/"
+    },
+    "comment-line": {
+      "begin": "(?<!tp:)//",
+      "end": "$",
+      "name": "comment.line",
+      "patterns": [
+        {
+          "include": "#comment-todo"
+        }
+      ],
+      "ninjaFirst": "/"
+    },
+    "comment-todo": {
+      "match": "(?i)\\b(FIXME|TODO|CHANGED|XXX|IDEA|HACK|NOTE|REVIEW|NB|BUG|QUESTION|COMBAK|TEMP|SUPPRESS|LINT|\\w+-disable|\\w+-suppress)\\b(?-i)",
+      "name": "keyword.comment.todo"
+    },
+    "constant": {
+      "patterns": [
+        {
+          "include": "#constant-boolean"
+        },
+        {
+          "include": "#constant-time"
+        },
+        {
+          "include": "#constant-currency"
+        }
+      ]
+    },
+    "constant-boolean": {
+      "match": "\\b(true|false)\\b",
+      "name": "constant.language.boolean",
+      "ninjaFirst": "ft"
+    },
+    "constant-currency": {
+      "match": "\\b(ether|wei|gwei|finney|szabo)\\b",
+      "name": "constant.language.currency",
+      "ninjaFirst": "efgsw"
+    },
+    "constant-time": {
+      "match": "\\b((?:second|minute|hour|day|week|year)s)\\b",
+      "name": "constant.language.time",
+      "ninjaFirst": "dhmswy"
+    },
+    "control": {
+      "patterns": [
+        {
+          "include": "#control-flow"
+        },
+        {
+          "include": "#control-using"
+        },
+        {
+          "include": "#control-import"
+        },
+        {
+          "include": "#control-pragma"
+        },
+        {
+          "include": "#control-underscore"
+        },
+        {
+          "include": "#control-unchecked"
+        },
+        {
+          "include": "#control-other"
+        }
+      ]
+    },
+    "control-flow": {
+      "patterns": [
+        {
+          "match": "\\b(if|else|for|while|do|break|continue|try|catch|finally|throw|return|global)\\b",
+          "name": "keyword.control.flow",
+          "ninjaFirst": "bcdefgirtw"
+        },
+        {
+          "begin": "\\b(returns)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.flow.return"
+            }
+          },
+          "end": "(?=\\))",
+          "patterns": [
+            {
+              "include": "#declaration-function-parameters"
+            }
+          ],
+          "ninjaFirst": "r"
+        }
+      ]
+    },
+    "control-import": {
+      "patterns": [
+        {
+          "begin": "\\b(import)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.import"
+            }
+          },
+          "end": "(?=;)",
+          "patterns": [
+            {
+              "begin": "((?=\\{))",
+              "end": "((?=}))",
+              "patterns": [
+                {
+                  "match": "\\b(\\w+)\\b",
+                  "name": "entity.name.type.interface",
+                  "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+                }
+              ]
+            },
+            {
+              "match": "\\b(from)\\b",
+              "name": "keyword.control.import.from",
+              "ninjaFirst": "f"
+            },
+            {
+              "include": "#string"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ],
+          "ninjaFirst": "i"
+        },
+        {
+          "match": "\\b(import)\\b",
+          "name": "keyword.control.import",
+          "ninjaFirst": "i"
+        }
+      ]
+    },
+    "control-other": {
+      "match": "\\b(new|delete|emit)\\b",
+      "name": "keyword.control",
+      "ninjaFirst": "den"
+    },
+    "control-pragma": {
+      "captures": {
+        "1": {
+          "name": "keyword.control.pragma"
+        },
+        "2": {
+          "name": "entity.name.tag.pragma"
+        },
+        "3": {
+          "name": "constant.other.pragma"
+        }
+      },
+      "match": "\\b(pragma)(?:\\s+([A-Z_a-z]\\w+)\\s+(\\S+))?\\b",
+      "ninjaFirst": "p"
+    },
+    "control-unchecked": {
+      "match": "\\b(unchecked)\\b",
+      "name": "keyword.control.unchecked",
+      "ninjaFirst": "u"
+    },
+    "control-underscore": {
+      "match": "\\b(_)\\b",
+      "name": "constant.other.underscore",
+      "ninjaFirst": "_"
+    },
+    "control-using": {
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "keyword.control.using"
+            },
+            "2": {
+              "name": "entity.name.type.library"
+            },
+            "3": {
+              "name": "keyword.control.for"
+            },
+            "4": {
+              "name": "entity.name.type"
+            }
+          },
+          "match": "\\b(using)\\b\\s+\\b([A-Z_a-z\\d]+)\\b\\s+\\b(for)\\b\\s+\\b([A-Z_a-z\\d]+)",
+          "ninjaFirst": "u"
+        },
+        {
+          "match": "\\b(using)\\b",
+          "name": "keyword.control.using",
+          "ninjaFirst": "u"
+        }
+      ]
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "include": "#declaration-contract"
+        },
+        {
+          "include": "#declaration-userType"
+        },
+        {
+          "include": "#declaration-interface"
+        },
+        {
+          "include": "#declaration-library"
+        },
+        {
+          "include": "#declaration-function"
+        },
+        {
+          "include": "#declaration-modifier"
+        },
+        {
+          "include": "#declaration-constructor"
+        },
+        {
+          "include": "#declaration-event"
+        },
+        {
+          "include": "#declaration-storage"
+        },
+        {
+          "include": "#declaration-error"
+        }
+      ]
+    },
+    "declaration-constructor": {
+      "patterns": [
+        {
+          "begin": "\\b(constructor)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.constructor"
+            }
+          },
+          "end": "(?=\\{)",
+          "patterns": [
+            {
+              "begin": "\\G\\s*(?=\\()",
+              "end": "(?=\\))",
+              "patterns": [
+                {
+                  "include": "#declaration-function-parameters"
+                }
+              ]
+            },
+            {
+              "begin": "(?<=\\))",
+              "end": "(?=\\{)",
+              "patterns": [
+                {
+                  "include": "#type-modifier-access"
+                },
+                {
+                  "include": "#function-call"
+                }
+              ]
+            }
+          ],
+          "ninjaFirst": "c"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.constructor"
+            }
+          },
+          "match": "\\b(constructor)\\b",
+          "ninjaFirst": "c"
+        }
+      ]
+    },
+    "declaration-contract": {
+      "patterns": [
+        {
+          "begin": "\\b(contract)\\b\\s+(\\w+)\\b\\s+\\b(is)\\b\\s+",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.contract"
+            },
+            "2": {
+              "name": "entity.name.type.contract"
+            },
+            "3": {
+              "name": "storage.modifier.is"
+            }
+          },
+          "end": "(?=\\{)",
+          "patterns": [
+            {
+              "match": "\\b(\\w+)\\b",
+              "name": "entity.name.type.contract.extend",
+              "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+            }
+          ],
+          "ninjaFirst": "c"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.contract"
+            },
+            "2": {
+              "name": "entity.name.type.contract"
+            }
+          },
+          "match": "\\b(contract)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "c"
+        }
+      ]
+    },
+    "declaration-enum": {
+      "patterns": [
+        {
+          "begin": "\\b(enum)\\s+(\\w+)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.enum"
+            },
+            "2": {
+              "name": "entity.name.type.enum"
+            }
+          },
+          "end": "(?=})",
+          "patterns": [
+            {
+              "match": "\\b(\\w+)\\b",
+              "name": "variable.other.enummember",
+              "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#comment"
+            }
+          ],
+          "ninjaFirst": "e"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.enum"
+            },
+            "3": {
+              "name": "entity.name.type.enum"
+            }
+          },
+          "match": "\\b(enum)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "e"
+        }
+      ]
+    },
+    "declaration-error": {
+      "captures": {
+        "1": {
+          "name": "storage.type.error"
+        },
+        "3": {
+          "name": "entity.name.type.error"
+        }
+      },
+      "match": "\\b(error)(\\s+([A-Z_a-z]\\w*))?\\b",
+      "ninjaFirst": "e"
+    },
+    "declaration-event": {
+      "patterns": [
+        {
+          "begin": "\\b(event)\\b(?:\\s+(\\w+)\\b)?",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.event"
+            },
+            "2": {
+              "name": "entity.name.type.event"
+            }
+          },
+          "end": "(?=\\))",
+          "patterns": [
+            {
+              "include": "#type-primitive"
+            },
+            {
+              "captures": {
+                "1": {
+                  "name": "storage.type.modifier.indexed"
+                },
+                "2": {
+                  "name": "variable.parameter.event"
+                }
+              },
+              "match": "\\b(?:(indexed)\\s)?(\\w+)(?:,\\s*|)",
+              "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ],
+          "ninjaFirst": "e"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.event"
+            },
+            "3": {
+              "name": "entity.name.type.event"
+            }
+          },
+          "match": "\\b(event)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "e"
+        }
+      ]
+    },
+    "declaration-function": {
+      "patterns": [
+        {
+          "begin": "\\b(function)\\s+(\\w+)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.function"
+            },
+            "2": {
+              "name": "entity.name.function"
+            }
+          },
+          "end": "(?=[;{])",
+          "patterns": [
+            {
+              "include": "#natspec"
+            },
+            {
+              "include": "#global"
+            },
+            {
+              "include": "#declaration-function-parameters"
+            },
+            {
+              "include": "#type-modifier-access"
+            },
+            {
+              "include": "#type-modifier-payable"
+            },
+            {
+              "include": "#type-modifier-immutable"
+            },
+            {
+              "include": "#type-modifier-extended-scope"
+            },
+            {
+              "include": "#control-flow"
+            },
+            {
+              "include": "#function-call"
+            },
+            {
+              "include": "#modifier-call"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ],
+          "ninjaFirst": "f"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.function"
+            },
+            "2": {
+              "name": "entity.name.function"
+            }
+          },
+          "match": "\\b(function)\\s+([A-Z_a-z]\\w*)\\b",
+          "ninjaFirst": "f"
+        }
+      ]
+    },
+    "declaration-function-parameters": {
+      "begin": "\\G\\s*(?=\\()",
+      "end": "(?=\\))",
+      "patterns": [
+        {
+          "include": "#type-primitive"
+        },
+        {
+          "include": "#declaration-storage-mapping"
+        },
+        {
+          "include": "#type-function"
+        },
+        {
+          "include": "#type-modifier-access"
+        },
+        {
+          "include": "#type-modifier-extended-scope"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.struct"
+            }
+          },
+          "match": "\\b([A-Z]\\w*)\\b",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#comment"
+        }
+      ]
+    },
+    "declaration-interface": {
+      "patterns": [
+        {
+          "begin": "\\b(interface)\\b\\s+(\\w+)\\b\\s+\\b(is)\\b\\s+",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.interface"
+            },
+            "2": {
+              "name": "entity.name.type.interface"
+            },
+            "3": {
+              "name": "storage.modifier.is"
+            }
+          },
+          "end": "(?=\\{)",
+          "patterns": [
+            {
+              "match": "\\b(\\w+)\\b",
+              "name": "entity.name.type.interface.extend",
+              "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+            }
+          ],
+          "ninjaFirst": "i"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.interface"
+            },
+            "2": {
+              "name": "entity.name.type.interface"
+            }
+          },
+          "match": "\\b(interface)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "i"
+        }
+      ]
+    },
+    "declaration-library": {
+      "captures": {
+        "1": {
+          "name": "storage.type.library"
+        },
+        "3": {
+          "name": "entity.name.type.library"
+        }
+      },
+      "match": "\\b(library)(\\s+([A-Z_a-z]\\w*))?\\b",
+      "ninjaFirst": "l"
+    },
+    "declaration-modifier": {
+      "patterns": [
+        {
+          "begin": "\\b(modifier)\\b\\s*(\\w+)",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.function.modifier"
+            },
+            "2": {
+              "name": "entity.name.function.modifier"
+            }
+          },
+          "end": "(?=\\{)",
+          "patterns": [
+            {
+              "include": "#declaration-function-parameters"
+            },
+            {
+              "begin": "(?<=\\))",
+              "end": "(?=\\{)",
+              "patterns": [
+                {
+                  "include": "#declaration-function-parameters"
+                },
+                {
+                  "include": "#type-modifier-access"
+                },
+                {
+                  "include": "#type-modifier-payable"
+                },
+                {
+                  "include": "#type-modifier-immutable"
+                },
+                {
+                  "include": "#type-modifier-extended-scope"
+                },
+                {
+                  "include": "#function-call"
+                },
+                {
+                  "include": "#modifier-call"
+                },
+                {
+                  "include": "#control-flow"
+                }
+              ]
+            }
+          ],
+          "ninjaFirst": "m"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.modifier"
+            },
+            "3": {
+              "name": "entity.name.function"
+            }
+          },
+          "match": "\\b(modifier)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "m"
+        }
+      ]
+    },
+    "declaration-storage": {
+      "patterns": [
+        {
+          "include": "#declaration-storage-mapping"
+        },
+        {
+          "include": "#declaration-struct"
+        },
+        {
+          "include": "#declaration-enum"
+        },
+        {
+          "include": "#declaration-storage-field"
+        }
+      ]
+    },
+    "declaration-storage-field": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#control"
+        },
+        {
+          "include": "#type-primitive"
+        },
+        {
+          "include": "#type-modifier-access"
+        },
+        {
+          "include": "#type-modifier-immutable"
+        },
+        {
+          "include": "#type-modifier-transient"
+        },
+        {
+          "include": "#type-modifier-payable"
+        },
+        {
+          "include": "#type-modifier-constant"
+        },
+        {
+          "include": "#primitive"
+        },
+        {
+          "include": "#constant"
+        },
+        {
+          "include": "#operator"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "declaration-storage-mapping": {
+      "patterns": [
+        {
+          "begin": "\\b(mapping)\\s*\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.mapping"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#declaration-storage-mapping"
+            },
+            {
+              "include": "#type-primitive"
+            },
+            {
+              "include": "#operator"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ],
+          "ninjaFirst": "m"
+        },
+        {
+          "match": "\\b(mapping)\\b",
+          "name": "storage.type.mapping",
+          "ninjaFirst": "m"
+        }
+      ]
+    },
+    "declaration-struct": {
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "storage.type.struct"
+            },
+            "3": {
+              "name": "entity.name.type.struct"
+            }
+          },
+          "match": "\\b(struct)(\\s+([A-Z_a-z]\\w*))?\\b",
+          "ninjaFirst": "s"
+        },
+        {
+          "begin": "\\b(struct)\\b\\s*(\\w+)?\\b\\s*(?=\\{)",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.struct"
+            },
+            "2": {
+              "name": "entity.name.type.struct"
+            }
+          },
+          "end": "(?=})",
+          "patterns": [
+            {
+              "include": "#type-primitive"
+            },
+            {
+              "include": "#variable"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#comment"
+            }
+          ],
+          "ninjaFirst": "s"
+        }
+      ]
+    },
+    "declaration-userType": {
+      "captures": {
+        "1": {
+          "name": "storage.type.userType"
+        },
+        "2": {
+          "name": "entity.name.type.userType"
+        },
+        "3": {
+          "name": "storage.modifier.is"
+        }
+      },
+      "match": "\\b(type)\\b\\s+(\\w+)\\b\\s+\\b(is)\\b",
+      "ninjaFirst": "t"
+    },
+    "function-call": {
+      "captures": {
+        "1": {
+          "name": "entity.name.function"
+        },
+        "2": {
+          "name": "punctuation.parameters.begin"
+        }
+      },
+      "match": "\\b([A-Z_a-z]\\w*)\\s*(\\()",
+      "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+    },
+    "global": {
+      "patterns": [
+        {
+          "include": "#global-variables"
+        },
+        {
+          "include": "#global-functions"
+        }
+      ]
+    },
+    "global-functions": {
+      "patterns": [
+        {
+          "match": "\\b(require|assert|revert)\\b",
+          "name": "keyword.control.exceptions",
+          "ninjaFirst": "ar"
+        },
+        {
+          "match": "\\b(s(?:elfdestruct|uicide))\\b",
+          "name": "keyword.control.contract",
+          "ninjaFirst": "s"
+        },
+        {
+          "match": "\\b(addmod|mulmod|keccak256|sha256|sha3|ripemd160|ecrecover)\\b",
+          "name": "support.function.math",
+          "ninjaFirst": "aekmrs"
+        },
+        {
+          "match": "\\b(unicode)\\b",
+          "name": "support.function.string",
+          "ninjaFirst": "u"
+        },
+        {
+          "match": "\\b(blockhash|gasleft)\\b",
+          "name": "variable.language.transaction",
+          "ninjaFirst": "bg"
+        },
+        {
+          "match": "\\b(type)\\b",
+          "name": "variable.language.type",
+          "ninjaFirst": "t"
+        }
+      ]
+    },
+    "global-variables": {
+      "patterns": [
+        {
+          "match": "\\b(this)\\b",
+          "name": "variable.language.this",
+          "ninjaFirst": "t"
+        },
+        {
+          "match": "\\b(super)\\b",
+          "name": "variable.language.super",
+          "ninjaFirst": "s"
+        },
+        {
+          "match": "\\b(abi)\\b",
+          "name": "variable.language.builtin.abi",
+          "ninjaFirst": "a"
+        },
+        {
+          "match": "\\b(msg\\.sender|msg|block|tx|now)\\b",
+          "name": "variable.language.transaction",
+          "ninjaFirst": "bmnt"
+        },
+        {
+          "match": "\\b(tx\\.origin|tx\\.gasprice|msg\\.data|msg\\.sig|msg\\.value)\\b",
+          "name": "variable.language.transaction",
+          "ninjaFirst": "mt"
+        }
+      ]
+    },
+    "modifier-call": {
+      "patterns": [
+        {
+          "include": "#function-call"
+        },
+        {
+          "match": "\\b(\\w+)\\b",
+          "name": "entity.name.function.modifier",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+        }
+      ]
+    },
+    "natspec": {
+      "patterns": [
+        {
+          "begin": "/\\*\\*",
+          "end": "\\*/",
+          "name": "comment.block.documentation",
+          "patterns": [
+            {
+              "include": "#natspec-tags"
+            }
+          ],
+          "ninjaFirst": "/"
+        },
+        {
+          "begin": "///",
+          "end": "$",
+          "name": "comment.block.documentation",
+          "patterns": [
+            {
+              "include": "#natspec-tags"
+            }
+          ],
+          "ninjaFirst": "/"
+        }
+      ]
+    },
+    "natspec-tag-author": {
+      "match": "(@author)\\b",
+      "name": "storage.type.author.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-custom": {
+      "match": "(@custom:\\w*)\\b",
+      "name": "storage.type.dev.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-dev": {
+      "match": "(@dev)\\b",
+      "name": "storage.type.dev.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-inheritdoc": {
+      "match": "(@inheritdoc)\\b",
+      "name": "storage.type.author.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-notice": {
+      "match": "(@notice)\\b",
+      "name": "storage.type.dev.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-param": {
+      "captures": {
+        "1": {
+          "name": "storage.type.param.natspec"
+        },
+        "3": {
+          "name": "variable.other.natspec"
+        }
+      },
+      "match": "(@param)(\\s+([A-Z_a-z]\\w*))?\\b",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-return": {
+      "captures": {
+        "1": {
+          "name": "storage.type.return.natspec"
+        },
+        "3": {
+          "name": "variable.other.natspec"
+        }
+      },
+      "match": "(@return)(\\s+([A-Z_a-z]\\w*))?\\b",
+      "ninjaFirst": "@"
+    },
+    "natspec-tag-title": {
+      "match": "(@title)\\b",
+      "name": "storage.type.title.natspec",
+      "ninjaFirst": "@"
+    },
+    "natspec-tags": {
+      "patterns": [
+        {
+          "include": "#comment-todo"
+        },
+        {
+          "include": "#natspec-tag-title"
+        },
+        {
+          "include": "#natspec-tag-author"
+        },
+        {
+          "include": "#natspec-tag-notice"
+        },
+        {
+          "include": "#natspec-tag-dev"
+        },
+        {
+          "include": "#natspec-tag-param"
+        },
+        {
+          "include": "#natspec-tag-return"
+        },
+        {
+          "include": "#natspec-tag-custom"
+        },
+        {
+          "include": "#natspec-tag-inheritdoc"
+        }
+      ]
+    },
+    "number-decimal": {
+      "match": "\\b([0-9_]+(\\.[0-9_]+)?)\\b",
+      "name": "constant.numeric.decimal",
+      "ninjaFirst": "0123456789_"
+    },
+    "number-hex": {
+      "match": "\\b(0[Xx]\\h+)\\b",
+      "name": "constant.numeric.hexadecimal",
+      "ninjaFirst": "0"
+    },
+    "number-scientific": {
+      "match": "\\b(?:0\\.(?:0[0-9]|[0-9][0-9_]?)|[0-9][0-9_]*(?:\\.\\d{1,2})?)(?:e[-+]?[0-9_]+)?",
+      "name": "constant.numeric.scientific",
+      "ninjaFirst": "0123456789"
+    },
+    "operator": {
+      "patterns": [
+        {
+          "include": "#operator-logic"
+        },
+        {
+          "include": "#operator-mapping"
+        },
+        {
+          "include": "#operator-arithmetic"
+        },
+        {
+          "include": "#operator-binary"
+        },
+        {
+          "include": "#operator-assignment"
+        }
+      ]
+    },
+    "operator-arithmetic": {
+      "match": "([-*+/])",
+      "name": "keyword.operator.arithmetic",
+      "ninjaFirst": "*+-/"
+    },
+    "operator-assignment": {
+      "match": "(:?=)",
+      "name": "keyword.operator.assignment",
+      "ninjaFirst": ":="
+    },
+    "operator-binary": {
+      "match": "([\\&^|]|<<|>>)",
+      "name": "keyword.operator.binary",
+      "ninjaFirst": "&<>^|"
+    },
+    "operator-logic": {
+      "match": "(==|!=|<(?!<)|<=|>(?!>)|>=|&&|\\|\\||:(?!=)|[!?])",
+      "name": "keyword.operator.logic",
+      "ninjaFirst": "!&:<=>?|"
+    },
+    "operator-mapping": {
+      "match": "(=>)",
+      "name": "keyword.operator.mapping",
+      "ninjaFirst": "="
+    },
+    "primitive": {
+      "patterns": [
+        {
+          "include": "#number-decimal"
+        },
+        {
+          "include": "#number-hex"
+        },
+        {
+          "include": "#number-scientific"
+        },
+        {
+          "include": "#string"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "match": ";",
+          "name": "punctuation.terminator.statement",
+          "ninjaFirst": ";"
+        },
+        {
+          "match": "\\.",
+          "name": "punctuation.accessor",
+          "ninjaFirst": "."
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator",
+          "ninjaFirst": ","
+        },
+        {
+          "match": "\\{",
+          "name": "punctuation.brace.curly.begin",
+          "ninjaFirst": "{"
+        },
+        {
+          "match": "}",
+          "name": "punctuation.brace.curly.end",
+          "ninjaFirst": "}"
+        },
+        {
+          "match": "\\[",
+          "name": "punctuation.brace.square.begin",
+          "ninjaFirst": "["
+        },
+        {
+          "match": "]",
+          "name": "punctuation.brace.square.end",
+          "ninjaFirst": "]"
+        },
+        {
+          "match": "\\(",
+          "name": "punctuation.parameters.begin",
+          "ninjaFirst": "("
+        },
+        {
+          "match": "\\)",
+          "name": "punctuation.parameters.end",
+          "ninjaFirst": ")"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "match": "\"(?:\\\\\"|[^\"])*\"",
+          "name": "string.quoted.double",
+          "ninjaFirst": "\""
+        },
+        {
+          "match": "'(?:\\\\'|[^'])*'",
+          "name": "string.quoted.single",
+          "ninjaFirst": "'"
+        }
+      ]
+    },
+    "type-function": {
+      "begin": "\\b(function)\\s*\\(",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.function"
+        }
+      },
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#type-function"
+        },
+        {
+          "include": "#type-primitive"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ],
+      "ninjaFirst": "f"
+    },
+    "type-modifier-access": {
+      "match": "\\b(internal|external|private|public)\\b",
+      "name": "storage.type.modifier.access",
+      "ninjaFirst": "eip"
+    },
+    "type-modifier-constant": {
+      "match": "\\b(constant)\\b",
+      "name": "storage.type.modifier.readonly",
+      "ninjaFirst": "c"
+    },
+    "type-modifier-extended-scope": {
+      "match": "\\b(pure|view|inherited|indexed|storage|memory|virtual|calldata|override|abstract)\\b",
+      "name": "storage.type.modifier.extendedscope",
+      "ninjaFirst": "acimopsv"
+    },
+    "type-modifier-immutable": {
+      "match": "\\b(immutable)\\b",
+      "name": "storage.type.modifier.readonly",
+      "ninjaFirst": "i"
+    },
+    "type-modifier-payable": {
+      "match": "\\b((?:non|)payable)\\b",
+      "name": "storage.type.modifier.payable",
+      "ninjaFirst": "np"
+    },
+    "type-modifier-transient": {
+      "match": "\\b(transient)\\b",
+      "name": "storage.type.modifier.readonly",
+      "ninjaFirst": "t"
+    },
+    "type-primitive": {
+      "patterns": [
+        {
+          "begin": "\\b(address|string\\d*|bytes\\d*|int\\d*|uint\\d*|bool\\d*)\\b\\[](\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "support.type.primitive"
+            }
+          },
+          "end": "(\\))",
+          "patterns": [
+            {
+              "include": "#primitive"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#global"
+            },
+            {
+              "include": "#variable"
+            }
+          ],
+          "ninjaFirst": "abisu"
+        },
+        {
+          "match": "\\b(address|string\\d*|bytes\\d*|int\\d*|uint\\d*|bool\\d*)\\b",
+          "name": "support.type.primitive",
+          "ninjaFirst": "abisu"
+        }
+      ]
+    },
+    "variable": {
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "variable.parameter.function"
+            }
+          },
+          "match": "\\b(_\\w+)\\b",
+          "ninjaFirst": "_"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "support.variable.property"
+            }
+          },
+          "match": "\\.(\\w+)\\b",
+          "ninjaFirst": "."
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "variable.parameter.other"
+            }
+          },
+          "match": "\\b(\\w+)\\b",
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+        }
+      ]
+    }
+  },
+  "scopeName": "source.solidity"
+}

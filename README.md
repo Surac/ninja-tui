@@ -1,0 +1,34 @@
+# ninja-tui
+
+A text user interface library for .NET 10 (assembly `ninja-tui.dll`, namespace `NjTui`): screen and input for VT/xterm
+terminals, windows, dialogs and controls, a docked workbench, a text editor with TextMate syntax colouring, hex and
+Markdown views, debugger windows, a terminal emulator and picture display. It needs only .NET and the files of
+`data/syntax/`. The ninja IDE (`surac/ninja`) is built on it.
+
+## Build and test
+
+```
+./build.sh          # Linux/macOS: output/ with ninja-tui.dll, XML documentation and data/
+.\build.ps1         # Windows
+tests/run.sh        # builds and drives demo/ (a small editor) on a virtual terminal
+```
+
+## Use
+
+Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
+`demo/Demo.cs` is a complete program. Environment variables are `NJTUI_*`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts |
+| `src/Controls/` | main loop, windows, dialogs, controls, themes, docked workbench |
+| `src/Editor/` | editor, syntax colouring, hex view, rich text, Markdown, help viewer |
+| `src/Debug/` | debugger windows, waveforms, device views |
+| `src/Term/` | terminal emulator and windows, pty, serial links |
+| `src/Art/` | picture display (blocks, Sixel, kitty), pixel art |
+| `src/Workbench/` | `WorkbenchApp`, the standard workbench look; `Testing/` holds the input driver and fuzzer |
+| `data/syntax/` | TextMate grammars, languages, snippets, word lists |
+
+Licenses of the grammars and fonts: `THIRD-PARTY-NOTICES.md`.

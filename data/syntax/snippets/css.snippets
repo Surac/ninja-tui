@@ -1,0 +1,10 @@
+# rule
+rule=${1:selector} {\n\t$0\n}
+# media query
+media=@media (${1:max-width: 600px}) {\n\t$0\n}
+# flex box
+flex=display: flex;\njustify-content: ${1:center};\nalign-items: ${2:center};$0
+# grid
+grid=display: grid;\ngrid-template-columns: ${1:1fr 1fr};\ngap: ${2:1rem};$0
+# custom property
+var=--${1:name}: ${2:value};$0

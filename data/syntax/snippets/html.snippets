@@ -1,0 +1,16 @@
+# page skeleton
+html=<!DOCTYPE html>\n<html lang="${1:en}">\n<head>\n\t<meta charset="utf-8">\n\t<title>${2:Title}</title>\n</head>\n<body>\n\t$0\n</body>\n</html>
+# div
+div=<div class="${1}">$0</div>
+# link
+a=<a href="${1:#}">${2:text}</a>$0
+# image
+img=<img src="${1}" alt="${2}">$0
+# unordered list
+ul=<ul>\n\t<li>$0</li>\n</ul>
+# table
+table=<table>\n\t<tr>\n\t\t<th>${1}</th>\n\t</tr>\n\t<tr>\n\t\t<td>$0</td>\n\t</tr>\n</table>
+# script
+script=<script src="${1}"></script>$0
+# style sheet link
+css=<link rel="stylesheet" href="${1:style.css}">$0

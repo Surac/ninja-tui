@@ -1,0 +1,6 @@
+# rule
+rule=${1:target}: ${2:prerequisites}\n\t$0
+# phony target
+phony=.PHONY: ${1:all}\n$1:\n\t$0
+# pattern rule
+pat=%.${1:o}: %.${2:c}\n\t$0

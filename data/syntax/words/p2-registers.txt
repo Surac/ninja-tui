@@ -1,0 +1,3 @@
+# Register names of PASM2 source.
+ptra ptrb pa pb dira dirb outa outb ina inb ijmp1 ijmp2 ijmp3 iret1 iret2 iret3 pr0 pr1 pr2 pr3
+pr4 pr5 pr6 pr7

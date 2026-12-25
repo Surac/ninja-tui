@@ -1,0 +1,9 @@
+# Register names and size words of the common assembler module (x86 and RISC-V).
+al cl dl bl ah ch dh bh ax cx dx bx sp bp si di eax ecx edx ebx
+esp ebp esi edi rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15
+r8d r9d r10d r11d r12d r13d r14d r15d r8w r9w r10w r11w r12w r13w r14w r15w r8b r9b r10b r11b
+r12b r13b r14b r15b spl bpl sil dil cs ds es fs gs ss rip eip ip cr0 cr2 cr3
+cr4 dr0 dr1 dr2 dr3 dr6 dr7 st0 st1 st2 st3 st4 st5 st6 st7 mm0 mm1 mm2 mm3 mm4
+mm5 mm6 mm7 zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5
+s6 s7 s8 s9 s10 s11 a0 a1 a2 a3 a4 a5 a6 a7 fp byte word dword qword tword
+oword yword zword ptr rel abs short near far strict

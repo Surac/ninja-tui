@@ -1,0 +1,12 @@
+{
+  "name": "Ignore",
+  "scopeName": "source.ignore",
+  "patterns": [
+    {
+      "match": "^#.*",
+      "name": "comment.line.number-sign.ignore",
+      "ninjaFirst": "#",
+      "ninjaBol": true
+    }
+  ]
+}

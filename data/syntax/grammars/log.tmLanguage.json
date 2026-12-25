@@ -1,0 +1,155 @@
+{
+  "information_for_contributors": [
+    "This file has been converted from https://github.com/emilast/vscode-logfile-highlighter/blob/master/syntaxes/log.tmLanguage",
+    "If you want to provide a fix or improvement, please create a pull request against the original repository.",
+    "Once accepted there, we are happy to receive an update request."
+  ],
+  "version": "https://github.com/emilast/vscode-logfile-highlighter/commit/d3de1dfef09b6a071d82a8c36c9fc24f9b08a5e0",
+  "name": "Log file",
+  "scopeName": "text.log",
+  "patterns": [
+    {
+      "match": "\\b([Tt]race|TRACE)\\b:?",
+      "name": "comment log.verbose",
+      "ninjaFirst": "Tt"
+    },
+    {
+      "match": "(?i)\\[(verbose|verb|vrb|vb|v)\\]",
+      "name": "comment log.verbose"
+    },
+    {
+      "match": "(?<=^[\\s\\d\\p]*)\\bV\\b",
+      "name": "comment log.verbose",
+      "ninjaFirst": "V"
+    },
+    {
+      "match": "\\b(DEBUG|Debug)\\b|(?i)\\b(debug)\\:",
+      "name": "markup.changed log.debug"
+    },
+    {
+      "match": "(?i)\\[(debug|dbug|dbg|de|d)\\]",
+      "name": "markup.changed log.debug"
+    },
+    {
+      "match": "(?<=^[\\s\\d\\p]*)\\bD\\b",
+      "name": "markup.changed log.debug",
+      "ninjaFirst": "D"
+    },
+    {
+      "match": "\\b(HINT|INFO|INFORMATION|Info|NOTICE|II)\\b|(?i)\\b(info|information)\\:",
+      "name": "markup.inserted log.info"
+    },
+    {
+      "match": "(?i)\\[(information|info|inf|in|i)\\]",
+      "name": "markup.inserted log.info"
+    },
+    {
+      "match": "(?<=^[\\s\\d\\p]*)\\bI\\b",
+      "name": "markup.inserted log.info",
+      "ninjaFirst": "I"
+    },
+    {
+      "match": "\\b(WARNING|WARN|Warn|WW)\\b|(?i)\\b(warning)\\:",
+      "name": "markup.deleted log.warning"
+    },
+    {
+      "match": "(?i)\\[(warning|warn|wrn|wn|w)\\]",
+      "name": "markup.deleted log.warning"
+    },
+    {
+      "match": "(?<=^[\\s\\d\\p]*)\\bW\\b",
+      "name": "markup.deleted log.warning",
+      "ninjaFirst": "W"
+    },
+    {
+      "match": "\\b(ALERT|CRITICAL|EMERGENCY|ERROR|FAILURE|FAIL|Fatal|FATAL|Error|EE)\\b|(?i)\\b(error)\\:",
+      "name": "string.regexp, strong log.error"
+    },
+    {
+      "match": "(?i)\\[(error|eror|err|er|e|fatal|fatl|ftl|fa|f)\\]",
+      "name": "string.regexp, strong log.error"
+    },
+    {
+      "match": "(?<=^[\\s\\d\\p]*)\\bE\\b",
+      "name": "string.regexp, strong log.error",
+      "ninjaFirst": "E"
+    },
+    {
+      "match": "\\b\\d{4}-\\d{2}-\\d{2}(?=T|\\b)",
+      "name": "comment log.date",
+      "ninjaFirst": "0123456789\u0080"
+    },
+    {
+      "match": "(?<=(^|\\s))\\d{2}[^\\w\\s]\\d{2}[^\\w\\s]\\d{4}\\b",
+      "name": "comment log.date",
+      "ninjaFirst": "0123456789\u0080"
+    },
+    {
+      "match": "T?\\d{1,2}:\\d{2}(:\\d{2}([.,]\\d{1,})?)?(Z| ?[+-]\\d{1,2}:\\d{2})?\\b",
+      "name": "comment log.date",
+      "ninjaFirst": "0123456789T\u0080"
+    },
+    {
+      "match": "T\\d{2}\\d{2}(\\d{2}([.,]\\d{1,})?)?(Z| ?[+-]\\d{1,2}\\d{2})?\\b",
+      "name": "comment log.date",
+      "ninjaFirst": "T"
+    },
+    {
+      "match": "\\b([0-9a-fA-F]{64}|[0-9a-fA-F]{40}|[0-9a-fA-F]{10}|[0-9a-fA-F]{7})\\b",
+      "name": "constant.language",
+      "ninjaFirst": "0123456789ABCDEFabcdef"
+    },
+    {
+      "match": "\\b[0-9a-fA-F]{8}[-]?([0-9a-fA-F]{4}[-]?){3}[0-9a-fA-F]{12}\\b",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "0123456789ABCDEFabcdef"
+    },
+    {
+      "match": "\\b([0-9a-fA-F]{2,}[:-])+[0-9a-fA-F]{2,}+\\b",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "0123456789ABCDEFabcdef"
+    },
+    {
+      "match": "\\b([0-9]+|true|false|null)\\b",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "0123456789fnt"
+    },
+    {
+      "match": "\\b(0x[a-fA-F0-9]+)\\b",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "0"
+    },
+    {
+      "match": "\"[^\"]*\"",
+      "name": "string log.string",
+      "ninjaFirst": "\""
+    },
+    {
+      "match": "(?<![\\w])'[^']*'",
+      "name": "string log.string",
+      "ninjaFirst": "'"
+    },
+    {
+      "match": "\\b([a-zA-Z.]*Exception)\\b",
+      "name": "string.regexp, emphasis log.exceptiontype",
+      "ninjaFirst": ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    },
+    {
+      "begin": "^[\\t ]*at[\\t ]",
+      "end": "$",
+      "name": "string.key, emphasis log.exception",
+      "ninjaFirst": "\t a",
+      "ninjaBol": true
+    },
+    {
+      "match": "\\b[a-z]+://\\S+\\b/?",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "abcdefghijklmnopqrstuvwxyz"
+    },
+    {
+      "match": "(?<![\\w/\\\\])([\\w-]+\\.)+([\\w-])+(?![\\w/\\\\])",
+      "name": "constant.language log.constant",
+      "ninjaFirst": "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+    }
+  ]
+}

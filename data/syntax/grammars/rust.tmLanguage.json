@@ -1,0 +1,1388 @@
+{
+  "information_for_contributors": [
+    "This file has been converted from https://github.com/dustypomerleau/rust-syntax/blob/master/syntaxes/rust.tmLanguage.json",
+    "If you want to provide a fix or improvement, please create a pull request against the original repository.",
+    "Once accepted there, we are happy to receive an update request."
+  ],
+  "version": "https://github.com/dustypomerleau/rust-syntax/commit/24e041c9b0bd625bb5704550f09fc9c1c5830efa",
+  "name": "Rust",
+  "scopeName": "source.rust",
+  "patterns": [
+    {
+      "comment": "boxed slice literal",
+      "begin": "(<)(\\[)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.brackets.angle.rust"
+        },
+        "2": {
+          "name": "punctuation.brackets.square.rust"
+        }
+      },
+      "end": ">",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.brackets.angle.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#block-comments"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#gtypes"
+        },
+        {
+          "include": "#lvariables"
+        },
+        {
+          "include": "#lifetimes"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#types"
+        }
+      ],
+      "ninjaFirst": "<"
+    },
+    {
+      "comment": "macro type metavariables",
+      "name": "meta.macro.metavariable.type.rust",
+      "match": "(\\$)((crate)|([A-Z]\\w*))(\\s*(:)\\s*(block|expr(?:_2021)?|ident|item|lifetime|literal|meta|pat(?:_param)?|path|stmt|tt|ty|vis)\\b)?",
+      "captures": {
+        "1": {
+          "name": "keyword.operator.macro.dollar.rust"
+        },
+        "3": {
+          "name": "keyword.other.crate.rust"
+        },
+        "4": {
+          "name": "entity.name.type.metavariable.rust"
+        },
+        "6": {
+          "name": "keyword.operator.key-value.rust"
+        },
+        "7": {
+          "name": "variable.other.metavariable.specifier.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#keywords"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    {
+      "comment": "macro metavariables",
+      "name": "meta.macro.metavariable.rust",
+      "match": "(\\$)([a-z]\\w*)(\\s*(:)\\s*(block|expr(?:_2021)?|ident|item|lifetime|literal|meta|pat(?:_param)?|path|stmt|tt|ty|vis)\\b)?",
+      "captures": {
+        "1": {
+          "name": "keyword.operator.macro.dollar.rust"
+        },
+        "2": {
+          "name": "variable.other.metavariable.name.rust"
+        },
+        "4": {
+          "name": "keyword.operator.key-value.rust"
+        },
+        "5": {
+          "name": "variable.other.metavariable.specifier.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#keywords"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    {
+      "comment": "macro rules",
+      "name": "meta.macro.rules.rust",
+      "match": "\\b(macro_rules!)\\s+(([a-z0-9_]+)|([A-Z][a-z0-9_]*))\\s+(\\{)",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.macro.rules.rust"
+        },
+        "3": {
+          "name": "entity.name.function.macro.rust"
+        },
+        "4": {
+          "name": "entity.name.type.macro.rust"
+        },
+        "5": {
+          "name": "punctuation.brackets.curly.rust"
+        }
+      },
+      "ninjaFirst": "m"
+    },
+    {
+      "comment": "modules",
+      "match": "(mod)\\s+((?:r#(?!crate|[Ss]elf|super))?[a-z][A-Za-z0-9_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.rust"
+        },
+        "2": {
+          "name": "entity.name.module.rust"
+        }
+      },
+      "ninjaFirst": "m"
+    },
+    {
+      "comment": "external crate imports",
+      "name": "meta.import.rust",
+      "begin": "\\b(extern)\\s+(crate)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.rust"
+        },
+        "2": {
+          "name": "keyword.other.crate.rust"
+        }
+      },
+      "end": ";",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.semi.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#block-comments"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ],
+      "ninjaFirst": "e"
+    },
+    {
+      "comment": "use statements",
+      "name": "meta.use.rust",
+      "begin": "\\b(use)\\s",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.rust"
+        }
+      },
+      "end": ";",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.semi.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#block-comments"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#namespaces"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#types"
+        },
+        {
+          "include": "#lvariables"
+        }
+      ],
+      "ninjaFirst": "u"
+    },
+    {
+      "include": "#block-comments"
+    },
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#attributes"
+    },
+    {
+      "include": "#lvariables"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#gtypes"
+    },
+    {
+      "include": "#functions"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#lifetimes"
+    },
+    {
+      "include": "#macros"
+    },
+    {
+      "include": "#namespaces"
+    },
+    {
+      "include": "#punctuation"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#variables"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "comment": "documentation comments",
+          "name": "comment.line.documentation.rust",
+          "match": "(///).*$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.comment.rust"
+            }
+          },
+          "ninjaFirst": "/"
+        },
+        {
+          "comment": "line comments",
+          "name": "comment.line.double-slash.rust",
+          "match": "(//).*$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.comment.rust"
+            }
+          },
+          "ninjaFirst": "/"
+        }
+      ]
+    },
+    "block-comments": {
+      "patterns": [
+        {
+          "comment": "empty block comments",
+          "name": "comment.block.rust",
+          "match": "/\\*\\*/",
+          "ninjaFirst": "/"
+        },
+        {
+          "comment": "block documentation comments",
+          "name": "comment.block.documentation.rust",
+          "begin": "/\\*\\*",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "include": "#block-comments"
+            }
+          ],
+          "ninjaFirst": "/"
+        },
+        {
+          "comment": "block comments",
+          "name": "comment.block.rust",
+          "begin": "/\\*(?!\\*)",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "include": "#block-comments"
+            }
+          ],
+          "ninjaFirst": "/"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "comment": "ALL CAPS constants",
+          "name": "constant.other.caps.rust",
+          "match": "\\b[A-Z]{2}[A-Z0-9_]*\\b",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        },
+        {
+          "comment": "constant declarations",
+          "match": "\\b(const)\\s+([A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.rust"
+            },
+            "2": {
+              "name": "constant.other.caps.rust"
+            }
+          },
+          "ninjaFirst": "c"
+        },
+        {
+          "comment": "decimal floats with exponents",
+          "name": "constant.numeric.decimal.rust",
+          "match": "\\b(\\d[\\d_]*(?:(\\.)[\\d_]*)?)(E|e)([+-]?)([\\d_]+)(f16|f32|f64|f128)?\\b",
+          "captures": {
+            "1": {
+              "name": "constant.numeric.decimal.exponent.mantissa.rust"
+            },
+            "2": {
+              "name": "punctuation.separator.dot.decimal.rust"
+            },
+            "3": {
+              "name": "keyword.operator.exponent.rust"
+            },
+            "4": {
+              "name": "keyword.operator.exponent.sign.rust"
+            },
+            "6": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0123456789\u0080"
+        },
+        {
+          "comment": "decimal floats without exponents",
+          "name": "constant.numeric.decimal.rust",
+          "match": "\\b(?=[\\d_]*(?:\\.[\\d_]+|f(?:16|32|64|128)\\b))\\d[\\d_]*(\\.?)[\\d_]*(f16|f32|f64|f128)?\\b",
+          "captures": {
+            "1": {
+              "name": "punctuation.separator.dot.decimal.rust"
+            },
+            "2": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0123456789\u0080"
+        },
+        {
+          "comment": "decimal integers",
+          "name": "constant.numeric.decimal.rust",
+          "match": "\\b\\d[\\d_]*(i128|i16|i32|i64|i8|isize|u128|u16|u32|u64|u8|usize)?\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0123456789\u0080"
+        },
+        {
+          "comment": "hexadecimal integers",
+          "name": "constant.numeric.hex.rust",
+          "match": "\\b0x[\\da-fA-F_]+(i128|i16|i32|i64|i8|isize|u128|u16|u32|u64|u8|usize)?\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0"
+        },
+        {
+          "comment": "octal integers",
+          "name": "constant.numeric.oct.rust",
+          "match": "\\b0o[0-7_]+(i128|i16|i32|i64|i8|isize|u128|u16|u32|u64|u8|usize)?\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0"
+        },
+        {
+          "comment": "binary integers",
+          "name": "constant.numeric.bin.rust",
+          "match": "\\b0b[01_]+(i128|i16|i32|i64|i8|isize|u128|u16|u32|u64|u8|usize)?\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "0"
+        },
+        {
+          "comment": "booleans",
+          "name": "constant.language.bool.rust",
+          "match": "\\b(true|false)\\b",
+          "ninjaFirst": "ft"
+        }
+      ]
+    },
+    "escapes": {
+      "comment": "escapes: ASCII, byte, Unicode, quote, regex",
+      "name": "constant.character.escape.rust",
+      "match": "(\\\\)(?:(?:(x[0-7][\\da-fA-F])|(u(\\{)[\\da-fA-F]{4,6}(\\}))|.))",
+      "captures": {
+        "1": {
+          "name": "constant.character.escape.backslash.rust"
+        },
+        "2": {
+          "name": "constant.character.escape.bit.rust"
+        },
+        "3": {
+          "name": "constant.character.escape.unicode.rust"
+        },
+        "4": {
+          "name": "constant.character.escape.unicode.punctuation.rust"
+        },
+        "5": {
+          "name": "constant.character.escape.unicode.punctuation.rust"
+        }
+      },
+      "ninjaFirst": "\\"
+    },
+    "c-string-escapes": {
+      "comment": "C string escapes",
+      "name": "constant.character.escape.rust",
+      "match": "(\\\\)(?:(?:(x[\\da-fA-F]{2})|(u(\\{)(?:[\\da-fA-F]_*){1,6}(\\}))|.))",
+      "captures": {
+        "1": {
+          "name": "constant.character.escape.backslash.rust"
+        },
+        "2": {
+          "name": "constant.character.escape.bit.rust"
+        },
+        "3": {
+          "name": "constant.character.escape.unicode.rust"
+        },
+        "4": {
+          "name": "constant.character.escape.unicode.punctuation.rust"
+        },
+        "5": {
+          "name": "constant.character.escape.unicode.punctuation.rust"
+        }
+      },
+      "ninjaFirst": "\\"
+    },
+    "attributes": {
+      "comment": "attributes",
+      "name": "meta.attribute.rust",
+      "begin": "(#)(\\!?)(\\[)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.attribute.rust"
+        },
+        "3": {
+          "name": "punctuation.brackets.attribute.rust"
+        }
+      },
+      "end": "\\]",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.brackets.attribute.rust"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#block-comments"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#lifetimes"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#gtypes"
+        },
+        {
+          "include": "#types"
+        }
+      ],
+      "ninjaFirst": "#"
+    },
+    "functions": {
+      "patterns": [
+        {
+          "comment": "visibility modifier",
+          "match": "\\b(pub)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.visibility.rust"
+            }
+          },
+          "ninjaFirst": "p"
+        },
+        {
+          "comment": "pub visibility modifier with restrictions",
+          "match": "\\b(pub)(\\()",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.visibility.rust"
+            },
+            "2": {
+              "name": "punctuation.brackets.round.rust"
+            }
+          },
+          "ninjaFirst": "p"
+        },
+        {
+          "comment": "function definition",
+          "name": "meta.function.definition.rust",
+          "begin": "\\b(fn)\\s+((?:r#(?!crate|[Ss]elf|super))?[A-Za-z0-9_]+)((\\()|(<))",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.fn.rust"
+            },
+            "2": {
+              "name": "entity.name.function.rust"
+            },
+            "4": {
+              "name": "punctuation.brackets.round.rust"
+            },
+            "5": {
+              "name": "punctuation.brackets.angle.rust"
+            }
+          },
+          "end": "(\\{)|(;)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.brackets.curly.rust"
+            },
+            "2": {
+              "name": "punctuation.semi.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#block-comments"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#lvariables"
+            },
+            {
+              "include": "#constants"
+            },
+            {
+              "include": "#gtypes"
+            },
+            {
+              "include": "#functions"
+            },
+            {
+              "include": "#lifetimes"
+            },
+            {
+              "include": "#macros"
+            },
+            {
+              "include": "#namespaces"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#strings"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#variables"
+            }
+          ],
+          "ninjaFirst": "f"
+        },
+        {
+          "comment": "function/method calls, chaining",
+          "name": "meta.function.call.rust",
+          "begin": "((?:r#(?!crate|[Ss]elf|super))?[A-Za-z0-9_]+)(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.function.rust"
+            },
+            "2": {
+              "name": "punctuation.brackets.round.rust"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.brackets.round.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#block-comments"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#attributes"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#lvariables"
+            },
+            {
+              "include": "#constants"
+            },
+            {
+              "include": "#gtypes"
+            },
+            {
+              "include": "#functions"
+            },
+            {
+              "include": "#lifetimes"
+            },
+            {
+              "include": "#macros"
+            },
+            {
+              "include": "#namespaces"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#strings"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#variables"
+            }
+          ],
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+        },
+        {
+          "comment": "function/method calls with turbofish",
+          "name": "meta.function.call.rust",
+          "begin": "((?:r#(?!crate|[Ss]elf|super))?[A-Za-z0-9_]+)(?=::<.*>\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.function.rust"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.brackets.round.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#block-comments"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#attributes"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#lvariables"
+            },
+            {
+              "include": "#constants"
+            },
+            {
+              "include": "#gtypes"
+            },
+            {
+              "include": "#functions"
+            },
+            {
+              "include": "#lifetimes"
+            },
+            {
+              "include": "#macros"
+            },
+            {
+              "include": "#namespaces"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#strings"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#variables"
+            }
+          ],
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "comment": "control flow keywords",
+          "name": "keyword.control.rust",
+          "match": "\\b(await|break|continue|do|else|for|if|loop|match|return|try|while|yield)\\b",
+          "ninjaFirst": "abcdefilmrtwy"
+        },
+        {
+          "comment": "storage keywords",
+          "name": "keyword.other.rust storage.type.rust",
+          "match": "\\b(extern|let|macro|mod)\\b",
+          "ninjaFirst": "elm"
+        },
+        {
+          "comment": "const keyword",
+          "name": "storage.modifier.rust",
+          "match": "\\b(const)\\b",
+          "ninjaFirst": "c"
+        },
+        {
+          "comment": "type keyword",
+          "name": "keyword.declaration.type.rust storage.type.rust",
+          "match": "\\b(type)\\b",
+          "ninjaFirst": "t"
+        },
+        {
+          "comment": "enum keyword",
+          "name": "keyword.declaration.enum.rust storage.type.rust",
+          "match": "\\b(enum)\\b",
+          "ninjaFirst": "e"
+        },
+        {
+          "comment": "trait keyword",
+          "name": "keyword.declaration.trait.rust storage.type.rust",
+          "match": "\\b(trait)\\b",
+          "ninjaFirst": "t"
+        },
+        {
+          "comment": "struct keyword",
+          "name": "keyword.declaration.struct.rust storage.type.rust",
+          "match": "\\b(struct)\\b",
+          "ninjaFirst": "s"
+        },
+        {
+          "comment": "storage modifiers",
+          "name": "storage.modifier.rust",
+          "match": "\\b(abstract|static)\\b",
+          "ninjaFirst": "as"
+        },
+        {
+          "comment": "other keywords",
+          "name": "keyword.other.rust",
+          "match": "\\b(as|async|become|box|dyn|move|final|gen|impl|in|override|priv|ref|typeof|union|unsafe|unsized|use|virtual|where)\\b",
+          "ninjaFirst": "abdfgimoprtuvw"
+        },
+        {
+          "comment": "fn",
+          "name": "keyword.other.fn.rust",
+          "match": "\\bfn\\b",
+          "ninjaFirst": "f"
+        },
+        {
+          "comment": "crate",
+          "name": "keyword.other.crate.rust",
+          "match": "\\bcrate\\b",
+          "ninjaFirst": "c"
+        },
+        {
+          "comment": "mut",
+          "name": "storage.modifier.mut.rust",
+          "match": "\\bmut\\b",
+          "ninjaFirst": "m"
+        },
+        {
+          "comment": "logical operators",
+          "name": "keyword.operator.logical.rust",
+          "match": "(\\|\\||&&|!)(?!=)",
+          "ninjaFirst": "!&|"
+        },
+        {
+          "comment": "bitwise operators",
+          "name": "keyword.operator.bitwise.rust",
+          "match": "(<<|>>|\\^|\\|(?!\\|))(?!=)",
+          "ninjaFirst": "<>^|"
+        },
+        {
+          "comment": "logical AND, borrow references",
+          "name": "keyword.operator.borrow.and.rust",
+          "match": "&(?![&=])",
+          "ninjaFirst": "&"
+        },
+        {
+          "comment": "assignment operators",
+          "name": "keyword.operator.assignment.rust",
+          "match": "(\\+=|-=|\\*=|/=|%=|\\^=|&=|\\|=|<<=|>>=)",
+          "ninjaFirst": "%&*+-/<>^|"
+        },
+        {
+          "comment": "single equal",
+          "name": "keyword.operator.assignment.equal.rust",
+          "match": "(?<![<>])=(?!=|>)",
+          "ninjaFirst": "="
+        },
+        {
+          "comment": "comparison operators",
+          "name": "keyword.operator.comparison.rust",
+          "match": "(=(=)?(?!>)|!=|<=|(?<!=)>=)",
+          "ninjaFirst": "!<=>"
+        },
+        {
+          "comment": "math operators",
+          "name": "keyword.operator.math.rust",
+          "match": "(([+%]|(\\*(?!\\w)))(?!=))|(-(?!>))|(/(?!/))",
+          "ninjaFirst": "%*+-/"
+        },
+        {
+          "comment": "less than, greater than (special case)",
+          "match": "(?:\\b|(?:(\\))|(\\])|(\\})))[ \\t]+([<>])[ \\t]+(?:\\b|(?:(\\()|(\\[)|(\\{)))",
+          "captures": {
+            "1": {
+              "name": "punctuation.brackets.round.rust"
+            },
+            "2": {
+              "name": "punctuation.brackets.square.rust"
+            },
+            "3": {
+              "name": "punctuation.brackets.curly.rust"
+            },
+            "4": {
+              "name": "keyword.operator.comparison.rust"
+            },
+            "5": {
+              "name": "punctuation.brackets.round.rust"
+            },
+            "6": {
+              "name": "punctuation.brackets.square.rust"
+            },
+            "7": {
+              "name": "punctuation.brackets.curly.rust"
+            }
+          },
+          "ninjaFirst": "\t )]}"
+        },
+        {
+          "comment": "namespace operator",
+          "name": "keyword.operator.namespace.rust",
+          "match": "::",
+          "ninjaFirst": ":"
+        },
+        {
+          "comment": "dereference asterisk",
+          "match": "(\\*)(?=\\w+)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.dereference.rust"
+            }
+          },
+          "ninjaFirst": "*"
+        },
+        {
+          "comment": "subpattern binding",
+          "name": "keyword.operator.subpattern.rust",
+          "match": "@",
+          "ninjaFirst": "@"
+        },
+        {
+          "comment": "dot access",
+          "name": "keyword.operator.access.dot.rust",
+          "match": "\\.(?!\\.)",
+          "ninjaFirst": "."
+        },
+        {
+          "comment": "ranges, range patterns",
+          "name": "keyword.operator.range.rust",
+          "match": "\\.{2}(=|\\.)?",
+          "ninjaFirst": "."
+        },
+        {
+          "comment": "colon",
+          "name": "keyword.operator.key-value.rust",
+          "match": ":(?!:)",
+          "ninjaFirst": ":"
+        },
+        {
+          "comment": "dashrocket, skinny arrow",
+          "name": "keyword.operator.arrow.skinny.rust",
+          "match": "->|<-",
+          "ninjaFirst": "-<"
+        },
+        {
+          "comment": "hashrocket, fat arrow",
+          "name": "keyword.operator.arrow.fat.rust",
+          "match": "=>",
+          "ninjaFirst": "="
+        },
+        {
+          "comment": "dollar macros",
+          "name": "keyword.operator.macro.dollar.rust",
+          "match": "\\$",
+          "ninjaFirst": "$"
+        },
+        {
+          "comment": "question mark operator, questionably sized, macro kleene matcher",
+          "name": "keyword.operator.question.rust",
+          "match": "\\?",
+          "ninjaFirst": "?"
+        }
+      ]
+    },
+    "interpolations": {
+      "comment": "curly brace interpolations",
+      "name": "meta.interpolation.rust",
+      "match": "({)[^\"{}]*(})",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.interpolation.rust"
+        },
+        "2": {
+          "name": "punctuation.definition.interpolation.rust"
+        }
+      },
+      "ninjaFirst": "{"
+    },
+    "lifetimes": {
+      "patterns": [
+        {
+          "comment": "named lifetime parameters",
+          "match": "(['])([a-zA-Z_][0-9a-zA-Z_]*)(?!['])\\b",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.lifetime.rust"
+            },
+            "2": {
+              "name": "entity.name.type.lifetime.rust"
+            }
+          },
+          "ninjaFirst": "'"
+        },
+        {
+          "comment": "borrowing references to named lifetimes",
+          "match": "(\\&)(['])([a-zA-Z_][0-9a-zA-Z_]*)(?!['])\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.borrow.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.lifetime.rust"
+            },
+            "3": {
+              "name": "entity.name.type.lifetime.rust"
+            }
+          },
+          "ninjaFirst": "&"
+        }
+      ]
+    },
+    "macros": {
+      "patterns": [
+        {
+          "comment": "macros",
+          "name": "meta.macro.rust",
+          "match": "(([a-z_][A-Za-z0-9_]*!)|([A-Z_][A-Za-z0-9_]*!))",
+          "captures": {
+            "2": {
+              "name": "entity.name.function.macro.rust"
+            },
+            "3": {
+              "name": "entity.name.type.macro.rust"
+            }
+          },
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+        }
+      ]
+    },
+    "namespaces": {
+      "patterns": [
+        {
+          "comment": "namespace (non-type, non-function path segment)",
+          "match": "(?<![A-Za-z0-9_])([A-Za-z0-9_]+)((?<!super|self)::)",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.rust"
+            },
+            "2": {
+              "name": "keyword.operator.namespace.rust"
+            }
+          },
+          "ninjaFirst": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "comment": "numeric types",
+          "match": "(?<![A-Za-z])(f16|f32|f64|f128|i128|i16|i32|i64|i8|isize|u128|u16|u32|u64|u8|usize)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.numeric.rust"
+            }
+          },
+          "ninjaFirst": "fiu"
+        },
+        {
+          "comment": "parameterized types",
+          "begin": "\\b(_?[A-Z][A-Za-z0-9_]*)(<)",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.type.rust"
+            },
+            "2": {
+              "name": "punctuation.brackets.angle.rust"
+            }
+          },
+          "end": ">",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.brackets.angle.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#block-comments"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#lvariables"
+            },
+            {
+              "include": "#lifetimes"
+            },
+            {
+              "include": "#namespaces"
+            },
+            {
+              "include": "#punctuation"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#variables"
+            }
+          ],
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+        },
+        {
+          "comment": "primitive types",
+          "name": "storage.type.primitive.rust",
+          "match": "\\b(bool|char|str)\\b",
+          "ninjaFirst": "bcs"
+        },
+        {
+          "comment": "trait declarations",
+          "match": "\\b(trait)\\s+(_?[A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.trait.rust storage.type.rust"
+            },
+            "2": {
+              "name": "entity.name.type.trait.rust"
+            }
+          },
+          "ninjaFirst": "t"
+        },
+        {
+          "comment": "struct declarations",
+          "match": "\\b(struct)\\s+(_?[A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.struct.rust storage.type.rust"
+            },
+            "2": {
+              "name": "entity.name.type.struct.rust"
+            }
+          },
+          "ninjaFirst": "s"
+        },
+        {
+          "comment": "enum declarations",
+          "match": "\\b(enum)\\s+(_?[A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.enum.rust storage.type.rust"
+            },
+            "2": {
+              "name": "entity.name.type.enum.rust"
+            }
+          },
+          "ninjaFirst": "e"
+        },
+        {
+          "comment": "type declarations",
+          "match": "\\b(type)\\s+(_?[A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.type.rust storage.type.rust"
+            },
+            "2": {
+              "name": "entity.name.type.declaration.rust"
+            }
+          },
+          "ninjaFirst": "t"
+        },
+        {
+          "comment": "types",
+          "name": "entity.name.type.rust",
+          "match": "\\b_?[A-Z][A-Za-z0-9_]*\\b(?!!)",
+          "ninjaFirst": "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+        }
+      ]
+    },
+    "gtypes": {
+      "patterns": [
+        {
+          "comment": "option types",
+          "name": "entity.name.type.option.rust",
+          "match": "\\b(Some|None)\\b",
+          "ninjaFirst": "NS"
+        },
+        {
+          "comment": "result types",
+          "name": "entity.name.type.result.rust",
+          "match": "\\b(Ok|Err)\\b",
+          "ninjaFirst": "EO"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "comment": "comma",
+          "name": "punctuation.comma.rust",
+          "match": ",",
+          "ninjaFirst": ","
+        },
+        {
+          "comment": "curly braces",
+          "name": "punctuation.brackets.curly.rust",
+          "match": "[{}]",
+          "ninjaFirst": "{}"
+        },
+        {
+          "comment": "parentheses, round brackets",
+          "name": "punctuation.brackets.round.rust",
+          "match": "[()]",
+          "ninjaFirst": "()"
+        },
+        {
+          "comment": "semicolon",
+          "name": "punctuation.semi.rust",
+          "match": ";",
+          "ninjaFirst": ";"
+        },
+        {
+          "comment": "square brackets",
+          "name": "punctuation.brackets.square.rust",
+          "match": "[\\[\\]]",
+          "ninjaFirst": "[]"
+        },
+        {
+          "comment": "angle brackets",
+          "name": "punctuation.brackets.angle.rust",
+          "match": "(?<!=)[<>]",
+          "ninjaFirst": "<>"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "comment": "C strings",
+          "name": "string.quoted.double.c.rust",
+          "begin": "(c)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.c.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#c-string-escapes"
+            }
+          ],
+          "ninjaFirst": "c"
+        },
+        {
+          "comment": "raw C strings",
+          "name": "string.quoted.double.c.raw.rust",
+          "begin": "(cr)(#*)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.c.raw.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.raw.rust"
+            },
+            "3": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "end": "(\")(\\2)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.raw.rust"
+            }
+          },
+          "ninjaFirst": "c"
+        },
+        {
+          "comment": "double-quoted strings and byte strings",
+          "name": "string.quoted.double.rust",
+          "begin": "(b?)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.byte.raw.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#escapes"
+            },
+            {
+              "include": "#interpolations"
+            }
+          ],
+          "ninjaFirst": "\"b"
+        },
+        {
+          "comment": "double-quoted raw strings and raw byte strings",
+          "name": "string.quoted.double.rust",
+          "begin": "(b?r)(#*)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.byte.raw.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.raw.rust"
+            },
+            "3": {
+              "name": "punctuation.definition.string.rust"
+            }
+          },
+          "end": "(\")(\\2)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.string.raw.rust"
+            }
+          },
+          "ninjaFirst": "br"
+        },
+        {
+          "comment": "characters and bytes",
+          "name": "string.quoted.single.char.rust",
+          "begin": "(b)?(')",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.byte.raw.rust"
+            },
+            "2": {
+              "name": "punctuation.definition.char.rust"
+            }
+          },
+          "end": "'",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.char.rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#escapes"
+            }
+          ],
+          "ninjaFirst": "'b"
+        }
+      ]
+    },
+    "lvariables": {
+      "patterns": [
+        {
+          "comment": "self",
+          "name": "variable.language.self.rust",
+          "match": "\\b[Ss]elf\\b",
+          "ninjaFirst": "Ss"
+        },
+        {
+          "comment": "super",
+          "name": "variable.language.super.rust",
+          "match": "\\bsuper\\b",
+          "ninjaFirst": "s"
+        }
+      ]
+    },
+    "variables": {
+      "patterns": [
+        {
+          "comment": "variables",
+          "name": "variable.other.rust",
+          "match": "\\b(?<!(?<!\\.)\\.)(?:r#(?!(crate|[Ss]elf|super)))?[a-z0-9_]+\\b",
+          "ninjaFirst": "0123456789_abcdefghijklmnopqrstuvwxyz"
+        }
+      ]
+    }
+  }
+}

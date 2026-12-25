@@ -1,0 +1,10 @@
+# method
+def=def ${1:name}(${2}): ${3:Unit} = {\n\t$0\n}
+# class
+class=class ${1:Name}(${2}) {\n\t$0\n}
+# case class
+cc=case class ${1:Name}(${2:value}: ${3:Int})$0
+# object with main
+main=object ${1:Main} {\n\tdef main(args: Array[String]): Unit = {\n\t\t$0\n\t}\n}
+# match
+match=${1:value} match {\n\tcase ${2:x} => $0\n}

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- tui-demo: a small editor built on ninja-tui alone. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tui-demo</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/ninja-tui.csproj" />
+    <Content Include="../data/**" Link="data/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

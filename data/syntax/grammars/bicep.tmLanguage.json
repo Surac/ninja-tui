@@ -1,0 +1,333 @@
+{
+  "displayName": "Bicep",
+  "fileTypes": [
+    ".bicep",
+    ".bicepparam"
+  ],
+  "name": "bicep",
+  "patterns": [
+    {
+      "include": "#expression"
+    },
+    {
+      "include": "#comments"
+    }
+  ],
+  "repository": {
+    "array-literal": {
+      "begin": "\\[(?!(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\bfor\\b)",
+      "end": "]",
+      "name": "meta.array-literal.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "["
+    },
+    "block-comment": {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block.bicep",
+      "ninjaFirst": "/"
+    },
+    "comments": {
+      "patterns": [
+        {
+          "include": "#line-comment"
+        },
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "decorator": {
+      "begin": "@(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*(?=\\b[$_[:alpha:]][$_[:alnum:]]*\\b)",
+      "end": "",
+      "name": "meta.decorator.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "@"
+    },
+    "directive": {
+      "begin": "#\\b[-0-9A-Z_a-z]+\\b",
+      "end": "$",
+      "name": "meta.directive.bicep",
+      "patterns": [
+        {
+          "include": "#directive-variable"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "#"
+    },
+    "directive-variable": {
+      "match": "\\b[-0-9A-Z_a-z]+\\b",
+      "name": "keyword.control.declaration.bicep",
+      "ninjaFirst": "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+    },
+    "escape-character": {
+      "match": "\\\\(u\\{\\h+}|['\\\\nrt]|\\$\\{)",
+      "name": "constant.character.escape.bicep",
+      "ninjaFirst": "\\"
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#string-literal"
+        },
+        {
+          "include": "#multiline-string"
+        },
+        {
+          "include": "#multiline-string-1-interp"
+        },
+        {
+          "include": "#multiline-string-2-interp"
+        },
+        {
+          "include": "#numeric-literal"
+        },
+        {
+          "include": "#named-literal"
+        },
+        {
+          "include": "#object-literal"
+        },
+        {
+          "include": "#array-literal"
+        },
+        {
+          "include": "#keyword"
+        },
+        {
+          "include": "#identifier"
+        },
+        {
+          "include": "#function-call"
+        },
+        {
+          "include": "#decorator"
+        },
+        {
+          "include": "#lambda-start"
+        },
+        {
+          "include": "#directive"
+        }
+      ]
+    },
+    "function-call": {
+      "begin": "\\b([$_[:alpha:]][$_[:alnum:]]*)\\b(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\(",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.bicep"
+        }
+      },
+      "end": "\\)",
+      "name": "meta.function-call.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "$ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+    },
+    "identifier": {
+      "match": "\\b[$_[:alpha:]][$_[:alnum:]]*\\b(?!(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\()",
+      "name": "variable.other.readwrite.bicep",
+      "ninjaFirst": "$ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+    },
+    "keyword": {
+      "match": "\\b(metadata|targetScope|resource|module|param|var|output|for|in|if|existing|import|as|type|with|using|extends|func|assert|extension)\\b",
+      "name": "keyword.control.declaration.bicep",
+      "ninjaFirst": "aefimoprtuvw"
+    },
+    "lambda-start": {
+      "begin": "(\\((?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\b[$_[:alpha:]][$_[:alnum:]]*\\b(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*(,(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\b[$_[:alpha:]][$_[:alnum:]]*\\b(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*)*\\)|\\((?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\)|(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*\\b[$_[:alpha:]][$_[:alnum:]]*\\b(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*)(?=(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*=>)",
+      "beginCaptures": {
+        "1": {
+          "name": "meta.undefined.bicep",
+          "patterns": [
+            {
+              "include": "#identifier"
+            },
+            {
+              "include": "#comments"
+            }
+          ]
+        }
+      },
+      "end": "(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*=>",
+      "name": "meta.lambda-start.bicep",
+      "ninjaFirst": "\t\n\r $(/ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+    },
+    "line-comment": {
+      "match": "//.*(?=$)",
+      "name": "comment.line.double-slash.bicep",
+      "ninjaFirst": "/"
+    },
+    "multiline-1-string-subst": {
+      "begin": "(\\$\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.begin.bicep"
+        }
+      },
+      "end": "(})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.end.bicep"
+        }
+      },
+      "name": "meta.multiline-1-string-subst.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    "multiline-2-string-subst": {
+      "begin": "(\\$\\$\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.begin.bicep"
+        }
+      },
+      "end": "(})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.end.bicep"
+        }
+      },
+      "name": "meta.multiline-2-string-subst.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    "multiline-string": {
+      "begin": "'''",
+      "end": "'''(?!')",
+      "name": "string.quoted.multi.bicep",
+      "patterns": [],
+      "ninjaFirst": "'"
+    },
+    "multiline-string-1-interp": {
+      "begin": "(?<!\\$)\\$'''",
+      "end": "'''(?!')",
+      "name": "string.quoted.multi.bicep",
+      "patterns": [
+        {
+          "include": "#multiline-1-string-subst"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    "multiline-string-2-interp": {
+      "begin": "\\$\\$'''",
+      "end": "'''(?!')",
+      "name": "string.quoted.multi.bicep",
+      "patterns": [
+        {
+          "include": "#multiline-2-string-subst"
+        }
+      ],
+      "ninjaFirst": "$"
+    },
+    "named-literal": {
+      "match": "\\b(true|false|null)\\b",
+      "name": "constant.language.bicep",
+      "ninjaFirst": "fnt"
+    },
+    "numeric-literal": {
+      "match": "[0-9]+",
+      "name": "constant.numeric.bicep",
+      "ninjaFirst": "0123456789"
+    },
+    "object-literal": {
+      "begin": "\\{",
+      "end": "}",
+      "name": "meta.object-literal.bicep",
+      "patterns": [
+        {
+          "include": "#object-property-key"
+        },
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "{"
+    },
+    "object-property-key": {
+      "match": "\\b[$_[:alpha:]][$_[:alnum:]]*\\b(?=(?:[\\t\\n\\r ]|/\\*(?:\\*(?!/)|[^*])*\\*/)*:)",
+      "name": "variable.other.property.bicep",
+      "ninjaFirst": "$ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz\u0080"
+    },
+    "string-literal": {
+      "begin": "'(?!'')",
+      "end": "'",
+      "name": "string.quoted.single.bicep",
+      "patterns": [
+        {
+          "include": "#escape-character"
+        },
+        {
+          "include": "#string-subst"
+        }
+      ],
+      "ninjaFirst": "'"
+    },
+    "string-subst": {
+      "begin": "(?<!\\\\)(\\$\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.begin.bicep"
+        }
+      },
+      "end": "(})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.template-expression.end.bicep"
+        }
+      },
+      "name": "meta.string-subst.bicep",
+      "patterns": [
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#comments"
+        }
+      ],
+      "ninjaFirst": "$"
+    }
+  },
+  "scopeName": "source.bicep"
+}

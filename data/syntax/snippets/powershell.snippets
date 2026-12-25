@@ -1,0 +1,18 @@
+# function
+function=function ${1:Verb-Noun} {\n\tparam(${2})\n\t$0\n}
+# advanced function
+afunc=function ${1:Verb-Noun} {\n\t[CmdletBinding()]\n\tparam(\n\t\t[Parameter(Mandatory)]\n\t\t[string]$${2:Name}\n\t)\n\t$0\n}
+# if
+if=if (${1:condition}) {\n\t$0\n}
+# if / else
+ife=if (${1:condition}) {\n\t${2}\n} else {\n\t$0\n}
+# foreach loop
+foreach=foreach ($${1:item} in $${2:items}) {\n\t$0\n}
+# for loop
+for=for ($${1:i} = 0; $$1 -lt $${2:n}; $$1++) {\n\t$0\n}
+# while loop
+while=while (${1:condition}) {\n\t$0\n}
+# switch
+switch=switch (${1:value}) {\n\t${2:x} { $0 }\n\tdefault { }\n}
+# try / catch
+try=try {\n\t${1}\n} catch {\n\t$0\n}

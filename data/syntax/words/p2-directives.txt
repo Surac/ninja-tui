@@ -1,0 +1,2 @@
+# Directives of PASM2 source.
+org orgh orgf res byte word long alignl alignw fit equ times file dat con

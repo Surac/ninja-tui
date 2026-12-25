@@ -1,0 +1,6 @@
+# Preprocessor words of the common assembler syntax.
+%define %idefine %xdefine %ixdefine %undef %assign %iassign %defstr %idefstr %deftok %ideftok %strlen
+%strcat %substr %macro %imacro %endmacro %unmacro %rotate %exitmacro %rep %endrep %exitrep %onuse %endonuse %if
+%elif %else %endif %ifdef %ifndef %ifmacro %ifidn %ifidni %ifempty %ifnum %ifstr %ifid
+%ifctx %ifenv %push %pop %repl %stacksize %arg %local %include %pathsearch %use %error
+%fatal %warning

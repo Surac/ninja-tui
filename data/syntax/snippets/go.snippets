@@ -1,0 +1,26 @@
+# function
+func=func ${1:name}(${2}) ${3:error }{\n\t$0\n}
+# method
+meth=func (${1:r} *${2:Type}) ${3:name}(${4}) {\n\t$0\n}
+# main function
+main=func main() {\n\t$0\n}
+# if
+if=if ${1:condition} {\n\t$0\n}
+# if / else
+ife=if ${1:condition} {\n\t${2}\n} else {\n\t$0\n}
+# error check
+iferr=if err != nil {\n\t${1:return err}\n}$0
+# counting for loop
+for=for ${1:i} := 0; $1 < ${2:n}; $1++ {\n\t$0\n}
+# range loop
+forr=for ${1:_}, ${2:v} := range ${3:items} {\n\t$0\n}
+# struct type
+struct=type ${1:Name} struct {\n\t$0\n}
+# interface type
+interface=type ${1:Name} interface {\n\t$0\n}
+# switch statement
+switch=switch ${1:value} {\ncase ${2:x}:\n\t$0\n}
+# fmt.Println
+pl=fmt.Println(${1})$0
+# test function
+test=func Test${1:Name}(t *testing.T) {\n\t$0\n}

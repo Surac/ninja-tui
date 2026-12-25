@@ -1,0 +1,13 @@
+{
+  "name": "PRACTICE",
+  "scopeName": "source.practice",
+  "patterns": [
+    { "match": "(?:^|(?<=\\s))(?:;|//).*$", "name": "comment.line.practice" },
+    { "match": "\"[^\"]*\"?", "name": "string.quoted.double.practice" },
+    { "match": "^\\s*[A-Za-z_][A-Za-z0-9_]*:(?!:)", "name": "entity.name.function.practice" },
+    { "match": "(?i)(?<![\\w.&])(?:GOTO|GOSUB|RETURN|JUMPTO|DO|ENDDO|RUN|END|ENTRY|LOCAL|GLOBAL|PRIVATE|IF|ELSE|WHILE|REPEAT|RePeaT|RPTY|WAIT|ON|PRINT|INKEY|ENTER|AREA|STOP|CONTINUE|OPEN|CLOSE|READ|WRITE|SUBROUTINE)(?![\\w.])", "name": "keyword.control.practice" },
+    { "match": "&+[A-Za-z_][A-Za-z0-9_]*", "name": "variable.other.macro.practice" },
+    { "match": "(?<![\\w.])[A-Za-z][A-Za-z0-9]*(?:\\.[A-Za-z][A-Za-z0-9]*)+", "name": "support.function.command.practice" },
+    { "match": "(?<![\\w.])(?:0x[0-9A-Fa-f]+|[0-9]+\\.?)(?![\\w])", "name": "constant.numeric.practice" }
+  ]
+}

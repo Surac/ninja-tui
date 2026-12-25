@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+data/** text=auto eol=lf
+demo/** text=auto eol=lf
+src/Base/Resources/*.bin binary
