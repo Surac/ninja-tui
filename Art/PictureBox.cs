@@ -12,6 +12,28 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>A decoded picture of full colour: 0xAARRGGBB per pixel, row by row, straight (not premultiplied) alpha.</summary>
+    public sealed class ImageData {
+        /// <summary>Width in pixels.</summary>
+        public int W;
+        /// <summary>Height in pixels.</summary>
+        public int H;
+        /// <summary>The pixels, row by row.</summary>
+        public int[] Argb;
+
+        /// <summary>An empty picture without pixels.</summary>
+        public ImageData() {
+        }
+
+        /// <summary>A transparent picture of w x h pixels.</summary>
+        public ImageData(int w, int h) {
+            W = w;
+            H = h;
+            Argb = new int[w * h];
+        }
+    }
+
+
     /// <summary>How a picture box draws.</summary>
     public enum PictureMode {
         /// <summary>The default: half blocks, on every terminal.</summary>
@@ -35,7 +57,7 @@ namespace NjTui {
     }
 
     /// <summary>A grid of pixels drawn with block characters: 1 x 2, 2 x 2 or 2 x 3 pixels per cell.</summary>
-    static class BlockCells {
+    public static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
         static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
