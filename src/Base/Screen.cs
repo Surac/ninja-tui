@@ -210,24 +210,6 @@ namespace NjTui {
             }
         }
 
-        const int Sextant = 0x80;       // in _st: the cell is U+1FB00.., _ch holds the low surrogate
-
-        /// <summary>
-        /// Sets one cell to a sextant block (2 x 3 parts, Unicode "Symbols for Legacy Computing"): bit 0 top left, 1 top
-        /// right, 2 middle left, 3 middle right, 4 bottom left, 5 bottom right. The font of the terminal must have them.
-        /// </summary>
-        public void PutSextant(int x, int y, int bits, byte a) {
-            bits &= 63;
-            if (bits == 0 || bits == 21 || bits == 42 || bits == 63) {
-                Put(x, y, bits == 0 ? ' ' : bits == 21 ? '▌' : bits == 42 ? '▐' : '█', a);      // these four are older characters
-                return;
-            }
-            Put(x, y, (char)(0xDF00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0)), a);
-            if (x >= Clip.X && y >= Clip.Y && x < Clip.X + Clip.W && y < Clip.Y + Clip.H && x >= 0 && y >= 0 && x < Width && y < Height) {
-                _st[y * Width + x] = Sextant;
-            }
-        }
-
         /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
         public bool SmoothHeadings;
 
@@ -301,7 +283,7 @@ namespace NjTui {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 return;
             }
-            _st[y * Width + x] = (byte)(bits & ~Sextant | _st[y * Width + x] & Sextant);
+            _st[y * Width + x] = (byte)bits;
         }
 
         /// <summary>
@@ -378,9 +360,6 @@ namespace NjTui {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {
                 return ' ';
             }
-            if ((_st[y * Width + x] & Sextant) != 0) {
-                return '▒';             // a sextant is no single char: GetText has it
-            }
             return _ch[y * Width + x];
         }
 
@@ -393,9 +372,6 @@ namespace NjTui {
                     end--;
                 }
                 for (int x = 0; x < end; x++) {
-                    if ((_st[y * Width + x] & Sextant) != 0) {
-                        sb.Append('\uD83E');
-                    }
                     sb.Append(_ch[y * Width + x]);
                 }
                 sb.Append('\n');
@@ -619,10 +595,7 @@ namespace NjTui {
                     if (Blank(i) && _curF >= 0 && (_curS & Lines) == 0) {
                         Sgr(sb, _curF, BgKey(i), _curS);    // a blank shows only its background
                     } else {
-                        Sgr(sb, FgKey(i), BgKey(i), _st[i] & ~Sextant);
-                    }
-                    if ((_st[i] & Sextant) != 0) {
-                        sb.Append('\uD83E');
+                        Sgr(sb, FgKey(i), BgKey(i), _st[i]);
                     }
                     sb.Append(_ch[i] == '\0' ? ' ' : _ch[i]);
                     Keep(i);
@@ -889,7 +862,7 @@ namespace NjTui {
                         int i = y * Width + k;
                         char c = _ch[i];
                         bool blank = Blank(i) && (_curS & Lines) == 0;
-                        if (c >= 0x80 || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || (_st[i] & ~Sextant) != _curS))) {
+                        if (c >= 0x80 || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || _st[i] != _curS))) {
                             plain = false;
                         }
                     }

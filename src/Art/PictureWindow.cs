@@ -41,7 +41,6 @@ namespace NjTui {
             Entry(m, "~W~hole-number scaling", delegate() { Picture.WholeScale = !Picture.WholeScale; }, delegate() { return Picture.WholeScale; });
             Entry(m, "~H~alf blocks", delegate() { Picture.Cells = PictureCells.Half; }, delegate() { return Picture.Cells == PictureCells.Half; });
             Entry(m, "~Q~uadrants", delegate() { Picture.Cells = PictureCells.Quadrant; }, delegate() { return Picture.Cells == PictureCells.Quadrant; });
-            Entry(m, "Se~x~tants", delegate() { Picture.Cells = PictureCells.Sextant; }, delegate() { return Picture.Cells == PictureCells.Sextant; });
             return m;
         }
 

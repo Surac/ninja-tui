@@ -51,26 +51,24 @@ namespace NjTui {
         /// <summary>Half blocks: two pixels per cell, one above the other.</summary>
         Half,
         /// <summary>Quadrant blocks: four pixels per cell.</summary>
-        Quadrant,
-        /// <summary>Sextant blocks (Unicode 13): six pixels per cell; the terminal's font must have them.</summary>
-        Sextant
+        Quadrant
     }
 
-    /// <summary>A grid of pixels drawn with block characters: 1 x 2, 2 x 2 or 2 x 3 pixels per cell.</summary>
+    /// <summary>A grid of pixels drawn with block characters: 1 x 2 or 2 x 2 pixels per cell.</summary>
     public static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
-        static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
+        static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
 
-        /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 sextant, 4 Sixel.</summary>
+        /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 Sixel.</summary>
         public static int Kind(PictureMode mode, PictureCells cells) {
-            return mode == PictureMode.Auto ? 0 : mode == PictureMode.Sixel ? 4 : 1 + (int)cells;
+            return mode == PictureMode.Auto ? 0 : mode == PictureMode.Sixel ? 3 : 1 + (int)cells;
         }
 
         /// <summary>Sets mode and blocks of a kind (Auto is half blocks; the blocks stay for Sixel).</summary>
         public static void SetKind(int kind, ref PictureMode mode, ref PictureCells cells) {
-            mode = kind == 0 ? PictureMode.Auto : kind == 4 ? PictureMode.Sixel : PictureMode.Blocks;
-            if (kind < 4) {
+            mode = kind == 0 ? PictureMode.Auto : kind == 3 ? PictureMode.Sixel : PictureMode.Blocks;
+            if (kind < 3) {
                 cells = (PictureCells)Math.Max(0, kind - 1);
             }
         }
@@ -95,7 +93,7 @@ namespace NjTui {
 
         /// <summary>Pixels per cell, one above the other.</summary>
         public static int Down(PictureCells kind) {
-            return kind == PictureCells.Sextant ? 3 : 2;
+            return 2;
         }
 
         /// <summary>Draws one cell from its pixels (row by row); a cell has two colours, the two farthest apart.</summary>
@@ -127,8 +125,6 @@ namespace NjTui {
             if (s.Ascii) {
                 s.Put(x, y, ' ', attr);
                 b = a;
-            } else if (kind == PictureCells.Sextant) {
-                s.PutSextant(x, y, bits, attr);
             } else {
                 s.Put(x, y, QuadChars[bits], attr);
             }
