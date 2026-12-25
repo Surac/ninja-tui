@@ -1,5 +1,6 @@
-// The big block fonts: text 3, 4 and 5 screen rows high, one font pixel per half block, so it looks the same in every
-// terminal. The glyphs are in src/Base/Resources/big-fonts.txt, built into the library.
+// The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
+// half blocks, quadrant blocks or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
+// into the library.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -7,6 +8,19 @@ using System.IO;
 using System.Text;
 
 namespace NjTui {
+
+    /// <summary>What big text is drawn with. Every kind takes the same cells.</summary>
+    public enum BigPixels {
+        /// <summary>The screen's choice (Screen.DefaultBigPixels).</summary>
+        Default,
+        /// <summary>Half blocks: the font's pixels as they are, on every terminal.</summary>
+        Half,
+        /// <summary>Quadrant blocks: the steps of slanted and round strokes are cut in half.</summary>
+        Quadrant,
+        /// <summary>Sixel graphics: real pixels with round strokes; quadrant blocks where the terminal has no Sixel or a
+        /// menu or dialog lies over the screen.</summary>
+        Sixel
+    }
 
     /// <summary>A big block font of 3, 4 or 5 screen rows, normal or bold, with proportional widths.</summary>
     public sealed class BigFont {
@@ -16,6 +30,10 @@ namespace NjTui {
         public readonly bool Bold;
         readonly Dictionary<char, uint[]> _glyphs;     // pixel rows from the top, bit 0 = left column
         readonly Dictionary<char, int> _widths;
+        // what each size keeps in every kind of pixels, filled as characters are drawn
+        readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
+        readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
+        readonly Dictionary<(char, int, int), byte[][]> _coverage = new Dictionary<(char, int, int), byte[][]>();
         readonly BigFont _plain;                        // bold only: where a glyph the bold face lacks comes from
         static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, ... 5 bold
 
@@ -152,16 +170,137 @@ namespace NjTui {
             return 0;
         }
 
+        /// <summary>One screen row of a text as quadrant blocks: where a slanted or round stroke steps, the half of the empty
+        /// pixel beside the stroke is filled; row runs from 0 to Rows - 1.</summary>
+        public string QuadrantRow(string text, int row) {
+            StringBuilder line = new StringBuilder();
+            for (int i = 0; i < text.Length; i++) {
+                line.Append(Cells(text[i], true)[row]);
+            }
+            return line.ToString();
+        }
+
+        /// <summary>The block characters of a character, row by row; each is drawn once and kept.</summary>
+        string[] Cells(char c, bool quadrants) {
+            Dictionary<char, string[]> kept = quadrants ? _quadrantCells : _halfCells;
+            string[] rows;
+            if (kept.TryGetValue(c, out rows)) {
+                return rows;
+            }
+            rows = new string[Rows];
+            int width = WidthOf(c);
+            char[] line = new char[width];
+            for (int row = 0; row < Rows; row++) {
+                for (int x = 0; x < width; x++) {
+                    if (quadrants) {
+                        line[x] = BlockCells.Quadrant(Halves(c, x, 2 * row) | (Halves(c, x, 2 * row + 1) << 2));
+                    } else {
+                        bool upper = Pixel(c, x, 2 * row);
+                        bool lower = Pixel(c, x, 2 * row + 1);
+                        line[x] = upper ? (lower ? '█' : '▀') : (lower ? '▄' : ' ');
+                    }
+                }
+                rows[row] = new string(line);
+            }
+            kept[c] = rows;
+            return rows;
+        }
+
+        /// <summary>The coverage of a Sixel pixel inside a glyph (Coverage).</summary>
+        public const int FullCoverage = SharpFont.Full;
+
+        /// <summary>
+        /// The Sixel pixels of one screen row of a character in cells of cellW x cellH pixels, row by row of pixels: each
+        /// is 0 (background) to FullCoverage (text colour). The character is drawn from large Heros letters, anti-aliased, into
+        /// the cells of its block character; one without such a letter is its block character with round strokes. Each is
+        /// computed once and kept.
+        /// </summary>
+        public byte[] Coverage(char c, int row, int cellW, int cellH) {
+            (char, int, int) key = (c, cellW, cellH);
+            byte[][] rows;
+            if (!_coverage.TryGetValue(key, out rows)) {
+                if (!Has(c)) {
+                    c = '?';
+                }
+                int w = WidthOf(c) * cellW, h = Rows * cellH;
+                byte[] all;
+                SharpFont letters = SharpFont.Get(Bold);
+                if ((c < '\u2500' || c >= '\u25A0') && letters.Has(c)) {
+                    // the baseline and the capitals of the block font; its last column is the gap
+                    double baseline = (2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0;
+                    int top = 0;
+                    while (top < 2 * Rows - 1 && !LitRow('H', top)) {
+                        top++;
+                    }
+                    double cap = baseline - top * cellH / 2.0;
+                    int columns = WidthOf(c) - 1;
+                    all = letters.Draw(c, w, h, baseline, 0.92 * cap, columns * cellW / 2.0, (columns + 0.4) * cellW);
+                } else {
+                    all = new byte[w * h];
+                    for (int py = 0; py < h; py++) {
+                        double y = 2 * (py + 0.5) / cellH - 0.5;                    // two font pixels per cell row
+                        for (int px = 0; px < w; px++) {
+                            double cover = Cover(c, (px + 0.5) / cellW - 0.5, y);   // one font pixel per column
+                            all[py * w + px] = (byte)Math.Round(Math.Max(0, Math.Min(1, (cover - 0.5) * 3 + 0.5)) * FullCoverage);
+                        }
+                    }
+                }
+                rows = new byte[Rows][];
+                for (int k = 0; k < Rows; k++) {
+                    rows[k] = new byte[w * cellH];
+                    Array.Copy(all, k * w * cellH, rows[k], 0, w * cellH);
+                }
+                _coverage[key] = rows;
+            }
+            return rows[row];
+        }
+
+        /// <summary>True when a pixel row of a character has a set pixel.</summary>
+        bool LitRow(char c, int y) {
+            for (int x = 0; x < WidthOf(c); x++) {
+                if (Pixel(c, x, y)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>How much of the glyph lies at a point between pixel centres (bilinear, 0 to 1).</summary>
+        double Cover(char c, double x, double y) {
+            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+            double fx = x - x0, fy = y - y0;
+            double top = (Pixel(c, x0, y0) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0) ? fx : 0);
+            double bottom = (Pixel(c, x0, y0 + 1) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0 + 1) ? fx : 0);
+            return top * (1 - fy) + bottom * fy;
+        }
+
+        /// <summary>The two halves of a font pixel as bits (1 left, 2 right): both of a set pixel; of one in the step of a
+        /// slanted or round stroke the half beside the stroke.</summary>
+        int Halves(char c, int x, int y) {
+            int level = Level(c, x, y);
+            if (level == 2) {
+                return 3;
+            }
+            if (level == 0) {
+                return 0;
+            }
+            int halves = 0;
+            for (int dy = -1; dy <= 1; dy += 2) {
+                if (Pixel(c, x - 1, y) && Pixel(c, x, y + dy) && !Pixel(c, x - 1, y + dy)) {
+                    halves |= 1;
+                }
+                if (Pixel(c, x + 1, y) && Pixel(c, x, y + dy) && !Pixel(c, x + 1, y + dy)) {
+                    halves |= 2;
+                }
+            }
+            return halves;
+        }
+
         /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>
         public string Row(string text, int row) {
             StringBuilder line = new StringBuilder();
             for (int i = 0; i < text.Length; i++) {
-                int width = WidthOf(text[i]);
-                for (int x = 0; x < width; x++) {
-                    bool upper = Pixel(text[i], x, 2 * row);
-                    bool lower = Pixel(text[i], x, 2 * row + 1);
-                    line.Append(upper ? (lower ? '█' : '▀') : (lower ? '▄' : ' '));
-                }
+                line.Append(Cells(text[i], false)[row]);
             }
             return line.ToString();
         }

@@ -514,8 +514,9 @@ namespace NjTui {
     /// <summary>Sixel graphics: a picture as a DCS q sequence (palette of up to 256 colours; more are reduced to a 6x7x6 cube).</summary>
     public static class SixelCodec {
 
-        /// <summary>The Sixel sequence of w x h pixels (0xRRGGBB, row by row) at the cursor.</summary>
-        public static string Encode(int[] px, int w, int h) {
+        /// <summary>The Sixel sequence of w x h pixels (0xRRGGBB, row by row) at the cursor. transparent leaves what the
+        /// picture does not set as it is (a height that is no multiple of 6 then damages nothing below).</summary>
+        public static string Encode(int[] px, int w, int h, bool transparent = false) {
             HashSet<int> seen = new HashSet<int>();
             for (int i = 0; i < px.Length && seen.Count <= 256; i++) {
                 seen.Add(px[i]);
@@ -538,7 +539,7 @@ namespace NjTui {
                     pal.Add(px[i]);
                 }
             }
-            StringBuilder s = new StringBuilder("\u001bPq");
+            StringBuilder s = new StringBuilder(transparent ? "\u001bP0;1q" : "\u001bPq");
             s.Append("\"1;1;").Append(w).Append(';').Append(h);
             for (int i = 0; i < pal.Count; i++) {
                 int c = pal[i];

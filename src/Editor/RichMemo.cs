@@ -128,6 +128,7 @@ namespace NjTui {
             public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
             public RichAlign Align;
             public bool Smooth;                             // grey steps in the big font
+            public BigPixels Pixels;                        // what the big font is drawn with
         }
 
         sealed class VisualLine {
@@ -184,7 +185,7 @@ namespace NjTui {
             get { return Bar == RichBar.Top ? Bounds.Y : Bounds.Y + Height - 1; }
         }
 
-        /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 strike, 4 colour, 5 bullets, 6 numbers, 7 link, 8 table, 9 table align, 10 background, 11 size, 12 alignment, 13 grey steps).</summary>
+        /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 strike, 4 colour, 5 bullets, 6 numbers, 7 link, 8 table, 9 table align, 10 background, 11 size, 12 alignment, 13 grey steps, 14 pixels).</summary>
         List<int[]> Buttons(out string[] labels) {
             List<int[]> l = new List<int[]>();
             List<string> n = new List<string>();
@@ -200,7 +201,7 @@ namespace NjTui {
             }
             if (Has(RichFeatures.Layout)) {
                 Par p = _pars[_row];
-                string[] layout = { "Size " + p.Size, p.Align.ToString(), "Grey" };
+                string[] layout = { "Size " + p.Size, p.Align.ToString(), "Grey", p.Pixels == BigPixels.Default ? "Pixels" : p.Pixels.ToString() };
                 for (int i = 0; i < layout.Length; i++) {
                     n.Add(layout[i]);
                     l.Add(new int[] { 11 + i, layout[i].Length + 2 });
@@ -227,6 +228,7 @@ namespace NjTui {
                 case 11: SetSize(_pars[_row].Size == 1 ? 3 : _pars[_row].Size == 5 ? 1 : _pars[_row].Size + 1); break;
                 case 12: SetAlign((RichAlign)(((int)_pars[_row].Align + 1) % 4)); break;
                 case 13: SetSmooth(!_pars[_row].Smooth); break;
+                case 14: SetPixels((BigPixels)(((int)_pars[_row].Pixels + 1) % 4)); break;
             }
         }
 
@@ -273,6 +275,7 @@ namespace NjTui {
                 case 7: return LinkAtCaret() != null;
                 case 10: return (_pendStyle & BgMask) != 0;
                 case 13: return p.Smooth;
+                case 14: return p.Pixels != BigPixels.Default;
             }
             return false;
         }
@@ -351,6 +354,7 @@ namespace NjTui {
                         q.Size = 1;
                         q.Align = RichAlign.Left;
                         q.Smooth = false;
+                        q.Pixels = BigPixels.Default;
                     }
                     if (q.Kind > 0 && !Has(RichFeatures.Blocks)) {
                         q.Kind = 0;
@@ -957,6 +961,7 @@ namespace NjTui {
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
+                q.Pixels = p.Pixels;
             q.Text.Append(p.Text.ToString(_col, p.Text.Length - _col));
             q.Style.AddRange(p.Style.GetRange(_col, p.Style.Count - _col));
             q.Color.AddRange(p.Color.GetRange(_col, p.Color.Count - _col));
@@ -1049,6 +1054,29 @@ namespace NjTui {
         /// <summary>Switches the grey steps of the paragraphs of the selection, else of the caret's.</summary>
         public void SetSmooth(bool smooth) {
             LayoutSelected(null, null, smooth);
+        }
+
+        /// <summary>What the big text of paragraph p is drawn with (Default: the screen's choice).</summary>
+        public BigPixels PixelsOf(int p) {
+            return _pars[p].Pixels;
+        }
+
+        /// <summary>Chooses half blocks, quadrant blocks or Sixel (or the screen's choice) for the big text of the paragraphs
+        /// of the selection, else of the caret's; needs the Layout feature.</summary>
+        public void SetPixels(BigPixels pixels) {
+            if (!Has(RichFeatures.Layout)) {
+                return;
+            }
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                r0 = _row;
+                r1 = _row;
+            }
+            for (int r = r0; r <= r1; r++) {
+                _pars[r].Pixels = pixels;
+            }
+            _version++;
+            Touch();
         }
 
         /// <summary>Sets what is given on every paragraph the selection touches.</summary>
@@ -1456,6 +1484,7 @@ namespace NjTui {
                 q.Size = p.Size;
                 q.Align = p.Align;
                 q.Smooth = p.Smooth;
+                q.Pixels = p.Pixels;
                 q.Text.Append(p.Text.ToString(from, to - from));
                 q.Style.AddRange(p.Style.GetRange(from, to - from));
                 q.Color.AddRange(p.Color.GetRange(from, to - from));
@@ -1477,6 +1506,7 @@ namespace NjTui {
                             _pars[_row].Size = _clipPars[i].Size;
                             _pars[_row].Align = _clipPars[i].Align;
                             _pars[_row].Smooth = _clipPars[i].Smooth;
+                            _pars[_row].Pixels = _clipPars[i].Pixels;
                         }
                     }
                     Par src = _clipPars[i], p = _pars[_row];
@@ -1766,7 +1796,7 @@ namespace NjTui {
                 for (int i = 0; i < advance; i++) {
                     s.Put(x + i, y + row, ' ', a);
                 }
-                s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg);
+                s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
                 for (int i = 0; i < advance; i++) {
                     s.SetStyle(x + i, y + row, line);
                     if (bg >= 0) {

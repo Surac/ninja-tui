@@ -15,6 +15,13 @@ script() {
     fi
 }
 script smoke demo/Demo.cs
+# the gallery: no file argument
+if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script demo/gallery.txt; then
+    echo "ok   gallery"
+else
+    echo "FAIL gallery"
+    fail=1
+fi
 script sheet sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md

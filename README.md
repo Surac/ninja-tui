@@ -10,13 +10,15 @@ Markdown views, debugger windows, a terminal emulator and picture display. It ne
 ```
 ./build.sh          # Linux/macOS: output/ with ninja-tui.dll, XML documentation and data/
 .\build.ps1         # Windows
-tests/run.sh        # builds and drives demo/ (a small editor) on a virtual terminal
+tests/run.sh        # builds and drives demo/ on a virtual terminal
 ```
 
 ## Use
 
 Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
-`demo/Demo.cs` is a complete program. Environment variables are `NJTUI_*`.
+`demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
+Big text is drawn with half blocks, quadrant blocks or Sixel pixels: `Screen.DefaultBigPixels` sets it for all, and
+`BigPixels` of a call, a sheet cell or a paragraph follows that default or chooses its own. Environment variables are `NJTUI_*`.
 
 ## Layout
 

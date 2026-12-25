@@ -1,4 +1,5 @@
-// tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
+// tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
+// of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetView,
 // "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
@@ -100,20 +101,201 @@ namespace TuiDemo {
             UseTheme(app.Theme);
         }
 
-        // Draws 3, 4 and 5 rows, normal and bold.
+        // Draws 3, 4 and 5 rows with each kind of pixels.
         public override void DrawContent(Screen s) {
             int y = Inner.Y;
+            BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
             for (int rows = 3; rows <= 5; rows++) {
-                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, false), BodyAttr, Smooth);
-                y += rows;
-                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, true), BodyAttr, Smooth);
-                y += rows;
+                for (int k = 0; k < kinds.Length; k++) {
+                    s.Text(Inner.X + 1, y + 1, kinds[k].ToString(), BodyAttr);
+                    s.Big(Inner.X + 11, y, "Büro Ninja MWm", BigFont.Get(rows, rows == 4), BodyAttr, Smooth, kinds[k]);
+                    y += rows;
+                }
             }
         }
     }
 
     // The demo program.
     public sealed class Demo : IFuzzTarget {
+        // Opens what one argument names: a window kind with its file, or a file in the editor.
+        void Show(WorkbenchApp app, string what) {
+            if (what == "controls:") {
+                Gallery.Controls(app);
+                return;
+            }
+            if (what == "chart:") {
+                Gallery.Chart(app);
+                return;
+            }
+            if (what == "hex:") {
+                HexView hex = new HexView(app);
+                hex.Load(Sample("notes.md"));
+                app.AddWindow(hex);
+                app.DockWindow(hex, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "big:" || what == "big:gray") {
+                BigSample big = new BigSample(app);
+                big.Smooth = what == "big:gray";
+                app.AddWindow(big);
+                app.DockWindow(big, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "sheet:") {
+                SheetView sheet = new SheetView(app, "Sheet");
+                sheet.Model = new DemoSheet();
+                sheet.CellMenu = delegate(int row, int column) {
+                    Menu cell = new Menu("");
+                    MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
+                    empty.Run = sheet.ClearSelection;
+                    cell.Items.Add(empty);
+                    cell.All.Add(empty);
+                    return cell;
+                };
+                app.AddWindow(sheet);
+                app.DockWindow(sheet, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("list:", StringComparison.Ordinal)) {
+                string[] rows = File.ReadAllLines(what.Substring(5));
+                TextView list = new TextView(app, "List", delegate() { return new List<string>(rows); });
+                list.LineSeal = delegate(int line) {        // lines that name an effect carry a seal
+                    return rows[line].Contains("fx") ? new Seal('*', Color.Attr(Color.Yellow, Color.Magenta), false) : new Seal();
+                };
+                list.Refresh();
+                app.AddWindow(list);
+                app.DockWindow(list, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("wave:", StringComparison.Ordinal)) {
+                WaveView wave = new WaveView(app, VcdReader.Parse(File.ReadAllText(what.Substring(5))));
+                app.AddWindow(wave);
+                app.DockWindow(wave, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "dots:") {
+                DotBitmap dots = new DotBitmap(640, 480);
+                for (int k = 0; k <= 16; k++) {
+                    dots.Line(0, k * 479 / 16, k * 639 / 16, 479);
+                    dots.Line(639, k * 479 / 16, 639 - k * 639 / 16, 0);
+                }
+                PictureWindow picture = new PictureWindow(app, "Dots");
+                picture.Picture.Mode = app.HasSixel ? PictureMode.Sixel : PictureMode.Blocks;
+                picture.Picture.Cells = PictureCells.Quadrant;
+                picture.Picture.KeepLit = true;
+                picture.Picture.SetPicture(dots.Pixels(640, 480, 0x40FF40, 0x000000), 640, 480, 1.0);
+                app.AddWindow(picture);
+                app.DockWindow(picture, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "term:") {
+                TermWindow shell = new TermWindow(app);
+                app.AddWindow(shell);
+                app.DockWindow(shell, DockSite.Editor, 0);
+                shell.Box.Connect(new LoopbackLink());
+                return;
+            }
+            if (what.StartsWith("write:", StringComparison.Ordinal)) {
+                RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout);
+                write.Load(what.Substring(6));
+                write.Memo.Bar = RichBar.Top;
+                write.Memo.SetParagraph(0, 4, RichAlign.Center, true);
+                if (write.Memo.ParagraphCount > 2) {
+                    write.Memo.SetParagraph(2, 3, RichAlign.Justify, false);
+                }
+                app.AddWindow(write);
+                app.DockWindow(write, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("rich:", StringComparison.Ordinal)) {
+                RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
+                rich.Load(what.Substring(5));
+                rich.Memo.LineSeal = delegate(int line) {
+                    List<RichRun> runs = rich.Memo.Runs(line);
+                    bool todo = runs.Count > 0 && runs[0].Text.StartsWith("TODO", StringComparison.Ordinal);
+                    return todo ? new Seal('!', Color.Attr(Color.White, Color.Red), true) : new Seal();
+                };
+                app.AddWindow(rich);
+                app.DockWindow(rich, DockSite.Editor, 0);
+                return;
+            }
+            bool preview = what.StartsWith("md:", StringComparison.Ordinal);
+            EditorWindow w = new EditorWindow(app, new EditorOptions());
+            w.Load(preview ? what.Substring(3) : what);
+            app.AddWindow(w);
+            app.DockWindow(w, DockSite.Editor, 0);
+            if (preview) {
+                HelpTopic topic = new HelpSystem().AddText("preview", "Preview", w.GetText());
+                topic.BaseDir = Path.GetDirectoryName(w.FileName);
+                MarkdownWindow page = new MarkdownWindow(app);
+                page.ShowLive(topic, w.GetText);
+                page.View.SealsRight = true;
+                page.View.LineSeal = delegate(int line) {
+                    string[] source = w.GetText().Split('\n');
+                    bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
+                    return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();
+                };
+                app.AddWindow(page);
+                app.DockWindow(page, DockSite.Editor, 1);
+                app.Activate(w);
+            }
+        }
+
+        // A file of the samples folder beside the program.
+        static string Sample(string name) {
+            return Path.Combine(AppContext.BaseDirectory, "samples", name);
+        }
+
+        // The page a start without arguments shows.
+        static void Welcome(WorkbenchApp app) {
+            MarkdownWindow page = new MarkdownWindow(app);
+            page.ShowLive(new HelpSystem().AddText("welcome", "Welcome", ""), delegate() { return Gallery.WelcomeText; });
+            app.AddWindow(page);
+            app.DockWindow(page, DockSite.Editor, 0);
+        }
+
+        // The menu that opens a window of every kind.
+        Menu ShowMenu(WorkbenchApp app) {
+            Menu menu = new Menu("~S~how");
+            string[][] entries = new string[][] {
+                new string[] { "~C~ontrols", "controls:" },
+                new string[] { "Ch~a~rt", "chart:" },
+                new string[] { "~E~ditor with Markdown preview", "md:" + Sample("page.md") },
+                new string[] { "~W~rite (rich text)", "write:" + Sample("write.md") },
+                new string[] { "~S~heet (table)", "sheet:" },
+                new string[] { "~L~ist with seals", "list:" + Sample("layers.md") },
+                new string[] { "~B~ig fonts", "big:gray" },
+                new string[] { "Wa~v~e (logic analyser)", "wave:" + Sample("wave.vcd") },
+                new string[] { "~T~erminal (loopback)", "term:" },
+                new string[] { "~D~ots (Sixel)", "dots:" },
+                new string[] { "~H~ex view", "hex:" },
+            };
+            for (int i = 0; i < entries.Length; i++) {
+                string what = entries[i][1];
+                MenuItem item = new MenuItem(entries[i][0], "", null, "");
+                item.Run = delegate() { Show(app, what); };
+                menu.Items.Add(item);
+                menu.All.Add(item);
+            }
+            return menu;
+        }
+
+        // The menu that chooses what big text is drawn with where it follows the default.
+        static Menu PixelMenu(WorkbenchApp app) {
+            Menu menu = new Menu("~B~ig text");
+            BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
+            string[] texts = new string[] { "~H~alf blocks", "~Q~uadrant blocks", "~S~ixel" };
+            for (int i = 0; i < kinds.Length; i++) {
+                BigPixels kind = kinds[i];
+                MenuItem item = new MenuItem(texts[i], "", null, "");
+                item.Run = delegate() { app.Screen.DefaultBigPixels = kind; };
+                item.Checked = delegate() { return app.Screen.DefaultBigPixels == kind; };
+                menu.Items.Add(item);
+                menu.All.Add(item);
+            }
+            return menu;
+        }
+
         // Builds the workbench with a File menu and a window per file, runs it until it quits.
         public void Run(VirtualTerminal term, string[] args, Action<UiApp> attach) {
             Languages.RegisterBuiltIn();
@@ -125,113 +307,14 @@ namespace TuiDemo {
                 app.Quit = true;
             });
             app.Bind("Ctrl+Q", "demo.exit");
+            app.Menus.Add(ShowMenu(app));
+            app.Menus.Add(PixelMenu(app));
             app.Open(term);
+            if (args.Length == 0) {
+                Welcome(app);
+            }
             for (int i = 0; i < args.Length; i++) {
-                if (args[i] == "big:" || args[i] == "big:gray") {
-                    BigSample big = new BigSample(app);
-                    big.Smooth = args[i] == "big:gray";
-                    app.AddWindow(big);
-                    app.DockWindow(big, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i] == "sheet:") {
-                    SheetView sheet = new SheetView(app, "Sheet");
-                    sheet.Model = new DemoSheet();
-                    sheet.CellMenu = delegate(int row, int column) {
-                        Menu cell = new Menu("");
-                        MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
-                        empty.Run = sheet.ClearSelection;
-                        cell.Items.Add(empty);
-                        cell.All.Add(empty);
-                        return cell;
-                    };
-                    app.AddWindow(sheet);
-                    app.DockWindow(sheet, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i].StartsWith("list:", StringComparison.Ordinal)) {
-                    string[] rows = File.ReadAllLines(args[i].Substring(5));
-                    TextView list = new TextView(app, "List", delegate() { return new List<string>(rows); });
-                    list.LineSeal = delegate(int line) {        // lines that name an effect carry a seal
-                        return rows[line].Contains("fx") ? new Seal('*', Color.Attr(Color.Yellow, Color.Magenta), false) : new Seal();
-                    };
-                    list.Refresh();
-                    app.AddWindow(list);
-                    app.DockWindow(list, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i].StartsWith("wave:", StringComparison.Ordinal)) {
-                    WaveView wave = new WaveView(app, VcdReader.Parse(File.ReadAllText(args[i].Substring(5))));
-                    app.AddWindow(wave);
-                    app.DockWindow(wave, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i] == "dots:") {
-                    DotBitmap dots = new DotBitmap(640, 480);
-                    for (int k = 0; k <= 16; k++) {
-                        dots.Line(0, k * 479 / 16, k * 639 / 16, 479);
-                        dots.Line(639, k * 479 / 16, 639 - k * 639 / 16, 0);
-                    }
-                    PictureWindow picture = new PictureWindow(app, "Dots");
-                    picture.Picture.Mode = app.HasSixel ? PictureMode.Sixel : PictureMode.Blocks;
-                    picture.Picture.Cells = PictureCells.Quadrant;
-                    picture.Picture.KeepLit = true;
-                    picture.Picture.SetPicture(dots.Pixels(640, 480, 0x40FF40, 0x000000), 640, 480, 1.0);
-                    app.AddWindow(picture);
-                    app.DockWindow(picture, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i] == "term:") {
-                    TermWindow shell = new TermWindow(app);
-                    app.AddWindow(shell);
-                    app.DockWindow(shell, DockSite.Editor, 0);
-                    shell.Box.Connect(new LoopbackLink());
-                    continue;
-                }
-                if (args[i].StartsWith("write:", StringComparison.Ordinal)) {
-                    RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout);
-                    write.Load(args[i].Substring(6));
-                    write.Memo.Bar = RichBar.Top;
-                    write.Memo.SetParagraph(0, 4, RichAlign.Center, true);
-                    if (write.Memo.ParagraphCount > 2) {
-                        write.Memo.SetParagraph(2, 3, RichAlign.Justify, false);
-                    }
-                    app.AddWindow(write);
-                    app.DockWindow(write, DockSite.Editor, 0);
-                    continue;
-                }
-                if (args[i].StartsWith("rich:", StringComparison.Ordinal)) {
-                    RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
-                    rich.Load(args[i].Substring(5));
-                    rich.Memo.LineSeal = delegate(int line) {
-                        List<RichRun> runs = rich.Memo.Runs(line);
-                        bool todo = runs.Count > 0 && runs[0].Text.StartsWith("TODO", StringComparison.Ordinal);
-                        return todo ? new Seal('!', Color.Attr(Color.White, Color.Red), true) : new Seal();
-                    };
-                    app.AddWindow(rich);
-                    app.DockWindow(rich, DockSite.Editor, 0);
-                    continue;
-                }
-                bool preview = args[i].StartsWith("md:", StringComparison.Ordinal);
-                EditorWindow w = new EditorWindow(app, new EditorOptions());
-                w.Load(preview ? args[i].Substring(3) : args[i]);
-                app.AddWindow(w);
-                app.DockWindow(w, DockSite.Editor, 0);
-                if (preview) {
-                    HelpTopic topic = new HelpSystem().AddText("preview", "Preview", w.GetText());
-                    topic.BaseDir = Path.GetDirectoryName(w.FileName);
-                    MarkdownWindow page = new MarkdownWindow(app);
-                    page.ShowLive(topic, w.GetText);
-                    page.View.SealsRight = true;
-                    page.View.LineSeal = delegate(int line) {
-                        string[] source = w.GetText().Split('\n');
-                        bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
-                        return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();
-                    };
-                    app.AddWindow(page);
-                    app.DockWindow(page, DockSite.Editor, 1);
-                    app.Activate(w);
-                }
+                Show(app, args[i]);
             }
             if (attach != null) {
                 attach(app);

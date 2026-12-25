@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- tui-demo: a small editor built on ninja-tui alone. -->
+  <!-- tui-demo: a showcase of ninja-tui: a window of every kind. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>tui-demo</AssemblyName>
@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../src/ninja-tui.csproj" />
     <Content Include="../data/**" Link="data/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="notes.md;other.md;layers.md;page.md;write.md;wave.vcd" Link="samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

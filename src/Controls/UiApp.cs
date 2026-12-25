@@ -662,6 +662,9 @@ namespace NjTui {
                 s.Rgb = Theme.Rgb;
                 s.Invalidate();
             }
+            s.HasSixel = HasSixel;
+            s.CellPixelW = CellPixelW;
+            s.CellPixelH = CellPixelH;
             s.GraphicsAllowed = Modal.Count == 0 && _menu < 0;
             DrawWorkbench(s);
             for (int i = 0; i < Windows.Count; i++) {

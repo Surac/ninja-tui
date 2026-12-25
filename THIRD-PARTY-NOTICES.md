@@ -3620,6 +3620,16 @@ representations about the suitability of this software for any purpose.  It
 is provided "as is" without express or implied warranty.
 ```
 
+## Letters of the big fonts in Sixel
+
+`BigFont` draws them from large bitmaps made from TeX Gyre Heros, regular and bold (`src/Base/Resources/big-sharp.bin`,
+a converted form, not under the name of the fonts).
+
+Copyright (C) 2006-2018 Boguslaw Jackowski and Janusz M. Nowacki (on behalf of TeX users groups). Licensed under the
+GUST Font License, an instance of the LaTeX Project Public License 1.3c or later:
+<https://www.gust.org.pl/projects/e-foundry/licenses/GUST-FONT-LICENSE.txt>. The original fonts are at
+<https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros>.
+
 ## Bitmap fonts (PixelFont)
 
 The glyphs of `PixelFont` are taken from the Terminus console fonts (4x6 is nj-tui's own), converted to another format (a modified version

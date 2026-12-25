@@ -213,13 +213,23 @@ namespace NjTui {
         /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
         public bool SmoothHeadings;
 
+        /// <summary>What big text is drawn with where it does not choose itself (never Default).</summary>
+        public BigPixels DefaultBigPixels = BigPixels.Half;
+
+        /// <summary>The terminal shows Sixel pictures.</summary>
+        public bool HasSixel;
+        /// <summary>Pixel width of a character cell, for Sixel pictures.</summary>
+        public int CellPixelW = 10;
+        /// <summary>Pixel height of a character cell, for Sixel pictures.</summary>
+        public int CellPixelH = 20;
+
         /// <summary>
         /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.
         /// </summary>
-        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false) {
+        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false, BigPixels pixels = BigPixels.Default) {
             int width = 0;
             for (int row = 0; row < font.Rows; row++) {
-                width = BigRow(x, y + row, text, font, row, a, smooth);
+                width = BigRow(x, y + row, text, font, row, a, smooth, -1, pixels);
             }
             return width;
         }
@@ -227,17 +237,25 @@ namespace NjTui {
         /// <summary>
         /// Draws one screen row of a text in a big font; returns its width in columns. smooth adds a grey step (half way
         /// between text and background color, from the 256-color palette) in slanted and round strokes; without 256
-        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal.
+        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. pixels
+        /// says what it is drawn with; the grey steps belong to half blocks, Sixel pixels are always anti-aliased.
         /// </summary>
-        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1) {
-            string line = font.Row(text, row);
+        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1, BigPixels pixels = BigPixels.Default) {
+            if (pixels == BigPixels.Default) {
+                pixels = DefaultBigPixels;
+            }
+            if (pixels == BigPixels.Sixel && BigSixel(x, y, text, font, row, a, color)) {
+                return font.Measure(text);
+            }
+            bool quadrants = pixels != BigPixels.Half && !Ascii;
+            string line = quadrants ? font.QuadrantRow(text, row) : font.Row(text, row);
             for (int i = 0; i < line.Length; i++) {
                 Put(x + i, y, line[i], a);
                 if (color >= 0 && line[i] != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
                     SetFgRgb(x + i, y, color);
                 }
             }
-            if (!smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
+            if (quadrants || !smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
                 return line.Length;
             }
             int fg = color >= 0 ? color : Rgb[a & 15];
@@ -265,6 +283,112 @@ namespace NjTui {
                 }
             }
             return line.Length;
+        }
+
+        /// <summary>One row of big text as a Sixel picture over its cells; false where no picture can be shown (no Sixel, a
+        /// menu or dialog above, the last screen row: a picture there would scroll the screen). The cells are marked; the
+        /// picture is made when the frame is complete, in the colors the cells have then.</summary>
+        bool BigSixel(int x, int y, string text, BigFont font, int row, byte a, int color) {
+            if (!HasSixel || !GraphicsAllowed || Rgb == null || Rgb.Length < 16 || y >= Height - 1) {
+                return false;
+            }
+            int columns = font.Measure(text);
+            int from = Math.Max(Math.Max(Clip.X, 0), x);
+            int to = Math.Min(Math.Min(Clip.X + Clip.W, Width), x + columns);
+            if (y < Clip.Y || y >= Clip.Y + Clip.H || y < 0 || from >= to) {
+                return true;                                    // outside: nothing to draw
+            }
+            for (int column = from; column < to; column++) {
+                Put(column, y, BigMark, a);
+            }
+            _big.Add((x, y, from, to, text, font, row, color));
+            return true;
+        }
+
+        const char BigMark = '\uE000';                          // a cell that shows a part of a big text picture
+        readonly List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color)> _big = new List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color)>();
+
+        /// <summary>The frame is drawn: the cells still marked get their pictures (what was drawn over them later shows),
+        /// one picture for each stretch of cells in the same colors.</summary>
+        void MakeBigPictures() {
+            for (int k = 0; k < _big.Count; k++) {
+                (int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color) big = _big[k];
+                int start = big.From;
+                while (start < big.To && big.Y < Height && big.To <= Width) {
+                    int i = big.Y * Width + start;
+                    if (_ch[i] != BigMark) {
+                        start++;
+                        continue;
+                    }
+                    int end = start + 1;
+                    while (end < big.To && _ch[i + end - start] == BigMark && _at[i + end - start] == _at[i]
+                        && _rgb[i + end - start] == _rgb[i] && _rgbB[i + end - start] == _rgbB[i]) {
+                        end++;
+                    }
+                    int fore = big.Color >= 0 ? big.Color : _rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15];
+                    int back = _rgbB[i] >= 0 ? _rgbB[i] : Rgb[(_at[i] >> 4) & 15];
+                    if (Color256) {                             // as the text cells around the picture are shown
+                        fore = Rgb256(Index256(fore));
+                        back = Rgb256(Index256(back));
+                    }
+                    for (int column = start; column < end; column++) {
+                        _ch[big.Y * Width + column] = ' ';
+                    }
+                    (string, BigFont, int, int, int, int, int, int) name = (big.Text, big.Font, big.Row, fore, back, start - big.X, end - start, CellPixelW * 4096 + CellPixelH);
+                    (string Data, long Key) picture;
+                    if (!_bigNow.TryGetValue(name, out picture)) {
+                        if (!_bigBefore.TryGetValue(name, out picture)) {
+                            picture.Data = BigPicture(big.Text, big.Font, big.Row, fore, back, start - big.X, end - start);
+                            picture.Key = ++_bigKeys;
+                        }
+                        _bigNow[name] = picture;
+                    }
+                    AddGraphic(start, big.Y, end - start, 1, picture.Data, picture.Key);
+                    start = end;
+                }
+            }
+            _big.Clear();
+        }
+
+        /// <summary>The Sixel data of columns skip to skip + columns of one row of a text.</summary>
+        string BigPicture(string text, BigFont font, int row, int fore, int back, int skip, int columns) {
+            const int Full = BigFont.FullCoverage;
+            int[] colors = new int[Full + 1];
+            for (int step = 0; step <= Full; step++) {
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    colors[step] |= ((((fore >> shift) & 255) * step + ((back >> shift) & 255) * (Full - step)) / Full) << shift;
+                }
+            }
+            int w = columns * CellPixelW, h = CellPixelH;
+            int[] px = new int[w * h];
+            Array.Fill(px, back);
+            int left = -skip * CellPixelW;                      // the pixel column of the next character
+            for (int i = 0; i < text.Length && left < w; i++) {
+                int wide = font.WidthOf(text[i]) * CellPixelW;
+                if (left + wide > 0) {
+                    byte[] steps = font.Coverage(text[i], row, CellPixelW, CellPixelH);
+                    for (int y = 0; y < h; y++) {
+                        for (int x = Math.Max(0, -left); x < wide && left + x < w; x++) {
+                            px[y * w + left + x] = colors[steps[y * wide + x]];
+                        }
+                    }
+                }
+                left += wide;
+            }
+            return SixelCodec.Encode(px, w, h, true);
+        }
+
+        // the big text pictures of this frame and the one before: a picture that stays is encoded once
+        Dictionary<(string, BigFont, int, int, int, int, int, int), (string Data, long Key)> _bigNow = new Dictionary<(string, BigFont, int, int, int, int, int, int), (string Data, long Key)>();
+        Dictionary<(string, BigFont, int, int, int, int, int, int), (string Data, long Key)> _bigBefore = new Dictionary<(string, BigFont, int, int, int, int, int, int), (string Data, long Key)>();
+        long _bigKeys;
+
+        /// <summary>A frame is sent: its big text pictures are the ones to reuse.</summary>
+        void KeepBigPictures() {
+            Dictionary<(string, BigFont, int, int, int, int, int, int), (string Data, long Key)> old = _bigBefore;
+            _bigBefore = _bigNow;
+            _bigNow = old;
+            _bigNow.Clear();
         }
 
         /// <summary>Puts a seal into a cell; nothing when it has no mark.</summary>
@@ -505,6 +629,7 @@ namespace NjTui {
         public string Diff() {
             StringBuilder sb = _sb;
             sb.Clear();
+            MakeBigPictures();
             ForgetGoneGraphics();
             bool idx = Color256 && Rgb != null && Rgb.Length >= 16;
             for (int k = 0; k < 16; k++) {
@@ -1032,6 +1157,7 @@ namespace NjTui {
             }
             _shown = new List<ScreenGraphic>(_graphics);
             _graphics.Clear();
+            KeepBigPictures();
             return sent;
         }
 

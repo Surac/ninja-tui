@@ -41,6 +41,8 @@ namespace NjTui {
         public int Rows;
         /// <summary>Big text with grey steps (256-color terminals).</summary>
         public bool Smooth;
+        /// <summary>What the big font is drawn with (Default: the screen's choice).</summary>
+        public BigPixels Pixels;
     }
 
     /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -533,7 +535,7 @@ namespace NjTui {
                                 tx = x + (room - big.Measure(part)) / 2;
                             }
                             for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < high; y2++) {
-                                s.BigRow(tx, sy + k * big.Rows + y2, part, big, y2, a, cell.Smooth);
+                                s.BigRow(tx, sy + k * big.Rows + y2, part, big, y2, a, cell.Smooth, -1, cell.Pixels);
                             }
                         }
                         count = 0;

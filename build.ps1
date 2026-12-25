@@ -1,5 +1,5 @@
 # Builds ninja-tui into output\: ninja-tui.dll, its XML documentation, data\syntax, README.md,
-# THIRD-PARTY-NOTICES.md and VERSION.txt. The build outputs stay in ..\test\publish-tui (or $env:NINJA_TUI_BUILD_DIR).
+# THIRD-PARTY-NOTICES.md, VERSION.txt and the demo (output\demo). The build outputs stay in ..\test\publish-tui (or $env:NINJA_TUI_BUILD_DIR).
 # Usage: .\build.ps1   (Windows PowerShell 5.1 or PowerShell 7; .NET 10 SDK)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -8,7 +8,7 @@ if (-not $art) {
     $art = Join-Path (Split-Path $root -Parent) 'test\publish-tui'
 }
 $out = Join-Path $root 'output'
-& dotnet build (Join-Path $root 'src\ninja-tui.csproj') -c Release --artifacts-path $art -nologo
+& dotnet build (Join-Path $root 'ninja-tui.slnx') -c Release --artifacts-path $art -nologo
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet build failed ($LASTEXITCODE)"
 }
@@ -19,6 +19,7 @@ New-Item -ItemType Directory $out | Out-Null
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.dll') $out
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.xml') $out
 Copy-Item -Recurse (Join-Path $root 'data') (Join-Path $out 'data')
+Copy-Item -Recurse (Join-Path $art 'bin\demo\release') (Join-Path $out 'demo')
 Copy-Item (Join-Path $root 'README.md') $out
 Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') $out
 $commit = (& git -C $root rev-parse --short HEAD)
