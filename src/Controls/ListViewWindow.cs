@@ -12,15 +12,34 @@ namespace NjTui {
         /// <summary>The list view that fills the pane.</summary>
         public readonly ListView List = new ListView(1, 1, 1, 1);
         /// <summary>Gives the items; called by Refresh.</summary>
-        public Func<List<ListViewItem>> Source;
+        public Func<List<ListViewItem>> Source {
+            get { return List.Source; }
+            set { List.Source = value; }
+        }
+
         /// <summary>Del on an item</summary>
-        public Action<ListViewItem> DeleteItem;
+        public Action<ListViewItem> DeleteItem {
+            get { return List.DeleteItem; }
+            set { List.DeleteItem = value; }
+        }
+
         /// <summary>Ins, or Enter while there are no items</summary>
-        public Action AddItem;
+        public Action AddItem {
+            get { return List.AddItem; }
+            set { List.AddItem = value; }
+        }
+
         /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
-        public Func<ListViewItem, Menu> ItemMenu;
+        public Func<ListViewItem, Menu> ItemMenu {
+            get { return List.ItemMenu; }
+            set { List.ItemMenu = value; }
+        }
+
         /// <summary>lines shown while there are no items</summary>
-        public List<string> EmptyText = new List<string>();
+        public List<string> EmptyText {
+            get { return List.EmptyText; }
+            set { List.EmptyText = value; }
+        }
 
         /// <summary>Pane with a title, column heads and an item source.</summary>
         public ListViewWindow(UiApp app, string title, Func<List<ListViewItem>> source, params string[] columns) : base(app, title, 1, 1) {
@@ -41,53 +60,13 @@ namespace NjTui {
 
         /// <summary>Fetches the items again; the selection keeps its row.</summary>
         public override void Refresh() {
-            if (Source != null) {
-                List.Items = Source();
-            }
-            if (List.SelectedIndex >= List.Items.Count) {
-                List.SelectedIndex = Math.Max(0, List.Items.Count - 1);
-            }
+            List.Refresh();
         }
 
-        /// <summary>Draws the heads and items, or the empty text below the heads.</summary>
-        public override void DrawContent(Screen s) {
-            base.DrawContent(s);
-            if (List.Items.Count == 0) {
-                Rect r = Inner;
-                for (int i = 0; i < EmptyText.Count && i + 1 < r.H; i++) {
-                    s.Text(r.X + 1, r.Y + 1 + i, EmptyText[i].Length > r.W - 1 ? EmptyText[i].Substring(0, Math.Max(0, r.W - 1)) : EmptyText[i], App.Theme.List);
-                }
-            }
-        }
-
-        /// <summary>Del removes the selected item, Ins adds one; the other keys go to the list.</summary>
-        public override bool OnKey(KeyEvent e) {
-            if (e.Code == KeyCode.Del && !e.Ctrl && !e.Alt && DeleteItem != null && List.SelectedItem != null) {
-                DeleteItem(List.SelectedItem);
-                Refresh();
-                return true;
-            }
-            if (AddItem != null && !e.Ctrl && !e.Alt && (e.Code == KeyCode.Ins || (e.Code == KeyCode.Enter && List.Items.Count == 0))) {
-                AddItem();
-                Refresh();
-                return true;
-            }
-            return base.OnKey(e);
-        }
-
-        /// <summary>Right click: the item under the pointer gets selected, its menu opens.</summary>
+        /// <summary>Right click: the list's menu (ItemMenu).</summary>
         public override Menu ContextMenu(int x, int y) {
-            if (ItemMenu == null || !Inner.Contains(x, y)) {
-                return null;
-            }
             Arrange();
-            ListViewItem item = null;
-            int k = List.IndexAt(x, y);
-            if (k >= 0) {
-                List.SelectedIndex = k;
-                item = List.SelectedItem;
-            }
-            return ItemMenu(item);
+            return List.MenuAt(x, y);
         }
     }
 }

@@ -76,8 +76,8 @@ namespace NjTui {
 
         /// <summary>the other end of the selection, -1: none</summary>
         public int Anchor {
-            get { return Box.Anchor; }
-            set { Box.Anchor = value; }
+            get { return Box.SelAnchor; }
+            set { Box.SelAnchor = value; }
         }
 
         /// <summary>bytes shown as one value: 1, 2, 4 or 8</summary>
@@ -253,7 +253,7 @@ namespace NjTui {
 
         /// <summary>The bytes as text in SourceEncoding.</summary>
         public string Text() {
-            return Box.Text();
+            return Box.BytesText();
         }
 
         /// <inheritdoc/>

@@ -64,6 +64,18 @@ namespace NjTui {
         public bool Multi;
         /// <summary>Enter or a double click on an item (SelectedItem).</summary>
         public event EventHandler ItemActivate;
+        /// <summary>Gives the items; called by Refresh (null: Items are set directly).</summary>
+        public Func<List<ListViewItem>> Source;
+        /// <summary>Del on an item (null: Del is not the list's).</summary>
+        public Action<ListViewItem> DeleteItem;
+        /// <summary>Ins, or Enter while there are no items (null: none).</summary>
+        public Action AddItem;
+        /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
+        public Func<ListViewItem, Menu> ItemMenu;
+        /// <summary>lines shown while there are no items</summary>
+        public List<string> EmptyText = new List<string>();
+        /// <summary>Sees a key before the list does; true when it took it.</summary>
+        public Func<KeyEvent, bool> KeyHook;
         /// <summary>-1: in the order of Items</summary>
         public int SortColumn = -1;
         /// <summary>Sort descending.</summary>
@@ -125,6 +137,30 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
+        }
+
+        /// <summary>Fetches the items again from Source; the selection keeps its row.</summary>
+        public void Refresh() {
+            if (Source != null) {
+                Items = Source();
+            }
+            if (SelectedIndex >= Items.Count) {
+                SelectedIndex = Math.Max(0, Items.Count - 1);
+            }
+        }
+
+        /// <summary>The menu of a right click: the item under the pointer gets selected, its menu opens (ItemMenu).</summary>
+        public Menu MenuAt(int x, int y) {
+            if (ItemMenu == null || !Bounds.Contains(x, y)) {
+                return null;
+            }
+            ListViewItem item = null;
+            int k = IndexAt(x, y);
+            if (k >= 0) {
+                SelectedIndex = k;
+                item = SelectedItem;
+            }
+            return ItemMenu(item);
         }
 
         /// <summary>The selected item, or null.</summary>
@@ -358,6 +394,12 @@ namespace NjTui {
             if (Focused) {
                 s.CursorX = -1;
             }
+            if (Items.Count == 0) {
+                for (int n = 0; n < EmptyText.Count && n + 1 < Bounds.H; n++) {
+                    string line = EmptyText[n];
+                    s.Text(Bounds.X + 1, Bounds.Y + 1 + n, line.Length > Bounds.W - 1 ? line.Substring(0, Math.Max(0, Bounds.W - 1)) : line, App.Theme.List);
+                }
+            }
         }
 
         /// <summary>
@@ -527,6 +569,19 @@ namespace NjTui {
 
         /// <summary>Keys of the view.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (KeyHook != null && KeyHook(e)) {
+                return true;
+            }
+            if (e.Code == KeyCode.Del && !e.Ctrl && !e.Alt && DeleteItem != null && SelectedItem != null) {
+                DeleteItem(SelectedItem);
+                Refresh();
+                return true;
+            }
+            if (AddItem != null && !e.Ctrl && !e.Alt && (e.Code == KeyCode.Ins || (e.Code == KeyCode.Enter && Items.Count == 0))) {
+                AddItem();
+                Refresh();
+                return true;
+            }
             Order();
             int side = Mode == ListViewMode.Details ? 0 : (Mode == ListViewMode.List ? PerColumn : 1);
             int page = Mode == ListViewMode.Details ? Math.Max(1, Height - 2) : Mode == ListViewMode.List ? PerColumn * Math.Max(1, Width / ListColWidth()) : PerRow * Math.Max(1, Height / CellRows);

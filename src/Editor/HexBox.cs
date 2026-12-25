@@ -46,7 +46,7 @@ namespace NjTui {
         /// <summary>first row shown</summary>
         public int FirstRow;
         /// <summary>the other end of the selection (Shift+keys, mouse drag), -1: none</summary>
-        public int Anchor = -1;
+        public int SelAnchor = -1;
         /// <summary>the unit new hex windows start with</summary>
         public static int DefaultUnit = 1;
         /// <summary>New hex windows show values big-endian (most significant byte first).</summary>
@@ -104,7 +104,7 @@ namespace NjTui {
             Pos = 0;
             FirstRow = 0;
             Low = false;
-            Anchor = -1;
+            SelAnchor = -1;
             _undo.Clear();
             _redo.Clear();
         }
@@ -279,25 +279,25 @@ namespace NjTui {
 
         /// <summary>The first selected byte (the cursor without a selection).</summary>
         public int SelStart {
-            get { return Anchor < 0 ? Pos : Math.Min(Anchor, Pos); }
+            get { return SelAnchor < 0 ? Pos : Math.Min(SelAnchor, Pos); }
         }
 
         /// <summary>The byte behind the selection (the cursor byte belongs to it).</summary>
         public int SelEnd {
-            get { return Anchor < 0 ? Pos : Math.Min(Data.Count, Math.Max(Anchor, Pos) + 1); }
+            get { return SelAnchor < 0 ? Pos : Math.Min(Data.Count, Math.Max(SelAnchor, Pos) + 1); }
         }
 
         /// <summary>True while bytes are selected.</summary>
         public bool HasSelection {
-            get { return Anchor >= 0 && Data.Count > 0; }
+            get { return SelAnchor >= 0 && Data.Count > 0; }
         }
 
         /// <summary>Moves the cursor; with select the selection reaches from where it started to the new place.</summary>
         void MoveSel(int p, bool select) {
-            if (select && Anchor < 0) {
-                Anchor = Math.Min(Pos, Math.Max(0, Data.Count - 1));
+            if (select && SelAnchor < 0) {
+                SelAnchor = Math.Min(Pos, Math.Max(0, Data.Count - 1));
             } else if (!select) {
-                Anchor = -1;
+                SelAnchor = -1;
             }
             MoveTo(p);
             if (select && Pos >= Data.Count && Data.Count > 0) {
@@ -360,7 +360,7 @@ namespace NjTui {
 
         /// <summary>True when byte p is the cursor byte or selected.</summary>
         bool Marked(int p) {
-            return p == Pos || Anchor >= 0 && p >= SelStart && p < SelEnd;
+            return p == Pos || SelAnchor >= 0 && p >= SelStart && p < SelEnd;
         }
 
         /// <summary>
@@ -562,7 +562,7 @@ namespace NjTui {
 
         /// <summary>Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.</summary>
         public void Find() {
-            string word = HasSelection ? HexOf(Math.Min(Anchor, Pos), Math.Abs(Pos - Anchor) + 1) : "";
+            string word = HasSelection ? HexOf(Math.Min(SelAnchor, Pos), Math.Abs(Pos - SelAnchor) + 1) : "";
             if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (hex: 4E 49 4E) or \"text\"") < 1) {
                 return;
             }
@@ -580,9 +580,9 @@ namespace NjTui {
             if (top) {
                 start = back ? Data.Count - pat.Length : 0;
             } else if (back) {
-                start = Math.Min(Pos, Anchor >= 0 ? Anchor : Pos) - 1;
+                start = Math.Min(Pos, SelAnchor >= 0 ? SelAnchor : Pos) - 1;
             } else {
-                start = Anchor >= 0 ? Math.Min(Pos, Anchor) + 1 : Pos;
+                start = SelAnchor >= 0 ? Math.Min(Pos, SelAnchor) + 1 : Pos;
             }
             bool text = IsText(HexSearch.Find);
             if (!text || HexSearch.CaseSensitive) {
@@ -602,7 +602,7 @@ namespace NjTui {
                     }
                 }
                 if (found >= 0) {
-                    Anchor = -1;
+                    SelAnchor = -1;
                     MoveTo(found);
                     MoveSel(found + pat.Length - 1, true);
                     return;
@@ -620,7 +620,7 @@ namespace NjTui {
                     hit = b == pat[k] || (text && !HexSearch.CaseSensitive && char.ToLowerInvariant((char)b) == char.ToLowerInvariant((char)pat[k]));
                 }
                 if (hit) {
-                    Anchor = -1;
+                    SelAnchor = -1;
                     MoveTo(i);
                     MoveSel(i + pat.Length - 1, true);
                     return;
@@ -667,7 +667,7 @@ namespace NjTui {
         }
 
         /// <summary>The bytes as text in SourceEncoding (for the edit window the view stands for).</summary>
-        public string Text() {
+        public string BytesText() {
             return TextEncoding.DecodeAs(Data.ToArray(), SourceEncoding);
         }
 
@@ -722,7 +722,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Left || e.Code == KeyCode.Right || e.Code == KeyCode.Up || e.Code == KeyCode.Down
                 || e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn || e.Code == KeyCode.Home || e.Code == KeyCode.End || e.Code == KeyCode.Tab) {
-                Anchor = -1;
+                SelAnchor = -1;
             }
             if ((e.Code == KeyCode.Del || e.Code == KeyCode.Backspace) && HasSelection) {
                 int a = SelStart, n = Math.Min(SelEnd, Data.Count) - SelStart;
@@ -733,7 +733,7 @@ namespace NjTui {
                     h.Bytes = Data.GetRange(a, n).ToArray();        // one change: a big selection must not take one step per byte
                     Apply(h, true);
                 }
-                Anchor = -1;
+                SelAnchor = -1;
                 MoveTo(a);
                 return true;
             }
@@ -820,7 +820,7 @@ namespace NjTui {
                     return true;
                 }
                 if (u == 'A' && Data.Count > 0) {
-                    Anchor = 0;
+                    SelAnchor = 0;
                     MoveTo(Data.Count - 1);
                     return true;
                 }
@@ -919,10 +919,10 @@ namespace NjTui {
                 }
                 int p = row * per + col;
                 if (p <= Data.Count) {
-                    if (drag && Anchor < 0) {
-                        Anchor = Math.Min(before, Math.Max(0, Data.Count - 1));
+                    if (drag && SelAnchor < 0) {
+                        SelAnchor = Math.Min(before, Math.Max(0, Data.Count - 1));
                     } else if (!drag) {
-                        Anchor = -1;
+                        SelAnchor = -1;
                     }
                     Pos = drag && p == Data.Count && p > 0 ? p - 1 : p;
                     if (p == Data.Count) {
