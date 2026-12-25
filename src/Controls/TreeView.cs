@@ -99,6 +99,8 @@ namespace NjTui {
         public Action<int> Activate;
         /// <summary>right click on a line (the line is selected first)</summary>
         public Func<int, Menu> LineMenu;
+        /// <summary>The menu of a right click below the last line (null: none)</summary>
+        public Func<Menu> AreaMenu;
         /// <summary>Sees a key before the tree does; true when it took it.</summary>
         public Func<KeyEvent, bool> KeyHook;
         /// <summary>Sees a mouse event after the tree handled it.</summary>
@@ -145,11 +147,14 @@ namespace NjTui {
 
         /// <summary>The menu of a right click: the line under the pointer gets selected, its menu opens (LineMenu).</summary>
         public Menu MenuAt(int x, int y) {
-            if (LineMenu == null || !Bounds.Contains(x, y)) {
+            if (!Bounds.Contains(x, y)) {
                 return null;
             }
             int k = Nav.Top + y - Bounds.Y;
-            if (k < 0 || k >= Rows.Count) {
+            if (k >= Rows.Count) {
+                return AreaMenu != null ? AreaMenu() : null;
+            }
+            if (k < 0 || LineMenu == null) {
                 return null;
             }
             Nav.Selected = k;

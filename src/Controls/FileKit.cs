@@ -1,5 +1,5 @@
 // What a program needs around the files of a folder, as a kit like EditorKit and TermKit: a file tree pane
-// (FileTreeWindow: folders first, open folders kept, hidden names left out, watched for changes on disk) with file
+// (FileTree in any TreeView, FileTreeWindow as its pane: folders first, open folders kept, hidden names left out, watched for changes on disk) with file
 // operations (new file, new folder, rename, delete, copy path), and FileKit with the commands, menus, keys, favorite
 // folders and settings around it. Every write goes through FileGuard.
 using System;
@@ -20,8 +20,10 @@ namespace NjTui {
         public object Data;
     }
 
-    /// <summary>A tree of a root folder's folders and files in a pane, watched for changes, with file operations on its lines.</summary>
-    public class FileTreeWindow : TreeWindow {
+    /// <summary>The files of a folder in a tree view (a window's or a dialog's): folders first, open folders kept, hidden names out, watched for changes on disk, with file operations and menus. Set Watch = false when it is not used any more.</summary>
+    public sealed class FileTree {
+        readonly UiApp App;
+        TreeView _tree;
         readonly HashSet<string> _open = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         FileSystemWatcher _watch;
         UiTimer _poll;                  // instead of the watcher where there is none that is safe
@@ -78,53 +80,68 @@ namespace NjTui {
         /// <summary>Asked before a delete asks for its confirmation: false refuses.</summary>
         public Func<string, bool> AllowDelete;
 
-        /// <summary>The tree of a folder; the root is open.</summary>
-        public FileTreeWindow(UiApp app, string root) : base(app, "Files", null) {
-            Build = BuildTree;
-            Closable = false;
-            Fold = delegate(TreeNode n, bool open) {
+        /// <summary>Set by a host that wraps the build (a window's Refresh); it has to call Rebuild.</summary>
+        public Action Refresher;
+        /// <summary>Set by a host to scroll a line into view (a window lays itself out first).</summary>
+        public Action<int> ShowRow;
+
+        /// <summary>A file tree for an app; Bind gives a tree view its rows, SetRoot its folder.</summary>
+        public FileTree(UiApp app) {
+            App = app;
+        }
+
+        /// <summary>Gives a tree view the files: rows, open folders, colors, Enter, Del and the right-click menus.</summary>
+        public void Bind(TreeView tree) {
+            _tree = tree;
+            tree.Build = BuildTree;
+            tree.Fold = delegate(TreeNode n, bool open) {
                 if (_header.Contains(n)) {
                     _headerOpen[HeaderKey(n)] = open;
                     n.Open = open;
-                    return;
-                }
-                string dir = n.Tag as string;
-                if (dir == null) {
-                    return;
-                }
-                if (open) {
-                    _open.Add(dir);
                 } else {
-                    _open.Remove(dir);
+                    string dir = n.Tag as string;
+                    if (dir == null) {
+                        return;
+                    }
+                    if (open) {
+                        _open.Add(dir);
+                    } else {
+                        _open.Remove(dir);
+                    }
                 }
+                int k = tree.Nav.Selected;
+                Refresh();
+                tree.Nav.Selected = Math.Min(k, Math.Max(0, tree.Rows.Count - 1));
             };
-            LineRgb = delegate(int k) {
+            tree.RowRgb = delegate(int k) {
                 int c;
                 TreeNode n = Node(k);
                 return n != null && _rgb.TryGetValue(n, out c) ? c : -1;
             };
-            Activate = delegate(int k) {
-                FileInfo f = Node(k) != null ? Node(k).Tag as FileInfo : null;
-                if (Node(k) != null && _header.Contains(Node(k))) {
-                    if (f != null) {
-                        if (OpenFile != null) {
-                            OpenFile(f.FullName);
-                        }
-                    } else if (Node(k).Branch) {
-                        SetOpen(k, !IsOpen(k));
-                    } else if (HeaderActivated != null) {
-                        HeaderActivated(Node(k));
-                    }
-                } else if (f != null) {
+            tree.Activate = delegate(int k) {
+                TreeNode n = Node(k);
+                if (n == null) {
+                    return;
+                }
+                FileInfo f = n.Tag as FileInfo;
+                if (f != null) {
                     if (OpenFile != null) {
                         OpenFile(f.FullName);
                     }
-                } else {
-                    SetOpen(k, !IsOpen(k));
+                } else if (!_header.Contains(n) || n.Branch) {
+                    _tree.SetOpen(n, !(n.Open && n.Branch));
+                } else if (HeaderActivated != null) {
+                    HeaderActivated(n);
                 }
             };
-            LineMenu = MenuOf;
-            DeleteLine = delegate(int k) {
+            tree.Nav.Activate = delegate(int k) {
+                if (tree.Activate != null) {
+                    tree.Activate(k);
+                }
+            };
+            tree.LineMenu = MenuOf;
+            tree.AreaMenu = delegate() { return EmptyMenu(true); };
+            tree.Nav.Delete = delegate(int k) {
                 TreeNode n = Node(k);
                 if (n != null && _header.Contains(n)) {
                     if (HeaderDelete != null) {
@@ -134,7 +151,11 @@ namespace NjTui {
                     Delete(PathOf(k));
                 }
             };
-            SetRoot(root);
+        }
+
+        /// <summary>The node of line k (null: none).</summary>
+        TreeNode Node(int k) {
+            return k >= 0 && k < _tree.Rows.Count ? _tree.Rows[k] : null;
         }
 
         /// <summary>Another root folder: the tree shows it with only the root open.</summary>
@@ -147,7 +168,7 @@ namespace NjTui {
             _open.Add(Root);
             _seen.Add(Root);
             _stale = true;
-            Selected = 0;
+            _tree.Nav.Selected = 0;
             Watch = Watch;
             Refresh();
         }
@@ -267,10 +288,19 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Builds the tree again.</summary>
-        public override void Refresh() {
+        /// <summary>Builds the tree again (through Refresher when the host set one).</summary>
+        public void Refresh() {
+            if (Refresher != null) {
+                Refresher();
+            } else {
+                Rebuild();
+            }
+        }
+
+        /// <summary>Reads the folders into the bound tree view.</summary>
+        public void Rebuild() {
             _stale = false;
-            base.Refresh();
+            _tree.Refresh();
         }
 
         /// <summary>The path of line k (a folder or a file; null: none, also for a header row).</summary>
@@ -304,9 +334,16 @@ namespace NjTui {
                 d = Path.GetDirectoryName(d);
             }
             Refresh();
-            for (int k = 0; k < Rows.Count; k++) {
+            List<TreeNode> rows = _tree.Rows;
+            for (int k = 0; k < rows.Count; k++) {
                 if (string.Equals(PathOf(k), full, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) {
-                    ShowLine(k);
+                    if (ShowRow != null) {
+                        ShowRow(k);
+                    } else {
+                        _tree.Nav.Count = rows.Count;
+                        _tree.Nav.Selected = k;
+                        _tree.Nav.Fit(true);
+                    }
                     return true;
                 }
             }
@@ -490,16 +527,6 @@ namespace NjTui {
             return m.Items.Count > 0 ? m : null;
         }
 
-        /// <summary>Right click: a line's menu, below the last line the menu of the empty area.</summary>
-        public override Menu ContextMenu(int x, int y) {
-            Menu m = base.ContextMenu(x, y);
-            if (m != null || !Inner.Contains(x, y)) {
-                return m;
-            }
-            int k = Tree.Nav.Top + y - Tree.Bounds.Y;
-            return k >= Tree.Rows.Count ? EmptyMenu(true) : null;
-        }
-
         /// <summary>Asks for a name; a new empty file in a folder, then it shows in the tree and opens.</summary>
         public void NewFile(string dir) {
             string name = App.InputBox("New File", "~N~ame", "");
@@ -610,6 +637,200 @@ namespace NjTui {
                 return null;
             }
             return Path.Combine(dir, name);
+        }
+    }
+
+    /// <summary>A file tree in a pane: a shell around a FileTree (see there for every member).</summary>
+    public class FileTreeWindow : TreeWindow {
+        /// <summary>The file tree the pane shows.</summary>
+        public readonly FileTree Files;
+
+        /// <summary>The tree of a folder; the root is open.</summary>
+        public FileTreeWindow(UiApp app, string root) : base(app, "Files", null) {
+            Files = new FileTree(app);
+            Files.Refresher = Refresh;
+            Files.ShowRow = ShowLine;
+            Files.Bind(Tree);
+            Closable = false;
+            Files.SetRoot(root);
+        }
+
+        /// <summary>The folder at the root of the tree.</summary>
+        public string Root {
+            get { return Files.Root; }
+        }
+
+        /// <summary>Folder and file names left out of the tree (case ignored), e.g. .git, bin, obj.</summary>
+        public List<string> HiddenNames {
+            get { return Files.HiddenNames; }
+        }
+
+        /// <summary>Show names that start with a dot.</summary>
+        public bool ShowDotFiles {
+            get { return Files.ShowDotFiles; }
+            set { Files.ShowDotFiles = value; }
+        }
+
+        /// <summary>Enter or a double click on a file.</summary>
+        public Action<string> OpenFile {
+            get { return Files.OpenFile; }
+            set { Files.OpenFile = value; }
+        }
+
+        /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
+        public Action<Menu, string, bool> MoreItems {
+            get { return Files.MoreItems; }
+            set { Files.MoreItems = value; }
+        }
+
+        /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
+        public Action<string, string> Renamed {
+            get { return Files.Renamed; }
+            set { Files.Renamed = value; }
+        }
+
+        /// <summary>After a delete: the path.</summary>
+        public Action<string> Deleted {
+            get { return Files.Deleted; }
+            set { Files.Deleted = value; }
+        }
+
+        /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
+        public Action<string> Changed {
+            get { return Files.Changed; }
+            set { Files.Changed = value; }
+        }
+
+        /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
+        public Action<string, WatcherChangeTypes> EntryChanged {
+            get { return Files.EntryChanged; }
+            set { Files.EntryChanged = value; }
+        }
+
+        /// <summary>
+        /// Lines of the program above the root folder (a title, commands, a project view); null: none. Asked at every build.
+        /// A row may have children (set Open for its first state; the user's opening and closing is kept by the texts on the
+        /// way to it); a row whose Tag is a FileInfo (a file from anywhere) opens it. The rows have no path (PathOf gives null).
+        /// </summary>
+        public Func<List<TreeNode>> HeaderRows {
+            get { return Files.HeaderRows; }
+            set { Files.HeaderRows = value; }
+        }
+
+        /// <summary>The root folder and its files below the header rows; false: the header rows only (a project view). Call Refresh after a change.</summary>
+        public bool ShowRoot {
+            get { return Files.ShowRoot; }
+            set { Files.ShowRoot = value; }
+        }
+
+        /// <summary>Enter or a double click on a header row.</summary>
+        public Action<TreeNode> HeaderActivated {
+            get { return Files.HeaderActivated; }
+            set { Files.HeaderActivated = value; }
+        }
+
+        /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
+        public Func<TreeNode, Menu> HeaderMenu {
+            get { return Files.HeaderMenu; }
+            set { Files.HeaderMenu = value; }
+        }
+
+        /// <summary>Del on a header row.</summary>
+        public Action<TreeNode> HeaderDelete {
+            get { return Files.HeaderDelete; }
+            set { Files.HeaderDelete = value; }
+        }
+
+        /// <summary>Colour, suffix and marker of a line: called with the full path and true for a folder (the root too); fill the FileLook.</summary>
+        public Action<string, bool, FileLook> Decorate {
+            get { return Files.Decorate; }
+            set { Files.Decorate = value; }
+        }
+
+        /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
+        public Func<string, bool, bool> Filter {
+            get { return Files.Filter; }
+            set { Files.Filter = value; }
+        }
+
+        /// <summary>Called once for every folder the tree sees for the first time: true opens it (a folder with a project file below it).</summary>
+        public Func<string, bool> OpenByDefault {
+            get { return Files.OpenByDefault; }
+            set { Files.OpenByDefault = value; }
+        }
+
+        /// <summary>SetRoot keeps which folders are open (and which ones OpenByDefault decided on) instead of closing all.</summary>
+        public bool KeepOpen {
+            get { return Files.KeepOpen; }
+            set { Files.KeepOpen = value; }
+        }
+
+        /// <summary>Asked before a rename asks for the new name: false refuses (the program may tell why).</summary>
+        public Func<string, bool> AllowRename {
+            get { return Files.AllowRename; }
+            set { Files.AllowRename = value; }
+        }
+
+        /// <summary>Asked before a delete asks for its confirmation: false refuses.</summary>
+        public Func<string, bool> AllowDelete {
+            get { return Files.AllowDelete; }
+            set { Files.AllowDelete = value; }
+        }
+
+        /// <summary>Watch the root folder for changes on disk (default on).</summary>
+        public bool Watch {
+            get { return Files.Watch; }
+            set { Files.Watch = value; }
+        }
+
+        /// <summary>Another root folder.</summary>
+        public void SetRoot(string dir) {
+            Files.SetRoot(dir);
+        }
+
+        /// <summary>Builds the tree again when the disk changed since the last build.</summary>
+        public void RefreshNow() {
+            Files.RefreshNow();
+        }
+
+        /// <summary>Builds the tree again.</summary>
+        public override void Refresh() {
+            Files.Rebuild();
+        }
+
+        /// <summary>The path of line k (null: none, also for a header row).</summary>
+        public string PathOf(int k) {
+            return Files.PathOf(k);
+        }
+
+        /// <summary>The folder of line k (the root when none).</summary>
+        public string FolderOf(int k) {
+            return Files.FolderOf(k);
+        }
+
+        /// <summary>Opens the folders down to a path and selects its line; false when it is not below the root.</summary>
+        public bool Reveal(string path) {
+            return Files.Reveal(path);
+        }
+
+        /// <summary>Asks for a name; a new empty file in a folder.</summary>
+        public void NewFile(string dir) {
+            Files.NewFile(dir);
+        }
+
+        /// <summary>Asks for a name; a new folder in a folder.</summary>
+        public void NewFolder(string dir) {
+            Files.NewFolder(dir);
+        }
+
+        /// <summary>Asks for a new name of a file or folder and renames it.</summary>
+        public void Rename(string path) {
+            Files.Rename(path);
+        }
+
+        /// <summary>Asks, then deletes a file or folder.</summary>
+        public void Delete(string path) {
+            Files.Delete(path);
         }
     }
 
