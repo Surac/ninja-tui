@@ -131,6 +131,27 @@ namespace NjTui {
             return x >= 0 && x < 32 && y >= 0 && y < pixels.Length && (pixels[y] & (1u << x)) != 0;
         }
 
+        /// <summary>
+        /// 2 for a set pixel, 1 for a pixel in the step of a slanted or round stroke (two set neighbours, the one between
+        /// them unset), else 0. The blank column after the character stays empty.
+        /// </summary>
+        public int Level(char c, int x, int y) {
+            if (Pixel(c, x, y)) {
+                return 2;
+            }
+            if (x < 0 || x >= WidthOf(c) - 1) {
+                return 0;
+            }
+            for (int dx = -1; dx <= 1; dx += 2) {
+                for (int dy = -1; dy <= 1; dy += 2) {
+                    if (Pixel(c, x + dx, y) && Pixel(c, x, y + dy) && !Pixel(c, x + dx, y + dy)) {
+                        return 1;
+                    }
+                }
+            }
+            return 0;
+        }
+
         /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>
         public string Row(string text, int row) {
             StringBuilder line = new StringBuilder();

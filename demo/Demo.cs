@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
 // "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines,
-// "big:" opens a sample of the big fonts). tui-demo --script SCRIPT [FILE...] runs a test script
+// "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
 using System.Collections.Generic;
@@ -89,6 +89,9 @@ namespace TuiDemo {
 
     // A window with a line of every big font.
     public sealed class BigSample : Window {
+        // Draw with grey steps.
+        public bool Smooth;
+
         // Takes the colors of a tool window.
         public BigSample(UiApp app) {
             App = app;
@@ -101,9 +104,9 @@ namespace TuiDemo {
         public override void DrawContent(Screen s) {
             int y = Inner.Y;
             for (int rows = 3; rows <= 5; rows++) {
-                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, false), BodyAttr);
+                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, false), BodyAttr, Smooth);
                 y += rows;
-                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, true), BodyAttr);
+                s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, true), BodyAttr, Smooth);
                 y += rows;
             }
         }
@@ -124,8 +127,9 @@ namespace TuiDemo {
             app.Bind("Ctrl+Q", "demo.exit");
             app.Open(term);
             for (int i = 0; i < args.Length; i++) {
-                if (args[i] == "big:") {
+                if (args[i] == "big:" || args[i] == "big:gray") {
                     BigSample big = new BigSample(app);
+                    big.Smooth = args[i] == "big:gray";
                     app.AddWindow(big);
                     app.DockWindow(big, DockSite.Editor, 0);
                     continue;

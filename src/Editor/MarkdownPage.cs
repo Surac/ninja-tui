@@ -13,6 +13,10 @@ namespace NjTui {
         public List<byte> Attr = new List<byte>();
         /// <summary>per column: style bits, text colour and background (see MarkdownPage), null when plain</summary>
         public List<int> Style;
+        /// <summary>a row of a big heading: its font (else null), text and row; Text holds the same row in half blocks</summary>
+        public BigFont Font;
+        public string Heading;
+        public int Row;
     }
 
     /// <summary>A link on a rendered page.</summary>
@@ -132,6 +136,11 @@ namespace NjTui {
                     continue;
                 }
                 PageLine hl = _lines[k];
+                if (hl.Font != null && Left == 0 && s.SmoothHeadings) {
+                    // headings are wrapped to the page, so a row never passes its right edge
+                    s.BigRow(r.X + 1, r.Y + y, hl.Heading, hl.Font, hl.Row, hl.Attr.Count > 0 ? hl.Attr[0] : t.Tool, true);
+                    continue;
+                }
                 for (int x = Left; x < hl.Text.Length && x - Left < r.W - 1; x++) {
                     int sx = r.X + 1 + x - Left;
                     s.Put(sx, r.Y + y, hl.Text[x], hl.Attr[x]);
@@ -771,6 +780,9 @@ namespace NjTui {
                 for (int row = 0; row < font.Rows; row++) {
                     PageLine hl = new PageLine();
                     Append(hl, font.Row(part, row).TrimEnd(' '), attr);
+                    hl.Font = font;
+                    hl.Heading = part;
+                    hl.Row = row;
                     _lines.Add(hl);
                 }
             }

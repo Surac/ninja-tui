@@ -228,19 +228,55 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
+        public bool SmoothHeadings;
+
         /// <summary>
         /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.
         /// </summary>
-        public int Big(int x, int y, string text, BigFont font, byte a) {
+        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false) {
             int width = 0;
             for (int row = 0; row < font.Rows; row++) {
-                string line = font.Row(text, row);
-                for (int i = 0; i < line.Length; i++) {
-                    Put(x + i, y + row, line[i], a);
-                }
-                width = line.Length;
+                width = BigRow(x, y + row, text, font, row, a, smooth);
             }
             return width;
+        }
+
+        /// <summary>
+        /// Draws one screen row of a text in a big font; returns its width in columns. smooth adds a grey step (half way
+        /// between text and background color, from the 256-color palette) in slanted and round strokes; without 256
+        /// colors it changes nothing.
+        /// </summary>
+        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false) {
+            string line = font.Row(text, row);
+            for (int i = 0; i < line.Length; i++) {
+                Put(x + i, y, line[i], a);
+            }
+            if (!smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
+                return line.Length;
+            }
+            int fg = Rgb[a & 15];
+            int bg = Rgb[(a >> 4) & 15];
+            int half = Rgb256(Index256((((fg >> 1) & 0x7F7F7F) + ((bg >> 1) & 0x7F7F7F)) & 0xFFFFFF));
+            int column = x;
+            for (int i = 0; i < text.Length; i++) {
+                int width = font.WidthOf(text[i]);
+                for (int k = 0; k < width; k++, column++) {
+                    int upper = font.Level(text[i], k, 2 * row);
+                    int lower = font.Level(text[i], k, 2 * row + 1);
+                    if ((upper != 1 && lower != 1) || column < Clip.X || y < Clip.Y || column >= Clip.X + Clip.W || y >= Clip.Y + Clip.H) {
+                        continue;
+                    }
+                    bool top = upper == 2 || (upper == 1 && lower != 2);    // the character shows the brighter half
+                    Put(column, y, upper == lower ? '█' : top ? '▀' : '▄', a);
+                    if (upper != 2 && lower != 2) {
+                        SetFgRgb(column, y, half);
+                    } else {
+                        SetBgRgb(column, y, half);
+                    }
+                }
+            }
+            return line.Length;
         }
 
         /// <summary>Puts a seal into a cell; nothing when it has no mark.</summary>

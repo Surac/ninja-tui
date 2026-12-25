@@ -22,7 +22,7 @@ Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the
 
 | Path | What |
 |---|---|
-| `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`) |
+| `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`, optional grey steps: per call, `SheetCell.Smooth`, `Screen.SmoothHeadings`) |
 | `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetView`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench |
 | `src/Editor/` | editor, syntax colouring, hex view, rich text, Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer |
 | `src/Debug/` | debugger windows, waveforms, device views |
