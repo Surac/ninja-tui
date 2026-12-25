@@ -244,6 +244,14 @@ namespace NjTui {
             if (pixels == BigPixels.Default) {
                 pixels = DefaultBigPixels;
             }
+            // whole letters only: a text that passes the right edge ends before the first letter that does not fit
+            int room = Math.Min(Clip.X + Clip.W, Width) - x;
+            if (y >= Clip.Y && y < Clip.Y + Clip.H && font.Measure(text) - 1 > room) {      // the blank column after the last letter may miss
+                text = Shortened(text, font, room);
+                if (text.Length == 0) {
+                    return 0;
+                }
+            }
             if (pixels == BigPixels.Sixel && BigSixel(x, y, text, font, row, a, color)) {
                 return font.Measure(text);
             }
@@ -285,6 +293,25 @@ namespace NjTui {
             return line.Length;
         }
 
+        /// <summary>The letters of a big text that fit into a width, ending in "..." when the text is longer and they fit
+        /// too.</summary>
+        static string Shortened(string text, BigFont font, int width) {
+            int used = 0, n = 0;
+            while (n < text.Length && used + font.WidthOf(text[n]) - 1 <= width) {
+                used += font.WidthOf(text[n]);
+                n++;
+            }
+            if (n == 0 || text.Length == 1) {
+                return text.Substring(0, n);
+            }
+            int dots = 3 * font.WidthOf('.');
+            int kept = n;
+            while (kept > 0 && used + dots - 1 > width) {
+                used -= font.WidthOf(text[--kept]);
+            }
+            return kept > 0 ? text.Substring(0, kept) + "..." : text.Substring(0, n);
+        }
+
         /// <summary>One row of big text as a Sixel picture over its cells; false where no picture can be shown (no Sixel, a
         /// menu or dialog above, the last screen row: a picture there would scroll the screen). The cells are marked; the
         /// picture is made when the frame is complete, in the colors the cells have then.</summary>
@@ -313,6 +340,12 @@ namespace NjTui {
         void MakeBigPictures() {
             for (int k = 0; k < _big.Count; k++) {
                 (int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color) big = _big[k];
+                while (k + 1 < _big.Count && _big[k + 1].Y == big.Y && _big[k + 1].X == big.To && _big[k + 1].From == big.To
+                    && _big[k + 1].Font == big.Font && _big[k + 1].Row == big.Row && _big[k + 1].Color == big.Color) {
+                    k++;
+                    big.Text += _big[k].Text;
+                    big.To = _big[k].To;
+                }
                 int start = big.From;
                 while (start < big.To && big.Y < Height && big.To <= Width) {
                     int i = big.Y * Width + start;
@@ -362,18 +395,12 @@ namespace NjTui {
             int w = columns * CellPixelW, h = CellPixelH;
             int[] px = new int[w * h];
             Array.Fill(px, back);
-            int left = -skip * CellPixelW;                      // the pixel column of the next character
-            for (int i = 0; i < text.Length && left < w; i++) {
-                int wide = font.WidthOf(text[i]) * CellPixelW;
-                if (left + wide > 0) {
-                    byte[] steps = font.Coverage(text[i], row, CellPixelW, CellPixelH);
-                    for (int y = 0; y < h; y++) {
-                        for (int x = Math.Max(0, -left); x < wide && left + x < w; x++) {
-                            px[y * w + left + x] = colors[steps[y * wide + x]];
-                        }
-                    }
+            int wide = font.Measure(text) * CellPixelW;
+            byte[] steps = font.Coverage(text, row, CellPixelW, CellPixelH);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w && skip * CellPixelW + x < wide; x++) {
+                    px[y * w + x] = colors[steps[y * wide + skip * CellPixelW + x]];
                 }
-                left += wide;
             }
             return SixelCodec.Encode(px, w, h, true);
         }

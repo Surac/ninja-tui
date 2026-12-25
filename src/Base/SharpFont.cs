@@ -1,6 +1,6 @@
 // The letters the big fonts are drawn from where more than block resolution is at hand (Sixel): TeX
 // Gyre Heros (the look of Helvetica), normal and bold, as large bitmaps in src/Base/Resources/big-sharp.bin. A glyph
-// is scaled down into the box of its block character; each pixel takes the share of it that the letter covers.
+// is scaled down, a word at a time into the cells the block characters take; each pixel takes the share of it that the letter covers.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -55,27 +55,47 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// The character in a box of w x h pixels: coverage 0 to Full per pixel, row by row. baseline and cap (the height of
-        /// a capital) are in pixels; the glyph is centred on middle and no wider than room. Accents and descenders that do
-        /// not fit are pressed into the box.
+        /// A word in a box of w x h pixels: coverage 0 to Full per pixel, row by row. baseline and cap (the height of a
+        /// capital) are in pixels. The letters fill the box with the same gap between all of them and half of it at both
+        /// ends; they are made narrower when the gap would get below gap. Accents and descenders that do not fit are
+        /// pressed into the box.
         /// </summary>
-        public byte[] Draw(char c, int w, int h, double baseline, double cap, double middle, double room) {
-            Letter letter = _letters[c];
+        public byte[] Draw(string word, int w, int h, double baseline, double cap, double gap) {
             byte[] pixels = new byte[w * h];
-            if (letter.Width == 0 || letter.Height == 0) {
+            double sy = cap / _cap;
+            int ink = 0;
+            for (int k = 0; k < word.Length; k++) {
+                ink += _letters[word[k]].Width;
+            }
+            if (ink == 0) {
                 return pixels;
             }
-            double sy = cap / _cap;
-            double sx = Math.Min(1.2 * sy, room / letter.Width);       // a little wider where the box allows
+            // as wide as the box allows, at most a quarter wider than the letters are
+            double sx = Math.Min(1.25 * sy, Math.Max(0, w - gap * word.Length) / ink);
+            double space = (w - ink * sx) / word.Length;
+            double left = space / 2;
+            for (int k = 0; k < word.Length; k++) {
+                Letter letter = _letters[word[k]];
+                Paint(pixels, w, h, letter, left, sx, sy, baseline);
+                left += letter.Width * sx + space;
+            }
+            return pixels;
+        }
+
+        /// <summary>Adds one letter with its left edge at a pixel position.</summary>
+        static void Paint(byte[] pixels, int w, int h, Letter letter, double left, double sx, double sy, double baseline) {
+            if (letter.Width == 0 || letter.Height == 0) {
+                return;
+            }
             // rows above and below the base line, pressed where they would leave the box
             double above = letter.Above * sy > baseline ? baseline / (letter.Above * sy) : 1;
             int under = letter.Height - letter.Above;
             double below = under * sy > h - baseline ? (h - baseline) / (under * sy) : 1;
-            double left = middle - letter.Width * sx / 2;
             // samples per pixel and direction: one for about every letter pixel a screen pixel covers
             int n = Math.Max(2, Math.Min(12, (int)Math.Ceiling(1 / Math.Min(sx, sy))));
+            int from = Math.Max(0, (int)left), to = Math.Min(w, (int)Math.Ceiling(left + letter.Width * sx));
             for (int py = 0; py < h; py++) {
-                for (int px = 0; px < w; px++) {
+                for (int px = from; px < to; px++) {
                     int lit = 0;
                     for (int j = 0; j < n; j++) {
                         double fromBase = py + (j + 0.5) / n - baseline;
@@ -90,10 +110,9 @@ namespace NjTui {
                             }
                         }
                     }
-                    pixels[py * w + px] = (byte)Math.Round(lit * (double)Full / (n * n));
+                    pixels[py * w + px] = (byte)Math.Min(Full, pixels[py * w + px] + (int)Math.Round(lit * (double)Full / (n * n)));
                 }
             }
-            return pixels;
         }
     }
 }

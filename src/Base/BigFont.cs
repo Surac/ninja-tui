@@ -33,7 +33,7 @@ namespace NjTui {
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
-        readonly Dictionary<(char, int, int), byte[][]> _coverage = new Dictionary<(char, int, int), byte[][]>();
+        readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         readonly BigFont _plain;                        // bold only: where a glyph the bold face lacks comes from
         static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, ... 5 bold
 
@@ -210,49 +210,71 @@ namespace NjTui {
         public const int FullCoverage = SharpFont.Full;
 
         /// <summary>
-        /// The Sixel pixels of one screen row of a character in cells of cellW x cellH pixels, row by row of pixels: each
-        /// is 0 (background) to FullCoverage (text colour). The character is drawn from large Heros letters, anti-aliased, into
-        /// the cells of its block character; one without such a letter is its block character with round strokes. Each is
-        /// computed once and kept.
+        /// The Sixel pixels of one screen row of a text in cells of cellW x cellH pixels, row by row of pixels: each is 0
+        /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; each word is
+        /// set from large Heros letters with the same gap between them. A character without such a letter is its block
+        /// character with round strokes. Each word is computed once and kept.
         /// </summary>
-        public byte[] Coverage(char c, int row, int cellW, int cellH) {
-            (char, int, int) key = (c, cellW, cellH);
-            byte[][] rows;
-            if (!_coverage.TryGetValue(key, out rows)) {
-                if (!Has(c)) {
-                    c = '?';
-                }
-                int w = WidthOf(c) * cellW, h = Rows * cellH;
-                byte[] all;
-                SharpFont letters = SharpFont.Get(Bold);
-                if ((c < '\u2500' || c >= '\u25A0') && letters.Has(c)) {
-                    // the baseline and the capitals of the block font; its last column is the gap
-                    double baseline = (2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0;
-                    int top = 0;
-                    while (top < 2 * Rows - 1 && !LitRow('H', top)) {
-                        top++;
-                    }
-                    double cap = baseline - top * cellH / 2.0;
-                    int columns = WidthOf(c) - 1;
-                    all = letters.Draw(c, w, h, baseline, 0.92 * cap, columns * cellW / 2.0, (columns + 0.4) * cellW);
-                } else {
-                    all = new byte[w * h];
-                    for (int py = 0; py < h; py++) {
-                        double y = 2 * (py + 0.5) / cellH - 0.5;                    // two font pixels per cell row
-                        for (int px = 0; px < w; px++) {
-                            double cover = Cover(c, (px + 0.5) / cellW - 0.5, y);   // one font pixel per column
-                            all[py * w + px] = (byte)Math.Round(Math.Max(0, Math.Min(1, (cover - 0.5) * 3 + 0.5)) * FullCoverage);
-                        }
+        public byte[] Coverage(string text, int row, int cellW, int cellH) {
+            int width = Measure(text) * cellW;
+            byte[] pixels = new byte[width * cellH];
+            SharpFont letters = SharpFont.Get(Bold);
+            int left = 0;
+            for (int i = 0; i < text.Length;) {
+                int end = i + 1;
+                if (Sharp(letters, text[i])) {
+                    while (end < text.Length && Sharp(letters, text[end])) {
+                        end++;
                     }
                 }
-                rows = new byte[Rows][];
-                for (int k = 0; k < Rows; k++) {
-                    rows[k] = new byte[w * cellH];
-                    Array.Copy(all, k * w * cellH, rows[k], 0, w * cellH);
+                string word = text.Substring(i, end - i);
+                int wide = Measure(word) * cellW;
+                byte[] all = Word(letters, word, cellW, cellH);
+                for (int y = 0; y < cellH; y++) {
+                    Array.Copy(all, (row * cellH + y) * wide, pixels, y * width + left, wide);
                 }
-                _coverage[key] = rows;
+                left += wide;
+                i = end;
             }
-            return rows[row];
+            return pixels;
+        }
+
+        /// <summary>True when a character is set from a large letter as part of a word (box drawing stays blocks: it must
+        /// meet).</summary>
+        static bool Sharp(SharpFont letters, char c) {
+            return c != ' ' && (c < '\u2500' || c >= '\u25A0') && letters.Has(c);
+        }
+
+        /// <summary>The pixels of a whole word (or of one other character), all its rows.</summary>
+        byte[] Word(SharpFont letters, string word, int cellW, int cellH) {
+            (string, int, int) key = (word, cellW, cellH);
+            byte[] all;
+            if (_coverage.TryGetValue(key, out all)) {
+                return all;
+            }
+            int w = Measure(word) * cellW, h = Rows * cellH;
+            if (Sharp(letters, word[0])) {
+                // the baseline and the capitals of the block font
+                double baseline = (2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0;
+                int top = 0;
+                while (top < 2 * Rows - 1 && !LitRow('H', top)) {
+                    top++;
+                }
+                double cap = baseline - top * cellH / 2.0;
+                all = letters.Draw(word, w, h, baseline, 0.92 * cap, 0.5 * cellW);
+            } else {
+                char c = Has(word[0]) ? word[0] : '?';
+                all = new byte[w * h];
+                for (int py = 0; py < h; py++) {
+                    double y = 2 * (py + 0.5) / cellH - 0.5;                    // two font pixels per cell row
+                    for (int px = 0; px < w; px++) {
+                        double cover = Cover(c, (px + 0.5) / cellW - 0.5, y);   // one font pixel per column
+                        all[py * w + px] = (byte)Math.Round(Math.Max(0, Math.Min(1, (cover - 0.5) * 3 + 0.5)) * FullCoverage);
+                    }
+                }
+            }
+            _coverage[key] = all;
+            return all;
         }
 
         /// <summary>True when a pixel row of a character has a set pixel.</summary>
