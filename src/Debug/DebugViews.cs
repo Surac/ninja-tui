@@ -791,552 +791,156 @@ namespace NjTui {
         }
     }
 
+    /// <summary>The disassembly as a window: a shell around a DisassemblyBox.</summary>
     public sealed class DisassemblyWindow : Window {
-        readonly DebugKit _kit;
-        int _kv = -1, _sv = -1, _stops = -1;
-        ulong _top;                     // the address of the first instruction shown
-        bool _hasTop;
-        int _sel;                       // the selected row
-        readonly List<DebugInstruction> _rows = new List<DebugInstruction>();   // one per row (a label row repeats its instruction)
-        readonly List<bool> _labelRow = new List<bool>();
-        /// <summary>bytes shown per instruction before "…"</summary>
-        public int MaxBytes = 6;
-        /// <summary>the recorded trace is woven in: before each instruction how often it ran and its last trace record</summary>
-        public bool ShowTrace;
+        /// <summary>The control that fills the window.</summary>
+        public readonly DisassemblyBox Box;
 
         /// <summary>The disassembly window of a kit.</summary>
         public DisassemblyWindow(DebugKit kit) {
-            _kit = kit;
             App = kit.App;
+            Box = new DisassemblyBox(kit, 0, 0, 1, 1);
+            Box.Host = this;
             Title = "Disassembly";
             ColorRole = "tool";
             UseTheme(App.Theme);
             HelpContext = "window:disassembly";
         }
 
+        /// <summary>The box, laid into the window as it is now.</summary>
+        DisassemblyBox Laid() {
+            Box.App = App;
+            Box.Bounds = Inner;
+            return Box;
+        }
+
+        /// <summary>bytes shown per instruction before they are cut</summary>
+        public int MaxBytes {
+            get { return Box.MaxBytes; }
+            set { Box.MaxBytes = value; }
+        }
+
+        /// <summary>the recorded trace is woven in</summary>
+        public bool ShowTrace {
+            get { return Box.ShowTrace; }
+            set { Box.ShowTrace = value; }
+        }
+
         /// <summary>The instruction of the selected row (null: none).</summary>
         public DebugInstruction Selected {
-            get { return _sel >= 0 && _sel < _rows.Count ? _rows[_sel] : null; }
+            get { return Box.Selected; }
         }
 
-        /// <summary>Shows the code at an address (selected, a few instructions before it in view).</summary>
+        /// <summary>Shows the code at an address.</summary>
         public void GoTo(ulong address) {
-            DebugSession s = _kit.Session;
-            List<DebugInstruction> l = s != null ? s.Disassemble(address, 3, 0) : null;
-            _top = l != null && l.Count > 0 ? l[0].Address : address;
-            _hasTop = true;
-            Fetch();
-            Select(address);
+            Laid().GoTo(address);
         }
 
-        /// <summary>Selects the row of an address when it is in view.</summary>
-        void Select(ulong address) {
-            for (int i = 0; i < _rows.Count; i++) {
-                if (_rows[i].Address == address && !_labelRow[i]) {
-                    _sel = i;
-                    return;
-                }
-            }
+        /// <inheritdoc/>
+        public override Menu ContextMenu(int x, int y) {
+            return Laid().MenuAt(x, y);
         }
 
-        /// <summary>True when an address is in view (not on the last row, so the next step stays visible).</summary>
-        bool Shows(ulong address) {
-            for (int i = 0; i < _rows.Count - 1; i++) {
-                if (_rows[i].Address == address) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>Fetches the rows from _top for the window's height.</summary>
-        void Fetch() {
-            _rows.Clear();
-            _labelRow.Clear();
-            DebugSession s = _kit.Session;
-            int h = Math.Max(1, Inner.H);
-            List<DebugInstruction> l = s != null && _hasTop ? s.Disassemble(_top, 0, h) : null;
-            for (int i = 0; l != null && i < l.Count && _rows.Count < h; i++) {
-                if (l[i].Label != null) {
-                    _rows.Add(l[i]);
-                    _labelRow.Add(true);
-                }
-                if (_rows.Count < h) {
-                    _rows.Add(l[i]);
-                    _labelRow.Add(false);
-                }
-            }
-            _sel = Math.Max(0, Math.Min(_sel, _rows.Count - 1));
-        }
-
-        /// <summary>Fetches again when the session changed; at a new stop the program counter comes into view.</summary>
-        void Update() {
-            DebugSession s = _kit.Session;
-            if (_kit.Fresh(ref _kv, ref _sv)) {
-                return;
-            }
-            if (s == null || s.State != DebugState.Paused) {
-                _rows.Clear();
-                _labelRow.Clear();
-                return;
-            }
-            if (s.Stops != _stops && s.HasPc) {
-                _stops = s.Stops;
-                if (!_hasTop) {
-                    GoTo(s.Pc);
-                    return;
-                }
-                Fetch();
-                if (!Shows(s.Pc)) {
-                    GoTo(s.Pc);
-                    return;
-                }
-                Select(s.Pc);
-                return;
-            }
-            Fetch();
-        }
-
-        /// <summary>Moves the view by n instructions (negative: up).</summary>
-        void Scroll(int n) {
-            DebugSession s = _kit.Session;
-            if (s == null || !_hasTop || n == 0) {
-                return;
-            }
-            List<DebugInstruction> l = n < 0 ? s.Disassemble(_top, -n, 0) : s.Disassemble(_top, 0, n);
-            if (l != null && l.Count > 0) {
-                _top = n < 0 ? l[0].Address : l[l.Count - 1].Address;
-            }
-            Fetch();
-        }
-
-        /// <summary>Draws the rows: margin, address, bytes, text; the execution row in the execution colour.</summary>
+        /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Update();
-            Rect r = Inner;
-            Theme t = App.Theme;
-            DebugSession ses = _kit.Session;
-            s.Fill(r, ' ', t.Tool);
-            if (_rows.Count == 0) {
-                List<string> why = _kit.EmptyText(ses, false, "disassembly");
-                for (int i = 0; i < why.Count && i < r.H; i++) {
-                    s.Text(r.X + 1, r.Y + i, why[i], t.Tool);
-                }
-                return;
-            }
-            int bw = 0;
-            for (int i = 0; i < _rows.Count; i++) {
-                bw = Math.Max(bw, Math.Min(_rows[i].Bytes != null ? _rows[i].Bytes.Length : 0, Math.Max(0, MaxBytes)) * 3);
-            }
-            int hw = 0, lw = 0;
-            for (int i = 0; ShowTrace && i < _rows.Count; i++) {
-                if (_rows[i].TraceHits > 0) {
-                    hw = Math.Max(hw, _rows[i].TraceHits.ToString(CultureInfo.InvariantCulture).Length);
-                    lw = Math.Max(lw, _rows[i].TraceLast.ToString(CultureInfo.InvariantCulture).Length);
-                }
-            }
-            int tw = hw > 0 ? hw + lw + 4 : 0;                  // "x12 #3456 "
-            bool showBytes = r.W - 2 - tw - ses.AddressDigits - 2 >= bw + 1 + 16;      // a narrow window keeps the instructions, not the bytes
-            for (int y = 0; y < _rows.Count && y < r.H; y++) {
-                DebugInstruction ins = _rows[y];
-                bool exec = !_labelRow[y] && ses.HasPc && ins.Address == ses.Pc;
-                DebugBreakpoint bp = _labelRow[y] ? null : _kit.BreakpointAt(ins.Address);
-                byte a = ListNav.RowAttr(t, y == _sel, Active, exec ? t.EditExec : t.Tool);
-                s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', a);
-                if (_labelRow[y]) {
-                    s.Text(r.X + 2, r.Y + y, ins.Label + ":", a);
-                    continue;
-                }
-                char mark = exec ? (s.Ascii ? '>' : '▶') : bp != null ? (bp.Enabled ? (s.Ascii ? '*' : '●') : (s.Ascii ? 'o' : '○')) : ' ';
-                s.Put(r.X, r.Y + y, mark, bp != null && !exec ? t.EditBreak : a);
-                string bytes = "";
-                byte[] code = ins.Bytes ?? new byte[0];     // a session may leave the bytes out
-                for (int k = 0; k < code.Length && k < MaxBytes; k++) {
-                    bytes += code[k].ToString("X2") + " ";
-                }
-                if (code.Length > MaxBytes && bytes.Length > 0) {
-                    bytes = bytes.Substring(0, bytes.Length - 1) + "…";
-                }
-                string ran = "";
-                if (tw > 0) {
-                    ran = ins.TraceHits > 0
-                        ? "x" + ins.TraceHits.ToString(CultureInfo.InvariantCulture).PadRight(hw) + " #" + ins.TraceLast.ToString(CultureInfo.InvariantCulture).PadRight(lw) + " "
-                        : new string(' ', tw);
-                }
-                string line = ran + ses.Hex(ins.Address) + "  " + (showBytes ? bytes.PadRight(bw) + " " : "") + ins.Text;
-                s.Text(r.X + 2, r.Y + y, line.Length > r.W - 2 ? line.Substring(0, Math.Max(0, r.W - 2)) : line, a);
-            }
+            Laid().Draw(s);
         }
 
-        /// <summary>Takes Ctrl+G (go to an address) before the program's key bindings.</summary>
+        /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
-            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
-                _kit.AskDisassemblyAddress();
-                return true;
-            }
-            return false;
+            return Laid().OnKeyFirst(e);
         }
 
-        /// <summary>Up/Down/PgUp/PgDn move, Home goes to the program counter, Ctrl+G to an address, Enter to the source.</summary>
+        /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            Update();
-            int h = Math.Max(1, Inner.H);
-            if (e.Ctrl || e.Alt) {
-                if (e.Ctrl && e.Code == KeyCode.Char && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
-                    _kit.AskDisassemblyAddress();
-                    return true;
-                }
-                return false;
-            }
-            switch (e.Code) {
-                case KeyCode.Up:
-                    if (_sel > 0) {
-                        _sel--;
-                    } else {
-                        Scroll(-1);
-                    }
-                    return true;
-                case KeyCode.Down:
-                    if (_sel < _rows.Count - 1) {
-                        _sel++;
-                    } else {
-                        Scroll(1);
-                    }
-                    return true;
-                case KeyCode.PgUp: Scroll(-(h - 1)); return true;
-                case KeyCode.PgDn: Scroll(h - 1); return true;
-                case KeyCode.Home:
-                    if (_kit.Session != null && _kit.Session.HasPc) {
-                        GoTo(_kit.Session.Pc);
-                    }
-                    return true;
-                case KeyCode.Enter:
-                    if (Selected != null) {
-                        _kit.ShowSource(Selected.File, Selected.Line);
-                    }
-                    return true;
-            }
-            return false;
+            return Laid().OnKey(e) || base.OnKey(e);
         }
 
-        /// <summary>A click selects a row, the wheel scrolls.</summary>
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                Scroll(e.Mouse == MouseKind.WheelUp ? -3 : 3);
-                return true;
-            }
-            if (e.Mouse == MouseKind.Press && e.Button == 0 && Inner.Contains(e.X, e.Y) && !Dragging) {
-                _sel = Math.Min(e.Y - Inner.Y, _rows.Count - 1);
+            if (!Dragging && Laid().OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);
         }
 
-        /// <summary>Right click: breakpoint, run to here, go to an address or the program counter, the source line.</summary>
-        public override Menu ContextMenu(int x, int y) {
-            if (!Inner.Contains(x, y)) {
-                return null;
-            }
-            _sel = Math.Min(y - Inner.Y, _rows.Count - 1);
-            return new Menu("")
-                .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on this address")
-                .Add("~R~un to here", "F4", "debug.cursor", "Run until the program reaches this address")
-                .Add("~T~race in disassembly", "", "debug.trace.weave", "How often each instruction ran and its last trace record").Check(delegate() { return ShowTrace; })
-                .Separator()
-                .Add("~G~o to address...", "Ctrl+G", "debug.disasm.goto", "Show the code at an address")
-                .Add("Go to ~p~rogram counter", "Home", "debug.disasm.pc", "Show the code where the program stands")
-                .Add("Show ~s~ource", "Enter", "debug.disasm.source", "The source line of this instruction");
-        }
-
-        /// <summary>The address and source line of the selected instruction.</summary>
+        /// <inheritdoc/>
         public override string StatusInfo() {
-            DebugInstruction i = Selected;
-            if (i == null || _kit.Session == null) {
-                return "";
-            }
-            return "0x" + _kit.Session.Hex(i.Address) + (i.File != null ? "  " + System.IO.Path.GetFileName(i.File) + ":" + i.Line : "");
+            return Box.StatusText();
         }
     }
 
-    /// <summary>
-    /// Memory as address, hex bytes and characters (16, 8 or 4 bytes a row, as many as fit); changed bytes are marked and fade over the next
-    /// stops, unreadable ones show "??". Hex digits overwrite the byte at the cursor, Ctrl+G goes to
-    /// an address (or a register, a symbol).
-    /// </summary>
+    /// <summary>The memory as a window: a shell around a MemoryBox.</summary>
     public sealed class MemoryWindow : Window {
-        readonly DebugKit _kit;
-        /// <summary>the address of the first byte shown</summary>
-        public ulong Address;
-        /// <summary>the address of the byte cursor</summary>
-        public ulong Cursor;
-        bool _low;                      // the next hex digit is the low half of the byte
-        readonly ChangeAges<ulong, byte> _ages = new ChangeAges<ulong, byte>();
+        /// <summary>The control that fills the window.</summary>
+        public readonly MemoryBox Box;
 
         /// <summary>The memory window of a kit.</summary>
         public MemoryWindow(DebugKit kit) {
-            _kit = kit;
             App = kit.App;
+            Box = new MemoryBox(kit, 0, 0, 1, 1);
+            Box.Host = this;
             Title = "Memory";
             ColorRole = "tool";
             UseTheme(App.Theme);
             HelpContext = "window:memory";
         }
 
-        /// <summary>Bytes per row: 16, 8 or 4, whichever fits the width.</summary>
+        /// <summary>The box, laid into the window as it is now.</summary>
+        MemoryBox Laid() {
+            Box.App = App;
+            Box.Bounds = Inner;
+            return Box;
+        }
+
+        /// <summary>the address of the first byte shown</summary>
+        public ulong Address {
+            get { return Box.Address; }
+            set { Box.Address = value; }
+        }
+
+        /// <summary>the address of the byte cursor</summary>
+        public ulong Cursor {
+            get { return Box.Cursor; }
+            set { Box.Cursor = value; }
+        }
+
+        /// <summary>Bytes per row in the window as it is now.</summary>
         public int PerRow {
-            get {
-                int digits = _kit.Session != null ? _kit.Session.AddressDigits : 8;
-                int[] n = { 16, 8, 4 };
-                for (int i = 0; i < n.Length; i++) {
-                    if (digits + 2 + n[i] * 3 + 1 + n[i] + 1 <= Inner.W) {
-                        return n[i];
-                    }
-                }
-                return 4;
-            }
+            get { return Laid().PerRow; }
         }
 
-        /// <summary>Shows an address in the first row (aligned to the row) with the cursor on it.</summary>
+        /// <summary>Shows an address in the first row with the cursor on it.</summary>
         public void GoTo(ulong address) {
-            int per = PerRow;
-            Address = address - address % (ulong)per;
-            Cursor = address;
-            _low = false;
+            Laid().GoTo(address);
         }
 
-        /// <summary>Keeps the cursor in view.</summary>
-        void Fit() {
-            int per = PerRow;
-            ulong page = (ulong)(per * Math.Max(1, Inner.H));
-            if (Cursor < Address) {
-                Address = Cursor - Cursor % (ulong)per;
-            } else if (Cursor >= Address + page) {
-                ulong row = Cursor - Cursor % (ulong)per;
-                Address = row >= page - (ulong)per ? row - (page - (ulong)per) : 0;
-            }
-        }
-
-        /// <summary>Draws the rows; the cursor byte in the selection colour, changed bytes in the fading colour.</summary>
+        /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Rect r = Inner;
-            Theme t = App.Theme;
-            s.Fill(r, ' ', t.Tool);
-            DebugSession ses = _kit.Session;
-            if (ses == null || !ses.ShowsData) {
-                List<string> why = _kit.EmptyText(ses, false, "memory");
-                for (int i = 0; i < why.Count && i < r.H; i++) {
-                    s.Text(r.X + 1, r.Y + i, why[i], t.Tool);
-                }
-                return;
-            }
-            int per = PerRow;
-            byte[] buf = new byte[per * r.H];
-            // bytes that are peripheral registers are not read here: reading them may change the device
-            bool[] skip = Registers(ses, buf.Length);
-            int got = 0;
-            int from = 0;
-            while (from < buf.Length) {
-                if (skip[from]) {
-                    from++;
-                    got = from;
-                    continue;
-                }
-                int to = from;
-                while (to < buf.Length && !skip[to]) {
-                    to++;
-                }
-                byte[] part = new byte[to - from];
-                int n = ses.ReadMemory(Address + (ulong)from, part);
-                Array.Copy(part, 0, buf, from, n);
-                if (n < part.Length) {
-                    got = from + n;
-                    break;
-                }
-                got = to;
-                from = to;
-            }
-            int hx = r.X + ses.AddressDigits + 2;
-            int cx = hx + per * 3 + 1;
-            for (int y = 0; y < r.H; y++) {
-                ulong row = Address + (ulong)(y * per);
-                if (row < Address) {
-                    break;                                  // past the end of the address space
-                }
-                s.Text(r.X, r.Y + y, ses.Hex(row), t.Tool);
-                for (int k = 0; k < per; k++) {
-                    int i = y * per + k;
-                    ulong a = row + (ulong)k;
-                    bool cur = a == Cursor;
-                    byte at = cur ? (Active ? t.ListFocusSel : t.ListIdleSel) : t.Tool;
-                    if (i >= got) {
-                        s.Text(hx + k * 3, r.Y + y, "??", at);
-                        s.Put(cx + k, r.Y + y, ' ', at);
-                        continue;
-                    }
-                    if (skip[i]) {
-                        s.Text(hx + k * 3, r.Y + y, "--", at);
-                        s.Put(cx + k, r.Y + y, ' ', at);
-                        continue;
-                    }
-                    byte b = buf[i];
-                    int heat = _ages.Note(a, b, ses.Tick, _kit.FadeSteps);
-                    s.Text(hx + k * 3, r.Y + y, b.ToString("X2"), at);
-                    s.Put(cx + k, r.Y + y, b >= 32 && b < 127 ? (char)b : '.', at);
-                    if (heat > 0) {
-                        // the cursor keeps its colour; the marker shows its byte changed as well
-                        if (!cur) {
-                            NjTui.Heat.Paint(s, hx + k * 3, r.Y + y, 2, heat);
-                            NjTui.Heat.Paint(s, cx + k, r.Y + y, 1, heat);
-                        }
-                        s.Put(hx + k * 3 - 1, r.Y + y, s.Ascii ? '*' : '•', t.Tool);
-                    }
-                }
-            }
+            Laid().Draw(s);
         }
 
-        /// <summary>Which of the count bytes from Address belong to peripheral registers.</summary>
-        bool[] Registers(DebugSession s, int count) {
-            bool[] skip = new bool[count];
-            List<DebugPeripheral> devices = s.Peripherals();
-            for (int i = 0; devices != null && i < devices.Count; i++) {
-                for (int k = 0; k < devices[i].Registers.Count; k++) {
-                    DebugIoRegister g = devices[i].Registers[k];
-                    for (int b = 0; !g.Io && b < g.Width; b++) {
-                        ulong a = g.Address + (ulong)b;
-                        if (a >= Address && a - Address < (ulong)count) {
-                            skip[(int)(a - Address)] = true;
-                        }
-                    }
-                }
-            }
-            return skip;
-        }
-
-        /// <summary>Moves the cursor by n bytes (no wrap below 0).</summary>
-        void Move(long n) {
-            if (n < 0 && (ulong)(-n) > Cursor) {
-                Cursor = 0;
-            } else {
-                Cursor = (ulong)((long)Cursor + n);
-            }
-            _low = false;
-            Fit();
-        }
-
-        /// <summary>Takes Ctrl+G (go to an address) before the program's key bindings.</summary>
+        /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
-            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
-                _kit.AskMemoryAddress();
-                return true;
-            }
-            return false;
+            return Laid().OnKeyFirst(e);
         }
 
-        /// <summary>Arrows, PgUp/PgDn, Home/End move the cursor; hex digits overwrite the byte; Ctrl+G goes to an address.</summary>
+        /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            int per = PerRow;
-            int page = per * Math.Max(1, Inner.H - 1);
-            if (e.Ctrl && e.Code == KeyCode.Char && (e.Ch == 'g' || e.Ch == 'G' || e.Ch == '\x07')) {
-                _kit.AskMemoryAddress();
-                return true;
-            }
-            if (e.Ctrl || e.Alt) {
-                return false;
-            }
-            switch (e.Code) {
-                case KeyCode.Left: Move(-1); return true;
-                case KeyCode.Right: Move(1); return true;
-                case KeyCode.Up: Move(-per); return true;
-                case KeyCode.Down: Move(per); return true;
-                case KeyCode.PgUp: Move(-page); return true;
-                case KeyCode.PgDn: Move(page); return true;
-                case KeyCode.Home: Move(-(long)(Cursor % (ulong)per)); return true;
-                case KeyCode.End: Move(per - 1 - (long)(Cursor % (ulong)per)); return true;
-                case KeyCode.Char:
-                    int d = HexDigit(e.Ch);
-                    if (d >= 0) {
-                        Type(d);
-                        return true;
-                    }
-                    break;
-            }
-            return false;
+            return Laid().OnKey(e) || base.OnKey(e);
         }
 
-        /// <summary>The value of a hex digit, -1 for another character.</summary>
-        static int HexDigit(char c) {
-            if (c >= '0' && c <= '9') {
-                return c - '0';
-            }
-            if (c >= 'a' && c <= 'f') {
-                return c - 'a' + 10;
-            }
-            if (c >= 'A' && c <= 'F') {
-                return c - 'A' + 10;
-            }
-            return -1;
-        }
-
-        /// <summary>Writes one hex digit into the cursor byte (high half, then low half, then the next byte).</summary>
-        void Type(int d) {
-            DebugSession s = _kit.Session;
-            if (s == null || s.State != DebugState.Paused) {
-                return;
-            }
-            byte[] b = new byte[1];
-            if (s.ReadMemory(Cursor, b) < 1) {
-                App.Message = "Cannot read 0x" + s.Hex(Cursor);
-                return;
-            }
-            b[0] = _low ? (byte)((b[0] & 0xF0) | d) : (byte)((b[0] & 0x0F) | (d << 4));
-            if (!s.WriteMemory(Cursor, b)) {
-                App.Message = "Cannot write 0x" + s.Hex(Cursor);
-                return;
-            }
-            if (_low) {
-                Move(1);
-            } else {
-                _low = true;
-            }
-            s.Changed();
-        }
-
-        /// <summary>A click puts the cursor on a byte, the wheel scrolls.</summary>
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            int per = PerRow;
-            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                long n = (e.Mouse == MouseKind.WheelUp ? -3 : 3) * per;
-                if (n < 0 && (ulong)(-n) > Address) {
-                    Address = 0;
-                } else {
-                    Address = (ulong)((long)Address + n);
-                }
-                return true;
-            }
-            if (e.Mouse == MouseKind.Press && e.Button == 0 && Inner.Contains(e.X, e.Y) && !Dragging && _kit.Session != null) {
-                int hx = Inner.X + _kit.Session.AddressDigits + 2;
-                int cx = hx + per * 3 + 1;
-                int k = e.X >= cx ? e.X - cx : e.X >= hx ? (e.X - hx) / 3 : -1;      // left of the bytes (the address): no byte
-                if (k >= 0 && k < per) {
-                    Cursor = Address + (ulong)((e.Y - Inner.Y) * per + k);
-                    _low = false;
-                }
+            if (!Dragging && Laid().OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);
         }
 
-        /// <summary>The cursor's address and byte.</summary>
+        /// <inheritdoc/>
         public override string StatusInfo() {
-            DebugSession s = _kit.Session;
-            byte[] b = new byte[1];
-            if (s != null && s.Live && s.State == DebugState.Running) {
-                return s.LiveNote;
-            }
-            if (s == null || s.State != DebugState.Paused || s.ReadMemory(Cursor, b) < 1) {
-                return "";
-            }
-            return "0x" + s.Hex(Cursor) + " = 0x" + b[0].ToString("X2") + " (" + b[0] + ")";
+            return Box.StatusText();
         }
     }
 }
