@@ -18,6 +18,11 @@ The text user interface library of the ninja IDE, usable on its own (README.md h
 - Other parts (ninja, ninja-art) use the public API only: no `InternalsVisibleTo`.
 - Every new write calls `FileGuard.Check(path)` first.
 
+## Who changes it
+
+Owner's rule: the ninja-tui thread of the ninja project manages this repository and the built copy in ninja. Only it
+changes the code and takes the binary into ninja; every other thread sends it a change request.
+
 ## ninja
 
 ninja keeps a built copy in its `lib/ninja-tui/`. After a change here, run `tools/take-part.sh ninja-tui` in ninja and
