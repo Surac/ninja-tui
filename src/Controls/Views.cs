@@ -109,6 +109,18 @@ namespace NjTui {
         public byte HelpLinkSel = Color.Attr(Color.Yellow, Color.Blue);
         /// <summary>Heading in the help.</summary>
         public byte HelpHeading = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Big Markdown heading "#" (4 rows).</summary>
+        public byte Heading1 = Color.Attr(Color.Yellow, Color.Cyan);
+        /// <summary>Big Markdown heading "##" (4 rows).</summary>
+        public byte Heading2 = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>Big Markdown heading "###" (3 rows).</summary>
+        public byte Heading3 = Color.Attr(Color.Black, Color.Cyan);
+        /// <summary>Big Markdown heading "####" (3 rows).</summary>
+        public byte Heading4 = Color.Attr(Color.Blue, Color.Cyan);
+        /// <summary>Markdown heading "#####" (bold).</summary>
+        public byte Heading5 = Color.Attr(Color.Yellow, Color.Cyan);
+        /// <summary>Markdown heading "######" (bold).</summary>
+        public byte Heading6 = Color.Attr(Color.White, Color.Cyan);
         /// <summary>Code in the help.</summary>
         public byte HelpCode = Color.Attr(Color.Black, Color.LightGray);
         /// <summary>Emphasized text in the help.</summary>
@@ -267,6 +279,12 @@ namespace NjTui {
             t.HelpLink = Color.Attr(Color.LightCyan, bg);
             t.HelpLinkSel = Color.Attr(Color.White, Color.Cyan);
             t.HelpHeading = Color.Attr(Color.White, bg);
+            t.Heading1 = Color.Attr(Color.Yellow, bg);
+            t.Heading2 = Color.Attr(Color.White, bg);
+            t.Heading3 = Color.Attr(Color.LightCyan, bg);
+            t.Heading4 = Color.Attr(Color.LightGreen, bg);
+            t.Heading5 = Color.Attr(Color.Yellow, bg);
+            t.Heading6 = Color.Attr(Color.LightCyan, bg);
             t.HelpCode = Color.Attr(Color.Brown, bg);
             t.HelpEmph = Color.Attr(Color.Yellow, bg);
             t.HelpQuote = Color.Attr(Color.Green, bg);
@@ -366,6 +384,12 @@ namespace NjTui {
             t.HelpLink = Color.Attr(Color.Blue, bg);
             t.HelpLinkSel = Color.Attr(Color.White, Color.Blue);
             t.HelpHeading = Color.Attr(Color.Black, bg);
+            t.Heading1 = Color.Attr(Color.Brown, bg);
+            t.Heading2 = Color.Attr(Color.Black, bg);
+            t.Heading3 = Color.Attr(Color.Cyan, bg);
+            t.Heading4 = Color.Attr(Color.Green, bg);
+            t.Heading5 = Color.Attr(Color.Brown, bg);
+            t.Heading6 = Color.Attr(Color.Cyan, bg);
             t.HelpCode = Color.Attr(Color.LightRed, bg);
             t.HelpEmph = Color.Attr(Color.LightMagenta, bg);
             t.HelpQuote = Color.Attr(Color.DarkGray, bg);

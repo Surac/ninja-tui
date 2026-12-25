@@ -1263,6 +1263,18 @@ namespace NjTui {
         /// <summary>The text last searched for in a read-only page (F3 finds it again).</summary>
         public string FindText = "";
 
+        /// <summary>
+        /// A read-only page shows headings "#" to "####" in the big fonts (4, 4, 3 and 3 rows) and every level in its own
+        /// color of the theme (Heading1 to Heading6).
+        /// </summary>
+        public bool BigHeadings {
+            get { return PageView.BigHeadings; }
+            set {
+                PageView.BigHeadings = value;
+                PageView.Width = -1;
+            }
+        }
+
         internal MarkdownPage PageView {
             get {
                 if (_page == null) {

@@ -3601,8 +3601,8 @@ THE SOFTWARE.
 
 ## Big block fonts (BigFont)
 
-The glyphs of `BigFont` are taken from the X11 fonts "misc-fixed" 4x6 and 5x8 (public domain) and, for the bold face of
-4 rows, "clean bold 8x8" by Dale Schumacher, converted to another format; some glyphs are changed or added.
+The glyphs of `BigFont` are taken from the X11 fonts "misc-fixed" 4x6, 5x8 and 6x10 (public domain) and, for the bold faces of
+4 and 5 rows, "clean bold" 8x8 and 8x10 by Dale Schumacher, converted to another format; some glyphs are changed or added.
 
 ```
 Copyright 1989 Dale Schumacher, dal@syntel.mn.org

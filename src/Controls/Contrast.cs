@@ -141,6 +141,12 @@ namespace NjTui {
             Add(l, "HelpLink", t.HelpLink, Text);
             Add(l, "HelpLinkSel", t.HelpLinkSel, Text);
             Add(l, "HelpHeading", t.HelpHeading, Text);
+            Add(l, "Heading1", t.Heading1, Text);
+            Add(l, "Heading2", t.Heading2, Text);
+            Add(l, "Heading3", t.Heading3, Text);
+            Add(l, "Heading4", t.Heading4, Text);
+            Add(l, "Heading5", t.Heading5, Text);
+            Add(l, "Heading6", t.Heading6, Text);
             Add(l, "HelpCode", t.HelpCode, Text);
             Add(l, "HelpEmph", t.HelpEmph, Text);
             Add(l, "HelpQuote", t.HelpQuote, Text);

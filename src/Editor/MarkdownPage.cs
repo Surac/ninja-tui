@@ -28,6 +28,7 @@ namespace NjTui {
         public const int FgShift = 8, BgShift = 17;    // a style value: 8 style bits, the xterm colour + 1, the background + 1
         public List<string> Source = new List<string>();
         public bool TaskLinks;          // the task boxes are links "task:<source line>"
+        public bool BigHeadings;        // headings "#" to "####" in the big fonts, all six in their own colors
         public Theme Th;
         public int Top;
         public int Left;                // first shown column (wide code blocks and tables)
@@ -372,6 +373,11 @@ namespace NjTui {
                     _headings.Add(level + " " + HelpSystem.StripMarks(title));
                     if (!_anchors.ContainsKey(slug)) {
                         _anchors[slug] = _lines.Count;
+                    }
+                    if (BigHeadings) {
+                        BigHeading(HelpSystem.StripMarks(title), level, width);
+                        i++;
+                        continue;
                     }
                     PageLine hl = new PageLine();
                     if (level >= 3) {
@@ -742,6 +748,33 @@ namespace NjTui {
                 }
                 Append(hl, w[i], a[i], st[i]);
             }
+        }
+
+        /// <summary>
+        /// A heading of the big look: "#" and "##" 4 rows high, "###" and "####" 3, the rest bold, each level in its own
+        /// color. A word too wide for the page takes the next smaller size. A blank line follows a big one.
+        /// </summary>
+        void BigHeading(string title, int level, int width) {
+            byte[] colors = { Th.Heading1, Th.Heading2, Th.Heading3, Th.Heading4, Th.Heading5, Th.Heading6 };
+            byte attr = colors[Math.Min(level, 6) - 1];
+            BigFont font = BigFont.Fit(title, level <= 2 ? 4 : level <= 4 ? 3 : 1, false, width);
+            if (font == null) {
+                PageLine hl = new PageLine();
+                Append(hl, title, attr, Screen.StyleBold);
+                _lines.Add(hl);
+                return;
+            }
+            List<int> starts = font.Wrap(title, width);
+            for (int i = 0; i < starts.Count; i++) {
+                int end = i + 1 < starts.Count ? starts[i + 1] : title.Length;
+                string part = title.Substring(starts[i], end - starts[i]).TrimEnd(' ');
+                for (int row = 0; row < font.Rows; row++) {
+                    PageLine hl = new PageLine();
+                    Append(hl, font.Row(part, row).TrimEnd(' '), attr);
+                    _lines.Add(hl);
+                }
+            }
+            _lines.Add(new PageLine());
         }
 
         /// <summary>Records a link.</summary>

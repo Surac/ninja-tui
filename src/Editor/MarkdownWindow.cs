@@ -46,6 +46,7 @@ namespace NjTui {
             UseTheme(t);
             HelpContext = "help:using";
             Page.ReadOnly = true;
+            Page.BigHeadings = true;
         }
 
         /// <summary>The topic shown, or null.</summary>

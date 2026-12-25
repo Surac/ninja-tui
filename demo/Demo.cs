@@ -93,10 +93,10 @@ namespace TuiDemo {
             UseTheme(app.Theme);
         }
 
-        // Draws 3 and 4 rows, normal and bold.
+        // Draws 3, 4 and 5 rows, normal and bold.
         public override void DrawContent(Screen s) {
             int y = Inner.Y;
-            for (int rows = 3; rows <= 4; rows++) {
+            for (int rows = 3; rows <= 5; rows++) {
                 s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, false), BodyAttr);
                 y += rows;
                 s.Big(Inner.X + 1, y, "Büro Ninja MWm", BigFont.Get(rows, true), BodyAttr);

@@ -1,13 +1,14 @@
-// The big block fonts: text 3 and 4 screen rows high, one font pixel per half block, so it looks the same in every
+// The big block fonts: text 3, 4 and 5 screen rows high, one font pixel per half block, so it looks the same in every
 // terminal. The glyphs are in src/Base/Resources/big-fonts.txt, built into the library.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 
 namespace NjTui {
 
-    /// <summary>A big block font of 3 or 4 screen rows, normal or bold, with proportional widths.</summary>
+    /// <summary>A big block font of 3, 4 or 5 screen rows, normal or bold, with proportional widths.</summary>
     public sealed class BigFont {
         /// <summary>Screen rows of a line of text.</summary>
         public readonly int Rows;
@@ -16,7 +17,7 @@ namespace NjTui {
         readonly Dictionary<char, uint[]> _glyphs;     // pixel rows from the top, bit 0 = left column
         readonly Dictionary<char, int> _widths;
         readonly BigFont _plain;                        // bold only: where a glyph the bold face lacks comes from
-        static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, 4 bold
+        static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, ... 5 bold
 
         /// <summary>An empty face.</summary>
         BigFont(int rows, bool bold, BigFont plain) {
@@ -27,9 +28,9 @@ namespace NjTui {
             _widths = new Dictionary<char, int>();
         }
 
-        /// <summary>The face of a height in screen rows (3 or 4); null for other heights, which use the terminal's font.</summary>
+        /// <summary>The face of a height in screen rows (3 to 5); null for other heights, which use the terminal's font.</summary>
         public static BigFont Get(int rows, bool bold) {
-            if (rows != 3 && rows != 4) {
+            if (rows < 3 || rows > 5) {
                 return null;
             }
             return Load()[(rows - 3) * 2 + (bold ? 1 : 0)];
@@ -37,7 +38,7 @@ namespace NjTui {
 
         /// <summary>The largest face not taller than rows in which every word of the text fits the width; null when none does.</summary>
         public static BigFont Fit(string text, int rows, bool bold, int width) {
-            for (int r = Math.Min(rows, 4); r >= 3; r--) {
+            for (int r = Math.Min(rows, 5); r >= 3; r--) {
                 BigFont font = Get(r, bold);
                 string[] words = text.Split(' ', '\n');
                 int i = 0;
@@ -56,11 +57,11 @@ namespace NjTui {
             if (_all != null) {
                 return _all;
             }
-            BigFont[] all = new BigFont[4];
-            all[0] = new BigFont(3, false, null);
-            all[1] = new BigFont(3, true, all[0]);
-            all[2] = new BigFont(4, false, null);
-            all[3] = new BigFont(4, true, all[2]);
+            BigFont[] all = new BigFont[6];
+            for (int i = 0; i < 3; i++) {
+                all[2 * i] = new BigFont(3 + i, false, null);
+                all[2 * i + 1] = new BigFont(3 + i, true, all[2 * i]);
+            }
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
                 string line;
@@ -128,6 +129,20 @@ namespace NjTui {
         public bool Pixel(char c, int x, int y) {
             uint[] pixels = Glyph(c);
             return x >= 0 && x < 32 && y >= 0 && y < pixels.Length && (pixels[y] & (1u << x)) != 0;
+        }
+
+        /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>
+        public string Row(string text, int row) {
+            StringBuilder line = new StringBuilder();
+            for (int i = 0; i < text.Length; i++) {
+                int width = WidthOf(text[i]);
+                for (int x = 0; x < width; x++) {
+                    bool upper = Pixel(text[i], x, 2 * row);
+                    bool lower = Pixel(text[i], x, 2 * row + 1);
+                    line.Append(upper ? (lower ? '█' : '▀') : (lower ? '▄' : ' '));
+                }
+            }
+            return line.ToString();
         }
 
         /// <summary>Columns a text takes on one line.</summary>
