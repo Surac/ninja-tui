@@ -337,8 +337,8 @@ namespace NjTui {
         /// <summary>A new terminal window, docked at NewDock and active (not connected).</summary>
         public TermWindow NewWindow() {
             TermWindow t = new TermWindow(_app);
-            t.Folder = Folder;
-            t.SessionFolder = SessionFolder;
+            t.Box.Folder = Folder;
+            t.Box.SessionFolder = SessionFolder;
             if (Made != null) {
                 Made(t);
             }
@@ -365,8 +365,8 @@ namespace NjTui {
         /// <summary>The settings dialog for the active terminal (a new one when there is none); applies and connects as chosen.</summary>
         public void Settings() {
             TermWindow t = Target();
-            t.SessionFolder = SessionFolder;
-            t.AskSettings();
+            t.Box.SessionFolder = SessionFolder;
+            t.Box.AskSettings();
         }
 
         /// <summary>The saved sessions; Enter opens one in the active terminal (a new one when there is none).</summary>
@@ -416,7 +416,7 @@ namespace NjTui {
             if (t == null || SessionFolder == null) {
                 return;
             }
-            TermProfile p = t.Profile();
+            TermProfile p = t.Box.Profile();
             string name = _app.InputBox("Save Session", "~N~ame", p.Name.Length > 0 ? p.Name : FileName(p.Summary()));
             if (name == null || name.Trim().Length == 0) {
                 return;
@@ -426,7 +426,7 @@ namespace NjTui {
                 FileGuard.Check(SessionFolder);
                 Directory.CreateDirectory(SessionFolder);
                 p.Save(Path.Combine(SessionFolder, p.Name + ".term"));
-                t.KeepLink(p);
+                t.Box.KeepLink(p);
                 _app.Message = "Saved session " + p.Name;
             } catch (Exception ex) {
                 _app.MessageBox("Save Session", ex.Message, "O~K~");
@@ -452,24 +452,24 @@ namespace NjTui {
 
         /// <summary>The commands term.* (see TerminalMenu for what each does).</summary>
         void Commands() {
-            _app.Command("term.new", delegate() { NewWindow().AskConnect(); });
-            _app.Command("term.connect", delegate() { Target().AskConnect(); });
-            _app.Command("term.disconnect", delegate() { On(delegate(TermWindow t) { t.Disconnect(); }); });
+            _app.Command("term.new", delegate() { NewWindow().Box.AskConnect(); });
+            _app.Command("term.connect", delegate() { Target().Box.AskConnect(); });
+            _app.Command("term.disconnect", delegate() { On(delegate(TermWindow t) { t.Box.Disconnect(); }); });
             _app.Command("term.settings", Settings);
             _app.Command("term.sessions", Sessions);
             _app.Command("term.savesession", SaveSession);
-            _app.Command("term.options", delegate() { On(delegate(TermWindow t) { _app.OpenPopup(t.OptionsMenu(), t.Inner.X, t.Inner.Y); }); });
-            _app.Command("term.copy", delegate() { On(delegate(TermWindow t) { t.Copy(); }); });
-            _app.Command("term.paste", delegate() { On(delegate(TermWindow t) { t.Paste(TextClipboard.Get()); }); });
-            _app.Command("term.charsets", delegate() { On(delegate(TermWindow t) { t.AskCharsets(); }); });
-            _app.Command("term.encoding", delegate() { On(delegate(TermWindow t) { t.AskEncoding(); }); });
-            _app.Command("term.sendtext", delegate() { On(delegate(TermWindow t) { t.AskSendText(); }); });
-            _app.Command("term.sendhex", delegate() { On(delegate(TermWindow t) { t.AskSendHex(); }); });
-            _app.Command("term.sendfile", delegate() { On(delegate(TermWindow t) { t.AskSendFile(); }); });
-            _app.Command("term.capture", delegate() { On(delegate(TermWindow t) { t.AskCapture(); }); });
-            _app.Command("term.break", delegate() { On(delegate(TermWindow t) { SerialLink s = t.Link as SerialLink; if (s != null) { s.SendBreak(); } }); });
-            _app.Command("term.clear", delegate() { On(delegate(TermWindow t) { t.Clear(); }); });
-            _app.Command("term.reset", delegate() { On(delegate(TermWindow t) { t.Emu.Reset(); }); });
+            _app.Command("term.options", delegate() { On(delegate(TermWindow t) { _app.OpenPopup(t.Box.OptionsMenu(), t.Inner.X, t.Inner.Y); }); });
+            _app.Command("term.copy", delegate() { On(delegate(TermWindow t) { t.Box.Copy(); }); });
+            _app.Command("term.paste", delegate() { On(delegate(TermWindow t) { t.Box.Paste(TextClipboard.Get()); }); });
+            _app.Command("term.charsets", delegate() { On(delegate(TermWindow t) { t.Box.AskCharsets(); }); });
+            _app.Command("term.encoding", delegate() { On(delegate(TermWindow t) { t.Box.AskEncoding(); }); });
+            _app.Command("term.sendtext", delegate() { On(delegate(TermWindow t) { t.Box.AskSendText(); }); });
+            _app.Command("term.sendhex", delegate() { On(delegate(TermWindow t) { t.Box.AskSendHex(); }); });
+            _app.Command("term.sendfile", delegate() { On(delegate(TermWindow t) { t.Box.AskSendFile(); }); });
+            _app.Command("term.capture", delegate() { On(delegate(TermWindow t) { t.Box.AskCapture(); }); });
+            _app.Command("term.break", delegate() { On(delegate(TermWindow t) { SerialLink s = t.Box.Link as SerialLink; if (s != null) { s.SendBreak(); } }); });
+            _app.Command("term.clear", delegate() { On(delegate(TermWindow t) { t.Box.Clear(); }); });
+            _app.Command("term.reset", delegate() { On(delegate(TermWindow t) { t.Box.Emu.Reset(); }); });
         }
 
         /// <summary>Binds the kit's keys: Alt+O the options of the active terminal.</summary>
@@ -480,8 +480,8 @@ namespace NjTui {
         /// <summary>The Terminal menu: windows, sessions, settings, sending, capture.</summary>
         public Menu TerminalMenu() {
             Func<bool> has = HasTerminal;
-            Func<bool> linked = delegate() { TermWindow t = Active; return t != null && t.Link != null; };
-            Func<bool> serial = delegate() { TermWindow t = Active; return t != null && t.Link is SerialLink; };
+            Func<bool> linked = delegate() { TermWindow t = Active; return t != null && t.Box.Link != null; };
+            Func<bool> serial = delegate() { TermWindow t = Active; return t != null && t.Box.Link is SerialLink; };
             Menu m = new Menu("~T~erminal")
                 .Add("~N~ew terminal...", "", "term.new", "A new terminal window and the Connect dialog")
                 .Add("~C~onnect...", "", "term.connect", "Loopback, a serial port, TCP, Telnet, a shell in a pseudo terminal or a program")

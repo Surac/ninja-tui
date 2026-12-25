@@ -1,7 +1,13 @@
-// A terminal emulator as a control: the screen of a TermEmulator in any rectangle of a dialog or pane, read only or with
-// the keys going to the program, with scrollback on the wheel, and a split form that shows a second stream below.
+// A terminal as a control: a TermEmulator in any rectangle of a dialog or pane, on a data link (ITermLink: loopback,
+// TCP, a program, or one the program brings) or fed with text. Char mode sends every key at once; line mode edits a
+// line at the bottom and sends it with Return. The hex display shows the bytes received (RX) and sent (TX) instead of
+// the screen; a split form shows a second stream below. Received bytes are decoded in a file encoding of TextEncoding;
+// they can be captured to a file, and text, hex bytes or a file can be sent. TermWindow (TermWindow.cs) is a window
+// around it.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace NjTui {
@@ -90,12 +96,16 @@ namespace NjTui {
         }
     }
 
-    /// <summary>
-    /// A terminal in a rectangle. Feed gives it received text from any thread. Unless ReadOnly, the keys of the focused
-    /// control go to Send. With Split the lower part shows a second stream (what was sent) under a line with its title.
-    /// </summary>
+    /// <summary>One row of the hex display: sent or received, the offset in its direction, up to 16 bytes.</summary>
+    sealed class HexLogRow {
+        public bool Sent;
+        public long Offset;
+        public readonly List<byte> Bytes = new List<byte>(16);
+    }
+
+    /// <summary>A terminal emulator with a data link: emulations, char or line mode, hex display, capture.</summary>
     public sealed class TermBox : Control {
-        /// <summary>The screen of the first stream.</summary>
+        /// <summary>The emulator (its Emulation, AutoCr, Answerback can be set directly).</summary>
         public readonly TermEmulator Emu = new TermEmulator(80, 24);
         /// <summary>The screen of the second stream (Split).</summary>
         public readonly TermEmulator Lower = new TermEmulator(80, 8);
@@ -109,22 +119,56 @@ namespace NjTui {
         public bool ReadOnly;
         /// <summary>Tab and Esc go to the terminal too (else they move the focus and close the dialog).</summary>
         public bool AllKeys;
-        /// <summary>What the terminal sends: typed keys, pasted text and its answers to the host.</summary>
-        public Action<string> Send;
-        /// <summary>What Enter sends.</summary>
+        /// <summary>Without a link: what the terminal sends (typed keys, pasted text and its answers to the host).</summary>
+        public Action<string> Output;
+        /// <summary>The terminal's title changed (a link connected).</summary>
+        public Action<string> TitleChanged;
+        /// <summary>Line mode: a line is edited at the bottom and sent with Return (else every key is sent at once).</summary>
+        public bool LineMode;
+        /// <summary>What is sent is also shown (the host does not echo).</summary>
+        public bool LocalEcho;
+        /// <summary>Show the bytes received and sent in hex instead of the screen.</summary>
+        public bool HexDisplay;
+        /// <summary>Backspace sends DEL (0x7F); else BS (0x08).</summary>
+        public bool BackspaceDel;
+        /// <summary>What Return sends: "\r", "\n" or "\r\n".</summary>
         public string NewLine = "\r";
+        /// <summary>Bytes received.</summary>
+        public long RxBytes;
+        /// <summary>Bytes sent.</summary>
+        public long TxBytes;
+        /// <summary>The most rows the hex display keeps.</summary>
+        public int MaxHexRows = 20000;
+        /// <summary>The input line of line mode.</summary>
+        public readonly InputLine Line;
+
+        ITermLink _link;
+        string _encoding = "utf-8";
+        Decoder _decoder = TextEncoding.Utf8.GetDecoder();
+        readonly List<byte[]> _pending = new List<byte[]>();
+        bool _posted;
+        string _closedWhy;
+        readonly List<HexLogRow> _hex = new List<HexLogRow>();
+        long _rxOffset, _txOffset;
+        int _back;                      // terminal: rows scrolled back from the live screen
+        int _hexTop = -1;               // hex display: first row shown (-1: follow the end)
         readonly object _lock = new object();
         readonly StringBuilder _upper = new StringBuilder(), _lower = new StringBuilder();
         volatile bool _woken;           // a redraw is asked for and not yet run
-        int _back;                      // rows scrolled into the scrollback of the upper stream
         const int MostPending = 1 << 20;    // characters kept until the next paint
+        FileStream _capture;
+        string _capturePath;
+        readonly List<string> _history = new List<string>();
 
-        /// <summary>A terminal at a position with a size in cells.</summary>
+        /// <summary>A terminal at a position with a size in cells, not connected.</summary>
         public TermBox(int x, int y, int w, int h) {
             Left = x;
             Top = y;
             Width = w;
             Height = h;
+            Line = new InputLine(0, 0, 10, "");
+            Line.History = _history;
+            Line.Placeholder = "A line to send (Return sends it)";
         }
 
         /// <summary>Received text for the upper stream, or (lower) for the lower one; any thread.</summary>
@@ -145,15 +189,7 @@ namespace NjTui {
 
         /// <summary>Sizes the emulators to the control and interprets the text that came in.</summary>
         public void Update() {
-            int w = Math.Max(2, Width);
-            int low = Split ? Math.Max(1, Math.Min(Height - 2, LowerRows > 0 ? LowerRows : Height / 3)) : 0;
-            int up = Math.Max(1, Height - (Split ? low + 1 : 0));
-            if (Emu.Width != w || Emu.Height != up) {
-                Emu.Resize(w, up);
-            }
-            if (Split && (Lower.Width != w || Lower.Height != low)) {
-                Lower.Resize(w, low);
-            }
+            FitEmulator();
             string a, b;
             lock (_lock) {
                 a = _upper.ToString();
@@ -167,61 +203,920 @@ namespace NjTui {
             if (b.Length > 0) {
                 Lower.Feed(b);
             }
-            if (Emu.Reply.Length > 0) {
-                string r = Emu.Reply.ToString();
-                Emu.Reply.Clear();
-                if (!ReadOnly && Send != null) {
-                    Send(r);
+            SendReply();
+        }
+
+        /// <summary>Sends what the emulator answers to the host.</summary>
+        void SendReply() {
+            if (Emu.Reply.Length == 0) {
+                return;
+            }
+            string r = Emu.Reply.ToString();
+            Emu.Reply.Clear();
+            if (!ReadOnly) {
+                Send(System.Text.Encoding.ASCII.GetBytes(r), false);
+            }
+        }
+
+        /// <summary>The control's rectangle: where it was drawn, else its size.</summary>
+        Rect Area {
+            get { return Bounds.W > 0 ? Bounds : new Rect(Bounds.X, Bounds.Y, Width, Height); }
+        }
+
+        /// <summary>True when the terminal has the keys (the cursor shows).</summary>
+        bool Live {
+            get { return Focused && App != null && !App.MenuActive && (Parent != null || App.Modal.Count == 0); }
+        }
+
+        /// <summary>A new title: told to whoever shows one.</summary>
+        void Announce(string title) {
+            if (TitleChanged != null) {
+                TitleChanged(title);
+            }
+        }
+
+        /// <summary>The data link (null: not connected).</summary>
+        public ITermLink Link {
+            get { return _link; }
+        }
+
+        /// <summary>The encoding received bytes are decoded in and typed text is sent in (a name of TextEncoding).</summary>
+        public string Encoding {
+            get { return _encoding; }
+            set {
+                _encoding = TextEncoding.Known(value) ? value : "utf-8";
+                _decoder = TextEncoding.Of(_encoding).GetDecoder();
+            }
+        }
+
+        /// <summary>Connects to a link (a link before it is closed).</summary>
+        public void Connect(ITermLink link) {
+            Disconnect();
+            _link = link;
+            _closedWhy = null;
+            link.Received = OnReceived;
+            link.Closed = delegate(string why) {
+                App.Post(delegate() {
+                    if (_link == link) {
+                        _link = null;
+                        _closedWhy = why;
+                        App.Message = "Terminal: " + why;
+                    }
+                });
+            };
+            Announce("Terminal: " + link.Name);
+            TellSize();
+        }
+
+        /// <summary>The folder programs start in (null: the current one).</summary>
+        public string Folder;
+        TermProfile _profile = new TermProfile();
+
+        /// <summary>The window's settings as a profile (with the link of the last Connect(profile)).</summary>
+        public TermProfile Profile() {
+            TermProfile p = _profile.Clone();
+            p.Emulation = Emu.Emulation;
+            p.Encoding = _encoding;
+            p.G0 = Emu.G0;
+            p.G1 = Emu.G1;
+            p.HostSets = Emu.HostSets;
+            p.LineMode = LineMode;
+            p.LocalEcho = LocalEcho;
+            p.HexDisplay = HexDisplay;
+            p.NewLine = NewLine;
+            p.BackspaceDel = BackspaceDel;
+            p.AutoCr = Emu.AutoCr;
+            p.Answerback = Emu.Answerback;
+            p.FunctionKeys = Emu.FunctionKeys;
+            return p;
+        }
+
+        /// <summary>Takes the settings of a profile (not its link).</summary>
+        public void Apply(TermProfile p) {
+            Emu.Emulation = p.Emulation;
+            Encoding = p.Encoding;
+            Emu.HostSets = p.HostSets;
+            Emu.SetCharsets(p.G0, p.G1);
+            LineMode = p.LineMode;
+            LocalEcho = p.LocalEcho;
+            HexDisplay = p.HexDisplay;
+            NewLine = p.NewLine;
+            BackspaceDel = p.BackspaceDel;
+            Emu.AutoCr = p.AutoCr;
+            Emu.Answerback = p.Answerback;
+            Emu.FunctionKeys = p.FunctionKeys;
+            HexDisplay = p.HexDisplay;
+            _hexTop = -1;
+        }
+
+        /// <summary>Takes a profile's settings and opens its link; false (with a message box) when the link fails.</summary>
+        public bool Connect(TermProfile p) {
+            Apply(p);
+            _profile = p.Clone();
+            FitEmulator();
+            try {
+                Connect(p.Open(Folder, Emu.Width, Emu.Height));
+                if (p.Name.Length > 0) {
+                    Announce(p.Name + ": " + _link.Name);
+                }
+                return true;
+            } catch (Exception ex) {
+                Disconnect();
+                _closedWhy = ex.Message;
+                App.MessageBox("Connect", p.Summary() + ": " + ex.Message, "O~K~");
+                return false;
+            }
+        }
+
+        /// <summary>Tells a link that wants it the terminal's size and type.</summary>
+        void TellSize() {
+            ITermSize ts = _link as ITermSize;
+            if (ts != null) {
+                ts.SetSize(Emu.Width, Emu.Height, TermProfile.TermType(Emu.Emulation));
+            }
+        }
+
+        /// <summary>Closes the link.</summary>
+        public void Disconnect() {
+            ITermLink l = _link;
+            _link = null;
+            if (l != null) {
+                l.Closed = null;
+                l.Received = null;
+                l.Close();
+                _closedWhy = "closed";
+            }
+        }
+
+        /// <summary>Received bytes, on the link's thread: queued for the UI thread.</summary>
+        void OnReceived(byte[] data) {
+            bool post = false;
+            lock (_pending) {
+                _pending.Add(data);
+                if (!_posted) {
+                    _posted = true;
+                    post = true;
+                }
+            }
+            if (post) {
+                App.Post(Drain);
+            }
+        }
+
+        /// <summary>Interprets the queued received bytes and sends the emulator's answers.</summary>
+        void Drain() {
+            List<byte[]> got;
+            lock (_pending) {
+                got = new List<byte[]>(_pending);
+                _pending.Clear();
+                _posted = false;
+            }
+            for (int i = 0; i < got.Count; i++) {
+                Receive(got[i]);
+            }
+        }
+
+        /// <summary>Takes received bytes as if the link had delivered them (on the UI thread).</summary>
+        public void Receive(byte[] data) {
+            RxBytes += data.Length;
+            Log(data, false);
+            if (_capture != null) {
+                try {
+                    _capture.Write(data, 0, data.Length);
+                    _capture.Flush();
+                } catch (IOException ex) {
+                    StopCapture();
+                    App.Message = "Capture stopped: " + ex.Message;
+                }
+            }
+            Show(data);
+            SendReply();
+            if (Emu.Bell) {
+                Emu.Bell = false;
+                App.Message = "Terminal: bell";
+            }
+        }
+
+        /// <summary>Decodes bytes and feeds them to the emulator.</summary>
+        void Show(byte[] data) {
+            char[] chars = new char[_decoder.GetCharCount(data, 0, data.Length, false)];
+            int n = _decoder.GetChars(data, 0, data.Length, chars, 0, false);
+            for (int i = 0; i < n; i++) {
+                Emu.Feed(chars[i]);
+            }
+        }
+
+        /// <summary>Sends bytes to the host (shown too when LocalEcho is on).</summary>
+        public void Send(byte[] data) {
+            Send(data, LocalEcho);
+        }
+
+        /// <summary>Sends bytes; echo shows them on the screen.</summary>
+        void Send(byte[] data, bool echo) {
+            if (data.Length == 0) {
+                return;
+            }
+            TxBytes += data.Length;
+            Log(data, true);
+            if (echo) {
+                Show(data);
+            }
+            if (_link != null) {
+                _link.Send(data);
+            } else if (Output != null) {
+                Output(TextEncoding.Of(_encoding).GetString(data));
+            } else {
+                App.Message = "Terminal: not connected (right click: Connect...)";
+            }
+        }
+
+        /// <summary>Sends text in the window's encoding.</summary>
+        public void SendText(string text) {
+            Send(TextEncoding.EncodeBody(text, _encoding));
+        }
+
+        /// <summary>Adds bytes to the hex display: they fill the last row of the same direction, else new rows.</summary>
+        void Log(byte[] data, bool sent) {
+            for (int i = 0; i < data.Length; i++) {
+                HexLogRow last = _hex.Count > 0 ? _hex[_hex.Count - 1] : null;
+                if (last == null || last.Sent != sent || last.Bytes.Count >= 16) {
+                    last = new HexLogRow();
+                    last.Sent = sent;
+                    last.Offset = sent ? _txOffset : _rxOffset;
+                    _hex.Add(last);
+                }
+                last.Bytes.Add(data[i]);
+                if (sent) {
+                    _txOffset++;
+                } else {
+                    _rxOffset++;
+                }
+            }
+            if (_hex.Count > MaxHexRows) {
+                int drop = _hex.Count - MaxHexRows;
+                _hex.RemoveRange(0, drop);
+                if (_hexTop >= 0) {
+                    _hexTop = Math.Max(0, _hexTop - drop);
                 }
             }
         }
 
-        /// <summary>Draws the streams.</summary>
-        public override void Draw(Screen s) {
-            Update();
-            Rect b = Bounds;
-            _back = Math.Max(0, Math.Min(_back, Emu.Scrollback.Count));
-            TermPaint.Rows(s, new Rect(b.X, b.Y, b.W, Math.Min(b.H, Emu.Height)), Emu, Math.Min(b.H, Emu.Height), _back, null);
-            if (Split && b.H > Emu.Height) {
-                int y = b.Y + Emu.Height;
-                s.Fill(new Rect(b.X, y, b.W, 1), s.Ascii ? '-' : '─', App.Theme.Dialog);
-                s.Text(b.X + 1, y, " " + LowerTitle + " ", App.Theme.Dialog);
-                int rows = Math.Min(Lower.Height, b.Y + b.H - y - 1);
-                TermPaint.Rows(s, new Rect(b.X, y + 1, b.W, rows), Lower, rows, 0, null);
+        /// <summary>Text with C escapes as characters: \e \r \n \t \0 \\ \xNN.</summary>
+        public static string Unescape(string s) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < s.Length; i++) {
+                char c = s[i];
+                if (c != '\\' || i + 1 >= s.Length) {
+                    sb.Append(c);
+                    continue;
+                }
+                char n = s[++i];
+                switch (n) {
+                    case 'e': sb.Append('\u001B'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 'n': sb.Append('\n'); break;
+                    case 't': sb.Append('\t'); break;
+                    case '0': sb.Append('\0'); break;
+                    case '\\': sb.Append('\\'); break;
+                    case 'x':
+                        int v;
+                        if (i + 2 < s.Length && int.TryParse(s.Substring(i + 1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v)) {
+                            sb.Append((char)v);
+                            i += 2;
+                        } else {
+                            sb.Append("\\x");
+                        }
+                        break;
+                    default:
+                        sb.Append('\\');
+                        sb.Append(n);
+                        break;
+                }
             }
-            if (Focused && !ReadOnly && _back == 0 && Emu.CursorVisible && Emu.CursorY < b.H) {
-                s.CursorX = b.X + Emu.CursorX;
-                s.CursorY = b.Y + Emu.CursorY;
+            return sb.ToString();
+        }
+
+        /// <summary>Bytes from hex text ("1B 5B 41", "1b5b41", "0x1B,0x5B"); null when it is not hex.</summary>
+        public static byte[] ParseHex(string s) {
+            List<byte> b = new List<byte>();
+            string t = s.Replace("0x", " ").Replace("0X", " ");
+            int digit = -1;
+            for (int i = 0; i < t.Length; i++) {
+                char c = t[i];
+                int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+                if (v >= 0) {
+                    if (digit < 0) {
+                        digit = v;
+                    } else {
+                        b.Add((byte)(digit * 16 + v));
+                        digit = -1;
+                    }
+                } else if (c == ' ' || c == ',' || c == ';' || c == '\t') {
+                    if (digit >= 0) {
+                        b.Add((byte)digit);
+                        digit = -1;
+                    }
+                } else {
+                    return null;
+                }
+            }
+            if (digit >= 0) {
+                b.Add((byte)digit);
+            }
+            return b.ToArray();
+        }
+
+        /// <summary>Rows of the lower stream and its title line (0 without Split).</summary>
+        int LowerHeight {
+            get { return Split ? Math.Max(1, Math.Min(Area.H - 2, LowerRows > 0 ? LowerRows : Area.H / 3)) + 1 : 0; }
+        }
+
+        /// <summary>Rows of the screen area (less in line mode and above the lower stream).</summary>
+        int ScreenRows {
+            get { return Math.Max(1, Area.H - (LineMode ? 1 : 0) - LowerHeight); }
+        }
+
+        /// <summary>The emulators follow the control's size.</summary>
+        void FitEmulator() {
+            Rect r = Area;
+            if (r.W < 2 || r.H < 1) {
+                return;
+            }
+            if (r.W != Emu.Width || ScreenRows != Emu.Height) {
+                Emu.Resize(r.W, ScreenRows);
+                TellSize();
+            }
+            if (Split && (Lower.Width != r.W || Lower.Height != LowerHeight - 1)) {
+                Lower.Resize(r.W, LowerHeight - 1);
             }
         }
 
-        /// <summary>Keys go to Send; Shift+PgUp/PgDn scroll. Read only: PgUp/PgDn scroll.</summary>
-        public override bool OnKey(KeyEvent e) {
-            if ((e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) && (e.Shift || ReadOnly)) {
-                _back = Math.Max(0, Math.Min(Emu.Scrollback.Count, _back + (e.Code == KeyCode.PgUp ? Emu.Height : -Emu.Height)));
-                return true;
+        /// <summary>Draws the streams, the hex display and the input line.</summary>
+        public override void Draw(Screen s) {
+            Update();
+            Rect r = Area;
+            if (HexDisplay) {
+                DrawHex(s, r);
+            } else {
+                DrawScreen(s, r);
             }
-            if (ReadOnly || !AllKeys && (e.Code == KeyCode.Tab || e.Code == KeyCode.Esc)) {
+            if (Split && r.H > ScreenRows) {
+                int y = r.Y + ScreenRows;
+                s.Fill(new Rect(r.X, y, r.W, 1), s.Ascii ? '-' : '─', App.Theme.Dialog);
+                s.Text(r.X + 1, y, " " + LowerTitle + " ", App.Theme.Dialog);
+                int rows = Math.Min(Lower.Height, r.Y + r.H - y - 1);
+                TermPaint.Rows(s, new Rect(r.X, y + 1, r.W, rows), Lower, rows, 0, null);
+            }
+            if (LineMode) {
+                int y = r.Y + r.H - 1;
+                s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
+                s.Text(r.X, y, ">", App.Theme.HelpHeading);
+                Line.App = App;
+                Line.Width = Math.Max(4, r.W - 2);
+                Line.Bounds = new Rect(r.X + 2, y, Line.Width, 1);
+                Dialog fake = new Dialog("", 0, 0);
+                fake.Focus = Live ? Line : null;
+                Line.Parent = fake;
+                Line.Draw(s);
+            }
+        }
+
+        /// <summary>The emulator's screen, scrolled back by _back rows; the cursor when live.</summary>
+        void DrawScreen(Screen s, Rect r) {
+            _back = Math.Max(0, Math.Min(_back, Emu.Scrollback.Count));
+            TermPaint.Rows(s, r, Emu, ScreenRows, _back, Selected);
+            if (Live && !LineMode && !ReadOnly && _back == 0 && Emu.CursorVisible && Emu.CursorY < ScreenRows) {
+                s.CursorX = r.X + Emu.CursorX;
+                s.CursorY = r.Y + Emu.CursorY;
+            }
+        }
+
+        /// <summary>The hex rows: direction, offset, bytes and their characters (Latin-1, dots for controls).</summary>
+        void DrawHex(Screen s, Rect r) {
+            int rows = ScreenRows;
+            Theme t = App.Theme;
+            byte normal = (byte)((0 << 4) | 7);
+            int top = _hexTop < 0 ? Math.Max(0, _hex.Count - rows) : Math.Min(_hexTop, Math.Max(0, _hex.Count - rows));
+            for (int y = 0; y < rows; y++) {
+                s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', normal);
+                int k = top + y;
+                if (k >= _hex.Count) {
+                    continue;
+                }
+                HexLogRow h = _hex[k];
+                byte dir = h.Sent ? (byte)((0 << 4) | 14) : (byte)((0 << 4) | 10);
+                StringBuilder sb = new StringBuilder();
+                sb.Append(h.Offset.ToString("X6", CultureInfo.InvariantCulture));
+                sb.Append("  ");
+                StringBuilder chars = new StringBuilder();
+                for (int i = 0; i < 16; i++) {
+                    if (i < h.Bytes.Count) {
+                        byte b = h.Bytes[i];
+                        sb.Append(b.ToString("X2", CultureInfo.InvariantCulture));
+                        chars.Append(b >= 0x20 && b < 0x7F ? (char)b : '.');
+                    } else {
+                        sb.Append("  ");
+                    }
+                    sb.Append(i == 7 ? "  " : " ");
+                }
+                sb.Append(' ');
+                sb.Append(chars);
+                s.Text(r.X, r.Y + y, h.Sent ? "TX" : "RX", dir);
+                string line = sb.ToString();
+                if (line.Length > r.W - 3) {
+                    line = line.Substring(0, Math.Max(0, r.W - 3));
+                }
+                s.Text(r.X + 3, r.Y + y, line, normal);
+            }
+        }
+
+        /// <summary>The rows there are, the first one shown and how many fit (a scroll bar).</summary>
+        public void VScroll(out int total, out int top, out int visible) {
+            visible = ScreenRows;
+            if (HexDisplay) {
+                total = Math.Max(visible, _hex.Count);
+                top = _hexTop < 0 ? Math.Max(0, _hex.Count - visible) : _hexTop;
+                return;
+            }
+            total = Emu.Scrollback.Count + Emu.Height;
+            top = Emu.Scrollback.Count - _back;
+        }
+
+        /// <summary>Scrolls to a row.</summary>
+        public void SetVTop(int top) {
+            if (HexDisplay) {
+                int last = Math.Max(0, _hex.Count - ScreenRows);
+                _hexTop = top >= last ? -1 : Math.Max(0, top);
+                return;
+            }
+            _back = Math.Max(0, Math.Min(Emu.Scrollback.Count, Emu.Scrollback.Count - top));
+        }
+
+        /// <summary>Scrolls the shown rows by n (below 0: back).</summary>
+        void ScrollBy(int n) {
+            int total, top, visible;
+            VScroll(out total, out top, out visible);
+            SetVTop(Math.Max(0, top + n));
+        }
+
+        // ---- selection, copy and paste ----
+
+        int _selL = -1, _selC, _endL, _endC;   // the selection: absolute rows (scrollback first) and columns
+        bool _selecting;
+
+        /// <summary>True when a cell of an absolute row lies in the selection.</summary>
+        bool Selected(int line, int col) {
+            if (_selL < 0) {
                 return false;
             }
-            string k = e.Code == KeyCode.Paste ? e.Text : Emu.KeyText(e, false, NewLine);
+            int aL = _selL, aC = _selC, bL = _endL, bC = _endC;
+            if (bL < aL || (bL == aL && bC < aC)) {
+                aL = _endL;
+                aC = _endC;
+                bL = _selL;
+                bC = _selC;
+            }
+            if (line < aL || line > bL) {
+                return false;
+            }
+            return (line > aL || col >= aC) && (line < bL || col <= bC);
+        }
+
+        /// <summary>An absolute row: the scrollback first, then the screen (null beyond).</summary>
+        TermRow AbsRow(int line) {
+            if (line < 0) {
+                return null;
+            }
+            if (line < Emu.Scrollback.Count) {
+                return Emu.Scrollback[line];
+            }
+            int k = line - Emu.Scrollback.Count;
+            return k < Emu.Height ? Emu.Rows[k] : null;
+        }
+
+        /// <summary>The selected text (rows end without trailing blanks, joined by line ends); "" without a selection.</summary>
+        public string SelectedText() {
+            if (_selL < 0) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder();
+            int lo = Math.Min(_selL, _endL), hi = Math.Max(_selL, _endL);
+            for (int l = lo; l <= hi; l++) {
+                TermRow row = AbsRow(l);
+                if (row == null) {
+                    continue;
+                }
+                StringBuilder line = new StringBuilder();
+                for (int c = 0; c < row.Ch.Length; c++) {
+                    if (Selected(l, c)) {
+                        line.Append(row.Ch[c]);
+                    }
+                }
+                sb.Append(line.ToString().TrimEnd());
+                if (l < hi) {
+                    sb.Append('\n');
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The whole screen and scrollback as text.</summary>
+        public string AllText() {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Emu.Scrollback.Count; i++) {
+                sb.Append(Emu.Scrollback[i].ToString());
+                sb.Append('\n');
+            }
+            sb.Append(Emu.ScreenText().TrimEnd('\n'));
+            return sb.ToString();
+        }
+
+        /// <summary>Copies the selection (or, without one, the screen) to the clipboard.</summary>
+        public void Copy() {
+            string text = _selL >= 0 ? SelectedText() : Emu.ScreenText().TrimEnd('\n');
+            TextClipboard.Set(text);
+            App.Message = "Copied " + text.Length + " characters";
+        }
+
+        /// <summary>Sends text as pasted: line ends as Return, in ESC [ 200 ~ ... ESC [ 201 ~ when the host asked for it.</summary>
+        public void Paste(string text) {
+            if (string.IsNullOrEmpty(text)) {
+                return;
+            }
+            if (LineMode) {
+                Line.Text = Line.Text.Insert(Math.Min(Line.Pos, Line.Text.Length), text.Replace("\r\n", " ").Replace('\n', ' '));
+                Line.Pos = Math.Min(Line.Text.Length, Line.Pos + text.Length);
+                return;
+            }
+            string body = text.Replace("\r\n", "\r").Replace('\n', '\r');
+            if (Emu.BracketedPaste) {
+                body = "\u001B[200~" + body + "\u001B[201~";
+            }
+            _back = 0;
+            SendText(body);
+        }
+
+        /// <summary>A mouse position in the window to an absolute row and a column (false outside the text).</summary>
+        bool CellAt(KeyEvent e, out int line, out int col) {
+            Rect r = Area;
+            line = Emu.Scrollback.Count + (e.Y - r.Y) - _back;
+            col = Math.Max(0, Math.Min(Emu.Width - 1, e.X - r.X));
+            return e.Y >= r.Y && e.Y < r.Y + ScreenRows;
+        }
+
+        /// <summary>A right click goes to the host when it tracks the mouse (Shift+right click opens the menu).</summary>
+        public bool OwnsMouse() {
+            return Emu.MouseMode != 0 && !HexDisplay && _back == 0 && _link != null;
+        }
+
+        /// <summary>Char mode: the keys for the host (Alt keys, Ctrl+F6 and F-keys with modifiers stay with the program; Shift+Ins pastes, Ctrl+Ins copies); a window gives them before the program's bindings.</summary>
+        public bool KeyFirst(KeyEvent e) {
+            if (ReadOnly) {
+                return false;
+            }
+            if (e.Code == KeyCode.Paste) {
+                Paste(e.Text);
+                return true;
+            }
+            if ((e.Code == KeyCode.Ins && e.Shift) || (e.Code == KeyCode.Char && e.Ctrl && e.Shift && (e.Ch == 'V' || e.Ch == 'v'))) {
+                Paste(TextClipboard.Get());
+                return true;
+            }
+            if ((e.Code == KeyCode.Ins && e.Ctrl) || (e.Code == KeyCode.Char && e.Ctrl && e.Shift && (e.Ch == 'C' || e.Ch == 'c'))) {
+                Copy();
+                return true;
+            }
+            if (LineMode) {
+                return false;
+            }
+            if ((e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) && e.Shift) {
+                ScrollBy(e.Code == KeyCode.PgUp ? -ScreenRows : ScreenRows);
+                return true;
+            }
+            string k = Emu.KeyText(e, BackspaceDel, NewLine);
             if (k == null) {
                 return false;
             }
             _back = 0;
-            if (Send != null) {
-                Send(k);
-            }
+            _hexTop = -1;
+            SendText(k);
             return true;
         }
 
-        /// <summary>The wheel scrolls the upper stream.</summary>
-        public override bool OnMouse(KeyEvent e) {
-            if ((e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) && Bounds.Contains(e.X, e.Y)) {
-                _back = Math.Max(0, Math.Min(Emu.Scrollback.Count, _back + (e.Mouse == MouseKind.WheelUp ? 3 : -3)));
+        /// <summary>
+        /// Line mode: Return sends the line, PgUp/PgDn scroll, the rest edits the line. Char mode: the keys go to the host.
+        /// Read only: PgUp/PgDn scroll.
+        /// </summary>
+        public override bool OnKey(KeyEvent e) {
+            if (ReadOnly) {
+                if (e.Code != KeyCode.PgUp && e.Code != KeyCode.PgDn) {
+                    return false;
+                }
+                ScrollBy(e.Code == KeyCode.PgUp ? -ScreenRows : ScreenRows);
                 return true;
             }
-            return e.Mouse == MouseKind.Press && Bounds.Contains(e.X, e.Y);
+            if (!AllKeys && (e.Code == KeyCode.Tab || e.Code == KeyCode.Esc) && !LineMode) {
+                return false;
+            }
+            if (!LineMode) {
+                return KeyFirst(e);
+            }
+            if (e.Code == KeyCode.Enter) {
+                string text = Line.Text;
+                Line.Text = "";
+                Line.Pos = 0;
+                if (text.Length > 0) {
+                    _history.Remove(text);
+                    _history.Add(text);
+                }
+                _back = 0;
+                _hexTop = -1;
+                SendText(text + (Emu.NewLineMode ? "\r\n" : NewLine));
+                return true;
+            }
+            if (e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) {
+                ScrollBy(e.Code == KeyCode.PgUp ? -ScreenRows : ScreenRows);
+                return true;
+            }
+            return Line.OnKey(e);
+        }
+
+        /// <inheritdoc/>
+        public override bool OnMouse(KeyEvent e) {
+            Rect r = Area;
+            if (Emu.MouseMode != 0 && !e.Shift && !HexDisplay && _back == 0 && _link != null && e.Y >= r.Y && e.Y < r.Y + ScreenRows && e.X >= r.X && e.X < r.X + r.W) {
+                string rep = Emu.MouseReport(e.Button, e.X - r.X, e.Y - r.Y, e.Mouse, false, e.Alt, e.Ctrl);
+                if (rep != null) {
+                    SendText(rep);
+                }
+                return true;                    // the host tracks the mouse: Shift selects and scrolls instead
+            }
+            if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
+                ScrollBy(e.Mouse == MouseKind.WheelUp ? -3 : 3);
+                return true;
+            }
+            if (!HexDisplay && e.Button == 0 && (e.Mouse == MouseKind.Press || e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
+                int line, col;
+                bool inside = CellAt(e, out line, out col);
+                if (e.Mouse == MouseKind.Press) {
+                    if (!inside) {
+                        return false;
+                    }
+                    _selL = line;
+                    _selC = col;
+                    _endL = line;
+                    _endC = col;
+                    _selecting = true;
+                    return true;
+                }
+                if (_selecting) {
+                    _endL = Math.Max(0, line);
+                    _endC = col;
+                    if (e.Y < r.Y) {
+                        ScrollBy(-1);
+                    } else if (e.Y >= r.Y + ScreenRows) {
+                        ScrollBy(1);
+                    }
+                    if (e.Mouse == MouseKind.Release) {
+                        _selecting = false;
+                        if (_selL == _endL && _selC == _endC) {
+                            _selL = -1;         // a click without a drag selects nothing
+                        } else {
+                            TextClipboard.Set(SelectedText());     // as in PuTTY and xterm: selecting copies
+                        }
+                    }
+                    return true;
+                }
+            }
+            return e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y);
+        }
+
+        /// <summary>The state in one line, for a status bar.</summary>
+        public string StatusText() {
+            string emu = Emu.Emulation.ToUpperInvariant() + (Emu.Vt52Mode ? " (VT52 mode)" : "");
+            string link = _link != null ? _link.Name : "not connected" + (_closedWhy != null ? " (" + _closedWhy + ")" : "");
+            return emu + (Emu.G0 != 'B' ? "  " + SetName(Emu.G0) : "") + "  " + (LineMode ? "Line" : "Char") + (HexDisplay ? "  Hex" : "") + "  " + TextEncoding.Label(_encoding) + "  " + link + "  RX " + RxBytes + " TX " + TxBytes + (_capture != null ? "  capturing" : "");
+        }
+
+        /// <summary>The keys that matter now, for a footer.</summary>
+        public List<StatusItem> FooterItems() {
+            List<StatusItem> k = new List<StatusItem>();
+            if (LineMode || !Emu.FunctionKeys) {
+                k.Add(new StatusItem("~F1~ Help", "help.context"));
+            }
+            k.Add(new StatusItem(LineMode ? "~Enter~ Send line" : "Keys go to the host", LineMode ? "key:Enter" : ""));
+            k.Add(new StatusItem(LineMode ? "~PgUp~ Scroll back" : "~Shift+PgUp~ Scroll back", ""));
+            k.Add(new StatusItem("Right click: options", ""));
+            return k;
+        }
+
+        /// <summary>Ends the link and the capture (the terminal goes away).</summary>
+        public void Close() {
+            Disconnect();
+            StopCapture();
+        }
+
+        /// <summary>The menu texts of the emulations with their hot letters.</summary>
+
+        /// <summary>Adds a menu entry that runs an action; on gives the check mark (null: none).</summary>
+        static void Opt(Menu m, string text, string hint, Func<bool> on, Action run) {
+            MenuItem it = new MenuItem(text, "", null, hint);
+            it.Checked = on;
+            it.Run = run;
+            m.Items.Add(it);
+            m.All.Add(it);
+        }
+
+        /// <summary>The right-click menu: link, settings, copy and paste, serial lines, modes, sending, capture, clear and reset.</summary>
+        public Menu OptionsMenu() {
+            Menu m = new Menu("Terminal");
+            Opt(m, "~C~onnect...", "loopback, a serial port, TCP, Telnet, a shell in a pseudo terminal or a program", null, AskConnect);
+            Opt(m, "~D~isconnect", "close the link", null, Disconnect);
+            Opt(m, "~S~ettings...", "connection, serial line, terminal, keyboard and saved sessions on tabs", null, AskSettings);
+            m.Separator();
+            Opt(m, "Co~p~y", "the selection, or the screen without one (Ctrl+Ins, Ctrl+Shift+C; dragging copies too)", null, Copy);
+            Opt(m, "Paste", "the clipboard to the host (Shift+Ins, Ctrl+Shift+V)", null, delegate() { Paste(TextClipboard.Get()); });
+            SerialLink serial = _link as SerialLink;
+            if (serial != null) {
+                m.Separator();
+                Opt(m, "DTR", "the Data Terminal Ready line", delegate() { return serial.Settings.Dtr; }, delegate() { serial.SetDtr(!serial.Settings.Dtr); });
+                Opt(m, "RTS", "the Request To Send line (not with rtscts flow control)", delegate() { return serial.Settings.Rts; }, delegate() { serial.SetRts(!serial.Settings.Rts); });
+                Opt(m, "Send brea~k~", "hold the line at space for a quarter second", null, serial.SendBreak);
+            }
+            m.Separator();
+            Opt(m, "~L~ine mode", "edit a line at the bottom, Return sends it (else every key is sent at once)", delegate() { return LineMode; }, delegate() { LineMode = !LineMode; });
+            Opt(m, "Local ~e~cho", "show what is sent (the host does not echo)", delegate() { return LocalEcho; }, delegate() { LocalEcho = !LocalEcho; });
+            Opt(m, "He~x~ display", "the bytes received (RX) and sent (TX) in hex", delegate() { return HexDisplay; }, delegate() { HexDisplay = !HexDisplay; _hexTop = -1; });
+            m.Separator();
+            Opt(m, "Send ~t~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
+            Opt(m, "Send b~y~tes (hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
+            Opt(m, "Send ~f~ile...", "the bytes of a file", null, AskSendFile);
+            Opt(m, _capture == null ? "Capt~u~re to file..." : "Stop capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
+            m.Separator();
+            Opt(m, "Cle~a~r", "empty the screen, the scrollback and the hex rows", null, Clear);
+            Opt(m, "Reset (p~o~wer on)", "the emulator's modes, tabs and screen as after power on", null, delegate() { Emu.Reset(); });
+            return m;
+        }
+
+        /// <summary>The folder of saved sessions the Settings dialog shows on its Saved tab (null: no such tab).</summary>
+        public string SessionFolder;
+
+        /// <summary>The Settings dialog (TermSettingsDialog) on the window's profile: applies on OK, (re)connects on Connect.</summary>
+        public void AskSettings() {
+            bool connect;
+            TermProfile p = TermSettingsDialog.Ask(App, Profile(), SessionFolder, out connect);
+            if (p == null) {
+                return;
+            }
+            if (connect) {
+                Connect(p);
+            } else {
+                Apply(p);
+                KeepLink(p);
+            }
+        }
+
+        /// <summary>Keeps a profile's link settings and name for the next Connect and Profile() (the open link stays).</summary>
+        public void KeepLink(TermProfile p) {
+            _profile.Name = p.Name;
+            _profile.Kind = p.Kind;
+            _profile.Address = p.Address;
+            _profile.Serial = p.Clone().Serial;
+        }
+
+        /// <summary>Asks for the encoding of the bytes.</summary>
+        public void AskEncoding() {
+            string enc = EncodingDialog.Ask(App, "Terminal Encoding", _encoding);
+            if (enc != null) {
+                Encoding = enc;
+            }
+        }
+
+        /// <summary>Asks for a text with escapes and sends it.</summary>
+        public void AskSendText() {
+            string t = App.InputBox("Send Text", "~T~ext (\\e \\r \\n \\t \\xNN)", "");
+            if (t != null) {
+                SendText(Unescape(t));
+            }
+        }
+
+        /// <summary>Asks for bytes in hex and sends them.</summary>
+        public void AskSendHex() {
+            string t = App.InputBox("Send Hex Bytes", "~B~ytes", "");
+            if (t == null) {
+                return;
+            }
+            byte[] b = ParseHex(t);
+            if (b == null) {
+                App.MessageBox("Send Hex Bytes", "\"" + t + "\" is not hex: write bytes such as 1B 5B 41.", "O~K~");
+            } else {
+                Send(b);
+            }
+        }
+
+        /// <summary>Asks for a file and sends its bytes.</summary>
+        public void AskSendFile() {
+            string p = FileDialog.Ask(App, "Send File", "*", false);
+            if (p == null) {
+                return;
+            }
+            try {
+                Send(File.ReadAllBytes(p));
+            } catch (Exception ex) {
+                App.MessageBox("Send File", ex.Message, "O~K~");
+            }
+        }
+
+        /// <summary>Stops a running capture, else asks for a file and starts one.</summary>
+        public void AskCapture() {
+            if (_capture != null) {
+                StopCapture();
+                return;
+            }
+            string p = FileDialog.AskAppend(App, "Capture to File", "*");
+            if (p != null) {
+                StartCapture(p);
+            }
+        }
+
+        /// <summary>The name of a character set by its SCS final.</summary>
+        static string SetName(char f) {
+            int i = TermEmulator.SetIndex(f);
+            return i < 0 ? "ASCII" : TermEmulator.SetNames[i];
+        }
+
+        /// <summary>The Character sets dialog: G0 and G1 from lists, whether the host may switch them.</summary>
+        public void AskCharsets() {
+            Dialog d = new Dialog("Character Sets", 0, 0);
+            int w = Math.Min(60, App.Screen.Width);
+            int h = Math.Min(20, App.Screen.Height);
+            d.Center(w, h, App);
+            int lw = (w - 7) / 2;
+            int lh = Math.Max(3, h - 9);
+            ListBox g0 = new ListBox(2, 3, lw, lh);
+            ListBox g1 = new ListBox(4 + lw, 3, lw, lh);
+            for (int i = 0; i < TermEmulator.SetNames.Length; i++) {
+                g0.Items.Add(TermEmulator.SetNames[i]);
+                g1.Items.Add(TermEmulator.SetNames[i]);
+            }
+            g0.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G0));
+            g1.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G1));
+            d.Add(new Label(2, 2, "G~0~ (normal)", g0));
+            d.Add(new Label(4 + lw, 2, "G~1~ (after SO)", g1));
+            d.Add(g0);
+            d.Add(g1);
+            CheckGroup host = new CheckGroup(2, 4 + lh, w - 6, new string[] { "The ~h~ost may switch sets (ESC ( F, ESC ) F)" }, false);
+            host.Checked[0] = Emu.HostSets;
+            d.Add(host);
+            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", 1);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
+            d.FocusOn(g0);
+            App.Exec(d);
+            if (d.Result != 1) {
+                return;
+            }
+            Emu.HostSets = host.Checked[0];
+            Emu.SetCharsets(TermEmulator.SetFinals[Math.Max(0, g0.SelectedIndex)][0], TermEmulator.SetFinals[Math.Max(0, g1.SelectedIndex)][0]);
+        }
+
+        /// <summary>Empties the screen, the scrollback and the hex display.</summary>
+        public void Clear() {
+            Emu.Reset();
+            Emu.Scrollback.Clear();
+            _hex.Clear();
+            _back = 0;
+            _hexTop = -1;
+        }
+
+        /// <summary>Writes every received byte to a file (appended).</summary>
+        public void StartCapture(string path) {
+            StopCapture();
+            try {
+                FileGuard.Check(path);
+                _capture = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+                _capturePath = path;
+            } catch (Exception ex) {
+                App.MessageBox("Capture to File", ex.Message, "O~K~");
+            }
+        }
+
+        /// <summary>Ends the capture.</summary>
+        public void StopCapture() {
+            if (_capture != null) {
+                _capture.Dispose();
+                _capture = null;
+                App.Message = "Capture written to " + _capturePath;
+            }
+        }
+
+        /// <summary>The Connect dialog (ConnectDialog) on the window's profile; connects on OK.</summary>
+        public void AskConnect() {
+            TermProfile p = ConnectDialog.Ask(App, Profile());
+            if (p != null) {
+                Connect(p);
+            }
         }
     }
 }
