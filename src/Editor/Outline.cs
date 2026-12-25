@@ -1,7 +1,7 @@
 // The outline of a text and the bookmark list, as tree panes for the workbench. SourceOutline builds the tree of a text's
 // named things (functions, classes, sections, test cases) from the language module's symbol scanner, each below the thing
-// whose block holds it. OutlineWindow shows the outline of the active editor and follows it; BookmarkWindow lists the
-// bookmarks of all open texts. Both are TreeWindows: Enter or a double click jumps to the line.
+// whose block holds it. OutlineList shows the outline of the active editor and follows it; BookmarkList lists the
+// bookmarks of all open texts (OutlineWindow and BookmarkWindow are panes around them). Enter jumps to the line.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -174,17 +174,25 @@ namespace NjTui {
         }
     }
 
-    /// <summary>A tree pane with the outline of the active editor; Follow (on idle) keeps it in step with the text.</summary>
-    public sealed class OutlineWindow : TreeWindow {
+    /// <summary>The outline of the active editor in a tree view (a window's or a dialog's); Follow (on idle) keeps it in step with the text.</summary>
+    public sealed class OutlineList {
+        readonly UiApp App;
+        TreeView _tree;
         EditorWindow _of;               // the text the outline shows
         long _sig = -1;                 // and the state of that text it was built from
         DateTime _at;
 
-        /// <summary>Outline pane titled "Outline"; Enter or a double click puts the cursor on the name in the text.</summary>
-        public OutlineWindow(UiApp app) : base(app, "Outline", null) {
-            Build = delegate() { return SourceOutline.Build(_of); };
-            Activate = delegate(int k) {
-                TreeNode n = Node(k);
+        /// <summary>The outline for the editors of an app.</summary>
+        public OutlineList(UiApp app) {
+            App = app;
+        }
+
+        /// <summary>Gives a tree view the outline; Enter or a double click puts the cursor on the name in the text.</summary>
+        public void Bind(TreeView tree) {
+            _tree = tree;
+            tree.Build = delegate() { return SourceOutline.Build(_of); };
+            tree.Nav.Activate = delegate(int k) {
+                TreeNode n = k >= 0 && k < tree.Rows.Count ? tree.Rows[k] : null;
                 SourceSymbol s = n == null ? null : n.Tag as SourceSymbol;
                 if (s == null || _of == null || !App.Windows.Contains(_of)) {
                     return;
@@ -223,7 +231,29 @@ namespace NjTui {
             }
             _of = e;
             _sig = sig;
-            Refresh();
+            _tree.Refresh();
+        }
+    }
+
+    /// <summary>A tree pane with the outline of the active editor: a shell around an OutlineList.</summary>
+    public sealed class OutlineWindow : TreeWindow {
+        /// <summary>The outline the pane shows.</summary>
+        public readonly OutlineList List;
+
+        /// <summary>Outline pane titled "Outline".</summary>
+        public OutlineWindow(UiApp app) : base(app, "Outline", null) {
+            List = new OutlineList(app);
+            List.Bind(Tree);
+        }
+
+        /// <summary>The text the outline shows (null: none).</summary>
+        public EditorWindow Of {
+            get { return List.Of; }
+        }
+
+        /// <summary>Builds the outline again when the active editor or its text changed (see OutlineList.Follow).</summary>
+        public void Follow(bool now) {
+            List.Follow(now);
         }
     }
 
@@ -236,16 +266,24 @@ namespace NjTui {
     }
 
     /// <summary>
-    /// A tree pane with the bookmarks of all open texts: a node per text, below it a line per bookmark (number and
+    /// The bookmarks of all open texts in a tree view: a node per text, below it a line per bookmark (number and
     /// text). Enter jumps to the line, Del removes the bookmark; Follow (on idle) keeps the list current.
     /// </summary>
-    public sealed class BookmarkWindow : TreeWindow {
+    public sealed class BookmarkList {
+        readonly UiApp App;
+        TreeView _tree;
         long _sig = -1;
 
-        /// <summary>Bookmark pane titled "Bookmarks".</summary>
-        public BookmarkWindow(UiApp app) : base(app, "Bookmarks", null) {
-            Build = BuildList;
-            Activate = delegate(int k) {
+        /// <summary>The bookmarks of the editors of an app.</summary>
+        public BookmarkList(UiApp app) {
+            App = app;
+        }
+
+        /// <summary>Gives a tree view the list; Enter jumps to the line, Del removes the bookmark.</summary>
+        public void Bind(TreeView tree) {
+            _tree = tree;
+            tree.Build = BuildList;
+            tree.Nav.Activate = delegate(int k) {
                 TreeNode n = Node(k);
                 BookmarkRef r = n == null ? null : n.Tag as BookmarkRef;
                 if (r == null || !App.Windows.Contains(r.View)) {
@@ -254,7 +292,7 @@ namespace NjTui {
                 App.Activate(r.View);
                 r.View.GotoLine(r.Line, 0);
             };
-            DeleteLine = delegate(int k) {
+            tree.Nav.Delete = delegate(int k) {
                 TreeNode n = Node(k);
                 BookmarkRef r = n == null ? null : n.Tag as BookmarkRef;
                 if (r == null) {
@@ -285,7 +323,12 @@ namespace NjTui {
                 return;
             }
             _sig = sig;
-            Refresh();
+            _tree.Refresh();
+        }
+
+        /// <summary>The node of row k (null: none).</summary>
+        TreeNode Node(int k) {
+            return k >= 0 && k < _tree.Rows.Count ? _tree.Rows[k] : null;
         }
 
         /// <summary>The bookmarks of a text, from all its views, sorted.</summary>
@@ -333,6 +376,23 @@ namespace NjTui {
                 roots.Add(new TreeNode("(no bookmarks: Ctrl+F2 sets one)"));
             }
             return roots;
+        }
+    }
+
+    /// <summary>A tree pane with the bookmarks of all open texts: a shell around a BookmarkList.</summary>
+    public sealed class BookmarkWindow : TreeWindow {
+        /// <summary>The list the pane shows.</summary>
+        public readonly BookmarkList List;
+
+        /// <summary>Bookmark pane titled "Bookmarks".</summary>
+        public BookmarkWindow(UiApp app) : base(app, "Bookmarks", null) {
+            List = new BookmarkList(app);
+            List.Bind(Tree);
+        }
+
+        /// <summary>Builds the list again when it changed (see BookmarkList.Follow).</summary>
+        public void Follow() {
+            List.Follow();
         }
     }
 }
