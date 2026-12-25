@@ -19,7 +19,7 @@ namespace NjTui {
         public Func<string, EditorWindow> OpenPath;
         /// <summary>Makes the editor that takes a hex view's place when it goes back to text (null: a plain EditorWindow with Options).</summary>
         public Func<EditorWindow> NewEditor;
-        HelpWindow _preview;                // the live preview window, or null
+        MarkdownWindow _preview;            // the live preview window, or null
         EditorWindow _mdSource;         // the editor the preview shows, or null
         bool _mdOnly;                   // the preview stands in place of its editor
 
@@ -277,7 +277,7 @@ namespace NjTui {
             topic.SourcePath = e.FileName;
             bool fresh = !PreviewOpen();
             if (fresh) {
-                HelpWindow hw = new HelpWindow(App, Help);
+                MarkdownWindow hw = new MarkdownWindow(App);
                 _preview = hw;
                 hw.External = delegate(string url) { App.Message = url; };
                 hw.OpenFile = delegate(string path, int line) {
@@ -300,7 +300,7 @@ namespace NjTui {
             }
             EditorWindow src = e;
             _mdSource = e;
-            _preview.Preview(topic, delegate() { return App.Windows.Contains(src) ? src.GetText() : null; });
+            _preview.ShowLive(topic, delegate() { return App.Windows.Contains(src) ? src.GetText() : null; });
             _preview.Title = "Preview - " + title;
             _preview.TabTitle = "Preview " + title;
             _mdOnly = false;

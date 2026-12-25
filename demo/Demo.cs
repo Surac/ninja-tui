@@ -1,4 +1,5 @@
-// tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView). tui-demo --script SCRIPT [FILE...] runs a test script
+// tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
+// "md:FILE" opens the file with a live preview beside it). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
 using System.Collections.Generic;
@@ -107,10 +108,20 @@ namespace TuiDemo {
                     app.DockWindow(sheet, DockSite.Editor, 0);
                     continue;
                 }
+                bool preview = args[i].StartsWith("md:", StringComparison.Ordinal);
                 EditorWindow w = new EditorWindow(app, new EditorOptions());
-                w.Load(args[i]);
+                w.Load(preview ? args[i].Substring(3) : args[i]);
                 app.AddWindow(w);
                 app.DockWindow(w, DockSite.Editor, 0);
+                if (preview) {
+                    HelpTopic topic = new HelpSystem().AddText("preview", "Preview", w.GetText());
+                    topic.BaseDir = Path.GetDirectoryName(w.FileName);
+                    MarkdownWindow page = new MarkdownWindow(app);
+                    page.ShowLive(topic, w.GetText);
+                    app.AddWindow(page);
+                    app.DockWindow(page, DockSite.Editor, 1);
+                    app.Activate(w);
+                }
             }
             if (attach != null) {
                 attach(app);

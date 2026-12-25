@@ -1,0 +1,12 @@
+# MarkdownWindow: the live preview follows the editor, a link to a file opens its page, Backspace goes back
+expect the other page
+keys \e[B\e[B\e[B\e[BTyped here
+wait 300
+expect Typed here
+# to the preview window: Tab picks the link, Enter follows it
+keys \e[17~
+keys \t\r
+expect The second page
+keys \x7f
+expect Typed here
+keys \x11

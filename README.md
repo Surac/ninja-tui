@@ -24,7 +24,7 @@ Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the
 |---|---|
 | `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts |
 | `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetView`), themes, docked workbench |
-| `src/Editor/` | editor, syntax colouring, hex view, rich text, Markdown, help viewer |
+| `src/Editor/` | editor, syntax colouring, hex view, rich text, Markdown pages with live preview (`MarkdownWindow`), help viewer |
 | `src/Debug/` | debugger windows, waveforms, device views |
 | `src/Term/` | terminal emulator and windows, pty, serial links |
 | `src/Art/` | picture display (blocks, Sixel, kitty), pixel art |
