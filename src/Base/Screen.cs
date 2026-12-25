@@ -47,6 +47,26 @@ namespace NjTui {
         }
     }
 
+    /// <summary>
+    /// A seal: one narrow character with its own colors that flags something, an error, say, or an effect. Controls
+    /// show it in a corner or margin; the default value is no seal.
+    /// </summary>
+    public struct Seal {
+        /// <summary>The character ('\0': no seal).</summary>
+        public char Mark;
+        /// <summary>Color attribute (Color.Attr: foreground and background).</summary>
+        public byte Attr;
+        /// <summary>The seal blinks.</summary>
+        public bool Blinks;
+
+        /// <summary>A seal of a character and colors.</summary>
+        public Seal(char mark, byte attr, bool blinks) {
+            Mark = mark;
+            Attr = attr;
+            Blinks = blinks;
+        }
+    }
+
     /// <summary>A rectangle on the screen.</summary>
     public struct Rect {
         /// <summary>Left column.</summary>
@@ -205,6 +225,17 @@ namespace NjTui {
             Put(x, y, (char)(0xDF00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0)), a);
             if (x >= Clip.X && y >= Clip.Y && x < Clip.X + Clip.W && y < Clip.Y + Clip.H && x >= 0 && y >= 0 && x < Width && y < Height) {
                 _st[y * Width + x] = Sextant;
+            }
+        }
+
+        /// <summary>Puts a seal into a cell; nothing when it has no mark.</summary>
+        public void PutSeal(int x, int y, Seal seal) {
+            if (seal.Mark == '\0') {
+                return;
+            }
+            Put(x, y, seal.Mark, seal.Attr);
+            if (seal.Blinks) {
+                SetStyle(x, y, StyleBlink);
             }
         }
 

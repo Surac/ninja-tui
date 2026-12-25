@@ -41,6 +41,14 @@ namespace NjTui {
         Dictionary<string, int> _anchors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         readonly List<string> _headings = new List<string>();
 
+        readonly Dictionary<int, int> _sources = new Dictionary<int, int>();   // rendered line -> source line that starts there
+
+        /// <summary>The source line whose rendering starts at a page line, or -1.</summary>
+        public int SourceAt(int line) {
+            int source;
+            return line < _lines.Count && _sources.TryGetValue(line, out source) ? source : -1;
+        }
+
         /// <summary>The links of the page.</summary>
         public List<PageLink> Links {
             get { return _links; }
@@ -77,6 +85,7 @@ namespace NjTui {
             _links = new List<PageLink>();
             _anchors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             _headings.Clear();
+            _sources.Clear();
             HitLine = -1;
             RenderLines(width);
             _widest = 0;
@@ -331,6 +340,7 @@ namespace NjTui {
             int i = 0;
             while (i < src.Count) {
                 string l = src[i];
+                _sources[_lines.Count] = i;        // a line that renders nothing leaves the place to the next one
                 if (!fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim() == "njart") {
                     int after = Picture(src, i);
                     if (after > i) {

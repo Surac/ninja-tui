@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: a small editor built on ninja-tui alone (the file name "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it). tui-demo --script SCRIPT [FILE...] runs a test script
+// "md:FILE" opens the file with a live preview beside it, "rich:FILE" as rich text with a seal on TODO lines). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
 using System.Collections.Generic;
@@ -44,9 +44,7 @@ namespace TuiDemo {
             c.NoWrap = double.TryParse(c.Text, CultureInfo.InvariantCulture, out number);
             c.Align = c.NoWrap ? SheetAlign.Right : SheetAlign.Left;
             if (c.Text.StartsWith("=", StringComparison.Ordinal)) {     // no formulas here: flag them
-                c.Seal = '!';
-                c.SealAttr = Color.Attr(Color.White, Color.Red);
-                c.SealBlinks = true;
+                c.Seal = new Seal('!', Color.Attr(Color.White, Color.Red), true);
             }
             return c;
         }
@@ -114,6 +112,18 @@ namespace TuiDemo {
                     app.DockWindow(sheet, DockSite.Editor, 0);
                     continue;
                 }
+                if (args[i].StartsWith("rich:", StringComparison.Ordinal)) {
+                    RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
+                    rich.Load(args[i].Substring(5));
+                    rich.Memo.LineSeal = delegate(int line) {
+                        List<RichRun> runs = rich.Memo.Runs(line);
+                        bool todo = runs.Count > 0 && runs[0].Text.StartsWith("TODO", StringComparison.Ordinal);
+                        return todo ? new Seal('!', Color.Attr(Color.White, Color.Red), true) : new Seal();
+                    };
+                    app.AddWindow(rich);
+                    app.DockWindow(rich, DockSite.Editor, 0);
+                    continue;
+                }
                 bool preview = args[i].StartsWith("md:", StringComparison.Ordinal);
                 EditorWindow w = new EditorWindow(app, new EditorOptions());
                 w.Load(preview ? args[i].Substring(3) : args[i]);
@@ -124,6 +134,12 @@ namespace TuiDemo {
                     topic.BaseDir = Path.GetDirectoryName(w.FileName);
                     MarkdownWindow page = new MarkdownWindow(app);
                     page.ShowLive(topic, w.GetText);
+                    page.Page.SealsRight = true;
+                    page.Page.LineSeal = delegate(int line) {
+                        string[] source = w.GetText().Split('\n');
+                        bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
+                        return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();
+                    };
                     app.AddWindow(page);
                     app.DockWindow(page, DockSite.Editor, 1);
                     app.Activate(w);

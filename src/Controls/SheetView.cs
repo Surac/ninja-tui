@@ -32,12 +32,8 @@ namespace NjTui {
         public byte Attr;
         /// <summary>The text stays on one line and is cut at the column's edge (else it wraps and the row grows).</summary>
         public bool NoWrap;
-        /// <summary>One narrow character shown as a seal in the cell's top right corner, to flag an error, say ('\0': none).</summary>
-        public char Seal;
-        /// <summary>The seal's own color attribute (Color.Attr: foreground and background); it keeps it when selected.</summary>
-        public byte SealAttr;
-        /// <summary>The seal blinks.</summary>
-        public bool SealBlinks;
+        /// <summary>The seal in the cell's top right corner; it keeps its colors when the cell is selected.</summary>
+        public Seal Seal;
     }
 
     /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -295,7 +291,7 @@ namespace NjTui {
             for (int c = 0; c < used && height < Body; c++) {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
-                int w = ColumnWidth(c) - (cell.Seal == '\0' ? 1 : 2);     // a seal keeps its column free
+                int w = ColumnWidth(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
                 if (cell.NoWrap || string.IsNullOrEmpty(text) || (text.Length <= w && text.IndexOf('\n') < 0)) {
                     continue;
                 }
@@ -499,8 +495,8 @@ namespace NjTui {
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
                     s.Fill(new Rect(x, sy, fill, high), ' ', a);
                     string all = cell.Text ?? "";
-                    int room = cell.Seal == '\0' ? shown : Math.Min(shown, w - 2);
-                    List<int> starts = cell.NoWrap ? null : LineStarts(all, cell.Seal == '\0' ? w - 1 : w - 2);
+                    int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
+                    List<int> starts = cell.NoWrap ? null : LineStarts(all, cell.Seal.Mark == '\0' ? w - 1 : w - 2);
                     int count = starts == null ? 1 : Math.Min(high, starts.Count);
                     for (int k = 0; k < count; k++) {
                         string part = all;
@@ -522,11 +518,8 @@ namespace NjTui {
                             }
                         }
                     }
-                    if (cell.Seal != '\0' && x + w - 2 < r.X + r.W) {
-                        s.Put(x + w - 2, sy, cell.Seal, cell.SealAttr);
-                        if (cell.SealBlinks) {
-                            s.SetStyle(x + w - 2, sy, Screen.StyleBlink);
-                        }
+                    if (x + w - 2 < r.X + r.W) {
+                        s.PutSeal(x + w - 2, sy, cell.Seal);
                     }
                     x += w;
                 }

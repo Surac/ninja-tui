@@ -1,0 +1,9 @@
+# RichMemo: a seal in the margin of the lines the program flags; it goes when the line changes
+expect Notes
+expect !TODO write more
+keys \e[B\e[BX
+absent !
+dump
+keys \x7f
+expect !TODO write more
+keys \x11

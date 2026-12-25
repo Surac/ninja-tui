@@ -16,5 +16,6 @@ script() {
 }
 script smoke demo/Demo.cs
 script sheet sheet:
+script rich rich:demo/notes.md
 script page md:demo/page.md
 exit $fail

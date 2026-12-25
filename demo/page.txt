@@ -1,5 +1,8 @@
 # MarkdownWindow: the live preview follows the editor, a link to a file opens its page, Backspace goes back
 expect the other page
+# the preview seals its heading at the right edge
+expect *
+dump
 keys \e[B\e[B\e[B\e[BTyped here
 wait 300
 expect Typed here

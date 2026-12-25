@@ -105,7 +105,7 @@ namespace NjTui {
         /// <summary>The page laid out for the window as it is now.</summary>
         MarkdownPage Laid() {
             Page.App = App;
-            return Page.LayPage(Math.Max(1, Inner.W - 2));
+            return Page.LayPage(Math.Max(1, Inner.W - 2 - Page.SealRoom));
         }
 
         /// <summary>Draws the visible part; the selected link is highlighted.</summary>
@@ -119,7 +119,8 @@ namespace NjTui {
                     Page.ChangeSource(_topic.Source);
                 }
             }
-            Laid().Draw(s, Inner);
+            MarkdownPage page = Laid();
+            Page.DrawPage(s, page, Inner);
         }
 
         static readonly SearchOptions HelpSearch = new SearchOptions();

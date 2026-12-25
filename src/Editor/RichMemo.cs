@@ -119,7 +119,7 @@ namespace NjTui {
         int _pendStyle, _pendColor = -1;    // what the next typed character gets
         int _top;                       // first shown visual line
         int _wantX = -1;                // the column Up and Down keep
-        int _wrapW = -1, _wrapVersion = -1, _version;
+        int _wrapW = -1, _wrapVersion = -1, _wrapRoom, _version;
         MarkdownPage _page;             // the layout of a read-only text
         int _pageVersion = -1;          // the content version the page was made from
         string _source = "";            // the Markdown of SetMarkdown
@@ -133,6 +133,23 @@ namespace NjTui {
         public bool ReadOnly;
         /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
         public RichBar Bar = RichBar.None;
+        /// <summary>
+        /// The seal of a line, shown in a margin (null: no seals). It is asked with the paragraph's number and shown on
+        /// its first row; on a read-only page with the number of the Markdown source line.
+        /// </summary>
+        public Func<int, Seal> LineSeal;
+        /// <summary>The seals stand at the right edge instead of the left one.</summary>
+        public bool SealsRight;
+
+        /// <summary>The columns the seals take from the text (the left margin is free anyway).</summary>
+        internal int SealRoom {
+            get { return LineSeal != null && SealsRight ? 1 : 0; }
+        }
+
+        /// <summary>The screen column of the seals.</summary>
+        int SealX {
+            get { return SealsRight ? Bounds.X + Width - 2 : Bounds.X; }
+        }
 
         /// <summary>The rows the text has (the control without its button row).</summary>
         int Rows {
@@ -1076,7 +1093,7 @@ namespace NjTui {
                 o.Find = text;
                 o.CaseSensitive = caseSensitive;
                 o.Backward = backward;
-                return LayPage(Math.Max(1, Width - 2)).FindNext(o, false, PageRect);
+                return LayPage(Math.Max(1, Width - 2 - SealRoom)).FindNext(o, false, PageRect);
             }
             StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int n = _pars.Count;
@@ -1131,7 +1148,7 @@ namespace NjTui {
         /// <summary>The headings (Features.Blocks) as "level text" lines for a table of contents, in order; GoToAnchor takes their index.</summary>
         public List<string> Headings() {
             if (ReadOnly) {
-                return new List<string>(LayPage(Math.Max(1, Width - 2)).Headings);
+                return new List<string>(LayPage(Math.Max(1, Width - 2 - SealRoom)).Headings);
             }
             List<string> l = new List<string>();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1145,7 +1162,7 @@ namespace NjTui {
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
             if (ReadOnly) {
-                return LayPage(Math.Max(1, Width - 2)).GoToAnchor(anchor);
+                return LayPage(Math.Max(1, Width - 2 - SealRoom)).GoToAnchor(anchor);
             }
             string want = Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
@@ -1257,7 +1274,7 @@ namespace NjTui {
 
         /// <summary>Where a read-only text is drawn: the last column is left for the scroll bar.</summary>
         Rect PageRect {
-            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1), Math.Max(0, Height)); }
+            get { return new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1 - SealRoom), Math.Max(0, Height)); }
         }
 
         /// <summary>Shows Markdown lines as they are (the help window's topics), from the top.</summary>
@@ -1287,11 +1304,29 @@ namespace NjTui {
             return p;
         }
 
+        /// <summary>Draws a page and the seals of its lines into an area that has no scroll bar in it.</summary>
+        internal void DrawPage(Screen s, MarkdownPage p, Rect area) {
+            p.Draw(s, new Rect(area.X, area.Y, Math.Max(0, area.W - SealRoom), area.H));
+            if (LineSeal == null || area.W < 2) {
+                return;
+            }
+            int x = SealsRight ? area.X + area.W - 1 : area.X;
+            if (SealsRight) {
+                s.Fill(new Rect(x, area.Y, 1, area.H), ' ', App.Theme.Tool);
+            }
+            for (int y = 0; y < area.H; y++) {
+                int source = p.SourceAt(p.Top + y);
+                if (source >= 0) {
+                    s.PutSeal(x, area.Y + y, LineSeal(source));
+                }
+            }
+        }
+
         /// <summary>A read-only text: the page, with a scroll bar when it is longer than the control.</summary>
         void DrawReadOnly(Screen s) {
             Theme t = App.Theme;
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
-            p.Draw(s, PageRect);
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
+            DrawPage(s, p, new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width - 1), Math.Max(0, Height)));
             if (Width > 2) {
                 s.Fill(new Rect(Bounds.X + Width - 1, Bounds.Y, 1, Math.Max(0, Height)), ' ', t.Tool);
                 if (p.LineCount > Height) {
@@ -1302,7 +1337,7 @@ namespace NjTui {
 
         /// <summary>The keys of a page: scrolling, Tab between links, Enter follows, Ctrl+F or / finds, F3 goes on.</summary>
         bool PageKey(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
             if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
                 return false;                   // the dialog's next field
             }
@@ -1339,7 +1374,7 @@ namespace NjTui {
 
         /// <summary>Wheel and clicks of a page.</summary>
         bool PageMouse(KeyEvent e) {
-            MarkdownPage p = LayPage(Math.Max(1, Width - 2));
+            MarkdownPage p = LayPage(Math.Max(1, Width - 2 - SealRoom));
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 p.ScrollTo(PageRect, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));
                 return true;
@@ -1451,15 +1486,16 @@ namespace NjTui {
 
         /// <summary>Width in characters of the text of a paragraph (the bullet takes two).</summary>
         int TextWidth(Par p) {
-            return Math.Max(1, Width - 2 - Indent(p));
+            return Math.Max(1, Width - 2 - SealRoom - Indent(p));
         }
 
         /// <summary>The visual lines: each paragraph wrapped at spaces to the width.</summary>
         void Rewrap() {
-            if (_wrapW == Width && _wrapVersion == _version) {
+            if (_wrapW == Width && _wrapVersion == _version && _wrapRoom == SealRoom) {
                 return;
             }
             _wrapW = Width;
+            _wrapRoom = SealRoom;
             _wrapVersion = _version;
             _lines.Clear();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1562,10 +1598,12 @@ namespace NjTui {
                 int[] l = _lines[k];
                 Par p = _pars[l[0]];
                 bool first = l[1] == 0;
+                Seal seal = first && LineSeal != null ? LineSeal(l[0]) : new Seal();
                 if (p.Kind == 8) {
                     for (int rx = 1; rx < Width - 1; rx++) {
                         s.Put(Bounds.X + rx, TextY + y, s.Ascii ? '-' : '─', field);
                     }
+                    s.PutSeal(SealX, TextY + y, seal);
                     continue;
                 }
                 if (p.Kind == 7) {
@@ -1609,6 +1647,7 @@ namespace NjTui {
                         s.SetStyle(x, TextY + y, ((p.Style[c] & 15) | Screen.StyleBold) | (link ? Screen.StyleUnderline : 0));
                     }
                 }
+                s.PutSeal(SealX, TextY + y, seal);
             }
             if (Focused && !ReadOnly) {
                 int k = CaretLine();
