@@ -61,7 +61,7 @@ namespace NjTui {
             stop.Items.AddRange(new string[] { "1", "1.5", "2" });
             ComboBox flow = new ComboBox(50, 6, 12);
             flow.Items.AddRange(new string[] { "none", "rtscts", "xonxoff" });
-            CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR On", "RT~S~ on (Not with rtscts)" }, false);
+            CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR On", "RT~S~ On (not with rtscts)" }, false);
             Label serialHint = new Label(3, 12, "Takes effect on Connect; DTR, RTS and break also from the right-click menu.", null);
             serialHint.Width = w - 6;
             tabs.AddPage("Se~r~ial Line",
