@@ -51,6 +51,9 @@ namespace NjTui {
 
     /// <summary>The running UI.</summary>
     public partial class UiApp : IDisposable {
+        /// <summary>How wide rich text, Markdown pages and the online help are set.</summary>
+        public TextWidths TextWidths { get; } = new TextWidths();
+
         /// <summary>The terminal the UI runs on.</summary>
         public ITerminal Term { get; set; }
         /// <summary>Turns the terminal's input into key events.</summary>

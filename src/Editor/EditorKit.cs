@@ -618,26 +618,29 @@ namespace NjTui {
     /// <summary>The editor settings dialog: tab size, indent size, tabs or spaces, wrap guide and the view switches.</summary>
     public static class EditorSettingsDialog {
 
-        /// <summary>Shows the dialog for o; OK and Save (Extra) apply the values, Cancel leaves o as it was.</summary>
+        /// <summary>Shows the settings on tabs: General with the editor options o; Rich Text, Markdown and Help with the text widths; OK and Save (Extra) apply the values, Cancel leaves them as they were.</summary>
         public static DialogResult Ask(UiApp app, EditorOptions o) {
             Dialog d = new Dialog("Settings", 0, 0);
-            int h = 19;
+            int h = 20;
             d.Center(60, h, app);
-            InputLine tab = new InputLine(18, 2, 6, o.TabSize.ToString(CultureInfo.InvariantCulture));
-            d.Add(new Label(2, 2, "~T~ab Size", tab));
-            d.Add(tab);
-            InputLine ind = new InputLine(18, 4, 6, o.IndentSize.ToString(CultureInfo.InvariantCulture));
-            d.Add(new Label(2, 4, "~I~ndent Size", ind));
-            d.Add(ind);
-            CheckGroup with = new CheckGroup(3, 7, 22, new string[] { "~S~paces", "Ta~b~s" }, true);
+            TabControl tabs = new TabControl(1, 1, 58, h - 4);
+            tabs.Flat = true;
+            List<Control> page = new List<Control>();
+            InputLine tab = new InputLine(18, 4, 6, o.TabSize.ToString(CultureInfo.InvariantCulture));
+            page.Add(new Label(2, 4, "~T~ab Size", tab));
+            page.Add(tab);
+            InputLine ind = new InputLine(18, 6, 6, o.IndentSize.ToString(CultureInfo.InvariantCulture));
+            page.Add(new Label(2, 6, "~I~ndent Size", ind));
+            page.Add(ind);
+            CheckGroup with = new CheckGroup(3, 9, 22, new string[] { "~S~paces", "Ta~b~s" }, true);
             with.Value = o.UseTabs ? 1 : 0;
-            d.Add(new GroupBox("Indent With", with));
-            d.Add(with);
-            CheckGroup guide = new CheckGroup(3, 12, 22, new string[] { "~O~ff", "At ~8~0", "At ~1~32" }, true);
+            page.Add(new GroupBox("Indent With", with));
+            page.Add(with);
+            CheckGroup guide = new CheckGroup(3, 14, 22, new string[] { "~O~ff", "At ~8~0", "At ~1~32" }, true);
             guide.Value = o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
-            d.Add(new GroupBox("Wrap Guide", guide));
-            d.Add(guide);
-            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes" }, false);
+            page.Add(new GroupBox("Wrap Guide", guide));
+            page.Add(guide);
+            CheckGroup view = new CheckGroup(33, 5, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes" }, false);
             view.Checked[0] = o.LineNumbers;
             view.Checked[1] = o.WordWrap;
             view.Checked[2] = o.ShowWhitespace;
@@ -646,8 +649,11 @@ namespace NjTui {
             view.Checked[5] = o.AutoIndent;
             view.Checked[6] = o.AutoPairs;
             view.Checked[7] = o.TabComplete;
-            d.Add(new GroupBox("View", view));
-            d.Add(view);
+            page.Add(new GroupBox("View", view));
+            page.Add(view);
+            tabs.AddPage("Ge~n~eral", page.ToArray());
+            Action widths = app.TextWidths.AddPages(tabs);
+            tabs.AddTo(d);
             Button ok = new Button(10, h - 3, "OK", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
@@ -675,6 +681,7 @@ namespace NjTui {
             o.AutoIndent = view.Checked[5];
             o.AutoPairs = view.Checked[6];
             o.TabComplete = view.Checked[7];
+            widths();
             return d.Result;
         }
     }

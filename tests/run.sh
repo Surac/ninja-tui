@@ -29,6 +29,8 @@ script number write:demo/number.md
 script toc write:demo/toc.md
 script gestures write:demo/write.md
 script split demo/notes.md
+script widths rich:demo/notes.md
+script textwidth md:demo/page.md
 script dialogs demo/notes.md
 script list list:demo/layers.md
 script page md:demo/page.md

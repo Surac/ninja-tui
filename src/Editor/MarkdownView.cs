@@ -36,6 +36,9 @@ namespace NjTui {
         /// <summary>The seals stand at the right edge instead of the left one.</summary>
         public bool SealsRight { get; set; }
 
+        /// <summary>The page is online help: it takes the help's share of the window, not Markdown's.</summary>
+        public bool HelpPage { get; set; }
+
         /// <summary>A viewer at a position with a size.</summary>
         public MarkdownView(int x, int y, int w, int h) {
             Left = x;
@@ -76,6 +79,7 @@ namespace NjTui {
             EditSource = f.EditSource;
             LineSeal = f.LineSeal;
             SealsRight = f.SealsRight;
+            HelpPage = f.HelpPage;
         }
 
         /// <inheritdoc/>
@@ -102,9 +106,27 @@ namespace NjTui {
             get { return LineSeal != null && SealsRight ? 1 : 0; }
         }
 
+        /// <summary>The columns of the page: the share of the control the TextWidths setting gives it.</summary>
+        int PageWidth {
+            get {
+                int full = Math.Max(1, Bounds.W - 2 - SealRoom);
+                int percent = HelpPage ? App.TextWidths.HelpPercent : App.TextWidths.MarkdownPercent;
+                return percent >= 100 ? full : Math.Max(Math.Min(TextWidths.MinPercent, full), full * percent / 100);
+            }
+        }
+
+        /// <summary>Where the page is drawn: in the middle of the control, with the room at its right for wider code.</summary>
+        Rect PageRect {
+            get {
+                Rect area = Area;
+                int off = (Math.Max(1, Bounds.W - 2 - SealRoom) - PageWidth) / 2;
+                return new Rect(area.X + off, area.Y, Math.Max(0, area.W - SealRoom - off), area.H);
+            }
+        }
+
         /// <summary>The page laid out for the control as it is now.</summary>
         MarkdownPage Laid() {
-            _page.Layout(App.Theme, Math.Max(1, Bounds.W - 2 - SealRoom));
+            _page.Layout(App.Theme, PageWidth);
             return _page;
         }
 
@@ -221,7 +243,9 @@ namespace NjTui {
             }
             MarkdownPage p = Laid();
             Rect area = Area;
-            p.Draw(s, new Rect(area.X, area.Y, Math.Max(0, area.W - SealRoom), area.H));
+            Rect page = PageRect;
+            s.Fill(new Rect(area.X, area.Y, page.X - area.X, area.H), ' ', App.Theme.Tool);
+            p.Draw(s, page);
             if (LineSeal != null && area.W >= 2) {
                 int x = SealsRight ? area.X + area.W - 1 : area.X;
                 if (SealsRight) {
@@ -258,7 +282,7 @@ namespace NjTui {
         /// <summary>F3: the next match on the page (from the top when top); a message when there is none.</summary>
         public void FindNext(bool top) {
             MarkdownPage p = Laid();
-            if (HelpSearch.Find.Length > 0 && p.LineCount > 0 && !p.FindNext(HelpSearch, top, Area)) {
+            if (HelpSearch.Find.Length > 0 && p.LineCount > 0 && !p.FindNext(HelpSearch, top, PageRect)) {
                 App.MessageBox("Find", "Not found: " + HelpSearch.Find, "O~K~");
             }
         }
@@ -276,17 +300,17 @@ namespace NjTui {
             MarkdownPage p = Laid();
             total = p.WidestLine();
             left = p.Left;
-            visible = Math.Max(Bounds.W - 1, p.Width + 1);     // text wrapped to the page never needs the bar, only wider code
+            visible = Math.Max(PageRect.W - 1, p.Width + 1);     // text wrapped to the page never needs the bar, only wider code
         }
 
         /// <summary>Scrolls to a line.</summary>
         public void ScrollTo(int top) {
-            Laid().ScrollTo(Area, top);
+            Laid().ScrollTo(PageRect, top);
         }
 
         /// <summary>Scrolls sideways to a column.</summary>
         public void ScrollSideways(int left) {
-            Laid().ScrollSideways(Area, left);
+            Laid().ScrollSideways(PageRect, left);
         }
 
         /// <summary>Follows a link target.</summary>
@@ -401,7 +425,7 @@ namespace NjTui {
             if (e.Code == KeyCode.Tab && p.Links.Count == 0) {
                 return false;                   // the dialog's next field
             }
-            if (p.Key(e, Area)) {
+            if (p.Key(e, PageRect)) {
                 return true;
             }
             switch (e.Code) {
@@ -436,7 +460,7 @@ namespace NjTui {
 
         /// <summary>Click on a link follows it; the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
-            Rect r = Area;
+            Rect r = PageRect;
             MarkdownPage p = Laid();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 p.ScrollTo(r, p.Top + (e.Mouse == MouseKind.WheelDown ? 3 : -3));

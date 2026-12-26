@@ -344,6 +344,7 @@ namespace NjTui {
         /// <summary>Help window on the help system.</summary>
         public HelpWindow(UiApp app, HelpSystem help) : base(app) {
             View.Help = help;
+            View.HelpPage = true;
             Title = "Help";
             TitlePrefix = "Help - ";
         }

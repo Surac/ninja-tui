@@ -357,6 +357,8 @@ namespace TuiDemo {
             Languages.RegisterBuiltIn();
             using WorkbenchApp app = new WorkbenchApp();
             Menu file = new Menu("~F~ile");
+            file.Add("Se~t~tings...", "", null, "Editor options and the text widths on tabs")
+                .Do(delegate() { EditorSettingsDialog.Ask(app, new EditorOptions()); });
             file.Add("~S~ixel Pictures...", "", null, "What is drawn with Sixel; measure the terminal")
                 .Do(delegate() { SixelDialog.Show(app); });
             file.Separator();

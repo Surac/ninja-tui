@@ -208,9 +208,62 @@ namespace NjTui {
             get { return SealsRight ? Bounds.X + Width - 2 : Bounds.X; }
         }
 
-        /// <summary>The rows the text has (the control without its button row).</summary>
+        /// <summary>The rows the text has (the control without its button row, ruler and sideways lane).</summary>
         int Rows {
-            get { return Math.Max(1, Height - (Bar != RichBar.None ? 1 : 0) - (RulerOn ? 1 : 0)); }
+            get { return Math.Max(1, Height - (Bar != RichBar.None ? 1 : 0) - (RulerOn ? 1 : 0) - (MaxScrollX > 0 ? 1 : 0)); }
+        }
+
+        // ---- the page ----
+
+        int _scrollX;                   // columns of the page that are left of the view
+        readonly LaneGrip _lane = new LaneGrip();
+
+        /// <summary>The columns the text can show between the edges.</summary>
+        int ViewColumns {
+            get { return Math.Max(1, Width - SealRoom - 2); }
+        }
+
+        /// <summary>The width of the page with its margins (the TextWidths setting); 0: the text follows the control.</summary>
+        int PageColumns {
+            get {
+                TextWidths w = App == null ? null : App.TextWidths;
+                return w == null || w.PageColumns <= 0 ? 0 : Math.Max(w.PageColumns, w.PageLeft + w.PageRight + 8);
+            }
+        }
+
+        /// <summary>The page's left margin.</summary>
+        int PageLeft {
+            get { return PageColumns == 0 ? 0 : App.TextWidths.PageLeft; }
+        }
+
+        /// <summary>The width the text is wrapped in, with the column left and right of it.</summary>
+        int FrameWidth {
+            get { return PageColumns == 0 ? Width - SealRoom : PageColumns - App.TextWidths.PageLeft - App.TextWidths.PageRight + 2; }
+        }
+
+        /// <summary>How far the page can be scrolled sideways.</summary>
+        int MaxScrollX {
+            get { return Math.Max(0, PageColumns - ViewColumns); }
+        }
+
+        /// <summary>The screen column of the page's first column: a narrow page stands in the middle, a wide one is scrolled.</summary>
+        int PageX {
+            get {
+                if (PageColumns == 0) {
+                    return Bounds.X + 1;
+                }
+                return Bounds.X + 1 + (MaxScrollX > 0 ? -Math.Max(0, Math.Min(_scrollX, MaxScrollX)) : (ViewColumns - PageColumns) / 2);
+            }
+        }
+
+        /// <summary>The screen column the wrapped lines are drawn from; their text starts one column right of it.</summary>
+        int FrameX {
+            get { return PageX - 1 + PageLeft; }
+        }
+
+        /// <summary>The screen row of the sideways lane.</summary>
+        int LaneY {
+            get { return TextY + Rows; }
         }
 
         /// <summary>The screen row of the first text row.</summary>
@@ -1493,7 +1546,7 @@ namespace NjTui {
 
         /// <summary>Wraps the document to the control's width.</summary>
         void Rewrap() {
-            _layout.Wrap(Width - SealRoom);
+            _layout.Wrap(FrameWidth);
         }
 
         /// <summary>The visual line the caret is on.</summary>
@@ -1560,6 +1613,16 @@ namespace NjTui {
             int k = CaretLine();
             _top = Math.Max(Math.Min(_top, k), FirstTopFor(k));
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
+            if (MaxScrollX > 0) {
+                RichLine l = _lines[k];
+                int x = PageLeft + l.Indent + l.X[_col - l.At];      // the caret's column on the page
+                if (x < _scrollX + 1) {
+                    _scrollX = x < ViewColumns ? 0 : x - PageLeft;
+                } else if (x >= _scrollX + ViewColumns) {
+                    _scrollX = x - ViewColumns + 1;
+                }
+            }
+            _scrollX = Math.Max(0, Math.Min(_scrollX, MaxScrollX));
         }
 
         // ---- ruler ----
@@ -1590,24 +1653,27 @@ namespace NjTui {
 
         /// <summary>The columns of the text the ruler stands for: the width without the margins and the seals.</summary>
         int RulerWidth {
-            get { return Math.Max(1, Width - SealRoom - 2); }
+            get { return Math.Max(1, FrameWidth - 2); }
         }
 
         /// <summary>Draws the ruler: column numbers, the tab stops and the indents of the caret's paragraph; the button at
         /// the left shows the kind a click sets.</summary>
         void DrawRuler(Screen s) {
             Theme t = App.Theme;
-            int y = TextY - 1, x0 = Bounds.X + 1, w = RulerWidth;
+            int y = TextY - 1, w = RulerWidth, columns = PageColumns == 0 ? w : PageColumns;
             s.Fill(new Rect(Bounds.X, y, Math.Max(0, Width), 1), ' ', t.Menu);
-            for (int c = 0; c < w; c++) {
-                if (c % 10 == 0 && c > 0 && c + 1 < w) {
-                    s.Text(x0 + c - 1, y, c.ToString(), t.Menu);
+            Rect clip = s.Clip;
+            int low = Math.Max(clip.X, Bounds.X + 1), high = Math.Min(clip.X + clip.W, Bounds.X + Width - 1);
+            s.Clip = new Rect(low, clip.Y, Math.Max(0, high - low), clip.H);
+            for (int c = 0; c < columns; c++) {
+                if (c % 10 == 0 && c > 0 && c + 1 < columns) {
+                    s.Text(PageX + c - 1, y, c.ToString(), t.Menu);
                     c += c.ToString().Length - 1;
                 } else {
-                    s.Put(x0 + c, y, s.Ascii ? '.' : '·', t.Menu);
+                    s.Put(PageX + c, y, s.Ascii ? '.' : '·', t.Menu);
                 }
             }
-            s.Put(Bounds.X, y, s.Ascii ? "LCRD"[(int)_tabKind] : TabMarks[(int)_tabKind], t.Status);
+            int x0 = FrameX + 1;                        // the screen column of the text's column 0
             int left, right, first;
             _doc.IndentOf(_row, out left, out right, out first);
             List<RichTab> tabs = _doc.TabsOf(_row);
@@ -1616,7 +1682,7 @@ namespace NjTui {
                     s.Put(x0 + tabs[i].Column, y, s.Ascii ? "LCRD"[(int)tabs[i].Kind] : TabMarks[(int)tabs[i].Kind], t.Menu);
                 }
             }
-            if (Has(RichFeatures.Indent)) {
+            if (Has(RichFeatures.Indent) || PageColumns > 0) {
                 if (first == 0) {
                     s.Put(x0 + Math.Min(left, w - 1), y, s.Ascii ? 'X' : '◆', t.Menu);
                 } else {
@@ -1625,6 +1691,8 @@ namespace NjTui {
                 }
                 s.Put(x0 + Math.Max(0, w - 1 - right), y, s.Ascii ? '<' : '◄', t.Menu);
             }
+            s.Clip = clip;
+            s.Put(Bounds.X, y, s.Ascii ? "LCRD"[(int)_tabKind] : TabMarks[(int)_tabKind], t.Status);
         }
 
         /// <summary>A press on the ruler: the button changes the kind, a mark is taken to be dragged, an empty column gets
@@ -1718,7 +1786,7 @@ namespace NjTui {
             for (int k = _top; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
-                _layout.DrawLine(s, t, l, Bounds.X, Width, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
+                _layout.DrawLine(s, t, l, FrameX, PageColumns == 0 ? Width : FrameWidth, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
                 y += l.Height;
             }
             s.Clip = clip;
@@ -1729,12 +1797,15 @@ namespace NjTui {
                 for (int i = _top; i < k; i++) {
                     row += _lines[i].Height;
                 }
-                s.CursorX = Math.Min(Bounds.X + Width - 2, Bounds.X + 1 + l.Indent + l.X[_col - l.At]);
+                s.CursorX = Math.Max(Bounds.X, Math.Min(Bounds.X + Width - 2, FrameX + 1 + l.Indent + l.X[_col - l.At]));
                 s.CursorY = TextY + Math.Min(row, Rows - 1);
                 s.CursorBlock = false;
             }
             if (FirstTopFor(_lines.Count - 1) > 0 && Width > 2) {
                 ScrollLane.DrawV(s, t, Bounds.X + Width - 1, TextY, Rows, (t.List >> 4) & 15, _lines.Count, _top, _lines.Count - FirstTopFor(_lines.Count - 1));
+            }
+            if (MaxScrollX > 0 && Width > 2) {
+                ScrollLane.DrawH(s, t, Bounds.X, LaneY, Width - 1, (t.List >> 4) & 15, PageColumns, Math.Min(_scrollX, MaxScrollX), ViewColumns);
             }
         }
 
@@ -2141,6 +2212,17 @@ namespace NjTui {
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
         /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (MaxScrollX > 0) {
+                if (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight) {
+                    _scrollX = Math.Max(0, Math.Min(MaxScrollX, _scrollX + (e.Mouse == MouseKind.WheelRight ? 4 : -4)));
+                    return true;
+                }
+                int at = Math.Min(_scrollX, MaxScrollX);
+                if (_lane.Mouse(e, this, e.Y == LaneY, e.X - Bounds.X, Width - 1, PageColumns, ViewColumns, ref at)) {
+                    _scrollX = at;
+                    return true;
+                }
+            }
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
@@ -2149,11 +2231,11 @@ namespace NjTui {
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
             if (press && RulerOn && e.Y == TextY - 1) {
                 App.Capture = this;
-                RulerPress(e.X - Bounds.X - 1, e.Ctrl);
+                RulerPress(e.X == Bounds.X ? -1 : Math.Max(0, e.X - FrameX - 1), e.Ctrl);
                 return true;
             }
             if (_drag != DragNone && App.Capture == this && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
-                RulerDrag(e.X - Bounds.X - 1, e.Y != TextY - 1);
+                RulerDrag(e.X - FrameX - 1, e.Y != TextY - 1);
                 if (e.Mouse == MouseKind.Release) {
                     _drag = DragNone;
                     App.Capture = null;
@@ -2176,7 +2258,7 @@ namespace NjTui {
             }
             int k = LineAtRow(e.Y - TextY);
             RichLine l = _lines[k];
-            int x = e.X - Bounds.X - 1 - l.Indent;
+            int x = e.X - FrameX - 1 - l.Indent;
             int col = _layout.ColumnAt(k, x);
             if (press && l.Target >= 0) {
                 App.Capture = null;
@@ -2184,7 +2266,7 @@ namespace NjTui {
                 ShowParagraph(l.Target);
                 return true;
             }
-            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == l.Indent - 2 && e.Ctrl) {
+            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - FrameX - 1 == l.Indent - 2 && e.Ctrl) {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it
                 Changed();

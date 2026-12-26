@@ -1,0 +1,9 @@
+# TextWidths: rendered Markdown takes its own share of the window and stands in the middle
+expect Page
+keys \ef
+wait 200
+keys t
+keys \em\t{End}\x7f\x7f\x7f50\r
+wait 300
+expect         See the other page.
+keys \x11

@@ -1,0 +1,22 @@
+# TextWidths: the settings dialog has a tab for each; rich text wraps at the page less its margins
+keys \e[1;5Faaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp qqqq
+expect mmmm nnnn oooo
+keys \ef
+wait 200
+keys t
+expect Rich Text
+keys \er\t{End}\x7f50\t{End}\x7f5\t{End}\x7f5\r
+wait 300
+expect                    iiii jjjj kkkk llll mmmm nnnn oooo pppp
+# a page wider than the window: the lane under the text and sideways scrolling after the caret
+keys \ef
+wait 200
+keys t
+keys \er\t{End}\x7f\x7f200\r
+wait 300
+expect ◄
+expect pppp qqqq
+keys {Home}
+wait 200
+expect aaaa bbbb
+keys \x11
