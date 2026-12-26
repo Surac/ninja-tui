@@ -71,6 +71,12 @@ namespace NjTui {
             remove { Box.ColumnResized -= value; }
         }
 
+        /// <inheritdoc cref="SheetBox.ReferenceText"/>
+        public Func<int, int, int, int, string> ReferenceText {
+            get { return Box.ReferenceText; }
+            set { Box.ReferenceText = value; }
+        }
+
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
         public Func<int, int, Menu> CellMenu {
             get { return Box.CellMenu; }

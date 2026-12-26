@@ -101,6 +101,23 @@ namespace NjTui {
         /// is not a copy of cells of this sheet) and the text; the result is given to the model. A model with formulas
         /// moves their references here. null: the text as it is.</summary>
         public Func<int, int, int, int, string, string> PasteText { get; set; }
+        /// <summary>
+        /// The text that stands for the cells first row, first column, last row, last column in a formula ("A1:B3"). With it,
+        /// while a text that starts with "=" is edited, a click or a drag on cells writes their reference at the caret, and
+        /// the arrows do after an operator when the edit was started by typing; pointing again replaces the reference just
+        /// written. null: clicks and arrows work as for any text.
+        /// </summary>
+        public Func<int, int, int, int, string> ReferenceText { get; set; }
+
+        const string RefFollows = "=+-*/^&(,;:<>";     // after these the arrows point at cells
+
+        int _refStart = -1;             // where the reference just written begins in the edited text (-1: none)
+        int _refLength;
+        int _refRow;                    // the cells it stands for: the corner that stays ...
+        int _refCol;
+        int _refToRow;                  // ... and the one that moves
+        int _refToCol;
+        bool _pointing;                 // the mouse drags a reference
 
         readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
         int _top;                       // first row in view
@@ -182,6 +199,7 @@ namespace NjTui {
                 _edit = value ?? "";
                 _caret = _edit.Length;
                 _typed = false;
+                _refStart = -1;
             }
         }
 
@@ -280,6 +298,33 @@ namespace NjTui {
                 CellsChanged(_row, _col, _row, _col);
             }
             return true;
+        }
+
+        /// <summary>A formula is being edited and references can be pointed at.</summary>
+        bool Formula {
+            get { return _editing && ReferenceText != null && _edit.StartsWith("=", StringComparison.Ordinal) && _caret > 0; }
+        }
+
+        /// <summary>Writes the reference of a cell (extend: from the corner that stays to it) at the caret, over the one just written.</summary>
+        void Point(int row, int column, bool extend) {
+            if (_refStart >= 0) {
+                _edit = _edit.Remove(_refStart, _refLength);
+                _caret = _refStart;
+            } else {
+                _refStart = _caret;
+                extend = false;
+            }
+            if (!extend) {
+                _refRow = row;
+                _refCol = column;
+            }
+            _refToRow = row;
+            _refToCol = column;
+            string text = ReferenceText(Math.Min(_refRow, row), Math.Min(_refCol, column), Math.Max(_refRow, row), Math.Max(_refCol, column));
+            _refLength = text.Length;
+            _edit = _edit.Insert(_caret, text);
+            _caret += _refLength;
+            Edited();
         }
 
         /// <summary>Ends editing and keeps the cell as it was.</summary>
@@ -546,23 +591,28 @@ namespace NjTui {
 
         /// <summary>Scrolls as little as needed to have the cursor in view.</summary>
         void ShowCursor() {
-            if (_row < _top) {
+            Show(_row, _col);
+        }
+
+        /// <summary>Scrolls a cell into view.</summary>
+        void Show(int row, int column) {
+            if (row < _top) {
                 _top = _row;
             } else {
-                int high = _row;        // the topmost row that still leaves the cursor's row whole
-                int lines = RowHeight(_row);
+                int high = row;        // the topmost row that still leaves the cursor's row whole
+                int lines = RowHeight(row);
                 while (high > _top && lines + RowHeight(high - 1) <= Body) {
                     high--;
                     lines += RowHeight(high);
                 }
                 _top = high;
             }
-            if (_col < _left) {
-                _left = _col;
+            if (column < _left) {
+                _left = column;
                 return;
             }
-            int first = _col;           // the leftmost column that still leaves the cursor's column whole
-            int sum = ColumnWidth(_col);
+            int first = column;           // the leftmost column that still leaves the cursor's column whole
+            int sum = ColumnWidth(column);
             while (first > 0 && sum + ColumnWidth(first - 1) <= Area) {
                 first--;
                 sum += ColumnWidth(first);
@@ -675,6 +725,10 @@ namespace NjTui {
                         a = Focused ? t.ListFocusSel : t.ListIdleSel;
                     } else if (picked) {
                         a = t.ListSel;
+                    }
+                    if (_editing && _refStart >= 0 && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
+                        && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
+                        a = t.ListSel;              // the cells the reference in the formula stands for
                     }
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
                     s.Fill(new Rect(x, sy, fill, high), ' ', a);
@@ -845,6 +899,17 @@ namespace NjTui {
             List<int> starts = LineStarts(_edit, _editWidth);
             int at = LineOf(starts);
             string before = _edit;
+            bool arrow = !e.Ctrl && !e.Alt && (e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.Left || e.Code == KeyCode.Right);
+            if (arrow && _typed && Formula && (_refStart >= 0 || RefFollows.IndexOf(_edit[_caret - 1]) >= 0)) {
+                int row = _refStart >= 0 ? _refToRow : _row;
+                int column = _refStart >= 0 ? _refToCol : _col;
+                row = Math.Max(0, row + (e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : 0));
+                column = Math.Max(0, column + (e.Code == KeyCode.Left ? -1 : e.Code == KeyCode.Right ? 1 : 0));
+                Point(row, column, e.Shift);
+                Show(row, column);
+                return;
+            }
+            _refStart = -1;
             if (e.Code == KeyCode.Esc) {
                 CancelEdit();
             } else if (newLine) {
@@ -991,9 +1056,15 @@ namespace NjTui {
         /// <summary>Selecting, editing, sizing columns and the wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Rectangle;
-            if (_sizing >= 0 || _selecting) {
+            if (_sizing >= 0 || _selecting || _pointing) {
                 if (e.Mouse == MouseKind.Drag) {
-                    if (_sizing >= 0) {
+                    if (_pointing) {
+                        int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
+                        int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
+                        if (column >= 0 && (row != _refToRow || column != _refToCol)) {
+                            Point(row, column, true);
+                        }
+                    } else if (_sizing >= 0) {
                         int x = r.X + HeadWidth;
                         for (int c = _left; c < _sizing; c++) {
                             x += ColumnWidth(c);
@@ -1011,6 +1082,7 @@ namespace NjTui {
                     }
                     _sizing = -1;
                     _selecting = false;
+                    _pointing = false;
                     if (App.Capture == this) {
                         App.Capture = null;
                     }
@@ -1029,6 +1101,12 @@ namespace NjTui {
                 int c = ColumnAt(e.X);
                 int row = e.Y == r.Y ? -1 : RowAt(e.Y);
                 if (_editing && row == _row && c == _col) {
+                    return true;
+                }
+                if (row >= 0 && c >= 0 && Formula) {
+                    Point(row, c, e.Shift);
+                    _pointing = true;
+                    App.Capture = this;
                     return true;
                 }
                 if (row < 0) {

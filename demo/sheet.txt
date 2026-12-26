@@ -65,4 +65,19 @@ expect !
 # a cell with a big font: the row grows, half blocks are drawn
 keys \e[1;5H\e[C\e[C\e[C# Hi\r
 expect █
+# formulas: arrows after an operator and clicks write references, Shift extends, pointing again replaces
+keys \e[1;5H\e[C\e[C\e[C\e[C\e[C=\e[B
+expect =F2
+keys +\e[D
+expect =F2+E1
+keys \e[1;2B
+expect =F2+E1:E2
+keys *
+keys \e[<0;28;9M\e[<0;28;9m
+expect =F2+E1:E2*B4
+keys \e[<0;38;10M\e[<32;48;11M\e[<0;48;11m
+expect =F2+E1:E2*C5:
+expect D6
+keys \r
+expect =F2+E1:E2*C5:
 keys \x11

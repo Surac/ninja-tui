@@ -144,6 +144,11 @@ namespace TuiDemo {
             if (what == "sheet:") {
                 SheetView sheet = new SheetView(app, "Sheet");
                 sheet.Model = new DemoSheet();
+                sheet.ReferenceText = delegate(int row, int column, int lastRow, int lastColumn) {   // "=" then click or arrows
+                    string first = SheetBox.ColumnName(column) + (row + 1).ToString(CultureInfo.InvariantCulture);
+                    bool one = row == lastRow && column == lastColumn;
+                    return one ? first : first + ":" + SheetBox.ColumnName(lastColumn) + (lastRow + 1).ToString(CultureInfo.InvariantCulture);
+                };
                 sheet.CellMenu = delegate(int row, int column) {
                     Menu cell = new Menu("");
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
