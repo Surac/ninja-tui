@@ -12,8 +12,6 @@ namespace NjTui {
 
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
     public sealed class EditorBox : Control {
-        /// <summary>The application the box works with (messages, commands, popups).</summary>
-        public readonly UiApp App;
         /// <summary>Called when the box took a file name (load, save under a new name): a host can show it.</summary>
         public Action Named;
         /// <summary>The text lines (shared by all views of the text).</summary>

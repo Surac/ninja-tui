@@ -1,85 +1,75 @@
-// A read-eval-print panel: output lines above, an input line with history and Tab completion at the bottom. The
-// program decides what a line does (OnLine) and writes its answers with Write; NjTui knows nothing of the language.
+// A pane around a ReplBox (ReplBox.cs): a read-eval-print panel.
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 
 namespace NjTui {
 
-    /// <summary>A read-eval-print panel: output lines above, an input line with history and Tab completion below.</summary>
+    /// <summary>A read-eval-print pane: a shell around a ReplBox.</summary>
     public sealed class ReplView : TextView {
-        /// <summary>The input line at the bottom.</summary>
-        public InputLine Input;
-        /// <summary>Shown before the input line.</summary>
-        public string Prompt = "> ";
-        /// <summary>a line was entered</summary>
-        public Action<string> OnLine;
-        /// <summary>the names that start with a prefix (Tab)</summary>
-        public Func<string, List<string>> Complete;
-        /// <summary>The language typed here: without Complete, Tab completes with the keywords of its language service (null: none).</summary>
-        public SourceKind Kind;
-        /// <summary>Ctrl+C</summary>
-        public Action OnInterrupt;
-        /// <summary>Most output lines kept; older ones are dropped.</summary>
-        public static int MaxLines = 5000;
-        readonly List<string> _out = new List<string>();
-        readonly List<string> _history = new List<string>();
-        readonly StringBuilder _partial = new StringBuilder();
+        /// <summary>The panel the pane shows.</summary>
+        public readonly ReplBox Repl;
 
         /// <summary>An empty panel with a title, docked at the bottom.</summary>
         public ReplView(UiApp app, string title) : base(app, title, null) {
-            Pick = false;
-            Source = Snapshot;
-            Follow = true;
-            AutoRefresh = true;
+            Repl = new ReplBox(app, Box);
+            Repl.Host = this;
             Site = DockSite.Bottom;
-            Input = new InputLine(0, 0, 10, "");
-            Input.App = app;
-            Input.History = _history;
         }
 
-        /// <summary>A copy of the output lines, the unfinished one last.</summary>
-        List<string> Snapshot() {
-            lock (_out) {
-                List<string> l = new List<string>(_out);
-                if (_partial.Length > 0) {
-                    l.Add(_partial.ToString());
-                }
-                return l;
-            }
+        /// <summary>The input line at the bottom.</summary>
+        public InputLine Input {
+            get { return Repl.Input; }
+        }
+
+        /// <summary>Shown before the input line.</summary>
+        public string Prompt {
+            get { return Repl.Prompt; }
+            set { Repl.Prompt = value; }
+        }
+
+        /// <summary>a line was entered</summary>
+        public Action<string> OnLine {
+            get { return Repl.OnLine; }
+            set { Repl.OnLine = value; }
+        }
+
+        /// <summary>the names that start with a prefix (Tab)</summary>
+        public Func<string, List<string>> Complete {
+            get { return Repl.Complete; }
+            set { Repl.Complete = value; }
+        }
+
+        /// <summary>The language typed here (see ReplBox.Kind).</summary>
+        public SourceKind Kind {
+            get { return Repl.Kind; }
+            set { Repl.Kind = value; }
+        }
+
+        /// <summary>Ctrl+C</summary>
+        public Action OnInterrupt {
+            get { return Repl.OnInterrupt; }
+            set { Repl.OnInterrupt = value; }
+        }
+
+        /// <summary>Most output lines kept; older ones are dropped.</summary>
+        public static ref int MaxLines {
+            get { return ref ReplBox.MaxLines; }
         }
 
         /// <summary>Appends text; "\n" ends a line.</summary>
         public void Write(string text) {
-            lock (_out) {
-                for (int i = 0; i < text.Length; i++) {
-                    char c = text[i];
-                    if (c == '\n') {
-                        _out.Add(_partial.ToString());
-                        _partial.Clear();
-                    } else if (c != '\r') {
-                        _partial.Append(c);
-                    }
-                }
-                while (_out.Count > Math.Max(100, MaxLines)) {
-                    _out.RemoveAt(0);
-                }
-            }
+            Repl.Write(text);
         }
 
-        /// <summary>A TextWriter that writes into the panel (for programs that print with a writer).</summary>
+        /// <summary>A TextWriter that writes into the panel.</summary>
         public TextWriter Writer() {
-            return new PanelWriter(this);
+            return Repl.Writer();
         }
 
         /// <summary>Removes all output.</summary>
         public void Clear() {
-            lock (_out) {
-                _out.Clear();
-                _partial.Clear();
-            }
-            Top = 0;
+            Repl.Clear();
         }
 
         /// <summary>Rows for the output: all but the input row.</summary>
@@ -87,154 +77,25 @@ namespace NjTui {
             get { return Math.Max(1, Inner.H - 1); }
         }
 
-        /// <summary>The output and the input line with its prompt.</summary>
+        /// <summary>The panel, laid into the window as it is now.</summary>
+        ReplBox Laid() {
+            Repl.Bounds = Inner;
+            return Repl;
+        }
+
+        /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            base.DrawContent(s);
-            Rect r = Inner;
-            int y = r.Y + r.H - 1;
-            s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
-            s.Text(r.X + 1, y, Prompt, App.Theme.HelpHeading);
-            int cx = r.X + 1 + Prompt.Length;
-            Input.Width = Math.Max(4, r.X + r.W - cx - 1);
-            Input.Bounds = new Rect(cx, y, Input.Width, 1);
-            Dialog fake = new Dialog("", 0, 0);
-            fake.Focus = Active && App.Modal.Count == 0 && !App.MenuActive ? Input : null;
-            Input.Parent = fake;
-            Input.Draw(s);
+            Laid().Draw(s);
         }
 
-        /// <summary>Enter runs the line, Tab completes the word before the cursor, Ctrl+C interrupts, Ctrl+L clears.</summary>
+        /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            if (e.Code == KeyCode.Enter) {
-                string line = Input.Text;
-                Input.Text = "";
-                Input.Pos = 0;
-                if (line.Trim().Length > 0) {
-                    _history.Remove(line);
-                    _history.Add(line);
-                }
-                Follow = true;
-                lock (_out) {
-                    if (_partial.Length > 0) {
-                        _out.Add(_partial.ToString());
-                        _partial.Clear();
-                    }
-                    _out.Add(Prompt + line);
-                }
-                if (OnLine != null) {
-                    OnLine(line);
-                }
-                return true;
-            }
-            if (e.Code == KeyCode.Tab && !e.Shift && (Complete != null || Kind != null)) {
-                CompleteWord();
-                return true;
-            }
-            if (e.Code == KeyCode.Char && e.Ctrl && (e.Ch == 'C' || e.Ch == 'c')) {
-                if (OnInterrupt != null) {
-                    OnInterrupt();
-                }
-                return true;
-            }
-            if (e.Code == KeyCode.Char && e.Ctrl && (e.Ch == 'L' || e.Ch == 'l')) {
-                Clear();
-                return true;
-            }
-            if (e.Code == KeyCode.PgUp || e.Code == KeyCode.PgDn) {
-                Follow = false;
-                return base.OnKey(e);
-            }
-            return Input.OnKey(e);
+            return Laid().OnKey(e);
         }
 
-        /// <summary>Completes the word before the cursor: one match is inserted, several are listed.</summary>
-        void CompleteWord() {
-            string t = Input.Text;
-            int pos = Math.Min(Input.Pos, t.Length);
-            int start = pos;
-            while (start > 0 && t[start - 1] != ' ') {
-                start--;
-            }
-            string prefix = t.Substring(start, pos - start);
-            if (prefix.Length == 0) {
-                return;
-            }
-            List<string> m = Complete != null ? Complete(prefix) : Keywords(prefix);
-            if (m.Count == 0) {
-                return;
-            }
-            string common = m[0];
-            for (int i = 1; i < m.Count; i++) {
-                int k = 0;
-                while (k < common.Length && k < m[i].Length && char.ToUpperInvariant(common[k]) == char.ToUpperInvariant(m[i][k])) {
-                    k++;
-                }
-                common = common.Substring(0, k);
-            }
-            if (m.Count > 1 && common.Length <= prefix.Length) {
-                Write(string.Join(" ", m) + "\n");
-                return;
-            }
-            string insert = m.Count == 1 ? m[0] + " " : common;
-            Input.Text = t.Substring(0, start) + insert + t.Substring(pos);
-            Input.Pos = start + insert.Length;
-        }
-
-        /// <summary>The keywords of Kind's language service that start with prefix.</summary>
-        List<string> Keywords(string prefix) {
-            List<string> all = LanguageServices.For(Kind).Keywords();
-            List<string> m = new List<string>();
-            for (int i = 0; i < all.Count; i++) {
-                if (all[i].StartsWith(prefix, StringComparison.Ordinal)) {
-                    m.Add(all[i]);
-                }
-            }
-            return m;
-        }
-
-        /// <summary>The keys of the panel for the status line.</summary>
+        /// <inheritdoc/>
         public override List<StatusItem> FooterKeys() {
-            List<StatusItem> k = new List<StatusItem>();
-            k.Add(new StatusItem("~Enter~ Run", "key:Enter"));
-            k.Add(new StatusItem("~Tab~ Complete", "key:Tab"));
-            k.Add(new StatusItem("~↑↓~ History", "key:Up"));
-            k.Add(new StatusItem("~Ctrl+C~ Stop", "key:Ctrl+C"));
-            k.Add(new StatusItem("~Ctrl+L~ Clear", "key:Ctrl+L"));
-            return k;
-        }
-
-        /// <summary>Writes into a panel.</summary>
-        sealed class PanelWriter : TextWriter {
-            readonly ReplView _view;
-
-            /// <summary>A writer for a panel.</summary>
-            public PanelWriter(ReplView view) {
-                _view = view;
-            }
-
-            public override Encoding Encoding { get { return Encoding.UTF8; } }
-
-            /// <summary>One character.</summary>
-            public override void Write(char value) {
-                _view.Write(value.ToString());
-            }
-
-            /// <summary>A string.</summary>
-            public override void Write(string value) {
-                if (value != null) {
-                    _view.Write(value);
-                }
-            }
-
-            /// <summary>A string and a line break.</summary>
-            public override void WriteLine(string value) {
-                _view.Write((value ?? "") + "\n");
-            }
-
-            /// <summary>A line break.</summary>
-            public override void WriteLine() {
-                _view.Write("\n");
-            }
+            return Repl.FooterKeys();
         }
     }
 }
