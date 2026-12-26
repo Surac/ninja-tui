@@ -390,6 +390,11 @@ namespace NjTui {
             return null;
         }
 
+        /// <summary>One copy of a string for all rules and all copies of a grammar; scope names and patterns repeat a lot.</summary>
+        static string Shared(string s) {
+            return s == null ? null : string.Intern(s);
+        }
+
         /// <summary>Reads a captures object: group number to scope name and patterns.</summary>
         static TmCaps ReadCaptures(JsonElement e, string key) {
             JsonElement c;
@@ -401,7 +406,7 @@ namespace NjTui {
                 int idx;
                 if (int.TryParse(p.Name, out idx)) {
                     TmCap cap = new TmCap();
-                    cap.Name = Str(p.Value, "name");
+                    cap.Name = Shared(Str(p.Value, "name"));
                     JsonElement pats;
                     if (p.Value.TryGetProperty("patterns", out pats) && pats.ValueKind == JsonValueKind.Array) {
                         cap.Patterns = new List<TmRule>();
@@ -427,13 +432,13 @@ namespace NjTui {
         /// <summary>Builds a rule from its JSON object.</summary>
         static TmRule Rule(JsonElement e) {
             TmRule r = new TmRule();
-            r.Name = Str(e, "name");
-            r.ContentName = Str(e, "contentName");
-            r.MatchSrc = Str(e, "match");
-            r.BeginSrc = Str(e, "begin");
-            r.EndSrc = Str(e, "end");
-            r.WhileSrc = Str(e, "while");
-            r.Include = Str(e, "include");
+            r.Name = Shared(Str(e, "name"));
+            r.ContentName = Shared(Str(e, "contentName"));
+            r.MatchSrc = Shared(Str(e, "match"));
+            r.BeginSrc = Shared(Str(e, "begin"));
+            r.EndSrc = Shared(Str(e, "end"));
+            r.WhileSrc = Shared(Str(e, "while"));
+            r.Include = Shared(Str(e, "include"));
             JsonElement v;
             if (e.TryGetProperty("applyEndPatternLast", out v) && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.Number && v.GetInt32() == 1))) {
                 r.ApplyEndLast = true;
@@ -986,6 +991,9 @@ namespace NjTui {
         static TmRx MakeRx(string src, bool withG) {
             TmRx x = new TmRx();
             x.Source = Possessive(Convert(src));
+            if (x.Source == src) {
+                x.Source = src;         // unchanged by the translation: one string is enough
+            }
             x.WithG = withG;
             x.Stamp = -1;
             RegexFacts.Of(x.Source, out x.First, out x.FirstExcept, out x.Need, out x.Bol);
