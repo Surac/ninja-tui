@@ -24,7 +24,7 @@ namespace NjTui {
         bool _fitted;
 
         /// <summary>Told the cursor time and the values under it</summary>
-        public Action<string> Info { get; set; }
+        public event Action<string> Info;
 
         /// <summary>A wave box on a dump; rows beyond its height are scrolled to.</summary>
         public WaveBox(int x, int y, int w, int h, WaveData data) {

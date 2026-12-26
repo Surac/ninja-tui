@@ -13,7 +13,7 @@ namespace NjTui {
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
     public sealed class EditorBox : Control {
         /// <summary>Called when the box took a file name (load, save under a new name): a host can show it.</summary>
-        public Action Named { get; set; }
+        public event Action Named;
         /// <summary>The text lines (shared by all views of the text).</summary>
         public List<string> Lines { get; set; } = new List<string>();
         /// <summary>Null: unnamed</summary>
@@ -57,7 +57,7 @@ namespace NjTui {
         /// <summary>Click into the breakpoint margin of a line (0-based); null: no margin</summary>
         public Action<int> BreakClick { get; set; }
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
-        public Action<int> LineEnter { get; set; }
+        public event Action<int> LineEnter;
         /// <summary>Execution point</summary>
         public int ExecLine { get; set; } = -1;
         /// <summary>Last compiler error</summary>
@@ -403,8 +403,8 @@ namespace NjTui {
             Format.DiskTime = File.GetLastWriteTimeUtc(FileName);
             Modified = false;
             ShareName();
-            if (App != null && App.FileSaved != null) {
-                App.FileSaved(FileName);
+            if (App != null) {
+                App.OnFileSaved(FileName);
             }
             return true;
         }

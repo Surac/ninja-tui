@@ -129,7 +129,7 @@ namespace NjTui {
             Height = h;
             Nav.Selected = 0;
             Nav.Label = delegate(int k) { return k < _rows.Count ? _rows[k].Text : null; };
-            Nav.Changed = delegate(int k) {
+            Nav.Changed += delegate(int k) {
                 if (AfterSelect != null && k >= 0 && k < _rows.Count) {
                     AfterSelect(this, EventArgs.Empty);
                 }

@@ -77,7 +77,7 @@ namespace NjTui {
         /// <summary>Show the legend with the series names.</summary>
         public bool Legend { get; set; } = true;
         /// <summary>Told the values under the marker</summary>
-        public Action<string> Info { get; set; }
+        public event Action<string> Info;
 
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
         static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };

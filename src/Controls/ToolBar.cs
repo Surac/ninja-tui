@@ -175,7 +175,7 @@ namespace NjTui {
         /// <summary>Segments get a blank on both sides and one column between them</summary>
         public bool Padded { get; set; } = true;
         /// <summary>A click on an item (null: the item's command runs)</summary>
-        public Action<StatusItem> ItemClicked { get; set; }
+        public event Action<StatusItem> ItemClicked;
 
         /// <summary>Status bar at a position with a width (one row).</summary>
         public StatusBar(int x, int y, int w) {

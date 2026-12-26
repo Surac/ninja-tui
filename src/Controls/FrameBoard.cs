@@ -37,11 +37,11 @@ namespace NjTui {
         /// clipped to the visible part of it.</summary>
         public Action<Screen, FrameBox, Rect> DrawContent { get; set; }
         /// <summary>Another frame is selected (or none).</summary>
-        public Action SelectionChanged { get; set; }
+        public event Action SelectionChanged;
         /// <summary>The user moved, resized or reordered a frame: the frame and its place before (for Undo).</summary>
-        public Action<FrameBox, Rect> FrameChanged { get; set; }
+        public event Action<FrameBox, Rect> FrameChanged;
         /// <summary>Enter or a double click on a frame.</summary>
-        public Action<FrameBox> FrameActivated { get; set; }
+        public event Action<FrameBox> FrameActivated;
         /// <summary>Del on a frame: the program takes it out of Frames when it wants to.</summary>
         public Action<FrameBox> DeleteRequested { get; set; }
         /// <summary>Further entries of a frame's right-click menu (null: none).</summary>

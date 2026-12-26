@@ -175,7 +175,7 @@ namespace NjTui {
             App = app;
             _box = new EditorBox(app, options);
             _box.Host = this;
-            _box.Named = delegate() { Title = _box.FileName; };
+            _box.Named += delegate() { Title = _box.FileName; };
             Title = "untitled.txt";
             ColorRole = "edit";
             UseTheme(app.Theme);
@@ -381,9 +381,9 @@ namespace NjTui {
         }
 
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
-        public Action<int> LineEnter {
-            get { return Box.LineEnter; }
-            set { Box.LineEnter = value; }
+        public event Action<int> LineEnter {
+            add { Box.LineEnter += value; }
+            remove { Box.LineEnter -= value; }
         }
 
         /// <summary>Execution point</summary>

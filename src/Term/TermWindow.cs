@@ -20,7 +20,7 @@ namespace NjTui {
             Box.App = app;
             Box.Host = this;
             Box.BackspaceDel = true;
-            Box.TitleChanged = delegate(string title) { Title = title; };
+            Box.TitleChanged += delegate(string title) { Title = title; };
         }
 
         /// <summary>The box, laid into the window as it is now.</summary>

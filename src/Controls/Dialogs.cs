@@ -1717,7 +1717,7 @@ namespace NjTui {
 
         /// <summary>List at a position.</summary>
         public ListBox(int x, int y, int w, int h) {
-            Nav.Changed = delegate(int i) {
+            Nav.Changed += delegate(int i) {
                 OnSelectedIndexChanged();
             };
             Left = x;
@@ -1992,7 +1992,7 @@ namespace NjTui {
         }
 
         /// <summary>Multi: called after the marks changed</summary>
-        public Action MarksChangedAction { get; set; }
+        public event Action MarksChangedAction;
 
         /// <summary>Tells the owner that the marks changed.</summary>
         void MarksChanged() {

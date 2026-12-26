@@ -15,7 +15,7 @@ namespace NjTui {
             Memo.Features = features;
             Memo.Bar = RichBar.Bottom;
             Memo.Anchor = Anchor.All;
-            Memo.Saved = delegate(string path) {
+            Memo.Saved += delegate(string path) {
                 Title = System.IO.Path.GetFileName(path);
                 TabTitle = Title;
             };

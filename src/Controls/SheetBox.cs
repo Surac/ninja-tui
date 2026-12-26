@@ -88,13 +88,13 @@ namespace NjTui {
         /// <summary>The cells can be read and selected, not changed.</summary>
         public bool ReadOnly { get; set; }
         /// <summary>The cursor or the selection changed.</summary>
-        public Action CursorChanged { get; set; }
+        public event Action CursorChanged;
         /// <summary>Editing started or ended, or the keys changed the edited text (see Editing and EditBuffer).</summary>
-        public Action EditChanged { get; set; }
+        public event Action EditChanged;
         /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
-        public Action<int, int, int, int> CellsChanged { get; set; }
+        public event Action<int, int, int, int> CellsChanged;
         /// <summary>The width of a column was changed by dragging: column, width.</summary>
-        public Action<int, int> ColumnResized { get; set; }
+        public event Action<int, int> ColumnResized;
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
         public Func<int, int, Menu> CellMenu { get; set; }
         /// <summary>What a pasted cell gets: asked with the target row and column, the source row and column (-1: the text

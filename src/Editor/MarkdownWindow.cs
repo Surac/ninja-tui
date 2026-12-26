@@ -22,7 +22,7 @@ namespace NjTui {
             HelpContext = "help:using";
             View.App = app;
             View.Host = this;
-            View.TopicShown = delegate(HelpTopic topic) { Title = TitlePrefix + topic.Title; };
+            View.TopicShown += delegate(HelpTopic topic) { Title = TitlePrefix + topic.Title; };
         }
 
         /// <summary>The view, laid into the window as it is now.</summary>
@@ -55,9 +55,9 @@ namespace NjTui {
         }
 
         /// <summary>A page from a file is shown (after a link or Back): its path</summary>
-        public Action<string> PageShown {
-            get { return View.PageShown; }
-            set { View.PageShown = value; }
+        public event Action<string> PageShown {
+            add { View.PageShown += value; }
+            remove { View.PageShown -= value; }
         }
 
         /// <summary>Ctrl+E: edits the Markdown file of the page</summary>

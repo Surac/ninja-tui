@@ -484,7 +484,7 @@ namespace NjTui {
     /// <summary>A docked window with a form that follows the selection: SetFields shows the fields of what is selected now.</summary>
     public class PropertyPane : DockingPane {
         /// <summary>Runs on every change of a field.</summary>
-        public Action<FormField> Changed { get; set; }
+        public event Action<FormField> Changed;
         /// <summary>The text shown while there are no fields.</summary>
         public string EmptyText { get; set; } = "Nothing selected";
         List<FormField> _fields = new List<FormField>();

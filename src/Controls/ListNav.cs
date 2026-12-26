@@ -25,7 +25,7 @@ namespace NjTui {
         /// <summary>The text type-ahead compares (null: no type-ahead)</summary>
         public Func<int, string> Label { get; set; }
         /// <summary>The selection moved</summary>
-        public Action<int> Changed { get; set; }
+        public event Action<int> Changed;
         /// <summary>Enter, double click</summary>
         public Action<int> Activate { get; set; }
         /// <summary>Del</summary>

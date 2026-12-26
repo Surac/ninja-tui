@@ -305,9 +305,7 @@ namespace NjTui {
                 _kit.WatchedIo.Add(r.Key);
             }
             _once.Remove(r.Key);
-            if (_kit.WatchedIoChanged != null) {
-                _kit.WatchedIoChanged();
-            }
+            _kit.OnWatchedIoChanged();
             Changed();
         }
 

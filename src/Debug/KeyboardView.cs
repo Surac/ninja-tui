@@ -251,13 +251,13 @@ namespace NjTui {
         /// <summary>The keys.</summary>
         public KeyboardLayout Keys { get; set; }
         /// <summary>A key was pressed: the tokens of the latched modifiers and locks, then the key's.</summary>
-        public Action<string[]> Pressed { get; set; }
+        public event Action<string[]> Pressed;
         /// <summary>The keys shown lit (tokens): what the program holds down.</summary>
         public readonly HashSet<string> Held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Only the title line shows.</summary>
         public bool Folded { get; set; }
         /// <summary>Folded or unfolded by the user.</summary>
-        public Action FoldChanged { get; set; }
+        public event Action FoldChanged;
         readonly List<LayoutKey> _latched = new List<LayoutKey>();
         readonly List<KeyValuePair<Rect, LayoutKey>> _places = new List<KeyValuePair<Rect, LayoutKey>>();
         int _row, _col;                 // the key the arrows chose

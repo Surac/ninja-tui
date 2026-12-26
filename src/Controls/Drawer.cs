@@ -35,7 +35,7 @@ namespace NjTui {
         /// <summary>Or a drawing of the program's own</summary>
         public Action<Screen, Rect> DrawContent { get; set; }
         /// <summary>After it opened (true) or folded</summary>
-        public Action<bool> Toggled { get; set; }
+        public event Action<bool> Toggled;
         /// <summary>Width (or height) of the folded strip.</summary>
         public const int StripWidth = 3;
 

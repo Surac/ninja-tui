@@ -122,7 +122,7 @@ namespace NjTui {
         /// <summary>Without a link: what the terminal sends (typed keys, pasted text and its answers to the host).</summary>
         public Action<string> Output { get; set; }
         /// <summary>The terminal's title changed (a link connected).</summary>
-        public Action<string> TitleChanged { get; set; }
+        public event Action<string> TitleChanged;
         /// <summary>Line mode: a line is edited at the bottom and sent with Return (else every key is sent at once).</summary>
         public bool LineMode { get; set; }
         /// <summary>What is sent is also shown (the host does not echo).</summary>

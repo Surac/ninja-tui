@@ -165,7 +165,7 @@ namespace NjTui {
         /// pixels it covers instead of one of them, so that thin lines stay whole.</summary>
         public bool KeepLit { get; set; }
         /// <summary>A mouse event on the picture: its pixel</summary>
-        public Action<int, int, KeyEvent> PictureMouse { get; set; }
+        public event Action<int, int, KeyEvent> PictureMouse;
 
         /// <summary>For machines with a mouse: a click on the picture captures the pointer, then every movement and button
         /// comes here as dx, dy in screen pixels (cells times CellPixelW/H) with the event, until ReleaseKey.</summary>

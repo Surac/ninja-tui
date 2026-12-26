@@ -46,13 +46,13 @@ namespace NjTui {
         /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
         public Action<Menu, string, bool> MoreItems { get; set; }
         /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
-        public Action<string, string> Renamed { get; set; }
+        public event Action<string, string> Renamed;
         /// <summary>After a delete: the path.</summary>
-        public Action<string> Deleted { get; set; }
+        public event Action<string> Deleted;
         /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
-        public Action<string> Changed { get; set; }
+        public event Action<string> Changed;
         /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
-        public Action<string, WatcherChangeTypes> EntryChanged { get; set; }
+        public event Action<string, WatcherChangeTypes> EntryChanged;
         /// <summary>
         /// Lines of the program above the root folder (a title, commands, a project view); null: none. Asked at every build.
         /// A row may have children (set Open for its first state; the user's opening and closing is kept by the texts on the
@@ -62,7 +62,7 @@ namespace NjTui {
         /// <summary>The root folder and its files below the header rows; false: the header rows only (a project view). Call Refresh after a change.</summary>
         public bool ShowRoot { get; set; } = true;
         /// <summary>Enter or a double click on a header row.</summary>
-        public Action<TreeNode> HeaderActivated { get; set; }
+        public event Action<TreeNode> HeaderActivated;
         /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
         public Func<TreeNode, Menu> HeaderMenu { get; set; }
         /// <summary>Del on a header row.</summary>
@@ -684,27 +684,27 @@ namespace NjTui {
         }
 
         /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
-        public Action<string, string> Renamed {
-            get { return Files.Renamed; }
-            set { Files.Renamed = value; }
+        public event Action<string, string> Renamed {
+            add { Files.Renamed += value; }
+            remove { Files.Renamed -= value; }
         }
 
         /// <summary>After a delete: the path.</summary>
-        public Action<string> Deleted {
-            get { return Files.Deleted; }
-            set { Files.Deleted = value; }
+        public event Action<string> Deleted {
+            add { Files.Deleted += value; }
+            remove { Files.Deleted -= value; }
         }
 
         /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
-        public Action<string> Changed {
-            get { return Files.Changed; }
-            set { Files.Changed = value; }
+        public event Action<string> Changed {
+            add { Files.Changed += value; }
+            remove { Files.Changed -= value; }
         }
 
         /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
-        public Action<string, WatcherChangeTypes> EntryChanged {
-            get { return Files.EntryChanged; }
-            set { Files.EntryChanged = value; }
+        public event Action<string, WatcherChangeTypes> EntryChanged {
+            add { Files.EntryChanged += value; }
+            remove { Files.EntryChanged -= value; }
         }
 
         /// <summary>
@@ -724,9 +724,9 @@ namespace NjTui {
         }
 
         /// <summary>Enter or a double click on a header row.</summary>
-        public Action<TreeNode> HeaderActivated {
-            get { return Files.HeaderActivated; }
-            set { Files.HeaderActivated = value; }
+        public event Action<TreeNode> HeaderActivated {
+            add { Files.HeaderActivated += value; }
+            remove { Files.HeaderActivated -= value; }
         }
 
         /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
@@ -845,7 +845,7 @@ namespace NjTui {
         /// <summary>The file of the active text (File &gt; Show in tree; null: none).</summary>
         public Func<string> ActiveFile { get; set; }
         /// <summary>Called after the root changed (e.g. a terminal starts there).</summary>
-        public Action<string> RootChanged { get; set; }
+        public event Action<string> RootChanged;
 
         /// <summary>The kit for an application and a root folder; registers its commands (file.folder, view.tree, view.refresh, files.*).</summary>
         public FileKit(UiApp app, string root) {

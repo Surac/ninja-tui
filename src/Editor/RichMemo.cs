@@ -330,7 +330,7 @@ namespace NjTui {
             return -1;
         }
         /// <summary>Called with the address when a link is clicked with Ctrl.</summary>
-        public Action<string> LinkClicked { get; set; }
+        public event Action<string> LinkClicked;
 
         /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
         public RichFeatures Features {
@@ -583,7 +583,7 @@ namespace NjTui {
             set { _doc.Modified = value; }
         }
         /// <summary>Called after the text was saved to a file.</summary>
-        public Action<string> Saved { get; set; }
+        public event Action<string> Saved;
 
         /// <summary>Loads a Markdown file (UTF-8).</summary>
         public void Load(string path) {

@@ -311,7 +311,7 @@ namespace NjTui {
         /// <summary>The trace records carry time stamps (DebugTraceRecord.Cycle; the trace windows show a column)</summary>
         public bool TraceHasCycles { get; set; }
         /// <summary>Called by Changed (DebugKit: the editors show the execution line, the windows repaint)</summary>
-        public Action Updated { get; set; }
+        public event Action Updated;
 
         /// <summary>Tells the windows that something changed (state, frame, data).</summary>
         public void Changed() {

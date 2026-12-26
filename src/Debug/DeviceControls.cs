@@ -322,7 +322,7 @@ namespace NjTui {
         /// <summary>Only the fold strip shows.</summary>
         public bool Folded { get; set; }
         /// <summary>Folded or unfolded by the user.</summary>
-        public Action FoldChanged { get; set; }
+        public event Action FoldChanged;
         /// <summary>Rows scrolled away above.</summary>
         public int TopIndex { get; set; }
         readonly Dialog _surface = new Dialog("", 0, 0);       // gives the focused card control its focus look

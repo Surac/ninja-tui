@@ -299,7 +299,7 @@ namespace NjTui {
         /// <summary>The folder programs start in (null: the current one).</summary>
         public string Folder { get; set; }
         /// <summary>A new terminal window was made (a program sets its own defaults here).</summary>
-        public Action<TermWindow> Made { get; set; }
+        public event Action<TermWindow> Made;
 
         /// <summary>The kit for an application; registers its commands.</summary>
         public TermKit(UiApp app) {

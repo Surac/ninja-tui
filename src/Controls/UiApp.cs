@@ -383,7 +383,7 @@ namespace NjTui {
         }
         bool _enhanced;
         /// <summary>A key was let go (EnhancedKeys; the active window got OnKeyUp first).</summary>
-        public Action<KeyEvent> KeyUp { get; set; }
+        public event Action<KeyEvent> KeyUp;
 
         /// <summary>Starts the UI on a terminal (null: the console).</summary>
         public void Open(ITerminal term) {
@@ -1040,7 +1040,7 @@ namespace NjTui {
         }
 
         /// <summary>After a window came to the front (the IDE shows its file in the trees)</summary>
-        public Action<Window> Activated { get; set; }
+        public event Action<Window> Activated;
 
         /// <summary>Brings a window to the front.</summary>
         public void Activate(Window w) {
@@ -1124,7 +1124,13 @@ namespace NjTui {
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
 
         /// <summary>A text file was saved (the full path).</summary>
-        public Action<string> FileSaved { get; set; }
+        public event Action<string> FileSaved;
+        /// <summary>Raises FileSaved.</summary>
+        internal void OnFileSaved(string path) {
+            if (FileSaved != null) {
+                FileSaved(path);
+            }
+        }
 
         /// <summary>Adds a menu to the bar in front of the last one (Help).</summary>
         public void InsertMenu(Menu m) {

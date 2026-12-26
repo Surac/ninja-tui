@@ -24,9 +24,9 @@ namespace NjTui {
         /// <summary>Opens a linked non-Markdown file at a line (0 = top)</summary>
         public Action<string, int> OpenFile { get; set; }
         /// <summary>A page from a file is shown (after a link or Back): its path</summary>
-        public Action<string> PageShown { get; set; }
+        public event Action<string> PageShown;
         /// <summary>A topic was put on the page (a window takes its title)</summary>
-        public Action<HelpTopic> TopicShown { get; set; }
+        public event Action<HelpTopic> TopicShown;
         /// <summary>Ctrl+E: edits the Markdown file of the page</summary>
         public Action<string> EditSource { get; set; }
         /// <summary>Live preview: the current text of an edited Markdown file</summary>

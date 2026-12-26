@@ -20,7 +20,13 @@ namespace NjTui {
         /// <summary>The peripheral registers the peripherals window reads (DebugIoRegister.Key)</summary>
         public readonly HashSet<string> WatchedIo = new HashSet<string>();
         /// <summary>WatchedIo changed: the program may keep it</summary>
-        public Action WatchedIoChanged { get; set; }
+        public event Action WatchedIoChanged;
+        /// <summary>Raises WatchedIoChanged.</summary>
+        internal void OnWatchedIoChanged() {
+            if (WatchedIoChanged != null) {
+                WatchedIoChanged();
+            }
+        }
         /// <summary>F5 or Debug &gt; Start without a session: the program starts one (and attaches it); null: nothing to start.</summary>
         public Action Start { get; set; }
         /// <summary>Opens a source file in an editor (the program's file handling); null: only open editors are found.</summary>
@@ -84,7 +90,7 @@ namespace NjTui {
             }
             _session = s;
             s.Breakpoints = Breakpoints;
-            s.Updated = Update;
+            s.Updated += Update;
             _panesShown = false;
             _shownStops = -1;
             _toldStops = -1;
@@ -97,7 +103,7 @@ namespace NjTui {
             if (_session == null) {
                 return;
             }
-            _session.Updated = null;
+            _session.Updated -= Update;
             _session = null;
             ClearExec();
             Touch();

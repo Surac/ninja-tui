@@ -48,27 +48,27 @@ namespace NjTui {
         }
 
         /// <summary>The cursor or the selection changed.</summary>
-        public Action CursorChanged {
-            get { return Box.CursorChanged; }
-            set { Box.CursorChanged = value; }
+        public event Action CursorChanged {
+            add { Box.CursorChanged += value; }
+            remove { Box.CursorChanged -= value; }
         }
 
         /// <summary>Editing started or ended, or the edited text changed.</summary>
-        public Action EditChanged {
-            get { return Box.EditChanged; }
-            set { Box.EditChanged = value; }
+        public event Action EditChanged {
+            add { Box.EditChanged += value; }
+            remove { Box.EditChanged -= value; }
         }
 
         /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
-        public Action<int, int, int, int> CellsChanged {
-            get { return Box.CellsChanged; }
-            set { Box.CellsChanged = value; }
+        public event Action<int, int, int, int> CellsChanged {
+            add { Box.CellsChanged += value; }
+            remove { Box.CellsChanged -= value; }
         }
 
         /// <summary>The width of a column was changed by dragging: column, width.</summary>
-        public Action<int, int> ColumnResized {
-            get { return Box.ColumnResized; }
-            set { Box.ColumnResized = value; }
+        public event Action<int, int> ColumnResized {
+            add { Box.ColumnResized += value; }
+            remove { Box.ColumnResized -= value; }
         }
 
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
