@@ -256,6 +256,7 @@ namespace NjTui {
                 }
                 sb.Append("}\n");
             }
+            string fence = "```";
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 if (i > 0) {
@@ -278,11 +279,12 @@ namespace NjTui {
                 }
                 if (q.Kind == 9 && Has(RichFeatures.Blocks)) {
                     if (i == 0 || Pars[i - 1].Kind != 9) {
-                        sb.Append("```\n");
+                        fence = Fence(i);
+                        sb.Append(fence).Append('\n');
                     }
                     sb.Append(q.Text.ToString());
                     if (i + 1 >= Pars.Count || Pars[i + 1].Kind != 9) {
-                        sb.Append("\n```");
+                        sb.Append('\n').Append(fence);
                     }
                     continue;
                 }
@@ -323,30 +325,7 @@ namespace NjTui {
                 } else if (q.Number && Has(RichFeatures.Number)) {
                     sb.Append(q.Count).Append(". ");
                 }
-                List<RichRun> runs = Runs(i);
-                int k = 0;
-                while (k < runs.Count) {
-                    int e = k + 1;
-                    while (e < runs.Count && runs[e].Color == runs[k].Color && runs[e].Back == runs[k].Back) {
-                        e++;
-                    }
-                    StringBuilder grp = new StringBuilder();
-                    for (int g = k; g < e; g++) {
-                        grp.Append(RunMarkdown(runs[g]));
-                    }
-                    string gs = grp.ToString();
-                    if ((runs[k].Color >= 0 || runs[k].Back >= 0) && gs.Trim().Length > 0) {      // the colours wrap the words, not the blanks around them
-                        string core = gs.Trim();
-                        int lead = gs.IndexOf(core, StringComparison.Ordinal);
-                        string attr = runs[k].Color >= 0 ? "c=" + ColorModels.Nearest(runs[k].Color) : "";
-                        if (runs[k].Back >= 0) {
-                            attr += (attr.Length > 0 ? " " : "") + "bg=" + ColorModels.Nearest(runs[k].Back);
-                        }
-                        gs = gs.Substring(0, lead) + "[" + core + "]{" + attr + "}" + gs.Substring(lead + core.Length);
-                    }
-                    sb.Append(gs);
-                    k = e;
-                }
+                sb.Append(Body(i, sb.Length == start));
                 if (q.Unnumbered && q.Kind >= 1 && q.Kind <= 6) {
                     sb.Append(" {-}");
                 }
@@ -567,33 +546,219 @@ namespace NjTui {
             return n % 2 == 1;
         }
 
-        /// <summary>One run as Markdown without its colour: ** * &lt;u&gt; and [text](address) around the words, the blanks outside.</summary>
-        string RunMarkdown(RichRun run) {
-            string x = run.Text, core = x.Trim();
-            if (core.Length == 0) {
-                return x;
+        /// <summary>The fence of the code block that starts at paragraph i: longer than any run of backticks that begins one
+        /// of its lines (CommonMark, fenced code blocks).</summary>
+        string Fence(int i) {
+            int most = 2;
+            for (; i < Pars.Count && Pars[i].Kind == 9; i++) {
+                string line = Pars[i].Text.ToString().TrimStart();
+                int n = 0;
+                while (n < line.Length && line[n] == '`') {
+                    n++;
+                }
+                most = Math.Max(most, n);
             }
-            int lead = x.IndexOf(core, StringComparison.Ordinal);
-            string trail = x.Substring(lead + core.Length);
+            return new string('`', most + 1);
+        }
+
+        /// <summary>The text of paragraph p as Markdown: the plain marks where they read back as written, else with
+        /// backslash escapes, else with HTML tags; atStart: nothing stands before it in its line.</summary>
+        string Body(int p, bool atStart) {
+            RichPar q = Pars[p];
+            List<RichRun> runs = Runs(p);
+            string text = q.Text.ToString();
+            bool escape = text.EndsWith("\\", StringComparison.Ordinal) || text.IndexOf("\\\n", StringComparison.Ordinal) >= 0
+                || text.TrimStart().StartsWith("```", StringComparison.Ordinal) && !(runs[0].Code && Has(RichFeatures.Blocks));
+            string md = Colored(runs, escape, false);
+            if (!ReadsAs(q, md)) {
+                md = Colored(runs, true, false);
+                if (!ReadsAs(q, md)) {
+                    md = Colored(runs, true, true);
+                }
+            }
+            // a text that looks like the start of a block gets a backslash (CommonMark, backslash escapes)
+            int at = 0;
+            while (at < md.Length && md[at] == ' ') {
+                at++;
+            }
+            string rest = md.Substring(at), line = rest.TrimEnd();
+            int d = 0;
+            while (d < rest.Length && char.IsDigit(rest[d])) {
+                d++;
+            }
+            int h = 0;
+            while (h < rest.Length && rest[h] == '#') {
+                h++;
+            }
+            bool item = !(q.Bullet || q.Number);        // behind "# " and "> " a list item or table row is still seen
+            if (item && d > 0 && string.CompareOrdinal(rest, d, ". ", 0, 2) == 0) {
+                md = md.Insert(at + d, "\\");
+            } else if (item && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal) || rest.StartsWith("|", StringComparison.Ordinal))
+                || atStart && (h >= 1 && h <= 6 && h < rest.Length && rest[h] == ' ' || rest.StartsWith("> ", StringComparison.Ordinal)
+                    || line == ContentsMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line.StartsWith("<!--", StringComparison.Ordinal)
+                    || line.StartsWith("![", StringComparison.Ordinal) || line.StartsWith("{", StringComparison.Ordinal) && line.EndsWith("}", StringComparison.Ordinal)
+                    || line.Length >= 3 && (line.Replace("-", "").Length == 0 || line.Replace("*", "").Length == 0 || line.Replace("_", "").Length == 0))) {
+                md = md.Insert(at, "\\");
+            } else if (q.Bullet && (md.StartsWith("[ ] ", StringComparison.Ordinal) || md.StartsWith("[x] ", StringComparison.Ordinal) || md.StartsWith("[X] ", StringComparison.Ordinal))) {
+                md = "\\" + md;
+            }
+            if (q.Kind >= 1 && q.Kind <= 6 && !q.Unnumbered && md.EndsWith(" {-}", StringComparison.Ordinal)) {
+                md = md.Insert(md.Length - 3, "\\");
+            }
+            return md;
+        }
+
+        /// <summary>True when the Markdown reads as the paragraph's characters and attributes (on blanks only underline,
+        /// link and code count).</summary>
+        bool ReadsAs(RichPar q, string md) {
+            RichPar t = new RichPar();
+            Inline(t, md, 0, null, -1, ' ', ' ');
+            if (t.Text.Length != q.Text.Length) {
+                return false;
+            }
+            for (int i = 0; i < t.Text.Length; i++) {
+                if (t.Text[i] != q.Text[i]) {
+                    return false;
+                }
+                int a = q.Style[i], b = t.Style[i];
+                if (char.IsWhiteSpace(t.Text[i])) {
+                    int keep = Underline | ~((1 << LinkShift) - 1);
+                    if ((a & BgMask) >> BgShift == CodeBg) {
+                        keep |= BgMask;
+                    }
+                    a &= keep;
+                    b &= keep;
+                } else if (q.Color[i] != t.Color[i] && (q.Color[i] < 0 || ColorModels.Xterm(ColorModels.Nearest(q.Color[i])) != t.Color[i])) {
+                    return false;
+                }
+                if (a != b) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>The runs as Markdown: the colours wrap the stretches of one colour and background.</summary>
+        string Colored(List<RichRun> runs, bool escape, bool tags) {
+            StringBuilder sb = new StringBuilder();
+            int k = 0;
+            while (k < runs.Count) {
+                int e = k + 1;
+                while (e < runs.Count && runs[e].Color == runs[k].Color && runs[e].Back == runs[k].Back) {
+                    e++;
+                }
+                string gs = Marked(runs, k, e, 0, escape, tags);
+                if ((runs[k].Color >= 0 || runs[k].Back >= 0) && gs.Trim().Length > 0) {      // the colours wrap the words, not the blanks around them
+                    string core = gs.Trim();
+                    int lead = gs.IndexOf(core, StringComparison.Ordinal);
+                    string attr = runs[k].Color >= 0 ? "c=" + ColorModels.Nearest(runs[k].Color) : "";
+                    if (runs[k].Back >= 0) {
+                        attr += (attr.Length > 0 ? " " : "") + "bg=" + ColorModels.Nearest(runs[k].Back);
+                    }
+                    gs = gs.Substring(0, lead) + "[" + core + "]{" + attr + "}" + gs.Substring(lead + core.Length);
+                }
+                sb.Append(gs);
+                k = e;
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The runs from to end with their marks, outermost first: link, underline, strike, italic, bold, then the
+        /// text; a mark spans all neighbours that share it.</summary>
+        string Marked(List<RichRun> runs, int from, int end, int level, bool escape, bool tags) {
+            StringBuilder sb = new StringBuilder();
+            if (level == 5) {
+                for (int i = from; i < end; i++) {
+                    Leaf(sb, runs[i], escape);
+                }
+                return sb.ToString();
+            }
+            int k = from;
+            while (k < end) {
+                int e = k + 1;
+                while (e < end && SameMark(runs[k], runs[e], level)) {
+                    e++;
+                }
+                string inner = Marked(runs, k, e, level + 1, escape, tags);
+                RichRun r = runs[k];
+                string open = null, close = null;
+                if (level == 0 && r.Link != null && Has(RichFeatures.Link)) {
+                    // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
+                    bool angle = r.Link.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
+                    open = "[";
+                    close = "](" + (angle ? "<" + r.Link + ">" : r.Link) + ")";
+                } else if (level == 1 && r.Underline && Has(RichFeatures.Underline)) {
+                    open = "<u>";
+                    close = "</u>";
+                } else if (level == 2 && r.Strike && Has(RichFeatures.Strike)) {
+                    open = tags ? "<s>" : "~~";
+                    close = tags ? "</s>" : "~~";
+                } else if (level == 3 && r.Italic && Has(RichFeatures.Italic)) {
+                    open = tags ? "<i>" : "*";
+                    close = tags ? "</i>" : "*";
+                } else if (level == 4 && r.Bold && Has(RichFeatures.Bold)) {
+                    open = tags ? "<b>" : "**";
+                    close = tags ? "</b>" : "**";
+                }
+                if (open == null) {
+                    sb.Append(inner);
+                } else if (level <= 1 || tags) {
+                    sb.Append(open).Append(inner).Append(close);
+                } else {
+                    string core = inner.Trim();                // * ** ~~ do not open before a blank
+                    if (core.Length == 0) {
+                        sb.Append(inner);
+                    } else {
+                        int lead = inner.IndexOf(core, StringComparison.Ordinal);
+                        sb.Append(inner, 0, lead).Append(open).Append(core).Append(close).Append(inner.Substring(lead + core.Length));
+                    }
+                }
+                k = e;
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>True when two runs share the mark of a nesting level.</summary>
+        static bool SameMark(RichRun a, RichRun b, int level) {
+            return level == 0 ? a.Link == b.Link : level == 1 ? a.Underline == b.Underline : level == 2 ? a.Strike == b.Strike : level == 3 ? a.Italic == b.Italic : a.Bold == b.Bold;
+        }
+
+        /// <summary>Writes a run's text: inline code between backticks, else the characters, escaped when asked.</summary>
+        void Leaf(StringBuilder sb, RichRun run, bool escape) {
+            string x = run.Text;
             if (run.Code && Has(RichFeatures.Blocks)) {
-                return x.Substring(0, lead) + "`" + core + "`" + trail;
+                string fence = "`";
+                while (BacktickRun(x, 0, fence.Length) >= 0) {
+                    fence += "`";
+                }
+                // one blank on both sides is taken off when read (CommonMark, code spans)
+                bool pad = x.StartsWith("`", StringComparison.Ordinal) || x.EndsWith("`", StringComparison.Ordinal)
+                    || x.StartsWith(" ", StringComparison.Ordinal) && x.EndsWith(" ", StringComparison.Ordinal) && x.Trim().Length > 0;
+                sb.Append(fence).Append(pad ? " " : "").Append(x).Append(pad ? " " : "").Append(fence);
+                return;
             }
-            if (run.Bold && Has(RichFeatures.Bold)) {
-                core = "**" + core + "**";
+            for (int i = 0; i < x.Length; i++) {
+                if (escape && "\\*_`[]~<".IndexOf(x[i]) >= 0) {
+                    sb.Append('\\');
+                }
+                sb.Append(x[i]);
             }
-            if (run.Italic && Has(RichFeatures.Italic)) {
-                core = "*" + core + "*";
+        }
+
+        /// <summary>Where the next run of exactly n backticks starts at or after from (-1: none).</summary>
+        internal static int BacktickRun(string s, int from, int n) {
+            int i = from;
+            while ((i = s.IndexOf('`', i)) >= 0) {
+                int e = i;
+                while (e < s.Length && s[e] == '`') {
+                    e++;
+                }
+                if (e - i == n) {
+                    return i;
+                }
+                i = e;
             }
-            if (run.Strike && Has(RichFeatures.Strike)) {
-                core = "~~" + core + "~~";
-            }
-            if (run.Underline && Has(RichFeatures.Underline)) {
-                core = "<u>" + core + "</u>";
-            }
-            if (run.Link != null && Has(RichFeatures.Link)) {
-                core = "[" + core + "](" + run.Link + ")";
-            }
-            return x.Substring(0, lead) + core + trail;
+            return -1;
         }
 
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
@@ -601,6 +766,7 @@ namespace NjTui {
             Pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
+            int ticks = 0;                                  // the backticks of the open code block's fence
             int left = 0, right = 0, first = 0;             // the indents and tab stops of the next paragraph
             List<RichTab> tabs = null;
             char list = '\0';
@@ -673,12 +839,23 @@ namespace NjTui {
                     continue;
                 }
                 if (Has(RichFeatures.Blocks)) {
-                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
-                        code = !code;           // the fences are not kept: the lines between them are code
-                        if (!code) {
-                            codeStyle = null;
+                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal) && (code || line.TrimStart().TrimStart('`').IndexOf('`') < 0)) {
+                        string mark = line.Trim();
+                        int n = 0;
+                        while (n < mark.Length && mark[n] == '`') {
+                            n++;
                         }
-                        continue;
+                        // the fences are not kept: the lines between them are code; only a line of as many backticks closes
+                        if (!code) {
+                            code = true;
+                            ticks = n;
+                            continue;
+                        }
+                        if (n >= ticks && n == mark.Length) {
+                            code = false;
+                            codeStyle = null;
+                            continue;
+                        }
                     }
                     if (code) {
                         q.Kind = 9;
@@ -748,7 +925,7 @@ namespace NjTui {
                 while (Has(RichFeatures.Breaks) && BreaksOff(line) && i + 1 < lines.Length) {
                     line = line.Substring(0, line.Length - 1) + "\n" + lines[++i];
                 }
-                Inline(q, line, 0, null, -1);
+                Inline(q, line, 0, null, -1, ' ', ' ');
                 if (q.Number) {
                     q.ListStyle = list;                  // '1' is kept until SpreadListStyles has seen it
                     q.ListStart = start;
@@ -941,19 +1118,36 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The position of the bracket that closes the one at i (nested brackets count); -1 when there is none.</summary>
+        /// <summary>The position of the bracket that closes the one at i (nested brackets count, escaped ones and those in
+        /// code do not); -1 when there is none.</summary>
         internal static int MatchBracket(string s, int i) {
-            int depth = 0;
             if (s.IndexOf(']', i) < 0) {
                 return -1;                  // a line full of "[" is not scanned once per bracket
             }
-            for (int k = i; k < s.Length; k++) {
+            int depth = 0;
+            for (int k = i; k < s.Length; k = Skip(s, k)) {
                 depth += s[k] == '[' ? 1 : s[k] == ']' ? -1 : 0;
                 if (depth == 0) {
                     return k;
                 }
             }
             return -1;
+        }
+
+        /// <summary>The position behind what starts at k: an escaped character, a code span or one character.</summary>
+        static int Skip(string s, int k) {
+            if (s[k] == '\\') {
+                return k + 2;
+            }
+            if (s[k] == '`') {
+                int e = k;
+                while (e < s.Length && s[e] == '`') {
+                    e++;
+                }
+                int close = BacktickRun(s, e, e - k);
+                return close < 0 ? e : close + e - k;
+            }
+            return k + 1;
         }
 
         /// <summary>Reads the attributes of a colour span: "196", "c=196", "bg=17" or "c=196 bg=17" (entries 0..255); false for anything else.</summary>
@@ -984,70 +1178,193 @@ namespace NjTui {
             return true;
         }
 
-        /// <summary>Parses the inline Markdown of a line into a paragraph: ** and * (or _), the tags u, and links.</summary>
-        void Inline(RichPar q, string s, int style, string link, int color) {
-            int i = 0;
+        /// <summary>Reads inline Markdown to the end of a paragraph: code, links, colour spans, the tags u b i s and the
+        /// emphasis marks; before and after stand for what surrounds the text.</summary>
+        internal void Inline(RichPar q, string s, int style, string link, int color, char before, char after) {
+            int i = 0, begin = q.Text.Length;
+            List<Delimiter> marks = null;
             while (i < s.Length) {
+                char ch = s[i];
                 int close;
-                if (Has(RichFeatures.Blocks) && s[i] == '`' && (close = s.IndexOf('`', i + 1)) > i + 1) {
-                    string code = s.Substring(i + 1, close - i - 1);
-                    for (int k = 0; k < code.Length; k++) {
-                        q.Text.Append(code[k]);
-                        q.Style.Add((style & ~BgMask) | (CodeBg << BgShift));
-                        q.Color.Add(-1);
-                    }
-                    i = close + 1;
+                if (ch == '\\' && i + 1 < s.Length && s[i + 1] < 128 && (char.IsPunctuation(s[i + 1]) || char.IsSymbol(s[i + 1]))) {
+                    Put(q, s[i + 1], style, link, color);           // CommonMark: a backslash makes punctuation plain text
+                    i += 2;
                     continue;
                 }
-                if (s[i] == '[') {
+                if (Has(RichFeatures.Blocks) && ch == '`') {
+                    int e = i;
+                    while (e < s.Length && s[e] == '`') {
+                        e++;
+                    }
+                    close = BacktickRun(s, e, e - i);
+                    if (close >= 0) {
+                        string code = s.Substring(e, close - e);
+                        if (code.Length > 2 && code[0] == ' ' && code[code.Length - 1] == ' ' && code.Trim().Length > 0) {
+                            code = code.Substring(1, code.Length - 2);
+                        }
+                        for (int k = 0; k < code.Length; k++) {
+                            Put(q, code[k], (style & ~BgMask) | (CodeBg << BgShift), link, color);
+                        }
+                        i = close + e - i;
+                    } else {
+                        while (i < e) {
+                            Put(q, s[i++], style, link, color);
+                        }
+                    }
+                    continue;
+                }
+                if (ch == '[') {
                     int end = MatchBracket(s, i);
                     if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
                         int fg, bg, brace = s.IndexOf('}', end + 2);
                         if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
-                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 && Has(RichFeatures.Background) ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 && Has(RichFeatures.Color) ? ColorModels.Xterm(fg) : color);
+                            Inline(q, s.Substring(i + 1, end - i - 1), bg >= 0 && Has(RichFeatures.Background) ? (style & ~BgMask) | ((bg + 1) << BgShift) : style, link, fg >= 0 && Has(RichFeatures.Color) ? ColorModels.Xterm(fg) : color, '[', ']');
                             i = brace + 1;
                             continue;
                         }
                     }
                     if (Has(RichFeatures.Link) && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
-                        int close2 = s.IndexOf(')', end + 2);
+                        bool angle = end + 2 < s.Length && s[end + 2] == '<';
+                        int close2 = angle ? s.IndexOf(">)", end + 3, StringComparison.Ordinal) : s.IndexOf(')', end + 2);
                         if (close2 > 0) {
-                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(end + 2, close2 - end - 2), color);
-                            i = close2 + 1;
+                            int from = end + (angle ? 3 : 2);
+                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(from, close2 - from), color, '[', ']');
+                            i = close2 + (angle ? 2 : 1);
                             continue;
                         }
                     }
                 }
-                if (Has(RichFeatures.Bold) && s.Length - i >= 4 && s[i] == '*' && s[i + 1] == '*' && (close = s.IndexOf("**", i + 2, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 2, close - i - 2), style | Bold, link, color);
-                    i = close + 2;
+                if (ch == '<') {
+                    int tag = i + 1 < s.Length ? "ubis".IndexOf(s[i + 1]) : -1;
+                    if (tag >= 0 && i + 2 < s.Length && s[i + 2] == '>') {
+                        int bit = tag == 0 ? Underline : tag == 1 ? Bold : tag == 2 ? Italic : Strike;
+                        RichFeatures need = tag == 0 ? RichFeatures.Underline : tag == 1 ? RichFeatures.Bold : tag == 2 ? RichFeatures.Italic : RichFeatures.Strike;
+                        string end = "</" + s[i + 1] + ">";
+                        close = s.IndexOf(end, i + 3, StringComparison.Ordinal) < 0 ? -1 : i + 3;
+                        while (close >= 0 && close < s.Length && string.CompareOrdinal(s, close, end, 0, 4) != 0) {
+                            close = Skip(s, close);
+                        }
+                        if (Has(need) && close >= 0 && close < s.Length) {
+                            Inline(q, s.Substring(i + 3, close - i - 3), style | bit, link, color, '>', '<');
+                            i = close + 4;
+                            continue;
+                        }
+                    }
+                }
+                if ((ch == '*' || ch == '_') && (Has(RichFeatures.Bold) || Has(RichFeatures.Italic)) || ch == '~' && Has(RichFeatures.Strike)) {
+                    int e = i;
+                    while (e < s.Length && s[e] == ch) {
+                        e++;
+                    }
+                    // CommonMark 6.2: left and right flanking delimiter runs
+                    char prev = i > 0 ? s[i - 1] : before, next = e < s.Length ? s[e] : after;
+                    bool prevBlank = char.IsWhiteSpace(prev), nextBlank = char.IsWhiteSpace(next);
+                    bool prevPunct = char.IsPunctuation(prev) || char.IsSymbol(prev), nextPunct = char.IsPunctuation(next) || char.IsSymbol(next);
+                    bool left = !nextBlank && (!nextPunct || prevBlank || prevPunct);
+                    bool right = !prevBlank && (!prevPunct || nextBlank || nextPunct);
+                    if (ch != '~' || e - i <= 2) {
+                        Delimiter d = new Delimiter();
+                        d.Ch = ch;
+                        d.At = q.Text.Length;
+                        d.Length = d.Whole = e - i;
+                        d.Opens = ch == '_' ? left && (!right || prevPunct) : left;
+                        d.Closes = ch == '_' ? right && (!left || nextPunct) : right;
+                        if (marks == null) {
+                            marks = new List<Delimiter>();
+                        }
+                        marks.Add(d);
+                    }
+                    while (i < e) {
+                        Put(q, s[i++], style, link, color);
+                    }
                     continue;
                 }
-                if (Has(RichFeatures.Strike) && string.CompareOrdinal(s, i, "~~", 0, 2) == 0 && (close = s.IndexOf("~~", i + 2, StringComparison.Ordinal)) > i + 2) {
-                    Inline(q, s.Substring(i + 2, close - i - 2), style | Strike, link, color);
-                    i = close + 2;
-                    continue;
-                }
-                if (Has(RichFeatures.Strike) && s[i] == '~' && i + 2 < s.Length && s[i + 1] != '~' && s[i + 1] != ' ' && (close = s.IndexOf('~', i + 2)) > 0 && s[close - 1] != ' ' && (close + 1 >= s.Length || s[close + 1] != '~')) {
-                    Inline(q, s.Substring(i + 1, close - i - 1), style | Strike, link, color);        // GFM also allows one tilde: ~text~
-                    i = close + 1;
-                    continue;
-                }
-                if (Has(RichFeatures.Italic) && (s[i] == '*' || s[i] == '_') && i + 1 < s.Length && s[i + 1] != s[i] && (close = s.IndexOf(s[i], i + 1)) > i + 1) {
-                    Inline(q, s.Substring(i + 1, close - i - 1), style | Italic, link, color);
-                    i = close + 1;
-                    continue;
-                }
-                if (Has(RichFeatures.Underline) && string.CompareOrdinal(s, i, "<u>", 0, 3) == 0 && (close = s.IndexOf("</u>", i + 3, StringComparison.Ordinal)) > 0) {
-                    Inline(q, s.Substring(i + 3, close - i - 3), style | Underline, link, color);
-                    i = close + 4;
-                    continue;
-                }
-                q.Text.Append(s[i]);
-                q.Style.Add(style | (LinkId(link) << LinkShift));
-                q.Color.Add(color);
+                Put(q, ch, style, link, color);
                 i++;
             }
+            if (marks != null) {
+                Emphasis(q, begin, marks);
+            }
+        }
+
+        /// <summary>Adds one character with its attributes to a paragraph.</summary>
+        void Put(RichPar q, char c, int style, string link, int color) {
+            q.Text.Append(c);
+            q.Style.Add(style | (LinkId(link) << LinkShift));
+            q.Color.Add(color);
+        }
+
+        /// <summary>A run of * _ or ~ that may open or close a span.</summary>
+        sealed class Delimiter {
+            public char Ch;
+            public int At, Length, Whole;       // where its unused characters start, how many are left, how many it had
+            public bool Opens, Closes;
+        }
+
+        /// <summary>Pairs the delimiter runs found from character begin on (CommonMark appendix, "process emphasis"),
+        /// styles what they enclose and takes the used delimiters out.</summary>
+        void Emphasis(RichPar q, int begin, List<Delimiter> marks) {
+            bool[] used = new bool[q.Text.Length - begin];
+            List<Delimiter> open = new List<Delimiter>();
+            Dictionary<int, int> bottom = new Dictionary<int, int>();       // below this stack height no opener of that sort is left
+            for (int i = 0; i < marks.Count; i++) {
+                Delimiter c = marks[i];
+                while (c.Closes && c.Length > 0) {
+                    int sort = c.Ch * 8 + (c.Opens ? 3 : 0) + c.Whole % 3;
+                    int low;
+                    bottom.TryGetValue(sort, out low);
+                    int k = open.Count - 1;
+                    for (; k >= low; k--) {
+                        Delimiter o = open[k];
+                        if (o.Ch != c.Ch) {
+                            continue;
+                        }
+                        if (c.Ch == '~' ? o.Length == c.Length
+                            : !((c.Opens || o.Closes) && (o.Whole + c.Whole) % 3 == 0 && !(o.Whole % 3 == 0 && c.Whole % 3 == 0))
+                                && Has(o.Length >= 2 && c.Length >= 2 ? RichFeatures.Bold : RichFeatures.Italic)) {
+                            break;
+                        }
+                    }
+                    if (k < low) {
+                        bottom[sort] = open.Count;
+                        break;
+                    }
+                    Delimiter op = open[k];
+                    int n = c.Ch == '~' ? c.Length : op.Length >= 2 && c.Length >= 2 ? 2 : 1;
+                    int bit = c.Ch == '~' ? Strike : n == 2 ? Bold : Italic;
+                    for (int x = op.At + op.Length; x < c.At; x++) {
+                        q.Style[x] |= bit;
+                    }
+                    op.Length -= n;
+                    for (int x = 0; x < n; x++) {
+                        used[op.At + op.Length + x - begin] = true;
+                        used[c.At + x - begin] = true;
+                    }
+                    c.At += n;
+                    c.Length -= n;
+                    open.RemoveRange(op.Length > 0 ? k + 1 : k, open.Count - (op.Length > 0 ? k + 1 : k));
+                    List<int> keys = new List<int>(bottom.Keys);
+                    for (int x = 0; x < keys.Count; x++) {
+                        bottom[keys[x]] = Math.Min(bottom[keys[x]], open.Count);
+                    }
+                }
+                if (c.Opens && c.Length > 0) {
+                    open.Add(c);
+                }
+            }
+            int to = begin;
+            for (int x = begin; x < q.Text.Length; x++) {
+                if (used[x - begin]) {
+                    continue;
+                }
+                q.Text[to] = q.Text[x];
+                q.Style[to] = q.Style[x];
+                q.Color[to] = q.Color[x];
+                to++;
+            }
+            q.Style.RemoveRange(to, q.Text.Length - to);
+            q.Color.RemoveRange(to, q.Text.Length - to);
+            q.Text.Length = to;
         }
 
         /// <summary>The text without attributes, paragraphs separated by line feeds.</summary>

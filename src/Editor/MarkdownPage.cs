@@ -632,116 +632,29 @@ namespace NjTui {
             Append(hl, s, a);
         }
 
-        /// <summary>Tokens of inline Markdown: text runs with their attribute, text style (with colours) and link target.</summary>
+        /// <summary>The runs of inline Markdown (read as rich text does): their text, colour attribute, link and style
+        /// bits.</summary>
         void Tokens(string s, byte normal, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
-            Tokens(s, normal, 0, null, words, attrs, targets, styles);
-        }
-
-        /// <summary>Adds one run to the token lists.</summary>
-        static void Token(string text, byte a, int style, string target, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
-            if (text.Length > 0) {
-                words.Add(text);
+            RichDocument d = new RichDocument();
+            d.Features = (RichFeatures)~0;
+            d.Inline(d.Pars[0], s, 0, null, -1, ' ', ' ');
+            Theme t = Th;
+            List<RichRun> runs = d.Runs(0);
+            for (int i = 0; i < runs.Count; i++) {
+                RichRun r = runs[i];
+                int style = (r.Bold ? Screen.StyleBold : 0) | (r.Italic ? Screen.StyleItalic : 0) | (r.Strike ? Screen.StyleStrike : 0) | (r.Underline ? Screen.StyleUnderline : 0);
+                if (r.Color >= 0) {
+                    style |= (ColorModels.Nearest(r.Color) + 1) << FgShift;
+                }
+                if (r.Back >= 0) {
+                    style |= (ColorModels.Nearest(r.Back) + 1) << BgShift;
+                }
+                byte a = r.Link != null ? t.HelpLink : r.Code ? t.HelpCode : r.Bold ? t.HelpHeading : r.Italic ? t.HelpEmph : r.Strike ? t.HelpQuote : normal;
+                words.Add(r.Text);
                 attrs.Add(a);
-                targets.Add(target);
+                targets.Add(r.Link);
                 styles.Add(style);
             }
-        }
-
-        /// <summary>Tokens inside a span that already has a style and maybe a link: spans nest.</summary>
-        void Tokens(string s, byte normal, int style, string link, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
-            Theme t = Th;
-            int i = 0;
-            StringBuilder cur = new StringBuilder();
-            byte plain = link != null ? t.HelpLink : normal;
-            while (i < s.Length) {
-                char c = s[i];
-                int e = -1;
-                if (c == '`' && (e = s.IndexOf('`', i + 1)) > i) {
-                    Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
-                    cur.Clear();
-                    Token(s.Substring(i + 1, e - i - 1), link != null ? t.HelpLink : t.HelpCode, style, link, words, attrs, targets, styles);
-                    i = e + 1;
-                    continue;
-                }
-                int open = 0, close = 0, add = 0;       // a span: the marks before and after the inner text
-                byte a = normal;
-                if (c == '*' && i + 1 < s.Length && s[i + 1] == '*') {
-                    e = s.IndexOf("**", i + 2, StringComparison.Ordinal);
-                    if (e > i) {
-                        open = close = 2;
-                        add = Screen.StyleBold;
-                        a = t.HelpHeading;
-                    }
-                } else if ((c == '*' || c == '_') && i + 1 < s.Length && s[i + 1] != ' ' && s[i + 1] != c && (c == '*' || i == 0 || !char.IsLetterOrDigit(s[i - 1]))) {
-                    e = s.IndexOf(c, i + 1);
-                    if (e > i + 1 && s[e - 1] != ' ' && (c == '*' || e + 1 >= s.Length || !char.IsLetterOrDigit(s[e + 1]))) {
-                        open = close = 1;
-                        add = Screen.StyleItalic;
-                        a = t.HelpEmph;
-                    }
-                } else if (c == '~' && i + 1 < s.Length && s[i + 1] == '~') {
-                    e = s.IndexOf("~~", i + 2, StringComparison.Ordinal);
-                    if (e > i) {
-                        open = close = 2;
-                        add = Screen.StyleStrike;
-                        a = t.HelpQuote;
-                    }
-                } else if (c == '~' && i + 2 < s.Length && s[i + 1] != ' ') {     // GFM also strikes with one tilde
-                    e = s.IndexOf('~', i + 2);
-                    if (e > 0 && s[e - 1] != ' ' && (e + 1 >= s.Length || s[e + 1] != '~')) {
-                        open = close = 1;
-                        add = Screen.StyleStrike;
-                        a = t.HelpQuote;
-                    }
-                } else if (c == '<' && string.CompareOrdinal(s, i, "<u>", 0, 3) == 0) {
-                    e = s.IndexOf("</u>", i + 3, StringComparison.Ordinal);
-                    if (e > 0) {
-                        open = 3;
-                        close = 4;
-                        add = Screen.StyleUnderline;
-                    }
-                }
-                if (open > 0) {
-                    Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
-                    cur.Clear();
-                    Tokens(s.Substring(i + open, e - i - open), a, style | add, link, words, attrs, targets, styles);
-                    i = e + close;
-                    continue;
-                }
-                if (c == '[') {
-                    int end = RichDocument.MatchBracket(s, i);
-                    if (end > 0 && end + 1 < s.Length && s[end + 1] == '{') {       // [text]{c=196 bg=17}: a colour span
-                        int fg, bg, brace = s.IndexOf('}', end + 2);
-                        if (brace > 0 && RichDocument.Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
-                            Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
-                            cur.Clear();
-                            int st = style;
-                            if (fg >= 0) {
-                                st = (st & ~(0x1FF << FgShift)) | ((fg + 1) << FgShift);
-                            }
-                            if (bg >= 0) {
-                                st = (st & ~(0x1FF << BgShift)) | ((bg + 1) << BgShift);
-                            }
-                            Tokens(s.Substring(i + 1, end - i - 1), normal, st, link, words, attrs, targets, styles);
-                            i = brace + 1;
-                            continue;
-                        }
-                    }
-                    if (end > 0 && end + 1 < s.Length && s[end + 1] == '(') {
-                        int close2 = s.IndexOf(')', end + 2);
-                        if (close2 > 0) {
-                            Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
-                            cur.Clear();
-                            Tokens(s.Substring(i + 1, end - i - 1), normal, style, s.Substring(end + 2, close2 - end - 2), words, attrs, targets, styles);
-                            i = close2 + 1;
-                            continue;
-                        }
-                    }
-                }
-                cur.Append(c);
-                i++;
-            }
-            Token(cur.ToString(), plain, style, link, words, attrs, targets, styles);
         }
 
         /// <summary>Adds formatted text to one line without wrapping (headings, table cells); records links.</summary>
