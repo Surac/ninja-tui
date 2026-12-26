@@ -30,4 +30,5 @@ script big big:
 script wave wave:demo/wave.vcd
 script term term:
 script dots dots:
+script frames frames:
 exit $fail

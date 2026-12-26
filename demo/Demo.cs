@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetView,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -173,6 +173,26 @@ namespace TuiDemo {
                 app.DockWindow(wave, DockSite.Editor, 0);
                 return;
             }
+            if (what == "frames:") {
+                DockingPane pane = new DockingPane(app, "Frames", 1, 1);
+                pane.Site = DockSite.Editor;
+                FrameBoard board = new FrameBoard(1, 1, 1, 1);
+                board.Anchor = Anchor.All;
+                board.PageWidth = 60;
+                board.PageHeight = 40;
+                board.Frames.Add(new FrameBox(2, 1, 30, 4));
+                board.Frames.Add(new FrameBox(8, 7, 24, 6));
+                board.Frames[0].Tag = "Headline";
+                board.Frames[1].Tag = "Text frame";
+                board.DrawContent = delegate(Screen s, FrameBox frame, Rect r) {
+                    s.Fill(r, ' ', app.Theme.List);
+                    s.Text(r.X, r.Y, (string)frame.Tag, app.Theme.List);
+                };
+                pane.Add(board);
+                app.AddWindow(pane);
+                app.DockWindow(pane, DockSite.Editor, 0);
+                return;
+            }
             if (what == "dots:") {
                 DotBitmap dots = new DotBitmap(640, 480);
                 for (int k = 0; k <= 16; k++) {
@@ -269,6 +289,7 @@ namespace TuiDemo {
                 new string[] { "~T~erminal (loopback)", "term:" },
                 new string[] { "~D~ots (Sixel)", "dots:" },
                 new string[] { "~H~ex view", "hex:" },
+                new string[] { "~F~rames (page layout)", "frames:" },
             };
             for (int i = 0; i < entries.Length; i++) {
                 string what = entries[i][1];

@@ -1,0 +1,6 @@
+expect Headline
+expect Text frame
+press {Tab}
+keys \e[1;2C
+keys \e[B
+dump
