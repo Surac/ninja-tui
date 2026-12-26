@@ -13,7 +13,7 @@ namespace NjTui {
     /// <summary>The data inspector: the bytes at the cursor of a hex view read as numbers, times, text and more.</summary>
     public sealed class HexInspectorBox : Control {
         /// <summary>Gives the hex editor whose cursor is read (null or a null result: none).</summary>
-        public Func<HexBox> Source;
+        public Func<HexBox> Source { get; set; }
         int _top;                       // first line shown
         List<KeyValuePair<string, string>> _rows = new List<KeyValuePair<string, string>>();
 

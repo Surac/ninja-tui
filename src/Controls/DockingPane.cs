@@ -9,13 +9,13 @@ namespace NjTui {
     /// <summary>A window of the workbench whose content is a list of controls.</summary>
     public class DockingPane : ControlSurface {
         /// <summary>where the workbench docks the pane</summary>
-        public DockSite Site = DockSite.Right;
+        public DockSite Site { get; set; } = DockSite.Right;
         /// <summary>what Refresh does: fetch the data again (called before each paint when AutoRefresh is set)</summary>
-        public Action Refreshing;
+        public Action Refreshing { get; set; }
         /// <summary>Calls Refreshing before each paint.</summary>
-        public bool AutoRefresh;
+        public bool AutoRefresh { get; set; }
         /// <summary>Tab on the last control wraps to the first; false: the key goes on to the next window</summary>
-        public bool TabCycles = true;
+        public bool TabCycles { get; set; } = true;
         int _designW = -1;                              // the inner size the controls were placed for (the size at the first paint when not set)
         int _designH = -1;
 

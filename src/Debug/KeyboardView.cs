@@ -10,29 +10,29 @@ namespace NjTui {
     /// <summary>One key of a keyboard layout.</summary>
     public sealed class LayoutKey {
         /// <summary>The legend on the key, first line.</summary>
-        public string Label = "";
+        public string Label { get; set; } = "";
         /// <summary>The legend on the key, second line (what SHIFT gives).</summary>
-        public string Shifted = "";
+        public string Shifted { get; set; } = "";
         /// <summary>What the program gets for the key.</summary>
-        public string Token = "";
+        public string Token { get; set; } = "";
         /// <summary>Width in quarter keys.</summary>
         public int Units = 4;
         /// <summary>Space before the key in quarter keys.</summary>
         public int Gap;
         /// <summary>The name of the key's colour style ("": the normal key).</summary>
-        public string Style = "";
+        public string Style { get; set; } = "";
         /// <summary>The legend above the key.</summary>
-        public string Above = "";
+        public string Above { get; set; } = "";
         /// <summary>The legend below the key.</summary>
-        public string Below = "";
+        public string Below { get; set; } = "";
         /// <summary>Another name of the key (where the label is a symbol).</summary>
-        public string Name = "";
+        public string Name { get; set; } = "";
         /// <summary>The second line of a layout with legends at the left.</summary>
-        public string Word = "";
+        public string Word { get; set; } = "";
         /// <summary>Stays down for the next key.</summary>
-        public bool Modifier;
+        public bool Modifier { get; set; }
         /// <summary>Stays down until it is pressed again.</summary>
-        public bool Lock;
+        public bool Lock { get; set; }
     }
 
     /// <summary>The colours of a key style (xterm 256-colour indices).</summary>
@@ -52,7 +52,7 @@ namespace NjTui {
     /// <summary>The keys of a keyboard: read from a .kbd text or built by the program.</summary>
     public sealed class KeyboardLayout {
         /// <summary>The name shown on the fold line.</summary>
-        public string Title = "Keyboard";
+        public string Title { get; set; } = "Keyboard";
         /// <summary>The rows, top to bottom.</summary>
         public readonly List<List<LayoutKey>> Rows = new List<List<LayoutKey>>();
         /// <summary>The styles by name; "" is the normal key.</summary>
@@ -64,9 +64,9 @@ namespace NjTui {
         /// <summary>The colour of the legends below the keys.</summary>
         public int BelowColor = 250;
         /// <summary>Legends at the left: label and second legend on the first line, Word on the second.</summary>
-        public bool AlignLeft;
+        public bool AlignLeft { get; set; }
         /// <summary>Columns of a key with its gap where there is room (4 to 16).</summary>
-        public int KeyColumns = 6;
+        public int KeyColumns { get; set; } = 6;
 
         /// <summary>An empty layout with the normal style.</summary>
         public KeyboardLayout() {
@@ -249,15 +249,15 @@ namespace NjTui {
     /// </summary>
     public sealed class KeyboardView : Control {
         /// <summary>The keys.</summary>
-        public KeyboardLayout Keys;
+        public KeyboardLayout Keys { get; set; }
         /// <summary>A key was pressed: the tokens of the latched modifiers and locks, then the key's.</summary>
-        public Action<string[]> Pressed;
+        public Action<string[]> Pressed { get; set; }
         /// <summary>The keys shown lit (tokens): what the program holds down.</summary>
         public readonly HashSet<string> Held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Only the title line shows.</summary>
-        public bool Folded;
+        public bool Folded { get; set; }
         /// <summary>Folded or unfolded by the user.</summary>
-        public Action FoldChanged;
+        public Action FoldChanged { get; set; }
         readonly List<LayoutKey> _latched = new List<LayoutKey>();
         readonly List<KeyValuePair<Rect, LayoutKey>> _places = new List<KeyValuePair<Rect, LayoutKey>>();
         int _row, _col;                 // the key the arrows chose

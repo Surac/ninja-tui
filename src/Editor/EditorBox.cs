@@ -13,21 +13,21 @@ namespace NjTui {
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
     public sealed class EditorBox : Control {
         /// <summary>Called when the box took a file name (load, save under a new name): a host can show it.</summary>
-        public Action Named;
+        public Action Named { get; set; }
         /// <summary>The text lines (shared by all views of the text).</summary>
-        public List<string> Lines = new List<string>();
+        public List<string> Lines { get; set; } = new List<string>();
         /// <summary>null: unnamed</summary>
-        public string FileName;
+        public string FileName { get; set; }
         bool[] _modified = new bool[1]; // shared by all views of the text
         /// <summary>shared by all views of the text</summary>
-        public FileFormat Format = new FileFormat();
+        public FileFormat Format { get; set; } = new FileFormat();
         List<EditorBox> _views;      // the views of this text (split editor); null: only this one
         /// <summary>The text cannot be changed.</summary>
-        public bool ReadOnly;
+        public bool ReadOnly { get; set; }
         /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
         public static string[] EmptyHint;
         /// <summary>the language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
-        public SourceKind Kind = SourceKinds.Plain;
+        public SourceKind Kind { get; set; } = SourceKinds.Plain;
 
         /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
         public Lang Language {
@@ -35,35 +35,35 @@ namespace NjTui {
             set { Kind = SourceKinds.ForLang(value); }
         }
         /// <summary>Cursor line (0-based).</summary>
-        public int CurL;
+        public int CurL { get; set; }
         /// <summary>Cursor column (0-based, in characters).</summary>
-        public int CurC;
+        public int CurC { get; set; }
         /// <summary>First visible line.</summary>
-        public int TopL;
+        public int TopL { get; set; }
         /// <summary>with word wrap: first visible row of line TopL</summary>
-        public int TopSub;
+        public int TopSub { get; set; }
         /// <summary>First visible column (horizontal scroll).</summary>
-        public int LeftCol;
+        public int LeftCol { get; set; }
         /// <summary>selection anchor (-1: no selection)</summary>
-        public int AnchorL = -1;
+        public int AnchorL { get; set; } = -1;
         /// <summary>Selection anchor column.</summary>
-        public int AnchorC;
+        public int AnchorC { get; set; }
         /// <summary>Overwrite mode instead of insert mode.</summary>
-        public bool Overwrite;
+        public bool Overwrite { get; set; }
         /// <summary>The editor settings (shared by all editor windows of the program).</summary>
-        public EditorOptions Options;
+        public EditorOptions Options { get; set; }
         /// <summary>line (0-based) has a breakpoint</summary>
-        public Func<int, bool> IsBreakLine;
+        public Func<int, bool> IsBreakLine { get; set; }
         /// <summary>click into the breakpoint margin of a line (0-based); null: no margin</summary>
-        public Action<int> BreakClick;
+        public Action<int> BreakClick { get; set; }
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
-        public Action<int> LineEnter;
+        public Action<int> LineEnter { get; set; }
         /// <summary>execution point</summary>
-        public int ExecLine = -1;
+        public int ExecLine { get; set; } = -1;
         /// <summary>last compiler error</summary>
-        public int ErrorLine = -1;
+        public int ErrorLine { get; set; } = -1;
         /// <summary>its message, shown after the end of the line</summary>
-        public string ErrorText = "";
+        public string ErrorText { get; set; } = "";
         List<UndoStep> _undo = new List<UndoStep>();   // shared by all views of the text
         List<UndoStep> _redo = new List<UndoStep>();
         int _group;
@@ -1106,7 +1106,7 @@ namespace NjTui {
         // work on every line of it, a rectangle of width 0 is a cursor on each line ----
 
         /// <summary>A column selection is active.</summary>
-        public bool ColSel;
+        public bool ColSel { get; set; }
         int _colAnchorL;                    // its corner opposite the cursor: line and screen column
         int _colAnchorCol;
         int _colCur;                        // the cursor's screen column (may lie beyond a short line's end)

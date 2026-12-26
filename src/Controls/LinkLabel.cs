@@ -12,9 +12,9 @@ namespace NjTui {
         }
 
         /// <summary>runs when chosen and there is no Action</summary>
-        public string Command;
+        public string Command { get; set; }
         /// <summary>Shown in the status line while the link has the focus.</summary>
-        public string Hint = "";
+        public string Hint { get; set; } = "";
 
         /// <summary>Link at a position with its text ("~O~pen the manual") and command.</summary>
         public LinkLabel(int x, int y, string text, string command) {

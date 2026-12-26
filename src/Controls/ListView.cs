@@ -21,19 +21,19 @@ namespace NjTui {
     /// <summary>One item: its text (first column), icon and further cells (details columns).</summary>
     public sealed class ListViewItem {
         /// <summary>The item's text (the first column).</summary>
-        public string Text;
+        public string Text { get; set; }
         /// <summary>The one-cell icon of the list and details views (and of the icon view for items without TextIcon).</summary>
-        public char Icon = '☺';
+        public char Icon { get; set; } = '☺';
         /// <summary>Name of a text icon (TextIcons.Names) for the icon view, drawn 11 x 5 cells large; null: the one-cell Icon.</summary>
-        public string TextIcon;
+        public string TextIcon { get; set; }
         /// <summary>The further cells of the details view.</summary>
-        public List<string> Cells = new List<string>();
+        public List<string> Cells { get; set; } = new List<string>();
         /// <summary>Marked for a multiple selection.</summary>
-        public bool Marked;
+        public bool Marked { get; set; }
         /// <summary>a value that changed, marked with "•" and colour: 100 just now, falling to 0 as the mark fades</summary>
-        public int Heat;
+        public int Heat { get; set; }
         /// <summary>The program's own data.</summary>
-        public object Tag;
+        public object Tag { get; set; }
 
         /// <summary>Item with a text and further cells.</summary>
         public ListViewItem(string text, params string[] cells) {
@@ -53,33 +53,33 @@ namespace NjTui {
     /// <summary>A list of items with icons: icon, list or details view with sortable columns, single or multiple selection.</summary>
     public sealed class ListView : Control, IChoiceControl {
         /// <summary>The items.</summary>
-        public List<ListViewItem> Items = new List<ListViewItem>();
+        public List<ListViewItem> Items { get; set; } = new List<ListViewItem>();
         /// <summary>heads of the details view (the first is the text)</summary>
-        public List<string> Columns = new List<string>();
+        public List<string> Columns { get; set; } = new List<string>();
         /// <summary>their widths (missing: 12)</summary>
-        public List<int> Widths = new List<int>();
+        public List<int> Widths { get; set; } = new List<int>();
         /// <summary>How the items are shown.</summary>
-        public ListViewMode Mode = ListViewMode.Details;
+        public ListViewMode Mode { get; set; } = ListViewMode.Details;
         /// <summary>Several items can be marked.</summary>
-        public bool Multi;
+        public bool Multi { get; set; }
         /// <summary>Enter or a double click on an item (SelectedItem).</summary>
         public event EventHandler ItemActivate;
         /// <summary>Gives the items; called by Refresh (null: Items are set directly).</summary>
-        public Func<List<ListViewItem>> Source;
+        public Func<List<ListViewItem>> Source { get; set; }
         /// <summary>Del on an item (null: Del is not the list's).</summary>
-        public Action<ListViewItem> DeleteItem;
+        public Action<ListViewItem> DeleteItem { get; set; }
         /// <summary>Ins, or Enter while there are no items (null: none).</summary>
-        public Action AddItem;
+        public Action AddItem { get; set; }
         /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
-        public Func<ListViewItem, Menu> ItemMenu;
+        public Func<ListViewItem, Menu> ItemMenu { get; set; }
         /// <summary>lines shown while there are no items</summary>
-        public List<string> EmptyText = new List<string>();
+        public List<string> EmptyText { get; set; } = new List<string>();
         /// <summary>Sees a key before the list does; true when it took it.</summary>
-        public Func<KeyEvent, bool> KeyHook;
+        public Func<KeyEvent, bool> KeyHook { get; set; }
         /// <summary>-1: in the order of Items</summary>
-        public int SortColumn = -1;
+        public int SortColumn { get; set; } = -1;
         /// <summary>Sort descending.</summary>
-        public bool SortDown;
+        public bool SortDown { get; set; }
         /// <summary>index in the shown order</summary>
         public int SelectedIndex { get; set; }
         int _top;                       // first shown row (details, icons) or column (list)

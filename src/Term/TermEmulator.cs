@@ -15,13 +15,13 @@ namespace NjTui {
     /// <summary>One row of the terminal: characters, colours (-1 default, 0-255 palette, 0x1000000 | RGB) and styles.</summary>
     public sealed class TermRow {
         /// <summary>The characters.</summary>
-        public char[] Ch;
+        public char[] Ch { get; set; }
         /// <summary>The foreground colours.</summary>
-        public int[] Fg;
+        public int[] Fg { get; set; }
         /// <summary>The background colours.</summary>
-        public int[] Bg;
+        public int[] Bg { get; set; }
         /// <summary>The styles (TermEmulator.Bold, Underline, Reverse, Blink, Dim).</summary>
-        public byte[] St;
+        public byte[] St { get; set; }
 
         /// <summary>A blank row of a width.</summary>
         public TermRow(int w) {
@@ -115,11 +115,11 @@ namespace NjTui {
         const string SetPositions = "\u0023\u0040\u005B\u005C\u005D\u005E\u005F\u0060\u007B\u007C\u007D\u007E";
 
         /// <summary>The character set G0 starts with and returns to on reset (an SCS final of SetFinals).</summary>
-        public char G0 = 'B';
+        public char G0 { get; set; } = 'B';
         /// <summary>The character set G1 (shifted in by SO) starts with.</summary>
-        public char G1 = 'B';
+        public char G1 { get; set; } = 'B';
         /// <summary>The host may designate other sets (ESC ( F, ESC ) F); else G0 and G1 stay as set.</summary>
-        public bool HostSets = true;
+        public bool HostSets { get; set; } = true;
 
         /// <summary>The index of a set in SetFinals (the alternative finals 5, 6, 7 count as C, E, H); -1 when unknown.</summary>
         public static int SetIndex(char f) {
@@ -165,49 +165,49 @@ namespace NjTui {
 
         string _emu = "vt100";
         /// <summary>The screen rows (Height of them, Width cells each).</summary>
-        public TermRow[] Rows;
+        public TermRow[] Rows { get; set; }
         /// <summary>Rows that scrolled off the top of the main screen, oldest first.</summary>
         public readonly List<TermRow> Scrollback = new List<TermRow>();
         /// <summary>The most rows Scrollback keeps.</summary>
-        public int MaxScrollback = 2000;
+        public int MaxScrollback { get; set; } = 2000;
         /// <summary>Columns.</summary>
         public int Width { get; private set; }
         /// <summary>Rows.</summary>
         public int Height { get; private set; }
         /// <summary>The cursor column (0-based).</summary>
-        public int CursorX;
+        public int CursorX { get; set; }
         /// <summary>The cursor row (0-based).</summary>
-        public int CursorY;
+        public int CursorY { get; set; }
         /// <summary>The host showed the cursor (DECTCEM, xterm).</summary>
-        public bool CursorVisible = true;
+        public bool CursorVisible { get; set; } = true;
         /// <summary>The window title the host set (OSC 0 or 2, xterm).</summary>
-        public string Title = "";
+        public string Title { get; set; } = "";
         /// <summary>Answers to the host (DA, DSR, VT52 identify, ENQ answerback): the window sends and empties it.</summary>
         public readonly StringBuilder Reply = new StringBuilder();
         /// <summary>The answerback message ENQ sends.</summary>
-        public string Answerback = "";
+        public string Answerback { get; set; } = "";
         /// <summary>A received LF also returns to the first column (as LNM does).</summary>
-        public bool AutoCr;
+        public bool AutoCr { get; set; }
         /// <summary>Wrap at the right margin (DECAWM).</summary>
-        public bool AutoWrap = true;
+        public bool AutoWrap { get; set; } = true;
         /// <summary>Cursor keys send application codes (DECCKM).</summary>
-        public bool AppCursor;
+        public bool AppCursor { get; set; }
         /// <summary>Line feed / new line mode (LNM): LF returns too, Return sends CR LF.</summary>
-        public bool NewLineMode;
+        public bool NewLineMode { get; set; }
         /// <summary>The bell rang since the window last looked (it resets it).</summary>
-        public bool Bell;
+        public bool Bell { get; set; }
         /// <summary>A VT100 switched into its VT52 mode (DECANM reset); ESC &lt; leaves it.</summary>
-        public bool Vt52Mode;
+        public bool Vt52Mode { get; set; }
         /// <summary>F1-F12 go to the host (F1-F4 as PF1-PF4, ESC O P..S; F5-F12 as ESC [ 15 ~ .. 24 ~ in ansi and xterm); off: they stay with the program.</summary>
-        public bool FunctionKeys = true;
+        public bool FunctionKeys { get; set; } = true;
         /// <summary>xterm mouse tracking the host asked for: 0 off, 9 (X10), 1000 (press and release), 1002 (and drag), 1003 (all motion).</summary>
-        public int MouseMode;
+        public int MouseMode { get; set; }
         /// <summary>Mouse reports in the SGR form (mode 1006) instead of the X10 bytes.</summary>
-        public bool SgrMouse;
+        public bool SgrMouse { get; set; }
         /// <summary>Pasted text is framed by ESC [ 200 ~ and ESC [ 201 ~ (mode 2004).</summary>
-        public bool BracketedPaste;
+        public bool BracketedPaste { get; set; }
         /// <summary>Rows changed since the window last drew (it resets it).</summary>
-        public bool Dirty = true;
+        public bool Dirty { get; set; } = true;
 
         int _top, _bottom;                      // scroll region (inclusive rows)
         bool _origin;                           // DECOM: rows count from the region

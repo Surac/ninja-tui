@@ -22,11 +22,11 @@ namespace NjTui {
         bool _raw;                      // raw input on (between Enter and Leave, or SetRaw)
         readonly StringBuilder _output = new StringBuilder();
         /// <summary>keep the written text in Output (tests); otherwise only counted</summary>
-        public bool KeepOutput;
+        public bool KeepOutput { get; set; }
         /// <summary>characters written so far</summary>
-        public long OutputBytes;
+        public long OutputBytes { get; set; }
         /// <summary>what HasSixel answers</summary>
-        public bool Sixel;
+        public bool Sixel { get; set; }
 
         /// <summary>Terminal of the given size.</summary>
         public VirtualTerminal(int width, int height) {

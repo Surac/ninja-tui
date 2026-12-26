@@ -260,9 +260,9 @@ namespace NjTui {
     /// <summary>A bookmark in the bookmark list: the view it was set in and its line (0-based).</summary>
     public sealed class BookmarkRef {
         /// <summary>The editor the bookmark belongs to (split views share it).</summary>
-        public EditorWindow View;
+        public EditorWindow View { get; set; }
         /// <summary>The bookmarked line, 0-based.</summary>
-        public int Line;
+        public int Line { get; set; }
     }
 
     /// <summary>

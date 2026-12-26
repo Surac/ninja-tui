@@ -10,21 +10,21 @@ namespace NjTui {
     /// <summary>The logic analyser: a name column, a time ruler and the traces, with a cursor.</summary>
     public sealed class WaveBox : Control {
         /// <summary>Draws the traces.</summary>
-        public WaveRender Render;
+        public WaveRender Render { get; set; }
         /// <summary>the selected channel (row)</summary>
-        public int Selected;
+        public int Selected { get; set; }
         /// <summary>the first channel shown</summary>
-        public int TopRow;
+        public int TopRow { get; set; }
         /// <summary>the time cursor</summary>
-        public long Cursor;
+        public long Cursor { get; set; }
         /// <summary>measuring cursors, -1: not set</summary>
-        public long MarkA = -1;
+        public long MarkA { get; set; } = -1;
         /// <summary>Second measuring cursor (-1: not set).</summary>
-        public long MarkB = -1;
+        public long MarkB { get; set; } = -1;
         bool _fitted;
 
         /// <summary>told the cursor time and the values under it</summary>
-        public Action<string> Info;
+        public Action<string> Info { get; set; }
 
         /// <summary>A wave box on a dump; rows beyond its height are scrolled to.</summary>
         public WaveBox(int x, int y, int w, int h, WaveData data) {

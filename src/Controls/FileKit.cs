@@ -11,13 +11,13 @@ namespace NjTui {
     /// <summary>How a program wants one line of a FileTreeWindow to look (set by FileTreeWindow.Decorate).</summary>
     public sealed class FileLook {
         /// <summary>Text colour 0xRRGGBB, -1 for the pane's.</summary>
-        public int Rgb = -1;
+        public int Rgb { get; set; } = -1;
         /// <summary>Text after the name (shown after two spaces), e.g. "★ startup"; null: none.</summary>
-        public string Suffix;
+        public string Suffix { get; set; }
         /// <summary>A character before the name ('\0': the folder or file icon of the tree).</summary>
-        public char Marker;
+        public char Marker { get; set; }
         /// <summary>The program's own value for the line (TreeNode.Data).</summary>
-        public object Data;
+        public object Data { get; set; }
     }
 
     /// <summary>The files of a folder in a tree view (a window's or a dialog's): folders first, open folders kept, hidden names out, watched for changes on disk, with file operations and menus. Set Watch = false when it is not used any more.</summary>
@@ -40,50 +40,50 @@ namespace NjTui {
         /// <summary>Folder and file names left out of the tree (case ignored), e.g. .git, bin, obj.</summary>
         public readonly List<string> HiddenNames = new List<string>();
         /// <summary>Show names that start with a dot.</summary>
-        public bool ShowDotFiles = true;
+        public bool ShowDotFiles { get; set; } = true;
         /// <summary>Enter or a double click on a file.</summary>
-        public Action<string> OpenFile;
+        public Action<string> OpenFile { get; set; }
         /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
-        public Action<Menu, string, bool> MoreItems;
+        public Action<Menu, string, bool> MoreItems { get; set; }
         /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
-        public Action<string, string> Renamed;
+        public Action<string, string> Renamed { get; set; }
         /// <summary>After a delete: the path.</summary>
-        public Action<string> Deleted;
+        public Action<string> Deleted { get; set; }
         /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
-        public Action<string> Changed;
+        public Action<string> Changed { get; set; }
         /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
-        public Action<string, WatcherChangeTypes> EntryChanged;
+        public Action<string, WatcherChangeTypes> EntryChanged { get; set; }
         /// <summary>
         /// Lines of the program above the root folder (a title, commands, a project view); null: none. Asked at every build.
         /// A row may have children (set Open for its first state; the user's opening and closing is kept by the texts on the
         /// way to it); a row whose Tag is a FileInfo (a file from anywhere) opens it. The rows have no path (PathOf gives null).
         /// </summary>
-        public Func<List<TreeNode>> HeaderRows;
+        public Func<List<TreeNode>> HeaderRows { get; set; }
         /// <summary>The root folder and its files below the header rows; false: the header rows only (a project view). Call Refresh after a change.</summary>
-        public bool ShowRoot = true;
+        public bool ShowRoot { get; set; } = true;
         /// <summary>Enter or a double click on a header row.</summary>
-        public Action<TreeNode> HeaderActivated;
+        public Action<TreeNode> HeaderActivated { get; set; }
         /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
-        public Func<TreeNode, Menu> HeaderMenu;
+        public Func<TreeNode, Menu> HeaderMenu { get; set; }
         /// <summary>Del on a header row.</summary>
-        public Action<TreeNode> HeaderDelete;
+        public Action<TreeNode> HeaderDelete { get; set; }
         /// <summary>Colour, suffix and marker of a line: called with the full path and true for a folder (the root too); fill the FileLook.</summary>
-        public Action<string, bool, FileLook> Decorate;
+        public Action<string, bool, FileLook> Decorate { get; set; }
         /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
-        public Func<string, bool, bool> Filter;
+        public Func<string, bool, bool> Filter { get; set; }
         /// <summary>Called once for every folder the tree sees for the first time: true opens it (a folder with a project file below it).</summary>
-        public Func<string, bool> OpenByDefault;
+        public Func<string, bool> OpenByDefault { get; set; }
         /// <summary>SetRoot keeps which folders are open (and which ones OpenByDefault decided on) instead of closing all.</summary>
-        public bool KeepOpen;
+        public bool KeepOpen { get; set; }
         /// <summary>Asked before a rename asks for the new name: false refuses (the program may tell why).</summary>
-        public Func<string, bool> AllowRename;
+        public Func<string, bool> AllowRename { get; set; }
         /// <summary>Asked before a delete asks for its confirmation: false refuses.</summary>
-        public Func<string, bool> AllowDelete;
+        public Func<string, bool> AllowDelete { get; set; }
 
         /// <summary>Set by a host that wraps the build (a window's Refresh); it has to call Rebuild.</summary>
-        public Action Refresher;
+        public Action Refresher { get; set; }
         /// <summary>Set by a host to scroll a line into view (a window lays itself out first).</summary>
-        public Action<int> ShowRow;
+        public Action<int> ShowRow { get; set; }
 
         /// <summary>A file tree for an app; Bind gives a tree view its rows, SetRoot its folder.</summary>
         public FileTree(UiApp app) {
@@ -843,9 +843,9 @@ namespace NjTui {
         /// <summary>Favorite folders (Go to favorite: the tree's root).</summary>
         public readonly List<string> Favorites = new List<string>();
         /// <summary>The file of the active text (File &gt; Show in tree; null: none).</summary>
-        public Func<string> ActiveFile;
+        public Func<string> ActiveFile { get; set; }
         /// <summary>Called after the root changed (e.g. a terminal starts there).</summary>
-        public Action<string> RootChanged;
+        public Action<string> RootChanged { get; set; }
 
         /// <summary>The kit for an application and a root folder; registers its commands (file.folder, view.tree, view.refresh, files.*).</summary>
         public FileKit(UiApp app, string root) {

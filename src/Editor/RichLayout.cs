@@ -35,7 +35,7 @@ namespace NjTui {
 
         /// <summary>Draws what an image block shows: the screen, its rectangle, the path and the text (null: a frame with
         /// the text). Drawing is clipped to what is in view.</summary>
-        public Action<Screen, Rect, string, string> DrawImage;
+        public Action<Screen, Rect, string, string> DrawImage { get; set; }
 
         /// <summary>The number of visual lines of the last Wrap.</summary>
         public int LineCount {

@@ -10,29 +10,29 @@ namespace NjTui {
     /// <summary>One line of the folder tree.</summary>
     public sealed class FolderLine {
         /// <summary>full path of the folder</summary>
-        public string Path;
+        public string Path { get; set; }
         /// <summary>shown name</summary>
-        public string Name;
+        public string Name { get; set; }
         /// <summary>indentation level</summary>
-        public int Depth;
+        public int Depth { get; set; }
         /// <summary>the folder whose files are shown</summary>
-        public bool Current;
+        public bool Current { get; set; }
         /// <summary>a folder above the current one (or the current one)</summary>
-        public bool OnPath;
+        public bool OnPath { get; set; }
     }
 
     /// <summary>Folders and files of a current folder.</summary>
     public sealed class FileBrowser {
         /// <summary>the current folder</summary>
-        public string Dir;
+        public string Dir { get; set; }
         /// <summary>file masks such as "*.txt" (empty: every file)</summary>
-        public string[] Masks;
+        public string[] Masks { get; set; }
         /// <summary>The folders shown above the files.</summary>
         public readonly List<FolderLine> Folders = new List<FolderLine>();
         /// <summary>names in Dir</summary>
         public readonly List<string> Files = new List<string>();
         /// <summary>a folder that could not be read</summary>
-        public string Error;
+        public string Error { get; set; }
 
         /// <summary>A browser for the masks, starting in dir (the current folder when null or missing).</summary>
         public FileBrowser(string dir, string[] masks) {

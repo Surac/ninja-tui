@@ -15,11 +15,11 @@ namespace NjTui {
     /// <summary>A decoded picture of full colour: 0xAARRGGBB per pixel, row by row, straight (not premultiplied) alpha.</summary>
     public sealed class ImageData {
         /// <summary>Width in pixels.</summary>
-        public int W;
+        public int W { get; set; }
         /// <summary>Height in pixels.</summary>
-        public int H;
+        public int H { get; set; }
         /// <summary>The pixels, row by row.</summary>
-        public int[] Argb;
+        public int[] Argb { get; set; }
 
         /// <summary>An empty picture without pixels.</summary>
         public ImageData() {
@@ -149,23 +149,23 @@ namespace NjTui {
     /// <summary>A control that shows a picture.</summary>
     public sealed class PictureBox : Control {
         /// <summary>How the picture is drawn.</summary>
-        public PictureMode Mode = PictureMode.Auto;
+        public PictureMode Mode { get; set; } = PictureMode.Auto;
         /// <summary>shown while there is no picture</summary>
-        public string EmptyText = "";
+        public string EmptyText { get; set; } = "";
         /// <summary>The block characters in block mode.</summary>
-        public PictureCells Cells = PictureCells.Half;
+        public PictureCells Cells { get; set; } = PictureCells.Half;
         /// <summary>fill the control, aspect ignored</summary>
-        public bool Stretch;
+        public bool Stretch { get; set; }
         /// <summary>the colour around the picture</summary>
-        public int Background = 0x000000;
+        public int Background { get; set; } = 0x000000;
         /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel and kitty, half cells in half
         /// blocks); a picture too big for that is fitted as usual.</summary>
-        public bool WholeScale;
+        public bool WholeScale { get; set; }
         /// <summary>For line drawings and dot screens: where the picture shrinks, a cell or pixel takes the brightest of the
         /// pixels it covers instead of one of them, so that thin lines stay whole.</summary>
-        public bool KeepLit;
+        public bool KeepLit { get; set; }
         /// <summary>a mouse event on the picture: its pixel</summary>
-        public Action<int, int, KeyEvent> PictureMouse;
+        public Action<int, int, KeyEvent> PictureMouse { get; set; }
 
         /// <summary>For machines with a mouse: a click on the picture captures the pointer, then every movement and button
         /// comes here as dx, dy in screen pixels (cells times CellPixelW/H) with the event, until ReleaseKey.</summary>
@@ -177,7 +177,7 @@ namespace NjTui {
             }
         }
         /// <summary>The key that lets a captured pointer go.</summary>
-        public KeyCode ReleaseKey = KeyCode.F12;
+        public KeyCode ReleaseKey { get; set; } = KeyCode.F12;
         /// <summary>The pointer is captured (MouseMoved).</summary>
         public bool Captured {
             get { return App != null && App.Capture == this; }

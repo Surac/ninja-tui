@@ -15,39 +15,39 @@ namespace NjTui {
         public static readonly string[] Kinds = { "loopback", "serial", "tcp", "telnet", "pty", "program", "wsl" };
 
         /// <summary>The session's name.</summary>
-        public string Name = "";
+        public string Name { get; set; } = "";
         /// <summary>One of Kinds.</summary>
-        public string Kind = "loopback";
+        public string Kind { get; set; } = "loopback";
         /// <summary>host:port for tcp and telnet, a command line for pty and program, a distribution for wsl (empty: the default one).</summary>
-        public string Address = "";
+        public string Address { get; set; } = "";
         /// <summary>The serial port settings (Kind serial).</summary>
-        public SerialSettings Serial = new SerialSettings();
+        public SerialSettings Serial { get; set; } = new SerialSettings();
         /// <summary>The emulation (TermEmulator.Emulations).</summary>
-        public string Emulation = "xterm";
+        public string Emulation { get; set; } = "xterm";
         /// <summary>The encoding (a TextEncoding name).</summary>
-        public string Encoding = "utf-8";
+        public string Encoding { get; set; } = "utf-8";
         /// <summary>The G0 character set (an SCS final).</summary>
-        public char G0 = 'B';
+        public char G0 { get; set; } = 'B';
         /// <summary>The G1 character set.</summary>
-        public char G1 = 'B';
+        public char G1 { get; set; } = 'B';
         /// <summary>The host may switch the character sets.</summary>
-        public bool HostSets = true;
+        public bool HostSets { get; set; } = true;
         /// <summary>Line mode instead of char mode.</summary>
-        public bool LineMode;
+        public bool LineMode { get; set; }
         /// <summary>Local echo.</summary>
-        public bool LocalEcho;
+        public bool LocalEcho { get; set; }
         /// <summary>The hex display.</summary>
-        public bool HexDisplay;
+        public bool HexDisplay { get; set; }
         /// <summary>What Return sends: "\r", "\n" or "\r\n".</summary>
-        public string NewLine = "\r";
+        public string NewLine { get; set; } = "\r";
         /// <summary>Backspace sends DEL (else BS).</summary>
-        public bool BackspaceDel = true;
+        public bool BackspaceDel { get; set; } = true;
         /// <summary>A received LF also returns.</summary>
-        public bool AutoCr;
+        public bool AutoCr { get; set; }
         /// <summary>F1-F12 go to the host.</summary>
-        public bool FunctionKeys = true;
+        public bool FunctionKeys { get; set; } = true;
         /// <summary>The answerback message (ENQ).</summary>
-        public string Answerback = "";
+        public string Answerback { get; set; } = "";
 
         /// <summary>A copy.</summary>
         public TermProfile Clone() {

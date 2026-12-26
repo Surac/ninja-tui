@@ -14,21 +14,21 @@ namespace NjTui {
     /// <summary>The settings of a serial port.</summary>
     public sealed class SerialSettings {
         /// <summary>The port: "COM3" on Windows, "/dev/ttyUSB0" on Linux.</summary>
-        public string Port = "";
+        public string Port { get; set; } = "";
         /// <summary>Bits per second (one of SerialLink.Bauds).</summary>
-        public int Baud = 115200;
+        public int Baud { get; set; } = 115200;
         /// <summary>Data bits: 5 to 8.</summary>
-        public int DataBits = 8;
+        public int DataBits { get; set; } = 8;
         /// <summary>Parity: 'N' none, 'O' odd, 'E' even, 'M' mark, 'S' space.</summary>
-        public char Parity = 'N';
+        public char Parity { get; set; } = 'N';
         /// <summary>Stop bits: 1, 15 (one and a half, Windows only) or 2.</summary>
-        public int StopBits = 1;
+        public int StopBits { get; set; } = 1;
         /// <summary>Flow control: "none", "rtscts" (hardware) or "xonxoff" (software).</summary>
-        public string Flow = "none";
+        public string Flow { get; set; } = "none";
         /// <summary>DTR on after opening.</summary>
-        public bool Dtr = true;
+        public bool Dtr { get; set; } = true;
         /// <summary>RTS on after opening (not with rtscts flow, which drives RTS itself).</summary>
-        public bool Rts = true;
+        public bool Rts { get; set; } = true;
 
         /// <summary>The settings in the usual short form: "COM3 115200 8N1".</summary>
         public override string ToString() {

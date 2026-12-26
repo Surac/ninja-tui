@@ -13,15 +13,15 @@ namespace NjTui {
     /// <summary>One place of an expanded snippet.</summary>
     public sealed class SnipStop {
         /// <summary>1.., 0 = the end</summary>
-        public int Index;
+        public int Index { get; set; }
         /// <summary>Line of the place.</summary>
-        public int Line;
+        public int Line { get; set; }
         /// <summary>Column of the place.</summary>
-        public int Col;
+        public int Col { get; set; }
         /// <summary>Length of the place's text.</summary>
-        public int Len;
+        public int Len { get; set; }
         /// <summary>a repeated place: it shows the text of the first place with the same number</summary>
-        public bool Mirror;
+        public bool Mirror { get; set; }
     }
 
     /// <summary>The snippet store.</summary>

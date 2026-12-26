@@ -7,9 +7,9 @@ namespace NjTui {
     /// <summary>A picture of fixed size in half blocks.</summary>
     public sealed class PixelArt : Control {
         /// <summary>A colour whose pixels are not drawn (-1: none); negative pixels are never drawn.</summary>
-        public int Transparent = -1;
+        public int Transparent { get; set; } = -1;
         /// <summary>The background where one half of a cell is transparent (-1: the dialog's).</summary>
-        public int BackRgb = -1;
+        public int BackRgb { get; set; } = -1;
         int[] _px;
         int _w, _rows;
 

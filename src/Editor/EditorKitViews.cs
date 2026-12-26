@@ -12,13 +12,13 @@ namespace NjTui {
 
     public sealed partial class EditorKit {
         /// <summary>The help system the Markdown preview puts its pages into (a program may set its own).</summary>
-        public HelpSystem Help = new HelpSystem();
+        public HelpSystem Help { get; set; } = new HelpSystem();
         /// <summary>The data inspector of the hex views (made on first use; null before).</summary>
-        public HexInspector Inspector;
+        public HexInspector Inspector { get; set; }
         /// <summary>Opens a file in an editor tab and returns it (links in the Markdown preview, Ctrl+E on it); null: links only show their target.</summary>
-        public Func<string, EditorWindow> OpenPath;
+        public Func<string, EditorWindow> OpenPath { get; set; }
         /// <summary>Makes the editor that takes a hex view's place when it goes back to text (null: a plain EditorWindow with Options).</summary>
-        public Func<EditorWindow> NewEditor;
+        public Func<EditorWindow> NewEditor { get; set; }
         MarkdownWindow _preview;            // the live preview window, or null
         EditorWindow _mdSource;         // the editor the preview shows, or null
         bool _mdOnly;                   // the preview stands in place of its editor

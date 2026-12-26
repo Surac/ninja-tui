@@ -18,23 +18,23 @@ namespace NjTui {
         string _liveText;
 
         /// <summary>The help system links are resolved in and linked files are kept in (null: none).</summary>
-        public HelpSystem Help;
+        public HelpSystem Help { get; set; }
         /// <summary>shows an external URL (status line)</summary>
-        public Action<string> External;
+        public Action<string> External { get; set; }
         /// <summary>opens a linked non-Markdown file at a line (0 = top)</summary>
-        public Action<string, int> OpenFile;
+        public Action<string, int> OpenFile { get; set; }
         /// <summary>a page from a file is shown (after a link or Back): its path</summary>
-        public Action<string> PageShown;
+        public Action<string> PageShown { get; set; }
         /// <summary>a topic was put on the page (a window takes its title)</summary>
-        public Action<HelpTopic> TopicShown;
+        public Action<HelpTopic> TopicShown { get; set; }
         /// <summary>Ctrl+E: edits the Markdown file of the page</summary>
-        public Action<string> EditSource;
+        public Action<string> EditSource { get; set; }
         /// <summary>live preview: the current text of an edited Markdown file</summary>
-        public Func<string> LiveSource;
+        public Func<string> LiveSource { get; set; }
         /// <summary>The seal of a source line, shown in a margin (null: no seals).</summary>
-        public Func<int, Seal> LineSeal;
+        public Func<int, Seal> LineSeal { get; set; }
         /// <summary>The seals stand at the right edge instead of the left one.</summary>
-        public bool SealsRight;
+        public bool SealsRight { get; set; }
 
         /// <summary>A viewer at a position with a size.</summary>
         public MarkdownView(int x, int y, int w, int h) {

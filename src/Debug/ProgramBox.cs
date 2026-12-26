@@ -13,11 +13,11 @@ namespace NjTui {
     public sealed class ProgramBox : Control {
 
         /// <summary>a key for the program (a byte)</summary>
-        public Action<int> ToProgram;
+        public Action<int> ToProgram { get; set; }
         /// <summary>Ctrl+C</summary>
-        public Action Interrupt;
+        public Action Interrupt { get; set; }
         /// <summary>the program runs: keys go to it</summary>
-        public bool Running;
+        public bool Running { get; set; }
         /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         /// <summary>The text box that shows the lines.</summary>

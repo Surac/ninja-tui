@@ -82,25 +82,25 @@ namespace NjTui {
         const int MinColumnWidth = 3;
 
         /// <summary>The data; without it the sheet is empty and cannot be edited.</summary>
-        public ISheetModel Model;
+        public ISheetModel Model { get; set; }
         /// <summary>The width of a column that has none of its own, in cells with the line after it.</summary>
-        public int DefaultColumnWidth = 10;
+        public int DefaultColumnWidth { get; set; } = 10;
         /// <summary>The cells can be read and selected, not changed.</summary>
-        public bool ReadOnly;
+        public bool ReadOnly { get; set; }
         /// <summary>The cursor or the selection changed.</summary>
-        public Action CursorChanged;
+        public Action CursorChanged { get; set; }
         /// <summary>Editing started or ended, or the keys changed the edited text (see Editing and EditBuffer).</summary>
-        public Action EditChanged;
+        public Action EditChanged { get; set; }
         /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
-        public Action<int, int, int, int> CellsChanged;
+        public Action<int, int, int, int> CellsChanged { get; set; }
         /// <summary>The width of a column was changed by dragging: column, width.</summary>
-        public Action<int, int> ColumnResized;
+        public Action<int, int> ColumnResized { get; set; }
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
-        public Func<int, int, Menu> CellMenu;
+        public Func<int, int, Menu> CellMenu { get; set; }
         /// <summary>What a pasted cell gets: asked with the target row and column, the source row and column (-1: the text
         /// is not a copy of cells of this sheet) and the text; the result is given to the model. A model with formulas
         /// moves their references here. null: the text as it is.</summary>
-        public Func<int, int, int, int, string, string> PasteText;
+        public Func<int, int, int, int, string, string> PasteText { get; set; }
 
         readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
         int _top;                       // first row in view

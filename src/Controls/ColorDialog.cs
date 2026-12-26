@@ -9,17 +9,17 @@ namespace NjTui {
     /// <summary>A grid of colour cells.</summary>
     public sealed class ColorGrid : Control, IChoiceControl {
         /// <summary>RGB of each cell</summary>
-        public List<int> Colors = new List<int>();
+        public List<int> Colors { get; set; } = new List<int>();
         /// <summary>Cells per row.</summary>
-        public int Cols = 8;
+        public int Cols { get; set; } = 8;
         /// <summary>Width of one cell in columns.</summary>
-        public int CellW = 3;
+        public int CellW { get; set; } = 3;
         /// <summary>Index of the chosen cell (-1: none).</summary>
         public int SelectedIndex { get; set; } = -1;
         /// <summary>Enter or a double click.</summary>
         public event EventHandler ItemActivate;
         /// <summary>One click activates (a drop-down).</summary>
-        public bool ClickActivates;
+        public bool ClickActivates { get; set; }
 
         /// <summary>Grid at a position with a column count and cell width; its height follows the colours.</summary>
         public ColorGrid(int x, int y, int cols, int cellW, List<int> colors) {
@@ -154,7 +154,7 @@ namespace NjTui {
     /// <summary>A field that shows one colour.</summary>
     public sealed class ColorSwatch : Control {
         /// <summary>The RGB color shown (0xRRGGBB).</summary>
-        public int Rgb;
+        public int Rgb { get; set; }
 
         /// <summary>Swatch at a position with a size.</summary>
         public ColorSwatch(int x, int y, int w, int h) {

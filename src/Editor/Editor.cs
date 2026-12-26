@@ -24,15 +24,15 @@ namespace NjTui {
     /// <summary>How a file is stored: shared by all views of one text, set from the file and from .editorconfig.</summary>
     public sealed class FileFormat {
         /// <summary>one of TextEncoding.Names</summary>
-        public string Encoding = "utf-8";
+        public string Encoding { get; set; } = "utf-8";
         /// <summary>"\n", "\r\n" or "\r"</summary>
-        public string LineEnd = "\n";
+        public string LineEnd { get; set; } = "\n";
         /// <summary>1: Save makes sure the text ends with a line end, 0: without one, -1: as it is</summary>
-        public int FinalNewline = -1;
+        public int FinalNewline { get; set; } = -1;
         /// <summary>Save removes spaces and tabs at the line ends</summary>
-        public bool TrimTrailing;
+        public bool TrimTrailing { get; set; }
         /// <summary>write time of the file when it was last loaded or saved (UTC)</summary>
-        public DateTime DiskTime;
+        public DateTime DiskTime { get; set; }
 
         /// <summary>True for the defaults (UTF-8, LF): nothing worth showing.</summary>
         public bool IsDefault {
@@ -53,37 +53,37 @@ namespace NjTui {
         }
 
         /// <summary>Columns between tab stops.</summary>
-        public int TabSize = 8;
+        public int TabSize { get; set; } = 8;
         /// <summary>Tab inserts spaces up to the next tab stop</summary>
-        public bool UseTabs = false;
+        public bool UseTabs { get; set; } = false;
         /// <summary>Columns of one indent level.</summary>
-        public int IndentSize = 4;
+        public int IndentSize { get; set; } = 4;
         /// <summary>Enter indents the new line like the line above.</summary>
-        public bool AutoIndent = true;
+        public bool AutoIndent { get; set; } = true;
         /// <summary>Syntax colors on.</summary>
-        public bool Highlight = true;
+        public bool Highlight { get; set; } = true;
         /// <summary>Undo takes back a run of edits of the same kind in one step.</summary>
-        public bool GroupUndo = true;
+        public bool GroupUndo { get; set; } = true;
         /// <summary>The selection stays when the cursor moves (Borland persistent blocks).</summary>
-        public bool PersistentBlocks = false;
+        public bool PersistentBlocks { get; set; } = false;
         /// <summary>a gutter with line numbers left of the text</summary>
-        public bool LineNumbers = true;
+        public bool LineNumbers { get; set; } = true;
         /// <summary>long lines continue on the next screen rows</summary>
-        public bool WordWrap = false;
+        public bool WordWrap { get; set; } = false;
         /// <summary>spaces as a middle dot, tabs as an arrow, line ends as ↵ (also inside a selection)</summary>
-        public bool ShowWhitespace = false;
+        public bool ShowWhitespace { get; set; } = false;
         /// <summary>typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
-        public bool AutoPairs = true;
+        public bool AutoPairs { get; set; } = true;
         /// <summary>a column ruler above the text</summary>
-        public bool Ruler = false;
+        public bool Ruler { get; set; } = false;
         /// <summary>a thin vertical line on every indent level of the leading blanks (blank lines take the smaller level of their neighbours)</summary>
-        public bool IndentGuides = false;
+        public bool IndentGuides { get; set; } = false;
         /// <summary>column of the wrap guide, a vertical line where lines should end (0: none)</summary>
-        public int WrapGuide = 0;
+        public int WrapGuide { get; set; } = 0;
         /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
-        public bool WrapAtGuide = true;
+        public bool WrapAtGuide { get; set; } = true;
         /// <summary>Tab after a word part completes it from the language service (snippets, keywords, symbols, words)</summary>
-        public bool TabComplete = true;
+        public bool TabComplete { get; set; } = true;
 
         /// <summary>
         /// The options a user sets, as key=value lines for a settings file: tab_size, indent_size, use_tabs, wrap_guide,
@@ -130,25 +130,25 @@ namespace NjTui {
     /// <summary>Search settings (shared by Find, Replace and Search again).</summary>
     public sealed class SearchOptions {
         /// <summary>The text to find.</summary>
-        public string Find = "";
+        public string Find { get; set; } = "";
         /// <summary>The new text (Replace).</summary>
-        public string Replace = "";
+        public string Replace { get; set; } = "";
         /// <summary>Upper and lower case must match.</summary>
-        public bool CaseSensitive;
+        public bool CaseSensitive { get; set; }
         /// <summary>Only whole words match.</summary>
-        public bool WholeWords;
+        public bool WholeWords { get; set; }
         /// <summary>Find is a regular expression.</summary>
-        public bool Regex;
+        public bool Regex { get; set; }
         /// <summary>Search towards the start.</summary>
-        public bool Backward;
+        public bool Backward { get; set; }
         /// <summary>Start at the cursor (else at the start or end of the text).</summary>
-        public bool FromCursor = true;
+        public bool FromCursor { get; set; } = true;
         /// <summary>The search is a replace.</summary>
-        public bool IsReplace;
+        public bool IsReplace { get; set; }
         /// <summary>Ask before each replacement.</summary>
-        public bool PromptOnReplace = true;
+        public bool PromptOnReplace { get; set; } = true;
         /// <summary>Replace every match, not only the next one.</summary>
-        public bool ReplaceAll;
+        public bool ReplaceAll { get; set; }
     }
 
     /// <summary>The editor window: a shell around an EditorBox (frame, title, scroll bars, the save question, split views).</summary>
@@ -274,23 +274,27 @@ namespace NjTui {
         }
 
         /// <summary>The text lines (shared by all views of the text).</summary>
-        public ref List<string> Lines {
-            get { return ref Box.Lines; }
+        public List<string> Lines {
+            get { return Box.Lines; }
+            set { Box.Lines = value; }
         }
 
         /// <summary>null: unnamed</summary>
-        public ref string FileName {
-            get { return ref Box.FileName; }
+        public string FileName {
+            get { return Box.FileName; }
+            set { Box.FileName = value; }
         }
 
         /// <summary>shared by all views of the text</summary>
-        public ref FileFormat Format {
-            get { return ref Box.Format; }
+        public FileFormat Format {
+            get { return Box.Format; }
+            set { Box.Format = value; }
         }
 
         /// <summary>The text cannot be changed.</summary>
-        public ref bool ReadOnly {
-            get { return ref Box.ReadOnly; }
+        public bool ReadOnly {
+            get { return Box.ReadOnly; }
+            set { Box.ReadOnly = value; }
         }
 
         /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
@@ -299,8 +303,9 @@ namespace NjTui {
         }
 
         /// <summary>the language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
-        public ref SourceKind Kind {
-            get { return ref Box.Kind; }
+        public SourceKind Kind {
+            get { return Box.Kind; }
+            set { Box.Kind = value; }
         }
 
         /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
@@ -310,78 +315,93 @@ namespace NjTui {
         }
 
         /// <summary>Cursor line (0-based).</summary>
-        public ref int CurL {
-            get { return ref Box.CurL; }
+        public int CurL {
+            get { return Box.CurL; }
+            set { Box.CurL = value; }
         }
 
         /// <summary>Cursor column (0-based, in characters).</summary>
-        public ref int CurC {
-            get { return ref Box.CurC; }
+        public int CurC {
+            get { return Box.CurC; }
+            set { Box.CurC = value; }
         }
 
         /// <summary>First visible line.</summary>
-        public ref int TopL {
-            get { return ref Box.TopL; }
+        public int TopL {
+            get { return Box.TopL; }
+            set { Box.TopL = value; }
         }
 
         /// <summary>with word wrap: first visible row of line TopL</summary>
-        public ref int TopSub {
-            get { return ref Box.TopSub; }
+        public int TopSub {
+            get { return Box.TopSub; }
+            set { Box.TopSub = value; }
         }
 
         /// <summary>First visible column (horizontal scroll).</summary>
-        public ref int LeftCol {
-            get { return ref Box.LeftCol; }
+        public int LeftCol {
+            get { return Box.LeftCol; }
+            set { Box.LeftCol = value; }
         }
 
         /// <summary>selection anchor (-1: no selection)</summary>
-        public ref int AnchorL {
-            get { return ref Box.AnchorL; }
+        public int AnchorL {
+            get { return Box.AnchorL; }
+            set { Box.AnchorL = value; }
         }
 
         /// <summary>Selection anchor column.</summary>
-        public ref int AnchorC {
-            get { return ref Box.AnchorC; }
+        public int AnchorC {
+            get { return Box.AnchorC; }
+            set { Box.AnchorC = value; }
         }
 
         /// <summary>Overwrite mode instead of insert mode.</summary>
-        public ref bool Overwrite {
-            get { return ref Box.Overwrite; }
+        public bool Overwrite {
+            get { return Box.Overwrite; }
+            set { Box.Overwrite = value; }
         }
 
         /// <summary>The editor settings (shared by all editor windows of the program).</summary>
-        public ref EditorOptions Options {
-            get { return ref Box.Options; }
+        public EditorOptions Options {
+            get { return Box.Options; }
+            set { Box.Options = value; }
         }
 
         /// <summary>line (0-based) has a breakpoint</summary>
-        public ref Func<int, bool> IsBreakLine {
-            get { return ref Box.IsBreakLine; }
+        public Func<int, bool> IsBreakLine {
+            get { return Box.IsBreakLine; }
+            set { Box.IsBreakLine = value; }
         }
 
         /// <summary>click into the breakpoint margin of a line (0-based); null: no margin</summary>
-        public ref Action<int> BreakClick {
-            get { return ref Box.BreakClick; }
+        public Action<int> BreakClick {
+            get { return Box.BreakClick; }
+            set { Box.BreakClick = value; }
         }
 
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
-        public ref Action<int> LineEnter {
-            get { return ref Box.LineEnter; }
+        public Action<int> LineEnter {
+            get { return Box.LineEnter; }
+            set { Box.LineEnter = value; }
         }
 
         /// <summary>execution point</summary>
-        public ref int ExecLine {
-            get { return ref Box.ExecLine; }
+        public int ExecLine {
+            get { return Box.ExecLine; }
+            set { Box.ExecLine = value; }
         }
 
         /// <summary>last compiler error</summary>
-        public ref int ErrorLine {
-            get { return ref Box.ErrorLine; }
+        public int ErrorLine {
+            get { return Box.ErrorLine; }
+            set { Box.ErrorLine = value; }
         }
 
         /// <summary>its message, shown after the end of the line</summary>
-        public ref string ErrorText {
-            get { return ref Box.ErrorText; }
+        public string ErrorText {
+            get { return Box.ErrorText; }
+            set { Box.ErrorText = value; }
         }
 
         /// <summary>True when the text has changes that are not saved (all views of a text share it).</summary>
@@ -582,8 +602,9 @@ namespace NjTui {
         }
 
         /// <summary>A column selection is active.</summary>
-        public ref bool ColSel {
-            get { return ref Box.ColSel; }
+        public bool ColSel {
+            get { return Box.ColSel; }
+            set { Box.ColSel = value; }
         }
 
         /// <summary>marked lines (Alt+K), they move with the text</summary>

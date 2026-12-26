@@ -17,23 +17,23 @@ namespace NjTui {
     /// <summary>A stretch of text with one set of attributes.</summary>
     public sealed class RichRun {
         /// <summary>The text (no line breaks).</summary>
-        public string Text = "";
+        public string Text { get; set; } = "";
         /// <summary>Bold.</summary>
-        public bool Bold;
+        public bool Bold { get; set; }
         /// <summary>Italic.</summary>
-        public bool Italic;
+        public bool Italic { get; set; }
         /// <summary>Underlined.</summary>
-        public bool Underline;
+        public bool Underline { get; set; }
         /// <summary>Struck through.</summary>
-        public bool Strike;
+        public bool Strike { get; set; }
         /// <summary>The colour 0xRRGGBB, -1 for the control's own.</summary>
-        public int Color = -1;
+        public int Color { get; set; } = -1;
         /// <summary>The address the text links to (null: no link).</summary>
-        public string Link;
+        public string Link { get; set; }
         /// <summary>The background colour 0xRRGGBB (an entry of the 256 colour table), -1 for none.</summary>
-        public int Back = -1;
+        public int Back { get; set; } = -1;
         /// <summary>Inline code (written as `text`).</summary>
-        public bool Code;
+        public bool Code { get; set; }
 
         /// <summary>A run.</summary>
         public RichRun(string text, bool bold, bool italic, bool underline, int color) {
@@ -159,14 +159,14 @@ namespace NjTui {
         }
 
         /// <summary>The formatting buttons: B I U, colour, bullets, numbers, link and table as far as the level allows; they show what the caret has.</summary>
-        public RichBar Bar = RichBar.None;
+        public RichBar Bar { get; set; } = RichBar.None;
         /// <summary>
         /// The seal of a line, shown in a margin (null: no seals). It is asked with the paragraph's number and shown on
         /// its first row; on a read-only page with the number of the Markdown source line.
         /// </summary>
-        public Func<int, Seal> LineSeal;
+        public Func<int, Seal> LineSeal { get; set; }
         /// <summary>The seals stand at the right edge instead of the left one.</summary>
-        public bool SealsRight;
+        public bool SealsRight { get; set; }
 
         /// <summary>The columns the seals take from the text (the left margin is free anyway).</summary>
         internal int SealRoom {
@@ -330,7 +330,7 @@ namespace NjTui {
             return -1;
         }
         /// <summary>Called with the address when a link is clicked with Ctrl.</summary>
-        public Action<string> LinkClicked;
+        public Action<string> LinkClicked { get; set; }
 
         /// <summary>The features the control knows (a bit pattern, set by the program): what it edits, shows, reads from and writes as Markdown. Switching one off removes it from the content.</summary>
         public RichFeatures Features {
@@ -583,7 +583,7 @@ namespace NjTui {
             set { _doc.Modified = value; }
         }
         /// <summary>Called after the text was saved to a file.</summary>
-        public Action<string> Saved;
+        public Action<string> Saved { get; set; }
 
         /// <summary>Loads a Markdown file (UTF-8).</summary>
         public void Load(string path) {

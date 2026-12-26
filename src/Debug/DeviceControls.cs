@@ -21,11 +21,11 @@ namespace NjTui {
     /// <summary>An LED with a caption: lit or dark in its colour.</summary>
     public sealed class Lamp : Control {
         /// <summary>Lit.</summary>
-        public bool On;
+        public bool On { get; set; }
         /// <summary>The colour of the lit LED; dark it shows at a quarter of it.</summary>
-        public int Color = 0x00E000;
+        public int Color { get; set; } = 0x00E000;
         /// <summary>The background (-1: the dialog's).</summary>
-        public int BackRgb = -1;
+        public int BackRgb { get; set; } = -1;
 
         /// <summary>A lamp at a position.</summary>
         public Lamp(int x, int y, string text) {
@@ -71,7 +71,7 @@ namespace NjTui {
         /// <summary>Checked is another one.</summary>
         public event EventHandler CheckedChanged;
         /// <summary>The background (-1: the dialog's).</summary>
-        public int BackRgb = -1;
+        public int BackRgb { get; set; } = -1;
 
         /// <summary>A switch at a position.</summary>
         public Switch(int x, int y, string text) {
@@ -123,7 +123,7 @@ namespace NjTui {
         }
 
         /// <summary>Held down now.</summary>
-        public bool IsDown;
+        public bool IsDown { get; set; }
         /// <summary>It went down.</summary>
         public event EventHandler Down;
         /// <summary>It was let go.</summary>
@@ -211,7 +211,7 @@ namespace NjTui {
     /// </summary>
     public sealed class HotPad : Control {
         /// <summary>What is held now.</summary>
-        public PadKeys Held;
+        public PadKeys Held { get; set; }
         /// <summary>Held is another one.</summary>
         public event EventHandler HeldChanged;
 
@@ -290,13 +290,13 @@ namespace NjTui {
     /// <summary>One card of a CardList.</summary>
     public sealed class Card {
         /// <summary>The title in the top frame.</summary>
-        public string Title;
+        public string Title { get; set; }
         /// <summary>The controls; their RX and RY count from the inside of the frame.</summary>
         public readonly List<Control> Controls = new List<Control>();
         /// <summary>The card's own drawing into the inside of the frame (before the controls).</summary>
-        public Action<Screen, Rect> Paint;
+        public Action<Screen, Rect> Paint { get; set; }
         /// <summary>The background of the card (-1: the dialog's).</summary>
-        public int BackRgb = -1;
+        public int BackRgb { get; set; } = -1;
 
         /// <summary>A card with a title.</summary>
         public Card(string title) {
@@ -318,13 +318,13 @@ namespace NjTui {
         /// <summary>The cards, top to bottom.</summary>
         public readonly List<Card> Cards = new List<Card>();
         /// <summary>Rows of one card with its frame.</summary>
-        public int CardHeight = 5;
+        public int CardHeight { get; set; } = 5;
         /// <summary>Only the fold strip shows.</summary>
-        public bool Folded;
+        public bool Folded { get; set; }
         /// <summary>Folded or unfolded by the user.</summary>
-        public Action FoldChanged;
+        public Action FoldChanged { get; set; }
         /// <summary>Rows scrolled away above.</summary>
-        public int TopIndex;
+        public int TopIndex { get; set; }
         readonly Dialog _surface = new Dialog("", 0, 0);       // gives the focused card control its focus look
         readonly List<Control> _shown = new List<Control>();   // the controls of the last paint that lie in the view
         int _focus;                     // among the focusable controls of all cards

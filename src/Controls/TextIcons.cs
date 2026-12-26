@@ -132,7 +132,7 @@ namespace NjTui {
     /// <summary>A control that shows one text icon (11 x 5 cells); it takes no focus.</summary>
     public sealed class IconControl : Control {
         /// <summary>The index of the icon shown (TextIcons); -1 shows nothing.</summary>
-        public int Icon;
+        public int Icon { get; set; }
 
         /// <summary>Icon control at a position, showing the icon of that name (TextIcons.Names).</summary>
         public IconControl(int x, int y, string name) {

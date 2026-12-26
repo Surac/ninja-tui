@@ -10,9 +10,9 @@ namespace NjTui {
     /// <summary>The drop-down control.</summary>
     public sealed class ComboBox : Control, IChoiceControl {
         /// <summary>The choices of the drop-down list.</summary>
-        public List<string> Items = new List<string>();
+        public List<string> Items { get; set; } = new List<string>();
         /// <summary>the open list's most rows</summary>
-        public int MaxRows = 10;
+        public int MaxRows { get; set; } = 10;
         int _selected = -1;
 
         /// <summary>The chosen item (-1: none).</summary>

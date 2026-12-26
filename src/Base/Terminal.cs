@@ -33,13 +33,13 @@ namespace NjTui {
             };
         }
         /// <summary>report mouse events (SGR 1006)</summary>
-        public bool Mouse = true;
+        public bool Mouse { get; set; } = true;
         /// <summary>ask for the kitty keyboard protocol (Ctrl+Shift and Ctrl+Enter keys, key release); terminals that do not know it ignore the request</summary>
-        public bool EnhancedKeys;
+        public bool EnhancedKeys { get; set; }
         /// <summary>Columns.</summary>
-        public int Width = 80;
+        public int Width { get; set; } = 80;
         /// <summary>Rows.</summary>
-        public int Height = 25;
+        public int Height { get; set; } = 25;
         byte[] _buf = new byte[4096];
         int _bufLen;
         int _bufPos;

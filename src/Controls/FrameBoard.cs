@@ -8,11 +8,11 @@ namespace NjTui {
     /// <summary>One frame on a FrameBoard: its place on the page, in cells.</summary>
     public sealed class FrameBox {
         /// <summary>Place and size on the page (0, 0 is its top left).</summary>
-        public Rect Area;
+        public Rect Area { get; set; }
         /// <summary>Anything the program keeps with the frame.</summary>
-        public object Tag;
+        public object Tag { get; set; }
         /// <summary>A locked frame is selected but neither moved nor resized.</summary>
-        public bool Locked;
+        public bool Locked { get; set; }
 
         /// <summary>A frame at a place of the page.</summary>
         public FrameBox(int x, int y, int w, int h) {
@@ -30,22 +30,22 @@ namespace NjTui {
         /// <summary>The frames, the back one first.</summary>
         public readonly List<FrameBox> Frames = new List<FrameBox>();
         /// <summary>Columns of the page.</summary>
-        public int PageWidth = 80;
+        public int PageWidth { get; set; } = 80;
         /// <summary>Rows of the page.</summary>
-        public int PageHeight = 60;
+        public int PageHeight { get; set; } = 60;
         /// <summary>Draws what stands in a frame: the screen, the frame and its rectangle on the screen; drawing is
         /// clipped to the visible part of it.</summary>
-        public Action<Screen, FrameBox, Rect> DrawContent;
+        public Action<Screen, FrameBox, Rect> DrawContent { get; set; }
         /// <summary>Another frame is selected (or none).</summary>
-        public Action SelectionChanged;
+        public Action SelectionChanged { get; set; }
         /// <summary>The user moved, resized or reordered a frame: the frame and its place before (for Undo).</summary>
-        public Action<FrameBox, Rect> FrameChanged;
+        public Action<FrameBox, Rect> FrameChanged { get; set; }
         /// <summary>Enter or a double click on a frame.</summary>
-        public Action<FrameBox> FrameActivated;
+        public Action<FrameBox> FrameActivated { get; set; }
         /// <summary>Del on a frame: the program takes it out of Frames when it wants to.</summary>
-        public Action<FrameBox> DeleteRequested;
+        public Action<FrameBox> DeleteRequested { get; set; }
         /// <summary>Further entries of a frame's right-click menu (null: none).</summary>
-        public Action<FrameBox, Menu> FrameMenu;
+        public Action<FrameBox, Menu> FrameMenu { get; set; }
 
         int _scrollX, _scrollY;
         FrameBox _selected;

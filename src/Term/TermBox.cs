@@ -110,35 +110,35 @@ namespace NjTui {
         /// <summary>The screen of the second stream (Split).</summary>
         public readonly TermEmulator Lower = new TermEmulator(80, 8);
         /// <summary>Two streams: the upper (received) and the lower (sent).</summary>
-        public bool Split;
+        public bool Split { get; set; }
         /// <summary>The text on the line between the two streams.</summary>
-        public string LowerTitle = "TX";
+        public string LowerTitle { get; set; } = "TX";
         /// <summary>Rows of the lower stream (0: a third of the control).</summary>
-        public int LowerRows;
+        public int LowerRows { get; set; }
         /// <summary>No keys go anywhere.</summary>
-        public bool ReadOnly;
+        public bool ReadOnly { get; set; }
         /// <summary>Tab and Esc go to the terminal too (else they move the focus and close the dialog).</summary>
-        public bool AllKeys;
+        public bool AllKeys { get; set; }
         /// <summary>Without a link: what the terminal sends (typed keys, pasted text and its answers to the host).</summary>
-        public Action<string> Output;
+        public Action<string> Output { get; set; }
         /// <summary>The terminal's title changed (a link connected).</summary>
-        public Action<string> TitleChanged;
+        public Action<string> TitleChanged { get; set; }
         /// <summary>Line mode: a line is edited at the bottom and sent with Return (else every key is sent at once).</summary>
-        public bool LineMode;
+        public bool LineMode { get; set; }
         /// <summary>What is sent is also shown (the host does not echo).</summary>
-        public bool LocalEcho;
+        public bool LocalEcho { get; set; }
         /// <summary>Show the bytes received and sent in hex instead of the screen.</summary>
-        public bool HexDisplay;
+        public bool HexDisplay { get; set; }
         /// <summary>Backspace sends DEL (0x7F); else BS (0x08).</summary>
-        public bool BackspaceDel;
+        public bool BackspaceDel { get; set; }
         /// <summary>What Return sends: "\r", "\n" or "\r\n".</summary>
-        public string NewLine = "\r";
+        public string NewLine { get; set; } = "\r";
         /// <summary>Bytes received.</summary>
-        public long RxBytes;
+        public long RxBytes { get; set; }
         /// <summary>Bytes sent.</summary>
-        public long TxBytes;
+        public long TxBytes { get; set; }
         /// <summary>The most rows the hex display keeps.</summary>
-        public int MaxHexRows = 20000;
+        public int MaxHexRows { get; set; } = 20000;
         /// <summary>The input line of line mode.</summary>
         public readonly InputLine Line;
 
@@ -269,7 +269,7 @@ namespace NjTui {
         }
 
         /// <summary>The folder programs start in (null: the current one).</summary>
-        public string Folder;
+        public string Folder { get; set; }
         TermProfile _profile = new TermProfile();
 
         /// <summary>The window's settings as a profile (with the link of the last Connect(profile)).</summary>
@@ -963,7 +963,7 @@ namespace NjTui {
         }
 
         /// <summary>The folder of saved sessions the Settings dialog shows on its Saved tab (null: no such tab).</summary>
-        public string SessionFolder;
+        public string SessionFolder { get; set; }
 
         /// <summary>The Settings dialog (TermSettingsDialog) on the window's profile: applies on OK, (re)connects on Connect.</summary>
         public void AskSettings() {

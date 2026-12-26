@@ -94,15 +94,15 @@ namespace NjTui {
     /// <summary>A loaded grammar: scope name, file types and the rules.</summary>
     public sealed class TmGrammar {
         /// <summary>The grammar's name.</summary>
-        public string Name;
+        public string Name { get; set; }
         /// <summary>The grammar's root scope ("source.c").</summary>
-        public string ScopeName;
+        public string ScopeName { get; set; }
         /// <summary>File extensions the grammar is for.</summary>
-        public string[] FileTypes = new string[0];
+        public string[] FileTypes { get; set; } = new string[0];
         /// <summary>non-standard key "ninjaPairs": characters typing closes, opening and closing in turn</summary>
-        public string Pairs;
+        public string Pairs { get; set; }
         /// <summary>non-standard key "lineComment": what Ctrl+/ inserts</summary>
-        public string LineComment;
+        public string LineComment { get; set; }
         /// <summary>set for a private grammar: loads the private copy of an included grammar; null: the shared grammars</summary>
         internal Func<string, TmGrammar> Load;
         internal TmRule Root = new TmRule();

@@ -96,33 +96,33 @@ namespace NjTui {
     /// <summary>One input event.</summary>
     public sealed class KeyEvent {
         /// <summary>A KeyDown handler used the key up.</summary>
-        public bool Handled;
+        public bool Handled { get; set; }
         /// <summary>The kind of key or event.</summary>
-        public KeyCode Code;
+        public KeyCode Code { get; set; }
         /// <summary>Char: the character (Ctrl+letter: the upper-case letter with Ctrl set)</summary>
-        public char Ch;
+        public char Ch { get; set; }
         /// <summary>Ctrl was held.</summary>
-        public bool Ctrl;
+        public bool Ctrl { get; set; }
         /// <summary>Alt was held (or ESC came before the key).</summary>
-        public bool Alt;
+        public bool Alt { get; set; }
         /// <summary>Enter came as a line feed: Ctrl+J, or Ctrl+Enter in terminals that send it so.</summary>
-        public bool LineFeed;
+        public bool LineFeed { get; set; }
         /// <summary>Shift was held.</summary>
-        public bool Shift;
+        public bool Shift { get; set; }
         /// <summary>The mouse action (Code Mouse).</summary>
-        public MouseKind Mouse;
+        public MouseKind Mouse { get; set; }
         /// <summary>0 left, 1 middle, 2 right</summary>
-        public int Button;
+        public int Button { get; set; }
         /// <summary>Press: 1 for a first click, 2 for a double click, 3 for a triple click (same button and cell within half a second; set by UiApp)</summary>
-        public int Clicks = 1;
+        public int Clicks { get; set; } = 1;
         /// <summary>mouse column, 0-based</summary>
-        public int X;
+        public int X { get; set; }
         /// <summary>mouse row, 0-based</summary>
-        public int Y;
+        public int Y { get; set; }
         /// <summary>Paste: the pasted text</summary>
-        public string Text;
+        public string Text { get; set; }
         /// <summary>The key was let go (only with UiApp.EnhancedKeys on a terminal that knows the kitty keyboard protocol); the app gives such an event to OnKeyUp, never to OnKey.</summary>
-        public bool Release;
+        public bool Release { get; set; }
 
         /// <summary>Short readable name such as "Ctrl+F9" or "Alt+X" (for tests and the status line).</summary>
         public override string ToString() {
@@ -148,9 +148,9 @@ namespace NjTui {
     public sealed class InputDecoder {
         readonly ITerminal _t;
         /// <summary>how long a lone ESC waits for the rest of a sequence</summary>
-        public int EscapeMs = 60;
+        public int EscapeMs { get; set; } = 60;
         /// <summary>longest bracketed paste in bytes</summary>
-        public int MaxPaste = 32 << 20;
+        public int MaxPaste { get; set; } = 32 << 20;
 
         /// <summary>Decoder for this terminal.</summary>
         public InputDecoder(ITerminal t) {

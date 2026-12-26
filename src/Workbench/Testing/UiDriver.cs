@@ -12,11 +12,11 @@ namespace NjTui.Testing {
     /// <summary>A program on a virtual terminal, driven and watched by a test.</summary>
     public sealed class UiDriver : IDisposable {
         /// <summary>Milliseconds Expect and Row wait for their text, and each step for the program to take its input.</summary>
-        public int TimeoutMs = 10000;
+        public int TimeoutMs { get; set; } = 10000;
         /// <summary>The terminal the program runs on.</summary>
         public readonly VirtualTerminal Terminal;
         /// <summary>The exception that ended the program, or the first it caught itself; null while all is well.</summary>
-        public Exception Error;
+        public Exception Error { get; set; }
 
         readonly Thread _thread;
         UiApp _app;

@@ -20,45 +20,45 @@ namespace NjTui {
         /// <summary>the peripheral registers the peripherals window reads (DebugIoRegister.Key)</summary>
         public readonly HashSet<string> WatchedIo = new HashSet<string>();
         /// <summary>WatchedIo changed: the program may keep it</summary>
-        public Action WatchedIoChanged;
+        public Action WatchedIoChanged { get; set; }
         /// <summary>F5 or Debug &gt; Start without a session: the program starts one (and attaches it); null: nothing to start.</summary>
-        public Action Start;
+        public Action Start { get; set; }
         /// <summary>Opens a source file in an editor (the program's file handling); null: only open editors are found.</summary>
-        public Func<string, EditorWindow> OpenSource;
+        public Func<string, EditorWindow> OpenSource { get; set; }
         /// <summary>the mark of a changed value lasts this many stops or samples, fading (1: only until the next)</summary>
-        public int FadeSteps = 4;
+        public int FadeSteps { get; set; } = 4;
         /// <summary>The debug keys always belong to the debugger; false: without a session they keep their earlier commands.</summary>
-        public bool KeysAlways;
+        public bool KeysAlways { get; set; }
         /// <summary>The editors get a breakpoint margin (a click sets or removes a breakpoint) and show the kit's breakpoints.</summary>
-        public bool MarkEditors = true;
+        public bool MarkEditors { get; set; } = true;
         /// <summary>At the first stop of a session the windows open in their places (ShowPanes).</summary>
-        public bool PanesAtFirstStop = true;
+        public bool PanesAtFirstStop { get; set; } = true;
         /// <summary>The registers window (made on first use; null before).</summary>
-        public RegistersWindow Registers;
+        public RegistersWindow Registers { get; set; }
         /// <summary>The disassembly window (made on first use).</summary>
-        public DisassemblyWindow Disassembly;
+        public DisassemblyWindow Disassembly { get; set; }
         /// <summary>The memory window (made on first use).</summary>
-        public MemoryWindow Memory;
+        public MemoryWindow Memory { get; set; }
         /// <summary>the peripherals window (null until made)</summary>
-        public PeripheralsWindow Peripherals;
+        public PeripheralsWindow Peripherals { get; set; }
         /// <summary>The call stack window (made on first use).</summary>
-        public CallStackWindow CallStack;
+        public CallStackWindow CallStack { get; set; }
         /// <summary>The threads window (made on first use).</summary>
-        public ThreadsWindow Threads;
+        public ThreadsWindow Threads { get; set; }
         /// <summary>The variables window (made on first use).</summary>
-        public VariablesWindow Variables;
+        public VariablesWindow Variables { get; set; }
         /// <summary>The watch window (made on first use).</summary>
-        public WatchWindow Watch;
+        public WatchWindow Watch { get; set; }
         /// <summary>The breakpoints window (made on first use).</summary>
-        public BreakpointsWindow BreakpointList;
+        public BreakpointsWindow BreakpointList { get; set; }
         /// <summary>The debug console: a line is evaluated in the selected frame (made on first use).</summary>
-        public ReplView Console;
+        public ReplView Console { get; set; }
         /// <summary>the instruction trace (made on first use)</summary>
-        public TraceWindow InstructionTrace;
+        public TraceWindow InstructionTrace { get; set; }
         /// <summary>the data trace: reads and writes (made on first use)</summary>
-        public TraceWindow DataTrace;
+        public TraceWindow DataTrace { get; set; }
         /// <summary>the mixed trace: instructions with their data accesses and the events (made on first use)</summary>
-        public TraceWindow MixedTrace;
+        public TraceWindow MixedTrace { get; set; }
         DebugSession _session;
         int _version;                   // counts changes of breakpoints, watches and the attached session
         int _shownStops = -1, _shownFrame = -1, _toldStops = -1;

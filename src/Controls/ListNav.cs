@@ -15,25 +15,25 @@ namespace NjTui {
     /// <summary>Selection, scrolling, keys and mouse of a list with Count rows of which Rows are visible.</summary>
     public sealed class ListNav {
         /// <summary>number of items</summary>
-        public int Count;
+        public int Count { get; set; }
         /// <summary>visible rows</summary>
-        public int Rows = 1;
+        public int Rows { get; set; } = 1;
         /// <summary>selected item (-1: none yet)</summary>
-        public int Selected = -1;
+        public int Selected { get; set; } = -1;
         /// <summary>first visible item</summary>
-        public int Top;
+        public int Top { get; set; }
         /// <summary>the text type-ahead compares (null: no type-ahead)</summary>
-        public Func<int, string> Label;
+        public Func<int, string> Label { get; set; }
         /// <summary>the selection moved</summary>
-        public Action<int> Changed;
+        public Action<int> Changed { get; set; }
         /// <summary>Enter, double click</summary>
-        public Action<int> Activate;
+        public Action<int> Activate { get; set; }
         /// <summary>Del</summary>
-        public Action<int> Delete;
+        public Action<int> Delete { get; set; }
         /// <summary>Right (true) opens, Left (false) closes a tree branch</summary>
-        public Action<int, bool> Fold;
+        public Action<int, bool> Fold { get; set; }
         /// <summary>one click opens</summary>
-        public bool ClickActivates;
+        public bool ClickActivates { get; set; }
         string _typed = "";
         DateTime _typedAt;
         int _lastClickItem = -1;

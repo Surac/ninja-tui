@@ -8,19 +8,19 @@ namespace NjTui {
     /// <summary>A key that runs a command.</summary>
     public sealed class KeyBinding {
         /// <summary>The key (KeyCode.Char: see Ch).</summary>
-        public KeyCode Code;
+        public KeyCode Code { get; set; }
         /// <summary>The character of a Char key.</summary>
-        public char Ch;
+        public char Ch { get; set; }
         /// <summary>Ctrl must be held.</summary>
-        public bool Ctrl;
+        public bool Ctrl { get; set; }
         /// <summary>Alt must be held.</summary>
-        public bool Alt;
+        public bool Alt { get; set; }
         /// <summary>Shift must be held.</summary>
-        public bool Shift;
+        public bool Shift { get; set; }
         /// <summary>The command the key runs.</summary>
-        public string Command;
+        public string Command { get; set; }
         /// <summary>the key as written ("Ctrl+F9")</summary>
-        public string Text;
+        public string Text { get; set; }
 
         /// <summary>True when the event is this key.</summary>
         public bool Matches(KeyEvent e) {
@@ -34,11 +34,11 @@ namespace NjTui {
     /// <summary>A tab in the menu bar (UiApp.MenuTabs).</summary>
     public sealed class MenuTab {
         /// <summary>The tab's caption.</summary>
-        public string Text;
+        public string Text { get; set; }
         /// <summary>True while it is the current one (drawn highlighted and never folded away).</summary>
-        public Func<bool> Selected;
+        public Func<bool> Selected { get; set; }
         /// <summary>A click on it, or its entry behind "+N".</summary>
-        public Action Run;
+        public Action Run { get; set; }
         internal int X = -1;
 
         /// <summary>A tab with a caption.</summary>
@@ -52,35 +52,35 @@ namespace NjTui {
     /// <summary>The running UI.</summary>
     public partial class UiApp : IDisposable {
         /// <summary>The terminal the UI runs on.</summary>
-        public ITerminal Term;
+        public ITerminal Term { get; set; }
         /// <summary>Turns the terminal's input into key events.</summary>
-        public InputDecoder Input;
+        public InputDecoder Input { get; set; }
         /// <summary>told about every error the main loop catches (tests, fuzzing)</summary>
-        public Action<Exception> ErrorSink;
+        public Action<Exception> ErrorSink { get; set; }
         /// <summary>The screen buffer.</summary>
-        public Screen Screen;
+        public Screen Screen { get; set; }
         /// <summary>check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
-        public HashSet<string> Overflows;
+        public HashSet<string> Overflows { get; set; }
         /// <summary>The colors (the dark scheme until SetTheme picks another).</summary>
-        public Theme Theme = Theme.Dark();
+        public Theme Theme { get; set; } = Theme.Dark();
         /// <summary>The pull-down menus of the menu bar.</summary>
-        public List<Menu> Menus = new List<Menu>();
+        public List<Menu> Menus { get; set; } = new List<Menu>();
         /// <summary>The key items of the status line.</summary>
-        public List<StatusItem> Status = new List<StatusItem>();
+        public List<StatusItem> Status { get; set; } = new List<StatusItem>();
         /// <summary>The windows, back to front.</summary>
-        public List<Window> Windows = new List<Window>();
+        public List<Window> Windows { get; set; } = new List<Window>();
         /// <summary>The modal views (dialogs, open menus), the last one on top.</summary>
-        public List<View> Modal = new List<View>();
+        public List<View> Modal { get; set; } = new List<View>();
         /// <summary>The view that gets all mouse events while a button is held (null: none).</summary>
-        public View Capture;
+        public View Capture { get; set; }
         /// <summary>Set to end the main loop.</summary>
-        public bool Quit;
+        public bool Quit { get; set; }
         /// <summary>Shown in the status line in place of the key items, such as a pending key prefix ("^K").</summary>
-        public string Hint = "";
+        public string Hint { get; set; } = "";
         /// <summary>one-line message in the status line until the next key or MessageMs</summary>
-        public string Message = "";
+        public string Message { get; set; } = "";
         /// <summary>milliseconds a message stays (0: until the next key)</summary>
-        public int MessageMs = 4000;
+        public int MessageMs { get; set; } = 4000;
         string _shownMessage = "";
         long _messageSince;
         readonly Dictionary<string, Action> _commands = new Dictionary<string, Action>(StringComparer.Ordinal);
@@ -92,44 +92,44 @@ namespace NjTui {
         int _popupX;
         int _popupY;
         /// <summary>what the thing under the pointer does (status line)</summary>
-        public string Hover = "";
+        public string Hover { get; set; } = "";
         /// <summary>shown as an accent block at the left of the menu bar (workbench)</summary>
-        public string AppName = "";
+        public string AppName { get; set; } = "";
         /// <summary>a field at the right of the menu bar (workbench), MenuRightCommand runs on a click</summary>
-        public string MenuRight = "";
+        public string MenuRight { get; set; } = "";
         /// <summary>The command MenuRight runs on a click.</summary>
-        public string MenuRightCommand = "";
+        public string MenuRightCommand { get; set; } = "";
         bool _menuRightShown;           // MenuRight was drawn (it gives way to the tool bar on a narrow screen)
         /// <summary>Tabs in the menu bar between the menus and the tool bar; those that do not fit fold into "+N".</summary>
         public readonly List<MenuTab> MenuTabs = new List<MenuTab>();
         /// <summary>The text of the block left of the menus ("": AppName); it is shortened first when the bar gets narrow.</summary>
-        public string MenuTitle = "";
+        public string MenuTitle { get; set; } = "";
         readonly List<MenuTab> _foldedTabs = new List<MenuTab>();    // behind "+N"
         int _moreX = -1, _moreW;        // the "+N" of the last drawing
 
         /// <summary>buttons in the menu bar after the titles (workbench)</summary>
-        public List<ToolButton> ToolBar = new List<ToolButton>();
+        public List<ToolButton> ToolBar { get; set; } = new List<ToolButton>();
         /// <summary>where the pointer is (moves without a button)</summary>
-        public int PointerX = -1;
+        public int PointerX { get; set; } = -1;
         /// <summary>Row of the pointer (-1: unknown).</summary>
-        public int PointerY = -1;
+        public int PointerY { get; set; } = -1;
         /// <summary>where the pointer was last pressed</summary>
-        public int MouseX;
+        public int MouseX { get; set; }
         /// <summary>Row where the pointer was last pressed.</summary>
-        public int MouseY;
+        public int MouseY { get; set; }
         /// <summary>F1 inside modal views asks for help here (topic name)</summary>
-        public Func<string> HelpHook;
+        public Func<string> HelpHook { get; set; }
         /// <summary>opens the help on a topic</summary>
-        public Action<string> ShowHelp;
+        public Action<string> ShowHelp { get; set; }
         readonly string _keyLog = Environment.GetEnvironmentVariable("NJTUI_KEYLOG");
         /// <summary>called when no input arrives for a while</summary>
-        public Action Idle;
+        public Action Idle { get; set; }
         /// <summary>Picks the text icon of a dialog that has none when it opens (Dialog.Icon; null: no icon). Null: dialogs show only their own icons.</summary>
-        public Func<Dialog, string> DialogIcon;
+        public Func<Dialog, string> DialogIcon { get; set; }
         /// <summary>workbench: where a newly added window goes</summary>
-        public Func<Window, DockSite> DefaultDock;
+        public Func<Window, DockSite> DefaultDock { get; set; }
         /// <summary>sees every key first (recorder, macros)</summary>
-        public Func<KeyEvent, bool> PreviewKey;
+        public Func<KeyEvent, bool> PreviewKey { get; set; }
 
         /// <summary>The window that gets the keys (topmost on the desktop).</summary>
         public Window ActiveWindow {
@@ -173,7 +173,7 @@ namespace NjTui {
         }
 
         /// <summary>Sees every command before it runs; true when it ran the command itself (a script language, macros).</summary>
-        public Func<string, bool> CommandHook;
+        public Func<string, bool> CommandHook { get; set; }
 
         /// <summary>Binds a key such as "Ctrl+F9", "Alt+X", "F2", "Shift+Ins" to a command; a key bound again takes the new command.</summary>
         public void Bind(string key, string command) {
@@ -316,7 +316,7 @@ namespace NjTui {
         }
 
         /// <summary>auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)</summary>
-        public string ColorMode = "auto";
+        public string ColorMode { get; set; } = "auto";
         int _detected = -1;
 
         /// <summary>
@@ -383,7 +383,7 @@ namespace NjTui {
         }
         bool _enhanced;
         /// <summary>A key was let go (EnhancedKeys; the active window got OnKeyUp first).</summary>
-        public Action<KeyEvent> KeyUp;
+        public Action<KeyEvent> KeyUp { get; set; }
 
         /// <summary>Starts the UI on a terminal (null: the console).</summary>
         public void Open(ITerminal term) {
@@ -427,9 +427,9 @@ namespace NjTui {
         }
 
         /// <summary>pixels of one character cell (Sixel pictures are made for this size)</summary>
-        public int CellPixelW = 10;
+        public int CellPixelW { get; set; } = 10;
         /// <summary>Pixel height of one character cell.</summary>
-        public int CellPixelH = 20;
+        public int CellPixelH { get; set; } = 20;
         int _sixel = -1;                // the terminal has Sixel: -1 not asked yet
 
         /// <summary>True when the terminal shows Sixel graphics (asked once).</summary>
@@ -450,13 +450,13 @@ namespace NjTui {
 
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
-        public SixelUse SixelUses;
+        public SixelUse SixelUses { get; set; }
         /// <summary>The time a full redraw with Sixel pictures may take, for Auto detect (100 ms still feels instantaneous,
         /// Nielsen's response time limits).</summary>
-        public int SixelBudgetMs = 100;
+        public int SixelBudgetMs { get; set; } = 100;
         /// <summary>Leave kinds of Sixel pictures out while a full redraw of the screen would exceed SixelBudgetMs, and take
         /// them up again when there is room (on by default).</summary>
-        public bool SixelAutomatic = true;
+        public bool SixelAutomatic { get; set; } = true;
         /// <summary>Milliseconds 1024 bytes of Sixel data take on this terminal: measured by Auto detect, and raised while
         /// writing a frame takes longer. A program keeps it in its settings.</summary>
         public double SixelMsPerKB {
@@ -512,7 +512,7 @@ namespace NjTui {
         }
 
         /// <summary>where errors of the program are written (a program sets its own name)</summary>
-        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-tui-crash.log");
+        public string CrashLog { get; set; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-tui-crash.log");
 
         /// <summary>One step; an error of the program does not end it: the message says what happened, the log has the details.</summary>
         void Guarded(Dialog modal) {
@@ -1040,7 +1040,7 @@ namespace NjTui {
         }
 
         /// <summary>after a window came to the front (the IDE shows its file in the trees)</summary>
-        public Action<Window> Activated;
+        public Action<Window> Activated { get; set; }
 
         /// <summary>Brings a window to the front.</summary>
         public void Activate(Window w) {
@@ -1124,7 +1124,7 @@ namespace NjTui {
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
 
         /// <summary>A text file was saved (the full path).</summary>
-        public Action<string> FileSaved;
+        public Action<string> FileSaved { get; set; }
 
         /// <summary>Adds a menu to the bar in front of the last one (Help).</summary>
         public void InsertMenu(Menu m) {
@@ -1193,7 +1193,7 @@ namespace NjTui {
 
         // Opens a menu below a point of the screen (a window's menu button); it closes like a drop-down.
         /// <summary>right click menus the application gives windows</summary>
-        public Func<Window, int, int, Menu> ContextMenuFor;
+        public Func<Window, int, int, Menu> ContextMenuFor { get; set; }
 
         /// <summary>A right click on a window opens its context menu (its own, else the application's); true when one opened.</summary>
         public bool TryContextMenu(Window w, KeyEvent e) {
@@ -1893,7 +1893,7 @@ namespace NjTui {
         }
 
         /// <summary>keys of the moment (a debug session), else null</summary>
-        public Func<List<StatusItem>> FooterFor;
+        public Func<List<StatusItem>> FooterFor { get; set; }
 
         /// <summary>
         /// The keys the footer shows now: those of the application's moment, else of the active window, else the

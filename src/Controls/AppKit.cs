@@ -17,31 +17,31 @@ namespace NjTui {
         readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>The settings file (default: the user's application data folder, PROGRAM/settings.ini).</summary>
-        public string SettingsFile;
+        public string SettingsFile { get; set; }
         /// <summary>Called for every key=value of the settings file when Load reads it (other kits take theirs here).</summary>
-        public Action<string, string> OnSetting;
+        public Action<string, string> OnSetting { get; set; }
         /// <summary>Called by Save before it writes: add key=value lines of other kits (EditorKit.ToSettings).</summary>
-        public Action<List<string>> WriteSettings;
+        public Action<List<string>> WriteSettings { get; set; }
         /// <summary>The program's version, shown in About.</summary>
-        public string Version = "";
+        public string Version { get; set; } = "";
         /// <summary>The text of About under the name and version.</summary>
-        public string AboutText = "";
+        public string AboutText { get; set; } = "";
         /// <summary>Lines of Help &gt; Keys that no binding shows (mouse use, keys of a window).</summary>
         public readonly List<string> KeyNotes = new List<string>();
         /// <summary>The recently opened files, newest first.</summary>
         public readonly List<string> Recent = new List<string>();
         /// <summary>How many recent files are kept.</summary>
-        public int MaxRecent = 10;
+        public int MaxRecent { get; set; } = 10;
         /// <summary>Opens a recent file (null: no File &gt; Open recent).</summary>
-        public Action<string> OpenRecent;
+        public Action<string> OpenRecent { get; set; }
         /// <summary>Asked before Exit (false: stay), e.g. for unsaved texts.</summary>
-        public Func<bool> CanQuit;
+        public Func<bool> CanQuit { get; set; }
         /// <summary>Exit asks "Leave PROGRAM?" first.</summary>
-        public bool ConfirmExit;
+        public bool ConfirmExit { get; set; }
         /// <summary>Exit saves the settings.</summary>
-        public bool SaveOnExit = true;
+        public bool SaveOnExit { get; set; } = true;
         /// <summary>The folder of the user's .theme files (null: the settings file's folder).</summary>
-        public string ThemeFolder;
+        public string ThemeFolder { get; set; }
 
         /// <summary>The kit for an application; registers its commands (exit, view.theme, view.themes, help.keys, help.about, file.recent).</summary>
         public AppKit(UiApp app) {

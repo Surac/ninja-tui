@@ -11,19 +11,19 @@ namespace NjTui {
     /// <summary>One help page: Markdown source lines.</summary>
     public sealed class HelpTopic {
         /// <summary>"dbg.md#5a-c-variables-and-types", "keys", "menu:Open"</summary>
-        public string Id;
+        public string Id { get; set; }
         /// <summary>The topic's title (its heading).</summary>
-        public string Title;
+        public string Title { get; set; }
         /// <summary>The Markdown lines of the topic.</summary>
-        public List<string> Source = new List<string>();
+        public List<string> Source { get; set; } = new List<string>();
         /// <summary>manual file name, or null for generated topics</summary>
-        public string File;
+        public string File { get; set; }
         /// <summary>directory that relative file links start from (README pages), or null</summary>
-        public string BaseDir;
+        public string BaseDir { get; set; }
         /// <summary>the Markdown file the page was read from (Ctrl+E edits it), or null</summary>
-        public string SourcePath;
+        public string SourcePath { get; set; }
         /// <summary>makes the Markdown text when the page is first needed (slow generated pages)</summary>
-        public Func<string> Lazy;
+        public Func<string> Lazy { get; set; }
 
         /// <summary>Fills the page from its generator if it has one that has not run yet.</summary>
         public void Realize() {
@@ -50,21 +50,21 @@ namespace NjTui {
     /// <summary>One index entry.</summary>
     public sealed class HelpIndexEntry {
         /// <summary>The index word.</summary>
-        public string Key;
+        public string Key { get; set; }
         /// <summary>The id of the topic it leads to.</summary>
-        public string Topic;
+        public string Topic { get; set; }
     }
 
     /// <summary>All topics and the index.</summary>
     public sealed class HelpSystem {
         /// <summary>All topics by id.</summary>
-        public Dictionary<string, HelpTopic> Topics = new Dictionary<string, HelpTopic>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, HelpTopic> Topics { get; set; } = new Dictionary<string, HelpTopic>(StringComparer.OrdinalIgnoreCase);
         /// <summary>The topics in reading order.</summary>
-        public List<HelpTopic> Order = new List<HelpTopic>();
+        public List<HelpTopic> Order { get; set; } = new List<HelpTopic>();
         /// <summary>The index entries.</summary>
-        public List<HelpIndexEntry> Index = new List<HelpIndexEntry>();
+        public List<HelpIndexEntry> Index { get; set; } = new List<HelpIndexEntry>();
         /// <summary>topic ids of the manuals' first headings</summary>
-        public List<string> Manuals = new List<string>();
+        public List<string> Manuals { get; set; } = new List<string>();
         readonly Dictionary<string, string> _fileStart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Loads the manuals (*.md) of the given folders; a file name found in a later folder replaces the earlier one.</summary>

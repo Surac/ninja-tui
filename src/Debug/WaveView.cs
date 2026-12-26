@@ -11,17 +11,17 @@ namespace NjTui {
     /// <summary>Draws channels as text: a window of time (T0, UnitsPerCell) into cells.</summary>
     public sealed class WaveRender {
         /// <summary>The channels and the time base.</summary>
-        public WaveData Data;
+        public WaveData Data { get; set; }
         /// <summary>the channels shown, top to bottom</summary>
         public readonly List<WaveChannel> Order = new List<WaveChannel>();
         /// <summary>per bus: 16, 10, 2, 97 (ASCII)</summary>
         public readonly Dictionary<WaveChannel, int> Radix = new Dictionary<WaveChannel, int>();
         /// <summary>the time at the left edge of the first cell</summary>
-        public long T0;
+        public long T0 { get; set; }
         /// <summary>time units one cell stands for</summary>
-        public double UnitsPerCell = 1;
+        public double UnitsPerCell { get; set; } = 1;
         /// <summary>plain characters only (_ - / \ = X) for simple terminals and logs</summary>
-        public bool Ascii;
+        public bool Ascii { get; set; }
 
         /// <summary>A renderer for all channels of the data, in their order.</summary>
         public WaveRender(WaveData data) {

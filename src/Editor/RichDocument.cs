@@ -79,9 +79,9 @@ namespace NjTui {
         /// <summary>Counts the changes; a view lays out again when it differs.</summary>
         public int Version { get; private set; }
         /// <summary>The Markdown file the text was loaded from or saved to (null: none yet).</summary>
-        public string FileName;
+        public string FileName { get; set; }
         /// <summary>The text changed since it was loaded or saved.</summary>
-        public bool Modified;
+        public bool Modified { get; set; }
 
         /// <summary>An empty document.</summary>
         public RichDocument() {

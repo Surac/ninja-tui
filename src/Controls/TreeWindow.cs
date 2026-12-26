@@ -18,7 +18,7 @@ namespace NjTui {
             set { Tree.Build = value; }
         }
         /// <summary>a node opens (true) or closes; null: only the node's Open flips</summary>
-        public Action<TreeNode, bool> Fold;
+        public Action<TreeNode, bool> Fold { get; set; }
         /// <summary>Enter or a double click on a line</summary>
         public Action<int> Activate {
             get { return Tree.Activate; }

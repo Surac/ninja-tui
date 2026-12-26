@@ -11,17 +11,17 @@ namespace NjTui {
     public sealed class ReplBox : Control {
 
         /// <summary>The input line at the bottom.</summary>
-        public InputLine Input;
+        public InputLine Input { get; set; }
         /// <summary>Shown before the input line.</summary>
-        public string Prompt = "> ";
+        public string Prompt { get; set; } = "> ";
         /// <summary>a line was entered</summary>
-        public Action<string> OnLine;
+        public Action<string> OnLine { get; set; }
         /// <summary>the names that start with a prefix (Tab)</summary>
-        public Func<string, List<string>> Complete;
+        public Func<string, List<string>> Complete { get; set; }
         /// <summary>The language typed here: without Complete, Tab completes with the keywords of its language service (null: none).</summary>
-        public SourceKind Kind;
+        public SourceKind Kind { get; set; }
         /// <summary>Ctrl+C</summary>
-        public Action OnInterrupt;
+        public Action OnInterrupt { get; set; }
         /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         /// <summary>The text box that shows the output.</summary>

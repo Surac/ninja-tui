@@ -21,13 +21,13 @@ namespace NjTui {
     /// <summary>One channel: a name, a bit width and its value changes in time order.</summary>
     public sealed class WaveChannel {
         /// <summary>The channel's name.</summary>
-        public string Name;
+        public string Name { get; set; }
         /// <summary>Bit width of the values.</summary>
-        public int Bits = 1;
+        public int Bits { get; set; } = 1;
         /// <summary>the scope the channel came from ("top.cpu"), "" for none</summary>
-        public string Group = "";
+        public string Group { get; set; } = "";
         /// <summary>a decoder's channel: its kind (uart, spi, i2c), "" for a signal</summary>
-        public string Decoder = "";
+        public string Decoder { get; set; } = "";
         /// <summary>The times of the value changes, in time units.</summary>
         public readonly List<long> Times = new List<long>();
         /// <summary>The value from each change on.</summary>
@@ -119,11 +119,11 @@ namespace NjTui {
         /// <summary>The channels.</summary>
         public readonly List<WaveChannel> Channels = new List<WaveChannel>();
         /// <summary>femtoseconds per time unit (VCD $timescale; default 1 ns)</summary>
-        public long TimescaleFs = 1000000;
+        public long TimescaleFs { get; set; } = 1000000;
         /// <summary>the last time of the dump</summary>
-        public long End;
+        public long End { get; set; }
         /// <summary>the file name or the capture's name</summary>
-        public string Source = "";
+        public string Source { get; set; } = "";
 
         /// <summary>The first time with a change (0 when there is none).</summary>
         public long Start {

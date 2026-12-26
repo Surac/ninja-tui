@@ -9,7 +9,7 @@ namespace NjTui {
     /// <summary>A scroll bar as a control of its own: a value between Min and Max with arrows, a track and a thumb.</summary>
     public sealed class ScrollBar : RangeControl {
         /// <summary>Vertical (else horizontal).</summary>
-        public bool Vertical;
+        public bool Vertical { get; set; }
         int _grab = -1;                 // dragging: the cell of the thumb that was grabbed
 
         /// <summary>Bar at a position; len is its width (horizontal) or height (vertical).</summary>

@@ -9,16 +9,16 @@ namespace NjTui {
     /// <summary>One button of the activity bar.</summary>
     public sealed class ActivityItem {
         /// <summary>The icon character.</summary>
-        public char Icon;
+        public char Icon { get; set; }
         /// <summary>Shown in the status line while the pointer is on the button.</summary>
-        public string Hint;
+        public string Hint { get; set; }
         /// <summary>The command the button runs.</summary>
-        public string Command;
+        public string Command { get; set; }
         /// <summary>highlighted when true</summary>
-        public Func<bool> IsCurrent;
+        public Func<bool> IsCurrent { get; set; }
 
         /// <summary>the small picture of the button (null: the library's picture of Icon, if it has one)</summary>
-        public IconPicture Picture;
+        public IconPicture Picture { get; set; }
 
         /// <summary>Button with icon, status line hint and command.</summary>
         public ActivityItem(char icon, string hint, string command, Func<bool> isCurrent) {
@@ -78,54 +78,54 @@ namespace NjTui {
             set { }
         }
         /// <summary>Width of the left side bar.</summary>
-        public int LeftWidth = 34;
+        public int LeftWidth { get; set; } = 34;
         /// <summary>Width of the right side bar.</summary>
-        public int RightWidth = 38;
+        public int RightWidth { get; set; } = 38;
         /// <summary>Height of the bottom panel.</summary>
-        public int BottomHeight = 10;
+        public int BottomHeight { get; set; } = 10;
         /// <summary>The left side bar is hidden.</summary>
-        public bool LeftHidden;
+        public bool LeftHidden { get; set; }
         /// <summary>The right side bar is hidden.</summary>
-        public bool RightHidden;
+        public bool RightHidden { get; set; }
         /// <summary>The bottom panel is hidden.</summary>
-        public bool BottomHidden;
+        public bool BottomHidden { get; set; }
         /// <summary>editors only (F5)</summary>
-        public bool Maximized;
+        public bool Maximized { get; set; }
         /// <summary>the panel takes the height of the editors</summary>
-        public bool PanelMaximized;
+        public bool PanelMaximized { get; set; }
         /// <summary>collapsed areas keep a narrow strip with their titles</summary>
-        public bool LeftCollapsed;
+        public bool LeftCollapsed { get; set; }
         /// <summary>The right side bar is collapsed to a strip.</summary>
-        public bool RightCollapsed;
+        public bool RightCollapsed { get; set; }
         /// <summary>The bottom panel is collapsed to a strip.</summary>
-        public bool BottomCollapsed;
+        public bool BottomCollapsed { get; set; }
         /// <summary>not pinned: collapses whenever a window outside the area becomes active</summary>
-        public bool LeftAutoHide;
+        public bool LeftAutoHide { get; set; }
         /// <summary>The right side bar is not pinned.</summary>
-        public bool RightAutoHide;
+        public bool RightAutoHide { get; set; }
         /// <summary>The bottom panel is not pinned.</summary>
-        public bool BottomAutoHide;
+        public bool BottomAutoHide { get; set; }
         const int CollapsedWidth = 3;   // a title letter with a blank on both sides
         /// <summary>columns per title or layout button: the icon and a gap, both clickable</summary>
         public const int ButtonWidth = 2;
         /// <summary>the "…" menu of a tab row</summary>
-        public Func<DockArea, Window, Menu> WindowMenu;
+        public Func<DockArea, Window, Menu> WindowMenu { get; set; }
         /// <summary>switches of a window (title bar, tab row)</summary>
-        public Func<Window, List<TitleButton>> WindowButtons;
+        public Func<Window, List<TitleButton>> WindowButtons { get; set; }
         /// <summary>layout buttons of an area's tab row</summary>
-        public Func<DockArea, Window, List<TitleButton>> AreaButtons;
+        public Func<DockArea, Window, List<TitleButton>> AreaButtons { get; set; }
         /// <summary>Editor groups side by side.</summary>
-        public int EditorGroups = 1;
+        public int EditorGroups { get; set; } = 1;
         /// <summary>The buttons of the activity bar.</summary>
-        public List<ActivityItem> Activities = new List<ActivityItem>();
+        public List<ActivityItem> Activities { get; set; } = new List<ActivityItem>();
         /// <summary>background jobs and other facts at the right of the status bar</summary>
-        public string StatusRight = "";
+        public string StatusRight { get; set; } = "";
         /// <summary>command a click on StatusRight runs (empty: none)</summary>
-        public string StatusRightCommand = "";
+        public string StatusRightCommand { get; set; } = "";
         /// <summary>shorter StatusRight for a footer whose keys would not fit (empty: none)</summary>
-        public string StatusRightShort = "";
+        public string StatusRightShort { get; set; } = "";
         /// <summary>paints the editor area when no editor is open</summary>
-        public Action<Screen, Rect> DrawEmptyEditor;
+        public Action<Screen, Rect> DrawEmptyEditor { get; set; }
         readonly List<Window> _tabOrder = new List<Window>();
         readonly List<TabHit> _tabHits = new List<TabHit>();
         readonly List<Action> _posted = new List<Action>();
@@ -134,11 +134,11 @@ namespace NjTui {
         readonly List<int> _groupCol = new List<int>(); // column of each editor group; groups of one column are stacked
         readonly List<int> _groupH = new List<int>();   // dragged heights of editor groups; empty or -1: even
         /// <summary>Most editor groups.</summary>
-        public int MaxEditorGroups = 4;
+        public int MaxEditorGroups { get; set; } = 4;
         /// <summary>groups stacked in the side bars</summary>
-        public int LeftGroups = 1;
+        public int LeftGroups { get; set; } = 1;
         /// <summary>Groups stacked in the right side bar.</summary>
-        public int RightGroups = 1;
+        public int RightGroups { get; set; } = 1;
         readonly List<int> _leftH = new List<int>();    // dragged heights of the groups of the side bars
         readonly List<int> _rightH = new List<int>();
         int _split;                     // splitter being dragged: 1 left, 2 right, 3 bottom, 10+c editor column c,
@@ -963,7 +963,7 @@ namespace NjTui {
         }
 
         /// <summary>the longest tab title; longer ones are shortened with "…"</summary>
-        public int TabMaxWidth = 24;
+        public int TabMaxWidth { get; set; } = 24;
 
         /// <summary>
         /// Draws a collapsed area: an open button, then the window titles (down the strip of a side bar, along the
@@ -1171,7 +1171,7 @@ namespace NjTui {
 
         // Mouse in the workbench: floating windows, activity bar, splitters, tabs and the docked windows.
         /// <summary>right click on the parts of the workbench itself (activity bar, splitters, empty areas)</summary>
-        public Func<string, Menu> ChromeMenu;
+        public Func<string, Menu> ChromeMenu { get; set; }
 
         /// <summary>Opens the menu of a workbench part at the pointer, if the application has one for it.</summary>
         void OpenChromeMenu(string what, KeyEvent e) {

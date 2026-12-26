@@ -9,7 +9,7 @@ namespace NjTui {
         /// <summary>The viewer that fills the window.</summary>
         public readonly MarkdownView View = new MarkdownView(0, 0, 1, 1);
         /// <summary>the window title is this and the page title</summary>
-        public string TitlePrefix = "";
+        public string TitlePrefix { get; set; } = "";
 
         /// <summary>An empty page; show a topic with Show or ShowLive.</summary>
         public MarkdownWindow(UiApp app) {

@@ -13,7 +13,7 @@ namespace NjTui {
     /// <summary>A grid of characters, one per two columns, with a scroll lane; Enter or a double click picks one.</summary>
     public sealed class CharGrid : Control, IChoiceControl {
         /// <summary>The characters shown (code points of the Basic Multilingual Plane).</summary>
-        public List<int> Chars = new List<int>();
+        public List<int> Chars { get; set; } = new List<int>();
         /// <summary>The selected index in Chars (-1: none).</summary>
         public int SelectedIndex { get; set; } = -1;
         /// <summary>Enter or a double click.</summary>

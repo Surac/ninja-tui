@@ -24,15 +24,15 @@ namespace NjTui {
     /// <summary>One proposal of a completion.</summary>
     public sealed class CompletionItem {
         /// <summary>The word that replaces the typed part (a snippet's prefix).</summary>
-        public string Label;
+        public string Label { get; set; }
         /// <summary>What it is.</summary>
-        public CompletionKind Kind;
+        public CompletionKind Kind { get; set; }
         /// <summary>A short word shown beside the label ("snippet", "keyword", "function", "word").</summary>
-        public string Detail;
+        public string Detail { get; set; }
         /// <summary>A line about it for the status line (a snippet's description or first line); null: none.</summary>
-        public string Info;
+        public string Info { get; set; }
         /// <summary>The snippet body that is expanded in place of the label (Snippets format); null: the label is inserted.</summary>
-        public string Snippet;
+        public string Snippet { get; set; }
     }
 
     /// <summary>What a program knows of the files of a project, for completion (LanguageServices.Index).</summary>
@@ -48,15 +48,15 @@ namespace NjTui {
     /// <summary>A place in an open text: a definition or a reference.</summary>
     public sealed class SourceLocation {
         /// <summary>The editor that holds the text.</summary>
-        public EditorBox View;
+        public EditorBox View { get; set; }
         /// <summary>Line (0-based).</summary>
-        public int Line;
+        public int Line { get; set; }
         /// <summary>Column of the name (0-based).</summary>
-        public int Col;
+        public int Col { get; set; }
         /// <summary>Length of the name.</summary>
-        public int Length;
+        public int Length { get; set; }
         /// <summary>What it is ("function", "class" ...; "" for a reference).</summary>
-        public string Kind;
+        public string Kind { get; set; }
     }
 
     /// <summary>The language service of one language module; the methods are virtual so a program can refine them.</summary>
@@ -64,7 +64,7 @@ namespace NjTui {
         /// <summary>The module served.</summary>
         public readonly SourceKind Kind;
         /// <summary>Texts longer than this many lines are not scanned for symbols or references (outline limit by default).</summary>
-        public int MaxLines = SourceOutline.MaxLines;
+        public int MaxLines { get; set; } = SourceOutline.MaxLines;
         List<string> _keywords;
 
         /// <summary>A service for a module.</summary>

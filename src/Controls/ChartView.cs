@@ -26,7 +26,7 @@ namespace NjTui {
     /// <summary>One series: a name and one value per category.</summary>
     public sealed class ChartSeries {
         /// <summary>Name of the series (shown in the legend).</summary>
-        public string Name;
+        public string Name { get; set; }
         /// <summary>One value per category, in the order of ChartData.Categories.</summary>
         public readonly List<double> Values = new List<double>();
 
@@ -40,7 +40,7 @@ namespace NjTui {
     /// <summary>Categories (x axis) and series.</summary>
     public sealed class ChartData {
         /// <summary>Title above the chart ("": none).</summary>
-        public string Title = "";
+        public string Title { get; set; } = "";
         /// <summary>Category names along the x axis.</summary>
         public readonly List<string> Categories = new List<string>();
         /// <summary>The series of values.</summary>
@@ -69,15 +69,15 @@ namespace NjTui {
     /// <summary>A chart control: column, line, area, scatter or pie chart of a ChartData, with a marker over the categories.</summary>
     public sealed class ChartView : Control {
         /// <summary>The data the chart shows.</summary>
-        public ChartData Data;
+        public ChartData Data { get; set; }
         /// <summary>The kind of chart.</summary>
-        public ChartKind Kind = ChartKind.Column;
+        public ChartKind Kind { get; set; } = ChartKind.Column;
         /// <summary>the category under the marker</summary>
-        public int Marker;
+        public int Marker { get; set; }
         /// <summary>Show the legend with the series names.</summary>
-        public bool Legend = true;
+        public bool Legend { get; set; } = true;
         /// <summary>told the values under the marker</summary>
-        public Action<string> Info;
+        public Action<string> Info { get; set; }
 
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
         static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };

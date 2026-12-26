@@ -100,9 +100,9 @@ namespace NjTui {
     /// <summary>Character cells, a clip rectangle and the cursor.</summary>
     public sealed class Screen {
         /// <summary>Columns.</summary>
-        public int Width;
+        public int Width { get; set; }
         /// <summary>Rows.</summary>
-        public int Height;
+        public int Height { get; set; }
         char[] _ch;
         byte[] _at;
         char[] _oldCh;
@@ -115,35 +115,35 @@ namespace NjTui {
         int[] _oldRgbB;
         bool _full = true;
         /// <summary>Drawing outside this rectangle is dropped.</summary>
-        public Rect Clip;
+        public Rect Clip { get; set; }
         /// <summary>pictures may use the graphics layer (no menu or dialog lies over the screen)</summary>
-        public bool GraphicsAllowed = true;
+        public bool GraphicsAllowed { get; set; } = true;
         readonly List<ScreenGraphic> _graphics = new List<ScreenGraphic>();     // this frame's pictures (Sixel)
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
         long[] _hNew = new long[0], _hOld = new long[0];                        // the work arrays of ScrollRows
         int[] _votes, _gain, _sameRows;
         readonly StringBuilder _gone = new StringBuilder();                     // removals of kitty images to send
         /// <summary>check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
-        public HashSet<string> Overflows;
+        public HashSet<string> Overflows { get; set; }
         /// <summary>what is drawing now, for Overflows (null: not recorded)</summary>
-        public string Context;
+        public string Context { get; set; }
         /// <summary>check mode: rows cut above or below the clip are scrolled out of sight, not cut</summary>
-        public bool RowsScroll;
+        public bool RowsScroll { get; set; }
         /// <summary>-1: hidden</summary>
-        public int CursorX = -1;
+        public int CursorX { get; set; } = -1;
         /// <summary>Cursor row.</summary>
-        public int CursorY;
+        public int CursorY { get; set; }
         /// <summary>overwrite mode: block cursor</summary>
-        public bool CursorBlock;
+        public bool CursorBlock { get; set; }
         /// <summary>the terminal scrolls between left and right margins (DECLRMM): scrolling moves only the changed columns</summary>
         internal bool Margins;
         /// <summary>frames with + - | instead of box characters</summary>
-        public bool Ascii;
+        public bool Ascii { get; set; }
         static readonly int[] AnsiOf = { 0, 4, 2, 6, 1, 5, 3, 7 };
         /// <summary>send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors</summary>
-        public bool Color256;
+        public bool Color256 { get; set; }
         /// <summary>RGB of the 16 color slots (the theme's palette)</summary>
-        public int[] Rgb;
+        public int[] Rgb { get; set; }
         /// <summary>Style bit: bold.</summary>
         public const int StyleBold = 1;
         /// <summary>Style bit: italic.</summary>
@@ -216,17 +216,17 @@ namespace NjTui {
         }
 
         /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
-        public bool SmoothHeadings;
+        public bool SmoothHeadings { get; set; }
 
         /// <summary>The kinds of Sixel pictures the program switched on (UiApp.SixelUses).</summary>
-        public SixelUse SixelUses;
+        public SixelUse SixelUses { get; set; }
         /// <summary>What the control or window being drawn says about Sixel (Control.Sixel, Window.Sixel).</summary>
-        public SixelChoice Sixel;
+        public SixelChoice Sixel { get; set; }
         /// <summary>Small pictures are possible: the terminal has Sixel and tells the size of its cells.</summary>
-        public bool SmallPictures;
+        public bool SmallPictures { get; set; }
 
         /// <summary>Kinds left out for now because the redraw budget would be exceeded (UiApp.SixelAutomatic).</summary>
-        public SixelUse SixelDropped;
+        public SixelUse SixelDropped { get; set; }
         readonly int[] _sixelBytes = new int[SixelProbe.Order.Length];     // Sixel data on the screen of this frame, by kind
 
         /// <summary>Bytes of Sixel data the pictures of a kind on this frame take for a full redraw.</summary>
@@ -269,14 +269,14 @@ namespace NjTui {
         }
 
         /// <summary>What big text is drawn with where it does not choose itself (never Default).</summary>
-        public BigPixels DefaultBigPixels = BigPixels.Half;
+        public BigPixels DefaultBigPixels { get; set; } = BigPixels.Half;
 
         /// <summary>The terminal shows Sixel pictures.</summary>
-        public bool HasSixel;
+        public bool HasSixel { get; set; }
         /// <summary>Pixel width of a character cell, for Sixel pictures.</summary>
-        public int CellPixelW = 10;
+        public int CellPixelW { get; set; } = 10;
         /// <summary>Pixel height of a character cell, for Sixel pictures.</summary>
-        public int CellPixelH = 20;
+        public int CellPixelH { get; set; } = 20;
 
         /// <summary>
         /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.

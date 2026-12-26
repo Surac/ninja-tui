@@ -11,7 +11,7 @@ namespace NjTui {
         /// <summary>The hex editor that fills the window.</summary>
         public readonly HexBox Box = new HexBox(0, 0, 1, 1);
         /// <summary>the edit window this view stands for (its text as the bytes of its file), or null</summary>
-        public EditorWindow Source;
+        public EditorWindow Source { get; set; }
 
         /// <summary>Hex window on an app.</summary>
         public HexView(UiApp app) {

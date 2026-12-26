@@ -30,43 +30,43 @@ namespace NjTui {
     /// <summary>The hex editor: bytes as offset, values and characters, for a dialog or a window.</summary>
     public sealed class HexBox : Control {
         /// <summary>The bytes shown and edited.</summary>
-        public List<byte> Data = new List<byte>();
+        public List<byte> Data { get; set; } = new List<byte>();
         /// <summary>The file the bytes came from (null: none).</summary>
-        public string FileName;
+        public string FileName { get; set; }
         /// <summary>The bytes changed since loading or saving.</summary>
-        public bool Modified;
+        public bool Modified { get; set; }
         /// <summary>Encoding of the text the bytes stand for (a TextEncoding name): "text" searches and the way back to an edit window use it.</summary>
-        public string SourceEncoding = "utf-8";
+        public string SourceEncoding { get; set; } = "utf-8";
         /// <summary>cursor byte</summary>
-        public int Pos;
+        public int Pos { get; set; }
         /// <summary>cursor on the low nibble</summary>
-        public bool Low;
+        public bool Low { get; set; }
         /// <summary>cursor in the character column</summary>
-        public bool InText;
+        public bool InText { get; set; }
         /// <summary>first row shown</summary>
-        public int FirstRow;
+        public int FirstRow { get; set; }
         /// <summary>the other end of the selection (Shift+keys, mouse drag), -1: none</summary>
-        public int SelAnchor = -1;
+        public int SelAnchor { get; set; } = -1;
         /// <summary>the unit new hex windows start with</summary>
         public static int DefaultUnit = 1;
         /// <summary>New hex windows show values big-endian (most significant byte first).</summary>
         public static bool DefaultBig;
         /// <summary>bytes shown as one value: 1, 2, 4 or 8 (8, 16, 32, 64 bit)</summary>
-        public int Unit = DefaultUnit;
+        public int Unit { get; set; } = DefaultUnit;
         /// <summary>values of 2+ bytes: most significant byte first</summary>
-        public bool BigEndian = DefaultBig;
+        public bool BigEndian { get; set; } = DefaultBig;
         /// <summary>bytes per row: 0 picks 16, 8, 4, 2 or 1 by the window's width, else this many (rounded down to a multiple of Unit)</summary>
-        public int RowBytes;
+        public int RowBytes { get; set; }
         /// <summary>a wider gap after every 8 bytes of a row</summary>
-        public bool GroupGap = true;
+        public bool GroupGap { get; set; } = true;
         /// <summary>offsets in decimal instead of hex</summary>
-        public bool DecimalOffsets;
+        public bool DecimalOffsets { get; set; }
         /// <summary>how the value column writes a value: "hex", "dec" (unsigned), "oct" or "bin"; typing needs "hex"</summary>
-        public string Format = "hex";
+        public string Format { get; set; } = "hex";
         /// <summary>code page of the character column: "ascii", "latin1", "cp437" or "ebcdic" (IBM 037)</summary>
-        public string Charset = "ascii";
+        public string Charset { get; set; } = "ascii";
         /// <summary>bytes colored by kind: zero, printable, blank, other control, high (0x80 and above)</summary>
-        public bool ClassColors = true;
+        public bool ClassColors { get; set; } = true;
         readonly List<HexEdit> _undo = new List<HexEdit>();
         readonly List<HexEdit> _redo = new List<HexEdit>();
 

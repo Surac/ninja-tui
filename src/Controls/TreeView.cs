@@ -11,13 +11,13 @@ namespace NjTui {
     /// <summary>One node of a tree.</summary>
     public sealed class TreeNode {
         /// <summary>The text of the node.</summary>
-        public string Text;
+        public string Text { get; set; }
         /// <summary>a character before the text ('\0': none)</summary>
-        public char Icon;
+        public char Icon { get; set; }
         /// <summary>a changed value: the row is marked with colour, 100 just now, falling to 0</summary>
-        public int Heat;
+        public int Heat { get; set; }
         /// <summary>The child nodes.</summary>
-        public List<TreeNode> Children = new List<TreeNode>();
+        public List<TreeNode> Children { get; set; } = new List<TreeNode>();
         /// <summary>The node is expanded.</summary>
         public bool Open {
             get { return _open; }
@@ -32,13 +32,13 @@ namespace NjTui {
         /// <summary>Counts changes of any tree (Open, Add); a TreeView builds its rows again when it moved.</summary>
         internal static int Version;
         /// <summary>shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
-        public bool HasLazyChildren;
+        public bool HasLazyChildren { get; set; }
         /// <summary>The parent node (null: a root).</summary>
-        public TreeNode Parent;
+        public TreeNode Parent { get; set; }
         /// <summary>the program's own data</summary>
-        public object Tag;
+        public object Tag { get; set; }
         /// <summary>A second value of the program (a FileTreeWindow keeps the file in Tag and FileLook.Data here).</summary>
-        public object Data;
+        public object Data { get; set; }
 
         /// <summary>Node with a text.</summary>
         public TreeNode(string text) {
@@ -78,7 +78,7 @@ namespace NjTui {
     /// <summary>A tree of nodes that open and close, with keyboard and mouse navigation.</summary>
     public sealed class TreeView : Control {
         /// <summary>The top-level nodes.</summary>
-        public List<TreeNode> Roots = new List<TreeNode>();
+        public List<TreeNode> Roots { get; set; } = new List<TreeNode>();
         /// <summary>Selection and scrolling of the visible rows.</summary>
         public readonly ListNav Nav = new ListNav();
         /// <summary>Enter or a double click on a node (SelectedNode).</summary>
@@ -86,27 +86,27 @@ namespace NjTui {
         /// <summary>Another node is selected (SelectedNode).</summary>
         public event EventHandler AfterSelect;
         /// <summary>a node opens: a chance to fill its children</summary>
-        public Action<TreeNode> Expanding;
+        public Action<TreeNode> Expanding { get; set; }
         /// <summary>Enter on a branch activates it instead of opening it</summary>
-        public bool ActivateBranches;
+        public bool ActivateBranches { get; set; }
         /// <summary>a branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips</summary>
-        public Action<TreeNode, bool> Fold;
+        public Action<TreeNode, bool> Fold { get; set; }
         /// <summary>RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray</summary>
-        public Func<int, int> RowRgb;
+        public Func<int, int> RowRgb { get; set; }
         /// <summary>the root nodes, built again by Refresh (null: Roots are set directly)</summary>
-        public Func<List<TreeNode>> Build;
+        public Func<List<TreeNode>> Build { get; set; }
         /// <summary>Enter or a double click on a line, for the program that sets Nav.Activate to it</summary>
-        public Action<int> Activate;
+        public Action<int> Activate { get; set; }
         /// <summary>right click on a line (the line is selected first)</summary>
-        public Func<int, Menu> LineMenu;
+        public Func<int, Menu> LineMenu { get; set; }
         /// <summary>The menu of a right click below the last line (null: none)</summary>
-        public Func<Menu> AreaMenu;
+        public Func<Menu> AreaMenu { get; set; }
         /// <summary>Sees a key before the tree does; true when it took it.</summary>
-        public Func<KeyEvent, bool> KeyHook;
+        public Func<KeyEvent, bool> KeyHook { get; set; }
         /// <summary>True when one click on line k activates it at once (a command line, a link); null: a double click does.</summary>
-        public Func<int, bool> ClickActivates;
+        public Func<int, bool> ClickActivates { get; set; }
         /// <summary>Sees a mouse event after the tree handled it.</summary>
-        public Action<KeyEvent> AfterMouse;
+        public Action<KeyEvent> AfterMouse { get; set; }
         List<TreeNode> _rows = new List<TreeNode>();
         List<TreeNode> _builtRoots;     // the rows were built from this list, with this many roots, at this TreeNode.Version
         int _builtCount = -1;

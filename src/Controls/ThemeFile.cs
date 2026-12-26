@@ -71,17 +71,17 @@ namespace NjTui {
             for (int i = 0; i < t.Rgb.Length; i++) {
                 sb.Append("rgb.").Append(i).Append('=').Append(RgbText(t.Rgb[i])).Append('\n');
             }
-            FieldInfo[] fields = typeof(Theme).GetFields(BindingFlags.Public | BindingFlags.Instance);
+            PropertyInfo[] fields = typeof(Theme).GetProperties(BindingFlags.Public | BindingFlags.Instance);
             for (int i = 0; i < fields.Length; i++) {
-                FieldInfo f = fields[i];
+                PropertyInfo f = fields[i];
                 object v = f.GetValue(t);
-                if (f.FieldType == typeof(byte)) {
+                if (f.PropertyType == typeof(byte)) {
                     sb.Append(f.Name).Append('=').Append(((byte)v).ToString("X2", CultureInfo.InvariantCulture)).Append('\n');
-                } else if (f.FieldType == typeof(int)) {
+                } else if (f.PropertyType == typeof(int)) {
                     sb.Append(f.Name).Append('=').Append((int)v < 0 ? "none" : RgbText((int)v)).Append('\n');
-                } else if (f.FieldType == typeof(char)) {
+                } else if (f.PropertyType == typeof(char)) {
                     sb.Append(f.Name).Append('=').Append((char)v).Append('\n');
-                } else if (f.FieldType == typeof(Surface)) {
+                } else if (f.PropertyType == typeof(Surface)) {
                     Surface s = v as Surface;
                     sb.Append(f.Name).Append('=').Append(s == null ? "none" : s.Slot + " " + RgbText(s.Rgb)).Append('\n');
                 }
@@ -122,25 +122,25 @@ namespace NjTui {
                 }
                 return;
             }
-            FieldInfo f = typeof(Theme).GetField(key, BindingFlags.Public | BindingFlags.Instance);
+            PropertyInfo f = typeof(Theme).GetProperty(key, BindingFlags.Public | BindingFlags.Instance);
             if (f == null) {
                 return;
             }
-            if (f.FieldType == typeof(byte)) {
+            if (f.PropertyType == typeof(byte)) {
                 if (value.Length == 2 && int.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out n)) {
                     f.SetValue(t, (byte)n);
                 }
-            } else if (f.FieldType == typeof(int)) {
+            } else if (f.PropertyType == typeof(int)) {
                 if (value == "none") {
                     f.SetValue(t, -1);
                 } else if (ParseRgb(value, out n)) {
                     f.SetValue(t, n);
                 }
-            } else if (f.FieldType == typeof(char)) {
+            } else if (f.PropertyType == typeof(char)) {
                 if (value.Length > 0) {
                     f.SetValue(t, value[0]);
                 }
-            } else if (f.FieldType == typeof(Surface)) {
+            } else if (f.PropertyType == typeof(Surface)) {
                 string[] parts = value.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 int slot;
                 if (value == "none") {

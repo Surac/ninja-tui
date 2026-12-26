@@ -8,9 +8,9 @@ namespace NjTui {
     /// <summary>A frame with a title around controls; it is drawn under them, so add it before its members.</summary>
     public sealed class GroupBox : Control {
         /// <summary>in the top frame line; a hot letter focuses the first member</summary>
-        public string Title;
+        public string Title { get; set; }
         /// <summary>The controls inside the frame.</summary>
-        public List<Control> Members = new List<Control>();
+        public List<Control> Members { get; set; } = new List<Control>();
 
         /// <summary>A group box around controls: the frame lies one column left and right of them and one row above and below.</summary>
         public GroupBox(string title, params Control[] members) {

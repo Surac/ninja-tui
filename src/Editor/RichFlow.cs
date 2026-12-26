@@ -8,11 +8,11 @@ namespace NjTui {
     /// <summary>An area a RichFlow fills: its size in cells and the parts the text has to go around.</summary>
     public sealed class RichFrame {
         /// <summary>Columns.</summary>
-        public int Width;
+        public int Width { get; set; }
         /// <summary>Rows.</summary>
-        public int Height;
+        public int Height { get; set; }
         /// <summary>Parts that stay free, in the frame's own cells (0, 0 is its top left).</summary>
-        public List<Rect> Exclude = new List<Rect>();
+        public List<Rect> Exclude { get; set; } = new List<Rect>();
 
         /// <summary>A frame of a size.</summary>
         public RichFrame(int width, int height) {

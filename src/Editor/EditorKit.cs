@@ -23,13 +23,13 @@ namespace NjTui {
         /// <summary>Earlier search texts for the find dialog.</summary>
         public readonly List<string> SearchHistory = new List<string>();
         /// <summary>The outline pane (made on first use; null before).</summary>
-        public OutlineWindow Outline;
+        public OutlineWindow Outline { get; set; }
         /// <summary>The bookmark pane (made on first use; null before).</summary>
-        public BookmarkWindow Marks;
+        public BookmarkWindow Marks { get; set; }
         /// <summary>Outline and bookmarks one above the other in the right side bar, else tabs of one group.</summary>
-        public bool Stacked;
+        public bool Stacked { get; set; }
         /// <summary>Called when the Settings dialog is left with Save (the program writes its settings file).</summary>
-        public Action SaveSettings;
+        public Action SaveSettings { get; set; }
         readonly HashSet<EditorWindow> _chosen = new HashSet<EditorWindow>();     // texts whose language the user picked: no more guessing
 
         /// <summary>A kit for an application and the options its editors share.</summary>

@@ -22,11 +22,11 @@ namespace NjTui.Testing {
     /// <summary>One input event: bytes to send, or a new terminal size.</summary>
     public sealed class FuzzEvent {
         /// <summary>null for a resize</summary>
-        public byte[] Bytes;
+        public byte[] Bytes { get; set; }
         /// <summary>New width (resize).</summary>
-        public int Width;
+        public int Width { get; set; }
         /// <summary>New height (resize).</summary>
-        public int Height;
+        public int Height { get; set; }
 
         /// <summary>Bytes to send.</summary>
         public FuzzEvent(byte[] bytes) {
@@ -43,49 +43,49 @@ namespace NjTui.Testing {
     /// <summary>Settings of a fuzz run.</summary>
     public sealed class FuzzOptions {
         /// <summary>Seed of the random events (the same seed gives the same run).</summary>
-        public int Seed = 1;
+        public int Seed { get; set; } = 1;
         /// <summary>how long the run lasts</summary>
-        public double Seconds = 60;
+        public double Seconds { get; set; } = 60;
         /// <summary>events before the program is started again</summary>
-        public int SessionEvents = 400;
+        public int SessionEvents { get; set; } = 400;
         /// <summary>an event the program has not taken in this time is a hang</summary>
-        public int StepTimeoutMs = 20000;
+        public int StepTimeoutMs { get; set; } = 20000;
         /// <summary>time the program may take to come up</summary>
-        public int StartTimeoutMs = 30000;
+        public int StartTimeoutMs { get; set; } = 30000;
         /// <summary>managed heap limit</summary>
-        public long MaxMemory = 2000L << 20;
+        public long MaxMemory { get; set; } = 2000L << 20;
         /// <summary>Folder for the findings (traces and reports).</summary>
-        public string OutDir = "fuzz-findings";
+        public string OutDir { get; set; } = "fuzz-findings";
         /// <summary>a trace file to replay instead of random events</summary>
-        public string Replay;
+        public string Replay { get; set; }
         /// <summary>per session one of them is passed to the program (none: no argument)</summary>
-        public string[] Args = new string[0];
+        public string[] Args { get; set; } = new string[0];
         /// <summary>Terminal width in columns.</summary>
-        public int Width = 100;
+        public int Width { get; set; } = 100;
         /// <summary>Terminal height in rows.</summary>
-        public int Height = 30;
+        public int Height { get; set; } = 30;
         /// <summary>Where progress and findings are written.</summary>
-        public TextWriter Log = Console.Out;
+        public TextWriter Log { get; set; } = Console.Out;
         /// <summary>print the screen after a replay (and before a stop)</summary>
-        public bool DumpScreen;
+        public bool DumpScreen { get; set; }
         /// <summary>dotnet-stack: its report of this process goes into a hang finding</summary>
-        public string StackTool;
+        public string StackTool { get; set; }
         /// <summary>extra text for a finding (for example where the session's files are)</summary>
-        public Func<string> Context;
+        public Func<string> Context { get; set; }
     }
 
     /// <summary>Counts of a fuzz run.</summary>
     public sealed class FuzzResult {
         /// <summary>Input events sent.</summary>
-        public int Events;
+        public int Events { get; set; }
         /// <summary>Program sessions started.</summary>
-        public int Sessions;
+        public int Sessions { get; set; }
         /// <summary>Sessions the program ended itself.</summary>
-        public int Quits;
+        public int Quits { get; set; }
         /// <summary>Findings written.</summary>
-        public int Findings;
+        public int Findings { get; set; }
         /// <summary>the run stopped at a hang (the program's thread is still stuck)</summary>
-        public bool Hang;
+        public bool Hang { get; set; }
     }
 
     /// <summary>Random input events in the mix that finds most: keys and menus first, then mouse, text, pastes and garbage.</summary>
@@ -104,7 +104,7 @@ namespace NjTui.Testing {
             "\"unterminated", "\\", "%%", "$$", "‮", "﻿",
         };
         /// <summary>Alt+letter of the menu bar</summary>
-        public string MenuLetters = "fevprdtwhbsoa";
+        public string MenuLetters { get; set; } = "fevprdtwhbsoa";
         readonly Random _r;
 
         /// <summary>Generator with a seed.</summary>

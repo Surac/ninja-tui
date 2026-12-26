@@ -10,7 +10,7 @@ namespace NjTui {
         /// <summary>The text box that fills the window.</summary>
         public readonly TextBox Box;
         /// <summary>where the workbench docks the pane</summary>
-        public DockSite Site = DockSite.Right;
+        public DockSite Site { get; set; } = DockSite.Right;
 
         /// <summary>Pane with a title and a text source.</summary>
         public TextView(UiApp app, string title, Func<List<string>> source) {

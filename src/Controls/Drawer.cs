@@ -23,19 +23,19 @@ namespace NjTui {
     /// <summary>A folding container for one control (or a drawing callback).</summary>
     public sealed class Drawer : Control {
         /// <summary>The title on the folded strip and the frame.</summary>
-        public string Title;
+        public string Title { get; set; }
         /// <summary>The side the drawer folds to.</summary>
-        public DrawerSide Side;
+        public DrawerSide Side { get; set; }
         /// <summary>The drawer is open (else only its strip shows).</summary>
-        public bool Open = true;
+        public bool Open { get; set; } = true;
         /// <summary>the content's columns (left, right) or rows (top, bottom) when open</summary>
-        public int Size = 10;
+        public int Size { get; set; } = 10;
         /// <summary>drawn in the open drawer (its Bounds are set here)</summary>
-        public Control Content;
+        public Control Content { get; set; }
         /// <summary>or a drawing of the program's own</summary>
-        public Action<Screen, Rect> DrawContent;
+        public Action<Screen, Rect> DrawContent { get; set; }
         /// <summary>after it opened (true) or folded</summary>
-        public Action<bool> Toggled;
+        public Action<bool> Toggled { get; set; }
         /// <summary>Width (or height) of the folded strip.</summary>
         public const int StripWidth = 3;
 

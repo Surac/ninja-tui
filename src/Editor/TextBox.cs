@@ -10,29 +10,29 @@ namespace NjTui {
     /// <summary>Text lines with a selection, or scrolling output, for a dialog or a window.</summary>
     public sealed class TextBox : Control {
         /// <summary>Gives the lines; called by Refresh (null: Lines are set directly).</summary>
-        public Func<List<string>> Source;
+        public Func<List<string>> Source { get; set; }
         /// <summary>The lines shown.</summary>
-        public List<string> Lines = new List<string>();
+        public List<string> Lines { get; set; } = new List<string>();
         /// <summary>the program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();
         /// <summary>a list with a selection; false: an output pane that only scrolls (console)</summary>
-        public bool Pick = true;
+        public bool Pick { get; set; } = true;
         /// <summary>keep the end visible (console)</summary>
-        public bool Follow;
+        public bool Follow { get; set; }
         /// <summary>lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
-        public bool MarkChanges;
+        public bool MarkChanges { get; set; }
         /// <summary>RGB text color of line k (-1: the control's), e.g. errors red</summary>
-        public Func<int, int> LineRgb;
+        public Func<int, int> LineRgb { get; set; }
         /// <summary>The seal of line k at the right edge (null: no seals); it keeps its colors when the line is selected.</summary>
-        public Func<int, Seal> LineSeal;
+        public Func<int, Seal> LineSeal { get; set; }
         /// <summary>right click on a line (the line is selected first)</summary>
-        public Func<int, Menu> LineMenu;
+        public Func<int, Menu> LineMenu { get; set; }
         /// <summary>Sees a key before the box does; true when it took it.</summary>
-        public Func<KeyEvent, bool> KeyHook;
+        public Func<KeyEvent, bool> KeyHook { get; set; }
         /// <summary>True when one click on line k activates it at once (a link); null: a double click does.</summary>
-        public Func<int, bool> ClickActivates;
+        public Func<int, bool> ClickActivates { get; set; }
         /// <summary>fetch the lines again before each paint</summary>
-        public bool AutoRefresh;
+        public bool AutoRefresh { get; set; }
         HashSet<int> _changed = new HashSet<int>();
 
         /// <summary>A text box at a position with a size in cells.</summary>

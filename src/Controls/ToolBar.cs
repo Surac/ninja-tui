@@ -11,17 +11,17 @@ namespace NjTui {
     /// <summary>A row of tool buttons.</summary>
     public sealed class ToolBar : Control {
         /// <summary>The buttons, left to right.</summary>
-        public List<ToolButton> Buttons = new List<ToolButton>();
+        public List<ToolButton> Buttons { get; set; } = new List<ToolButton>();
         /// <summary>the buttons stand at the right end of the row (the menu bar)</summary>
-        public bool AlignRight;
+        public bool AlignRight { get; set; }
         /// <summary>columns kept free before the buttons when aligned right</summary>
-        public int Gap;
+        public int Gap { get; set; }
         /// <summary>0: the theme's menu colours</summary>
-        public byte Attr;
+        public byte Attr { get; set; }
         /// <summary>a button whose Checked is true (0: the theme's selection colours)</summary>
-        public byte CheckedAttr;
+        public byte CheckedAttr { get; set; }
         /// <summary>blank columns between two buttons</summary>
-        public int Spacing;
+        public int Spacing { get; set; }
 
         /// <summary>Tool bar at a position with a width (one row).</summary>
         public ToolBar(int x, int y, int w) {
@@ -140,18 +140,20 @@ namespace NjTui {
     /// <summary>A segment at the right end of a status bar.</summary>
     public sealed class StatusSegment {
         /// <summary>The text of the segment.</summary>
-        public string Text;
+        public string Text { get; set; }
         /// <summary>The colors of the segment.</summary>
-        public byte Attr;
+        public byte Attr { get; set; }
         /// <summary>a click runs it (null: none)</summary>
-        public string Command;
+        public string Command { get; set; }
         /// <summary>a long text is cut with "…" instead of dropped</summary>
-        public bool CutLong;
+        public bool CutLong { get; set; }
         /// <summary>left out first when the bar is too narrow (the leftmost optional one first)</summary>
-        public bool Optional;
+        public bool Optional { get; set; }
         internal bool Hidden;           // left out in the last drawing
         /// <summary>columns as last drawn</summary>
-        public int X0 = -1, X1 = -1;
+        public int X0 { get; set; } = -1;
+        /// <summary>columns as last drawn</summary>
+        public int X1 { get; set; } = -1;
 
         /// <summary>Segment with its text and colour.</summary>
         public StatusSegment(string text, byte attr) {
@@ -163,17 +165,17 @@ namespace NjTui {
     /// <summary>A status row: key items, or a text in their place, and segments at the right end.</summary>
     public sealed class StatusBar : Control {
         /// <summary>The key items ("~F1~ Help").</summary>
-        public List<StatusItem> Items = new List<StatusItem>();
+        public List<StatusItem> Items { get; set; } = new List<StatusItem>();
         /// <summary>from the right edge leftwards</summary>
-        public List<StatusSegment> Segments = new List<StatusSegment>();
+        public List<StatusSegment> Segments { get; set; } = new List<StatusSegment>();
         /// <summary>its colour (0: the hot colour of the bar)</summary>
-        public byte TextAttr;
+        public byte TextAttr { get; set; }
         /// <summary>keys as coloured blocks (modern) or as hot letters (classic)</summary>
-        public bool Blocks = true;
+        public bool Blocks { get; set; } = true;
         /// <summary>segments get a blank on both sides and one column between them</summary>
-        public bool Padded = true;
+        public bool Padded { get; set; } = true;
         /// <summary>a click on an item (null: the item's command runs)</summary>
-        public Action<StatusItem> ItemClicked;
+        public Action<StatusItem> ItemClicked { get; set; }
 
         /// <summary>Status bar at a position with a width (one row).</summary>
         public StatusBar(int x, int y, int w) {
@@ -185,7 +187,7 @@ namespace NjTui {
         }
 
         /// <summary>optional segments give way so that this many keys stay visible</summary>
-        public int KeepKeys;
+        public int KeepKeys { get; set; }
 
         /// <summary>Columns one item takes, with the space after it.</summary>
         public int Step(StatusItem it) {

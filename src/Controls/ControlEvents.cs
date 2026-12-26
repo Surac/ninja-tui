@@ -23,13 +23,13 @@ namespace NjTui {
         }
 
         /// <summary>Anything the program wants to keep with the control.</summary>
-        public object Tag;
+        public object Tag { get; set; }
         /// <summary>The place in the Tab order: lower first, equal ones in the order they were added.</summary>
-        public int TabIndex;
+        public int TabIndex { get; set; }
         /// <summary>Tab stops here (a click focuses the control also without).</summary>
-        public bool TabStop = true;
+        public bool TabStop { get; set; } = true;
         /// <summary>Taking the focus from another control validates that one first (false: a Cancel or Help button).</summary>
-        public bool CausesValidation = true;
+        public bool CausesValidation { get; set; } = true;
 
         /// <summary>A control that is not enabled is drawn grey and takes no focus, keys, mouse or hot letter.</summary>
         public bool Enabled {

@@ -293,13 +293,13 @@ namespace NjTui {
         TermWindow _last;
 
         /// <summary>The folder of saved sessions (.term files); null: no saved sessions.</summary>
-        public string SessionFolder;
+        public string SessionFolder { get; set; }
         /// <summary>Where a new terminal window goes (default: docked at the bottom).</summary>
-        public DockSite NewDock = DockSite.Bottom;
+        public DockSite NewDock { get; set; } = DockSite.Bottom;
         /// <summary>The folder programs start in (null: the current one).</summary>
-        public string Folder;
+        public string Folder { get; set; }
         /// <summary>A new terminal window was made (a program sets its own defaults here).</summary>
-        public Action<TermWindow> Made;
+        public Action<TermWindow> Made { get; set; }
 
         /// <summary>The kit for an application; registers its commands.</summary>
         public TermKit(UiApp app) {

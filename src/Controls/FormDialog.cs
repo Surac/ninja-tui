@@ -32,35 +32,35 @@ namespace NjTui {
     /// <summary>One field of a form: what it is called, its kind and its value.</summary>
     public sealed class FormField {
         /// <summary>The name the program knows the field by.</summary>
-        public string Name;
+        public string Name { get; set; }
         /// <summary>The label at the left ("~" marks a hot letter).</summary>
-        public string Label;
+        public string Label { get; set; }
         /// <summary>The kind of the field.</summary>
-        public FormKind Kind;
+        public FormKind Kind { get; set; }
         /// <summary>The text of a Text field.</summary>
-        public string Text = "";
+        public string Text { get; set; } = "";
         /// <summary>The value of every other kind.</summary>
-        public int Value;
+        public int Value { get; set; }
         /// <summary>The smallest value of an Int, Fixed or Slider field.</summary>
-        public int Min;
+        public int Min { get; set; }
         /// <summary>The largest value of an Int, Fixed or Slider field.</summary>
-        public int Max = 100;
+        public int Max { get; set; } = 100;
         /// <summary>The step of the arrows and keys of an Int, Fixed or Slider field.</summary>
-        public int Step = 1;
+        public int Step { get; set; } = 1;
         /// <summary>The digits after the point of a Fixed field.</summary>
-        public int Decimals;
+        public int Decimals { get; set; }
         /// <summary>The choices of a Combo field.</summary>
-        public List<string> Items = new List<string>();
+        public List<string> Items { get; set; } = new List<string>();
         /// <summary>A Color field may also be empty (Value -1, shown as "none").</summary>
-        public bool AllowNone;
+        public bool AllowNone { get; set; }
         /// <summary>The file mask of a File field.</summary>
-        public string Mask = "*";
+        public string Mask { get; set; } = "*";
         /// <summary>A File field names a file to write.</summary>
-        public bool Save;
+        public bool Save { get; set; }
         /// <summary>The screen rows of a Lines field.</summary>
-        public int Rows = 4;
+        public int Rows { get; set; } = 4;
         /// <summary>Of a Text, File or Lines field: the reason why its text is not valid, or null; FormDialog shows the reason and keeps OK from closing.</summary>
-        public Func<string, string> Check;
+        public Func<string, string> Check { get; set; }
 
         /// <summary>A field of a kind with a name, label and start value.</summary>
         public FormField(FormKind kind, string name, string label, int value) {
@@ -480,9 +480,9 @@ namespace NjTui {
     /// <summary>A docked window with a form that follows the selection: SetFields shows the fields of what is selected now.</summary>
     public class PropertyPane : DockingPane {
         /// <summary>Runs on every change of a field.</summary>
-        public Action<FormField> Changed;
+        public Action<FormField> Changed { get; set; }
         /// <summary>The text shown while there are no fields.</summary>
-        public string EmptyText = "Nothing selected";
+        public string EmptyText { get; set; } = "Nothing selected";
         List<FormField> _fields = new List<FormField>();
 
         /// <summary>A pane with a title.</summary>
