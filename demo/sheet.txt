@@ -24,8 +24,8 @@ keys \e[6~\e[6~\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\
 expect AA
 keys \e[1;5H
 expect A1
-# Enter starts editing; typing after it appends
-keys \rabc\t
+# F2 starts editing; typing after it appends
+keys \eOQabc\t
 expect abc
 expect B1
 resize 80 25
@@ -80,4 +80,17 @@ expect =F2+E1:E2*C5:
 expect D6
 keys \r
 expect 2*C5:D6
+# Excel keys: Enter moves down, Backspace empties and types, F4 switches the reference, Ctrl+Enter fills the selection
+keys \e[1;5H\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[C\e[C5\r6\r
+expect 5
+keys \e[A\x7f77\r
+expect 77
+keys \e[C=A1\eOS
+expect =$A$1
+keys \eOS
+expect =A$1
+keys \r
+keys \e[1;5H\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[C\e[C\e[C\e[C\e[1;2B\e[1;2Bqq\x0a
+wait 300
+dump
 keys \x11

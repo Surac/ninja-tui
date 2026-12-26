@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace NjTui {
 
@@ -71,12 +72,17 @@ namespace NjTui {
     /// A sheet of cells under fixed column letters and row numbers. A row is as high as its tallest cell: text
     /// wraps at the column's width and at line breaks, in the big font a cell asks for too (editing shows the terminal's
     /// font). Keys: arrows, PgUp/PgDn, Home (first
-    /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab; Shift with them selects. Typing replaces a
-    /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too
-    /// (else they move between its lines). Alt+Enter, Ctrl+Enter or Ctrl+J start a new line in the cell.
-    /// Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
+    /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab, Ctrl with an arrow to the edge of the block of
+    /// filled cells; Shift with them selects. Ctrl+Space selects the column, Shift+Space the row (where the terminal tells
+    /// it from a blank). Typing replaces a cell, Backspace empties it and starts typing, F2 edits it, Enter moves down
+    /// (Shift+Enter up). While editing, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it
+    /// too (else they move between its lines); F4 switches the reference at the caret between A1, $A$1, A$1 and $A1.
+    /// Alt+Enter or Ctrl+J start a new line in the cell; Ctrl+Enter writes the text into every selected cell (in one cell
+    /// it starts a new line; terminals without enhanced keys send Ctrl+J and Ctrl+Enter alike). Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
     /// goes back to the column the row began in. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
-    /// select a column or row, the line after a column head drags its width, the wheel scrolls.
+    /// select a column or row, the line after a column head drags its width
+    /// (a double click fits it to the texts), the mark at the selection's lower right corner drags to fill the cells
+    /// beside it, the wheel scrolls.
     /// </summary>
     public sealed class SheetBox : Control {
         const int MinColumnWidth = 3;
@@ -118,6 +124,13 @@ namespace NjTui {
         int _refToRow;                  // ... and the one that moves
         int _refToCol;
         bool _pointing;                 // the mouse drags a reference
+        int _handleX = -1;              // the fill mark as drawn (-1: none)
+        int _handleY = -1;
+        bool _filling;                  // the mouse drags the fill mark
+        int _fillTop;                   // the cells a release would fill, the selection included
+        int _fillLeft;
+        int _fillBottom;
+        int _fillRight;
 
         readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
         int _top;                       // first row in view
@@ -327,6 +340,127 @@ namespace NjTui {
             Edited();
         }
 
+        /// <summary>F4: the reference at the caret becomes $A$1, A$1, $A1 and A1 again.</summary>
+        void CycleReference() {
+            foreach (Match m in Reference.Matches(_edit)) {
+                if (_caret < m.Index || _caret > m.Index + m.Length) {
+                    continue;
+                }
+                bool column = m.Groups[1].Length > 0;
+                bool row = m.Groups[3].Length > 0;
+                string first = column && row ? "" : row ? "$" : column ? "" : "$";      // before the letters ...
+                string second = column && row ? "$" : row ? "" : column ? "" : "$";     // ... and before the number
+                string next = Reference.Replace(m.Value, delegate(Match one) {
+                    string[] parts = one.Value.Split(':');
+                    for (int i = 0; i < parts.Length; i++) {
+                        Match cell = CellName.Match(parts[i]);
+                        parts[i] = first + cell.Groups[1].Value + second + cell.Groups[2].Value;
+                    }
+                    return string.Join(":", parts);
+                });
+                if (_refStart == m.Index) {
+                    _refLength = next.Length;
+                }
+                _edit = _edit.Remove(m.Index, m.Length).Insert(m.Index, next);
+                _caret = m.Index + next.Length;
+                Edited();
+                return;
+            }
+        }
+
+        static readonly Regex Reference = new Regex(@"(\$?)([A-Z]+)(\$?)[0-9]+(?::\$?[A-Z]+\$?[0-9]+)?");
+        static readonly Regex CellName = new Regex(@"^\$?([A-Z]+)\$?([0-9]+)$");
+
+        /// <summary>Writes the edited text into every selected cell, references moved as a paste would.</summary>
+        void FillSelection() {
+            if (!Model.SetText(_row, _col, _edit)) {
+                return;
+            }
+            for (int r = FirstRow; r <= LastRow; r++) {
+                for (int c = FirstColumn; c <= LastColumn; c++) {
+                    if (r != _row || c != _col) {
+                        Model.SetText(r, c, PasteText != null ? PasteText(r, c, _row, _col, _edit) : _edit);
+                    }
+                }
+            }
+            _editing = false;
+            Edited();
+            if (CellsChanged != null) {
+                CellsChanged(FirstRow, FirstColumn, LastRow, LastColumn);
+            }
+        }
+
+        /// <summary>The fill mark was let go: the selection's texts repeat into the cells it was dragged over.</summary>
+        void Fill() {
+            int top = FirstRow;
+            int left = FirstColumn;
+            int high = LastRow - top + 1;
+            int wide = LastColumn - left + 1;
+            bool any = false;
+            for (int r = _fillTop; r <= _fillBottom; r++) {
+                for (int c = _fillLeft; c <= _fillRight; c++) {
+                    if (r >= top && r <= LastRow && c >= left && c <= LastColumn) {
+                        continue;
+                    }
+                    int fromRow = top + ((r - top) % high + high) % high;
+                    int fromColumn = left + ((c - left) % wide + wide) % wide;
+                    string text = Model.EditText(fromRow, fromColumn) ?? "";
+                    Model.SetText(r, c, PasteText != null ? PasteText(r, c, fromRow, fromColumn, text) : text);
+                    any = true;
+                }
+            }
+            if (any) {
+                Move(_fillTop, _fillLeft, _fillBottom, _fillRight);
+                if (CellsChanged != null) {
+                    CellsChanged(_fillTop, _fillLeft, _fillBottom, _fillRight);
+                }
+            }
+        }
+
+        /// <summary>True when a cell holds a text.</summary>
+        bool Has(int row, int column) {
+            return Model != null && !string.IsNullOrEmpty(Model.EditText(row, column));
+        }
+
+        /// <summary>Ctrl with an arrow: to the end of the block of filled cells, else to the next filled cell or the used edge.</summary>
+        void ToEdge(int down, int right, bool extend) {
+            int lastRow = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
+            int lastCol = Math.Max(0, (Model != null ? Model.UsedColumns : 0) - 1);
+            int r = _row;
+            int c = _col;
+            bool block = Has(r, c) && r + down >= 0 && c + right >= 0 && Has(r + down, c + right);
+            while (r + down >= 0 && c + right >= 0 && (down <= 0 || r < lastRow) && (right <= 0 || c < lastCol)) {
+                if (block && !Has(r + down, c + right)) {
+                    break;
+                }
+                r += down;
+                c += right;
+                if (!block && Has(r, c)) {
+                    break;
+                }
+            }
+            Step(r, c, extend);
+        }
+
+        /// <summary>A column as wide as its longest text.</summary>
+        void FitColumn(int column) {
+            int longest = ColumnName(column).Length;
+            int rows = Model != null ? Model.UsedRows : 0;
+            for (int r = 0; r < rows; r++) {
+                SheetCell cell = Model.Cell(r, column);
+                string[] lines = (cell.Text ?? "").Split('\n');
+                BigFont big = cell.Rows >= 3 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold) : null;
+                for (int i = 0; i < lines.Length; i++) {
+                    int w = big != null ? big.Measure(lines[i]) : lines[i].Length;
+                    longest = Math.Max(longest, cell.Seal.Mark == '\0' ? w : w + 1);
+                }
+            }
+            SetColumnWidth(column, Math.Min(Area, longest + 1));
+            if (ColumnResized != null) {
+                ColumnResized(column, ColumnWidth(column));
+            }
+        }
+
         /// <summary>Ends editing and keeps the cell as it was.</summary>
         public void CancelEdit() {
             if (_editing) {
@@ -467,8 +601,7 @@ namespace NjTui {
 
         /// <summary>Opens the editor in the cursor cell.</summary>
         void Start(string text, bool typed) {
-            _anchorRow = _row;
-            _anchorCol = _col;
+            // the selection stays: Ctrl+Enter writes the text into all of it
             _editing = true;
             _typed = typed;
             _edit = text;
@@ -700,6 +833,8 @@ namespace NjTui {
                 }
                 x += w;
             }
+            _handleX = -1;
+            _handleY = -1;
             int row = _top;
             for (int y = 0; y < rows; row++) {
                 int sy = r.Y + 1 + y;
@@ -729,6 +864,9 @@ namespace NjTui {
                     if (_editing && _refStart >= 0 && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
                         && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
                         a = t.ListSel;              // the cells the reference in the formula stands for
+                    }
+                    if (_filling && !picked && row >= _fillTop && row <= _fillBottom && c >= _fillLeft && c <= _fillRight) {
+                        a = t.ListIdleSel;          // the cells the fill mark is dragged over
                     }
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
                     s.Fill(new Rect(x, sy, fill, high), ' ', a);
@@ -782,6 +920,11 @@ namespace NjTui {
                     }
                     if (x + w - 2 < r.X + r.W) {
                         s.PutSeal(x + w - 2, sy, cell.Seal);
+                    }
+                    if (row == LastRow && c == LastColumn && Focused && !_editing && !ReadOnly && Model != null && x + w - 1 < r.X + r.W) {
+                        _handleX = x + w - 1;       // the fill mark, on the line after the selection
+                        _handleY = sy + high - 1;
+                        s.Put(_handleX, _handleY, s.Ascii ? '+' : '▪', t.Tool);
                     }
                     x += w;
                 }
@@ -894,8 +1037,14 @@ namespace NjTui {
         /// <summary>The keys of the cell editor.</summary>
         void EditKey(KeyEvent e) {
             bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'v' || e.Ch == 'V' || e.Ch == '\x16');
-            bool newLine = (e.Code == KeyCode.Enter && (e.Alt || e.Ctrl || e.LineFeed))
+            bool ctrlEnter = (e.Code == KeyCode.Enter && !e.Alt && (e.Ctrl || e.LineFeed))
                 || (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'j' || e.Ch == 'J'));
+            bool several = _row != _anchorRow || _col != _anchorCol;
+            bool newLine = (e.Code == KeyCode.Enter && e.Alt) || (ctrlEnter && !several);
+            if (e.Code == KeyCode.F4 && !e.Ctrl && !e.Alt) {
+                CycleReference();
+                return;
+            }
             List<int> starts = LineStarts(_edit, _editWidth);
             int at = LineOf(starts);
             string before = _edit;
@@ -912,6 +1061,8 @@ namespace NjTui {
             _refStart = -1;
             if (e.Code == KeyCode.Esc) {
                 CancelEdit();
+            } else if (ctrlEnter && several) {
+                FillSelection();
             } else if (newLine) {
                 _edit = _edit.Insert(_caret, "\n");
                 _caret++;
@@ -1028,6 +1179,16 @@ namespace NjTui {
                     Step(lastRow, lastCol, e.Shift);
                     return true;
                 }
+                switch (e.Code) {
+                    case KeyCode.Up: ToEdge(-1, 0, e.Shift); return true;
+                    case KeyCode.Down: ToEdge(1, 0, e.Shift); return true;
+                    case KeyCode.Left: ToEdge(0, -1, e.Shift); return true;
+                    case KeyCode.Right: ToEdge(0, 1, e.Shift); return true;
+                }
+                if (e.Code == KeyCode.Char && e.Ch == ' ') {
+                    Move(lastRow, _col, 0, _col);       // the column
+                    return true;
+                }
                 return false;
             }
             switch (e.Code) {
@@ -1040,10 +1201,19 @@ namespace NjTui {
                 case KeyCode.Home: Step(_row, 0, e.Shift); return true;
                 case KeyCode.End: Step(_row, lastCol, e.Shift); return true;
                 case KeyCode.Tab: Tab(e.Shift); return true;
-                case KeyCode.Enter:
+                case KeyCode.Enter: Enter(e.Shift); return true;
                 case KeyCode.F2: BeginEdit(); return true;
+                case KeyCode.Backspace:
+                    if (Model != null && !ReadOnly) {
+                        Start("", true);
+                    }
+                    return true;
                 case KeyCode.Del: ClearSelection(); return true;
                 case KeyCode.Char:
+                    if (e.Shift && e.Ch == ' ') {
+                        Move(_row, lastCol, _row, 0);   // the row
+                        return true;
+                    }
                     if (Model != null && !ReadOnly && e.Ch >= ' ' && e.Ch != '\x7f') {
                         Start(e.Ch.ToString(), true);
                         return true;
@@ -1056,9 +1226,21 @@ namespace NjTui {
         /// <summary>Selecting, editing, sizing columns and the wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Rectangle;
-            if (_sizing >= 0 || _selecting || _pointing) {
+            if (_sizing >= 0 || _selecting || _pointing || _filling) {
                 if (e.Mouse == MouseKind.Drag) {
-                    if (_pointing) {
+                    if (_filling) {
+                        int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
+                        int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
+                        if (column < 0) {
+                            column = _left;
+                        }
+                        int down = row > LastRow ? row - LastRow : row < FirstRow ? FirstRow - row : 0;
+                        int across = column > LastColumn ? column - LastColumn : column < FirstColumn ? FirstColumn - column : 0;
+                        _fillTop = down >= across ? Math.Min(FirstRow, row) : FirstRow;     // one direction only
+                        _fillBottom = down >= across ? Math.Max(LastRow, row) : LastRow;
+                        _fillLeft = down < across ? Math.Min(FirstColumn, column) : FirstColumn;
+                        _fillRight = down < across ? Math.Max(LastColumn, column) : LastColumn;
+                    } else if (_pointing) {
                         int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
                         int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
                         if (column >= 0 && (row != _refToRow || column != _refToCol)) {
@@ -1080,6 +1262,10 @@ namespace NjTui {
                     if (_sizing >= 0 && ColumnResized != null) {
                         ColumnResized(_sizing, ColumnWidth(_sizing));
                     }
+                    if (_filling) {
+                        _filling = false;
+                        Fill();
+                    }
                     _sizing = -1;
                     _selecting = false;
                     _pointing = false;
@@ -1100,6 +1286,15 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y)) {
                 int c = ColumnAt(e.X);
                 int row = e.Y == r.Y ? -1 : RowAt(e.Y);
+                if (!_editing && e.X == _handleX && e.Y == _handleY) {
+                    _filling = true;
+                    _fillTop = FirstRow;
+                    _fillBottom = LastRow;
+                    _fillLeft = FirstColumn;
+                    _fillRight = LastColumn;
+                    App.Capture = this;
+                    return true;
+                }
                 if (_editing && row == _row && c == _col) {
                     return true;
                 }
@@ -1111,6 +1306,10 @@ namespace NjTui {
                 }
                 if (row < 0) {
                     int edge = EdgeAt(e.X);
+                    if (edge >= 0 && e.Clicks >= 2) {
+                        FitColumn(edge);
+                        return true;
+                    }
                     if (edge >= 0) {
                         _sizing = edge;
                         App.Capture = this;
