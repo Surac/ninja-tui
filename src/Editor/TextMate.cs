@@ -1001,15 +1001,18 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones, except where one repeats
-        /// a group that holds another, as in (?:\w++|::)++. Those become atomic groups, or the pattern tries every way to
-        /// split a word and takes exponential time.
+        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones. Atomic groups instead
+        /// where greedy backtracking costs: blanks (\s*+), and a repeated group that holds a repeat, as in (?:\w++|::)++,
+        /// which would try every way to split a word and take exponential time; and a repeated group without look-ahead.
         /// </summary>
         static string Possessive(string p) {
             List<int[]> found = new List<int[]>();          // atom start, the '+' of the quantifier, 1 when atomic
             List<int> open = new List<int>();               // index into found at each open group
             List<int> starts = new List<int>();             // where each open group starts
             int atom = -1;                                  // where the last atom starts
+            List<int> repeats = new List<int>();            // number of repeats before each open group
+            int repeatCount = 0;                            // '*' and '+' quantifiers read so far
+            int repeating = -1;                             // start of the last closed group that holds a repeat
             for (int i = 0; i < p.Length; i++) {
                 char c = p[i];
                 if (c == '\\' && i + 1 < p.Length) {
@@ -1029,12 +1032,15 @@ namespace NjTui {
                 } else if (c == '(') {
                     open.Add(found.Count);
                     starts.Add(i);
+                    repeats.Add(repeatCount);
                     atom = -1;
                 } else if (c == ')' && open.Count > 0) {
                     int first = open[open.Count - 1];
                     atom = starts[starts.Count - 1];
                     open.RemoveAt(open.Count - 1);
                     starts.RemoveAt(starts.Count - 1);
+                    repeating = repeatCount > repeats[repeats.Count - 1] ? atom : -1;
+                    repeats.RemoveAt(repeats.Count - 1);
                     if (found.Count > first && i + 2 < p.Length && (p[i + 1] == '*' || p[i + 1] == '+') && p[i + 2] == '+') {
                         for (int k = first; k < found.Count; k++) {
                             found[k][2] = 1;
@@ -1044,8 +1050,11 @@ namespace NjTui {
                         atom = -1;
                     }
                 } else if ((c == '*' || c == '+' || c == '?') && atom >= 0) {
+                    if (c != '?') {
+                        repeatCount++;
+                    }
                     if (i + 1 < p.Length && p[i + 1] == '+') {
-                        found.Add(new int[] { atom, i + 1, 0 });
+                        found.Add(new int[] { atom, i + 1, string.CompareOrdinal(p, atom, "\\s", 0, 2) == 0 || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
                         i++;
                     } else if (i + 1 < p.Length && p[i + 1] == '?') {
                         i++;
