@@ -148,8 +148,7 @@ namespace TuiDemo {
                     Menu cell = new Menu("");
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
                     empty.Run = sheet.ClearSelection;
-                    cell.Items.Add(empty);
-                    cell.All.Add(empty);
+                    cell.Add(empty);
                     return cell;
                 };
                 app.AddWindow(sheet);
@@ -295,8 +294,7 @@ namespace TuiDemo {
                 string what = entries[i][1];
                 MenuItem item = new MenuItem(entries[i][0], "", null, "");
                 item.Run = delegate() { Show(app, what); };
-                menu.Items.Add(item);
-                menu.All.Add(item);
+                menu.Add(item);
             }
             return menu;
         }
@@ -311,8 +309,7 @@ namespace TuiDemo {
                 MenuItem item = new MenuItem(texts[i], "", null, "");
                 item.Run = delegate() { app.Screen.DefaultBigPixels = kind; };
                 item.Checked = delegate() { return app.Screen.DefaultBigPixels == kind; };
-                menu.Items.Add(item);
-                menu.All.Add(item);
+                menu.Add(item);
             }
             return menu;
         }
@@ -320,7 +317,7 @@ namespace TuiDemo {
         // Builds the workbench with a File menu and a window per file, runs it until it quits.
         public void Run(VirtualTerminal term, string[] args, Action<UiApp> attach) {
             Languages.RegisterBuiltIn();
-            WorkbenchApp app = new WorkbenchApp();
+            using WorkbenchApp app = new WorkbenchApp();
             Menu file = new Menu("~F~ile");
             file.Add("~S~ixel pictures...", "", null, "What is drawn with Sixel; measure the terminal")
                 .Do(delegate() { SixelDialog.Show(app); });
@@ -328,6 +325,11 @@ namespace TuiDemo {
             file.Add("E~x~it", "Ctrl+Q", "demo.exit", "Leave the program");
             app.Menus.Add(file);
             app.Command("demo.exit", delegate() {
+                for (int i = 0; i < app.Windows.Count; i++) {   // a changed text asks before it is lost
+                    if (!app.Windows[i].CanClose()) {
+                        return;
+                    }
+                }
                 app.Quit = true;
             });
             app.Bind("Ctrl+Q", "demo.exit");

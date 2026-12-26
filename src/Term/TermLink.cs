@@ -13,7 +13,7 @@ using System.Threading;
 namespace NjTui {
 
     /// <summary>A byte link to a host for TermWindow.</summary>
-    public interface ITermLink {
+    public interface ITermLink : IDisposable {
         /// <summary>What the link connects to, for the status bar ("loopback", "tcp localhost:23").</summary>
         string Name { get; }
         /// <summary>Sends bytes to the host.</summary>
@@ -24,6 +24,11 @@ namespace NjTui {
         Action<string> Closed { get; set; }
         /// <summary>Ends the link.</summary>
         void Close();
+
+        /// <inheritdoc/>
+        void IDisposable.Dispose() {
+            Close();
+        }
     }
 
     /// <summary>A link that learns the terminal's size and type (Telnet NAWS and TERMINAL-TYPE, a pseudo terminal).</summary>

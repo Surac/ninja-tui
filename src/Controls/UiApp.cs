@@ -50,7 +50,7 @@ namespace NjTui {
     }
 
     /// <summary>The running UI.</summary>
-    public partial class UiApp {
+    public partial class UiApp : IDisposable {
         /// <summary>The terminal the UI runs on.</summary>
         public ITerminal Term;
         /// <summary>Turns the terminal's input into key events.</summary>
@@ -389,6 +389,7 @@ namespace NjTui {
         public void Open(ITerminal term) {
             Term = term ?? new Terminal();
             Input = new InputDecoder(Term);
+            _open = true;
             Term.Enter();
             if (_enhanced) {
                 Term.Write(Terminal.KeysOn);
@@ -408,10 +409,21 @@ namespace NjTui {
 
         /// <summary>Leaves the UI and restores the terminal.</summary>
         public void Close() {
+            if (!_open) {
+                return;
+            }
+            _open = false;
             if (_enhanced) {
                 Term.Write(Terminal.KeysOff);
             }
             Term.Leave();
+        }
+
+        bool _open;                     // between Open and Close
+
+        /// <summary>Closes the UI (for a using statement).</summary>
+        public void Dispose() {
+            Close();
         }
 
         /// <summary>pixels of one character cell (Sixel pictures are made for this size)</summary>
@@ -500,7 +512,7 @@ namespace NjTui {
         }
 
         /// <summary>where errors of the program are written (a program sets its own name)</summary>
-        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nj-tui-crash.log");
+        public string CrashLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-tui-crash.log");
 
         /// <summary>One step; an error of the program does not end it: the message says what happened, the log has the details.</summary>
         void Guarded(Dialog modal) {
@@ -523,6 +535,7 @@ namespace NjTui {
             long now = Environment.TickCount64;
             if (text != _lastError || now - _lastErrorAt > 1000) {
                 try {
+                    FileGuard.Check(CrashLog);
                     System.IO.File.AppendAllText(CrashLog, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + text + "\n\n");
                 } catch (Exception) {
                 }
@@ -538,7 +551,7 @@ namespace NjTui {
 
         /// <summary>
         /// Runs a modal view until its Done flag is set. A dialog can be run again (callers loop on invalid input);
-        /// when the program quits meanwhile, the dialog ends as cancelled (Result 0).
+        /// when the program quits meanwhile, the dialog ends as cancelled (Result -1).
         /// </summary>
         public void Exec(Dialog d) {
             if (d.Icon == null && DialogIcon != null) {
@@ -619,7 +632,9 @@ namespace NjTui {
             }
             KeyEvent e = Input.Read(holding ? Math.Min(InputTimeout, 20) : InputTimeout);
             if (_keyLog != null && e.Code != KeyCode.Timeout) {
-                System.IO.File.AppendAllText(_keyLog, e.Code + " ch=" + (int)e.Ch + " c=" + e.Ctrl + " a=" + e.Alt + " s=" + e.Shift + "\n");
+                if (FileGuard.Allowed(_keyLog)) {
+                    System.IO.File.AppendAllText(_keyLog, e.Code + " ch=" + (int)e.Ch + " c=" + e.Ctrl + " a=" + e.Alt + " s=" + e.Shift + "\n");
+                }
             }
             CheckResize();
             if (e.Code == KeyCode.Timeout) {
@@ -1158,7 +1173,7 @@ namespace NjTui {
             } else {
                 return -1;
             }
-            List<MenuItem> items = m.Items;
+            IReadOnlyList<MenuItem> items = m.Items;
             for (int i = 0; i < items.Count; i++) {
                 if (items[i].Text != "-") {
                     return i;
@@ -1753,8 +1768,19 @@ namespace NjTui {
             return h;
         }
 
-        /// <summary>Shows a message box; returns the index of the chosen button (or -1 for Esc).</summary>
+        /// <summary>Asks before something destructive: true only for the action button; Cancel is preselected.</summary>
+        public bool Confirm(string title, string text, string action) {
+            return Ask(title, text, 1, new string[] { action, "Cancel" }) == 0;
+        }
+
+        /// <summary>Shows a message box; returns the index of the chosen button (or -1 for Esc). The first is preselected:
+        /// for a destructive question use Confirm.</summary>
         public int MessageBox(string title, string text, params string[] buttons) {
+            return Ask(title, text, 0, buttons);
+        }
+
+        /// <summary>The message box with one of its buttons preselected.</summary>
+        int Ask(string title, string text, int chosen, string[] buttons) {
             Dialog d = new Dialog(title, 0, 0);
             string[] lines = text.Split('\n');
             int w = 30;
@@ -1802,8 +1828,11 @@ namespace NjTui {
                     bx = Math.Max(1, (w - rowWidth[lastRow]) / 2);
                 }
                 Button b = new Button(bx, h - 2 - rowWidth.Count + rowOf[i], buttons[i], i);
-                b.Default = i == 0;
+                b.Default = i == chosen;
                 d.Add(b);
+                if (i == chosen) {
+                    d.FocusOn(b);
+                }
                 bx += Hot.Length(buttons[i]) + 6;
             }
             Exec(d);

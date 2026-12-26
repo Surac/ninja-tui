@@ -413,8 +413,7 @@ namespace NjTui {
             MenuItem it = new MenuItem(text, "", null, hint);
             it.Checked = on;
             it.Run = run;
-            m.Items.Add(it);
-            m.All.Add(it);
+            m.Add(it);
         }
 
         /// <summary>Sets the format of the value column ("hex", "dec", "oct", "bin").</summary>

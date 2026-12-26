@@ -636,7 +636,7 @@ namespace NjTui {
                 controls.Add(d.IconView);
             }
             Control focus = d.Focus;
-            d.Controls.Clear();
+            d.ControlList.Clear();
             d.Focus = null;
             for (int i = 0; i < controls.Count; i++) {
                 d.Add(controls[i]);

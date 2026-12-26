@@ -166,7 +166,7 @@ namespace NjTui {
                         return;
                     }
                     string n = list.Items[list.SelectedIndex];
-                    if (app.MessageBox("Delete Session", "Delete the session " + n + "?", "~D~elete", "Cancel") != 0) {
+                    if (!app.Confirm("Delete Session", "Delete the session " + n + "?", "~D~elete")) {
                         return;
                     }
                     try {

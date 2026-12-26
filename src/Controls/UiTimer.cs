@@ -9,6 +9,7 @@ namespace NjTui {
         internal long Due;
         internal bool Once;
         internal Action Action;
+        internal bool Busy;
 
         /// <summary>True once stopped (an After timer stops itself when it runs).</summary>
         public bool Stopped { get; private set; }

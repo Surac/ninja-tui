@@ -498,7 +498,7 @@ namespace NjTui {
         /// <summary>Shows other fields (null or empty: the empty text); the controls are made again.</summary>
         public void SetFields(List<FormField> fields) {
             _fields = fields ?? new List<FormField>();
-            Controls.Clear();
+            ControlList.Clear();
             Focus = null;
             ScrollY = 0;
             FormRows.Build(this, App, _fields, Math.Max(24, Inner.W), 1, delegate(FormField f) {

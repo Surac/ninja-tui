@@ -549,8 +549,7 @@ namespace NjTui {
                         col.Hidden = !col.Hidden;
                         _left = Math.Min(_left, Scrollable());
                     };
-                    m.Items.Add(it);
-                    m.All.Add(it);
+                    m.Add(it);
                 }
                 return m;
             }

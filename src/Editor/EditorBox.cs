@@ -1981,7 +1981,7 @@ namespace NjTui {
                     }
                     TakeCompletion(item, st);
                 };
-                m.Items.Add(it);
+                m.Add(it);
             }
             if (items.Count > 15) {
                 App.Message = "15 of " + items.Count + " proposals: type more to narrow them";

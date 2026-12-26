@@ -16,6 +16,22 @@ namespace NjTui {
         uint _savedIn;                  // console modes saved (Windows)
         uint _savedOut;
         bool _raw;
+        bool _entered;                  // between Enter and Leave
+        bool _hooked;
+
+        /// <summary>A program that dies between Enter and Leave still gives the terminal back.</summary>
+        void Hook() {
+            if (_hooked) {
+                return;
+            }
+            _hooked = true;
+            AppDomain.CurrentDomain.ProcessExit += delegate(object sender, EventArgs e) {
+                Leave();
+            };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs e) {
+                Leave();
+            };
+        }
         /// <summary>report mouse events (SGR 1006)</summary>
         public bool Mouse = true;
         /// <summary>ask for the kitty keyboard protocol (Ctrl+Shift and Ctrl+Enter keys, key release); terminals that do not know it ignore the request</summary>
@@ -225,6 +241,8 @@ namespace NjTui {
 
         /// <summary>Raw input, alternate screen, mouse and bracketed paste on.</summary>
         public void Enter() {
+            _entered = true;
+            Hook();
             SetRaw(true);
             string s = "\u001b[?1049h\u001b[?7l\u001b[?2004h\u001b[?25l";
             if (Mouse) {
@@ -239,6 +257,10 @@ namespace NjTui {
 
         /// <summary>Everything back as it was: normal screen, cooked input.</summary>
         public void Leave() {
+            if (!_entered) {
+                return;
+            }
+            _entered = false;
             if (EnhancedKeys) {
                 Write(KeysOff);
             }

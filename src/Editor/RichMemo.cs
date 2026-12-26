@@ -122,6 +122,10 @@ namespace NjTui {
         int _ar = -1, _ac;              // the other end of the selection (-1: none)
         int _pendStyle, _pendColor = -1;    // what the next typed character gets
         int _top;                       // first shown visual line
+        int _followRow = -1;            // the caret and size the view followed last
+        int _followCol;
+        int _followLines;
+        int _followHeight;
         int _wantX = -1;                // the column Up and Down keep
 
         /// <summary>The visual lines as last wrapped.</summary>
@@ -1187,8 +1191,16 @@ namespace NjTui {
             return y < 0 ? Math.Max(0, k - 1) : k;
         }
 
-        /// <summary>Keeps the caret on the screen.</summary>
+        /// <summary>Keeps the caret on the screen after it moved; the wheel and the scroll bar may look elsewhere.</summary>
         void Follow() {
+            if (_row == _followRow && _col == _followCol && _lines.Count == _followLines && Rows == _followHeight) {
+                _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
+                return;
+            }
+            _followRow = _row;
+            _followCol = _col;
+            _followLines = _lines.Count;
+            _followHeight = Rows;
             int k = CaretLine();
             _top = Math.Max(Math.Min(_top, k), FirstTopFor(k));
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));

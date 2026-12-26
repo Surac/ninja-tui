@@ -335,7 +335,7 @@ namespace NjTui {
         static void Entry(Menu m, string text, string command, string hint, Func<bool> on) {
             MenuItem it = new MenuItem(text, "", command, hint);
             it.Checked = on;
-            m.Items.Add(it);
+            m.Add(it);
         }
 
         /// <summary>The standard "…" menu of a tab row: the switches of the front editor, the area's layout actions, moving and closing the window.</summary>
@@ -472,7 +472,7 @@ namespace NjTui {
                     int c = code;
                     MenuItem it = new MenuItem(c >= 1000 ? "~E~ven heights" : "~E~ven widths", "", null, "forget the dragged sizes of these groups");
                     it.Run = delegate() { EvenSizes(c); };
-                    m.Items.Add(it);
+                    m.Add(it);
                 }
             } else if (kind == "collapsed") {
                 string cmd = arg == "Left" ? "view.collapseleft" : arg == "Right" ? "view.collapseright" : "view.collapsepanel";

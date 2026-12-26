@@ -597,7 +597,7 @@ namespace NjTui {
             App.Command("debug.cursor", RunToCursor);
             App.Command("debug.toggle", ToggleHere);
             App.Command("debug.clearbreaks", delegate() {
-                if (Breakpoints.Count > 0 && App.MessageBox("Breakpoints", "Remove all " + Breakpoints.Count + " breakpoints?", "~R~emove", "Cancel") == 0) {
+                if (Breakpoints.Count > 0 && App.Confirm("Breakpoints", "Remove all " + Breakpoints.Count + " breakpoints?", "~R~emove")) {
                     Breakpoints.Clear();
                     BreakpointsChanged();
                 }

@@ -67,6 +67,7 @@ namespace NjTui {
                 for (int k = 0; k < Pages[i].Count; k++) {
                     Pages[i][k].Parent = d;
                     Pages[i][k].App = d.App;
+                    d.Place(Pages[i][k]);
                 }
             }
             if (Pages.Count > 0) {
@@ -119,11 +120,11 @@ namespace NjTui {
             List<Control> old = Pages[_front];
             for (int k = 0; k < old.Count; k++) {
                 lost = lost || d.Focus == old[k];
-                d.Controls.Remove(old[k]);
+                d.ControlList.Remove(old[k]);
             }
-            int at = d.Controls.IndexOf(this) + 1;
+            int at = d.ControlList.IndexOf(this) + 1;
             for (int k = 0; k < Pages[i].Count; k++) {
-                d.Controls.Insert(at + k, Pages[i][k]);
+                d.ControlList.Insert(at + k, Pages[i][k]);
             }
             _front = i;
             if (lost) {

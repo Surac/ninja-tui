@@ -44,11 +44,16 @@ namespace NjTui {
 
         /// <summary>Adds a control; its position and size are those it has now (control coordinates: 1,1 is the first inner cell).</summary>
         public override Control Add(Control c) {
+            Place(c);
+            return base.Add(c);
+        }
+
+        /// <inheritdoc/>
+        internal override void Place(Control c) {
             c.DesignRX = c.Left;
             c.DesignRY = c.Top;
             c.DesignW = c.Width;
             c.DesignH = c.Height;
-            return base.Add(c);
         }
 
         /// <summary>
@@ -124,7 +129,7 @@ namespace NjTui {
         public override bool OnKey(KeyEvent e) {
             Arrange();
             if (!TabCycles && e.Code == KeyCode.Tab && Controls.Count > 0) {
-                int at = Controls.IndexOf(Focus);
+                int at = ControlList.IndexOf(Focus);
                 int last = -1, first = -1;
                 for (int i = 0; i < Controls.Count; i++) {
                     if (Controls[i].Focusable) {

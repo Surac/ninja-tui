@@ -928,8 +928,7 @@ namespace NjTui {
             MenuItem it = new MenuItem(text, "", null, hint);
             it.Checked = on;
             it.Run = run;
-            m.Items.Add(it);
-            m.All.Add(it);
+            m.Add(it);
         }
 
         /// <summary>The right-click menu: link, settings, copy and paste, serial lines, modes, sending, capture, clear and reset.</summary>

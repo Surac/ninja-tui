@@ -187,14 +187,19 @@ namespace NjTui {
             bool ran = false;
             for (int i = 0; i < _timers.Count; i++) {
                 UiTimer t = _timers[i];
-                if (!t.Stopped && now >= t.Due) {
+                if (!t.Stopped && !t.Busy && now >= t.Due) {
                     if (t.Once) {
                         t.Stop();
                     } else {
                         t.Due = now + t.Period;
                     }
                     ran = true;
-                    t.Action();
+                    t.Busy = true;          // a dialog the action opens runs the timers: not this one again
+                    try {
+                        t.Action();
+                    } finally {
+                        t.Busy = false;
+                    }
                 }
             }
             _timers.RemoveAll(delegate(UiTimer t) { return t.Stopped; });

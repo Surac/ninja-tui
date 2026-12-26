@@ -24,6 +24,12 @@ namespace NjTui {
         /// <summary>The chosen item's text ("" when none).</summary>
         public override string Text {
             get { return _selected >= 0 && _selected < Items.Count ? Items[_selected] : ""; }
+            set {
+                int i = Items.IndexOf(value);
+                if (i >= 0) {
+                    SelectedIndex = i;      // a text that is not one of the items changes nothing
+                }
+            }
         }
 
         /// <summary>A drop-down at a position, one row high.</summary>

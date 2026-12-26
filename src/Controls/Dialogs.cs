@@ -112,8 +112,17 @@ namespace NjTui {
     /// docked pane share.
     /// </summary>
     public abstract class ControlSurface : Window {
-        /// <summary>The controls of the surface, in Tab order.</summary>
-        public List<Control> Controls = new List<Control>();
+        readonly List<Control> _controls = new List<Control>();
+
+        /// <summary>The controls of the surface, in Tab order (Add puts one in).</summary>
+        public IReadOnlyList<Control> Controls {
+            get { return _controls; }
+        }
+
+        /// <summary>The list behind Controls, for the library's own reordering.</summary>
+        internal List<Control> ControlList {
+            get { return _controls; }
+        }
         /// <summary>The control with the keyboard focus.</summary>
         public Control Focus;
         /// <summary>sees every key before the controls</summary>
@@ -123,11 +132,15 @@ namespace NjTui {
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane of tall content
         Control _shownFocus;            // the focus the scrolling followed last (the wheel may move away from it)
 
+        /// <summary>Notes what the surface needs to know of a control's place (a docked pane: the designed one).</summary>
+        internal virtual void Place(Control c) {
+        }
+
         /// <summary>Adds a control; the first focusable one gets the focus.</summary>
         public virtual Control Add(Control c) {
             c.Parent = this;
             c.App = App;
-            Controls.Add(c);
+            _controls.Add(c);
             if (Focus == null && c.Focusable) {
                 Focus = c;
             }
@@ -217,7 +230,7 @@ namespace NjTui {
             }
             _syncing = true;
             Control old = _entered;
-            if (old != null && Controls.Contains(old)) {
+            if (old != null && ControlList.Contains(old)) {
                 old.OnLeaveFocus();
                 if ((Focus == null || Focus.CausesValidation) && old.Enabled && old.Visible) {
                     System.ComponentModel.CancelEventArgs check = new System.ComponentModel.CancelEventArgs();
@@ -750,8 +763,8 @@ namespace NjTui {
                             row.RemoveAt(k);
                             row.Add(c);
                             // Tab follows the row too
-                            Controls.Remove(c);
-                            Controls.Insert(Controls.IndexOf(row[row.Count - 2]) + 1, c);
+                            ControlList.Remove(c);
+                            ControlList.Insert(ControlList.IndexOf(row[row.Count - 2]) + 1, c);
                             break;
                         }
                     }
@@ -2332,7 +2345,7 @@ namespace NjTui {
                     }
                 }
                 if (save && !folder && ConfirmOverwrite && File.Exists(full)
-                    && app.MessageBox(title, Path.GetFileName(full) + " exists already. Replace it?", "~R~eplace", "Cancel") != 0) {
+                    && !app.Confirm(title, Path.GetFileName(full) + " exists already. Replace it?", "~R~eplace")) {
                     return false;
                 }
                 result = folder ? fb.Dir : full;

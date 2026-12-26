@@ -1204,10 +1204,18 @@ namespace NjTui {
     public sealed class Menu {
         /// <summary>The title on the menu bar ("~" marks the hot letter).</summary>
         public string Title;
+        List<MenuItem> _items = new List<MenuItem>();
+        readonly List<MenuItem> _all = new List<MenuItem>();
+
         /// <summary>The visible entries.</summary>
-        public List<MenuItem> Items = new List<MenuItem>();
-        /// <summary>every entry, also the hidden ones</summary>
-        public List<MenuItem> All = new List<MenuItem>();
+        public IReadOnlyList<MenuItem> Items {
+            get { return _items; }
+        }
+
+        /// <summary>Every entry, also the hidden ones.</summary>
+        public IReadOnlyList<MenuItem> All {
+            get { return _all; }
+        }
         /// <summary>null: always on the menu bar; else only while it is true</summary>
         public Func<bool> Visible;
         /// <summary>the tool module of the whole menu ("": the editor itself; see MenuModules)</summary>
@@ -1224,9 +1232,13 @@ namespace NjTui {
 
         /// <summary>Adds an entry.</summary>
         public Menu Add(string text, string keyText, string command, string hint) {
-            MenuItem it = new MenuItem(text, keyText, command, hint);
-            Items.Add(it);
-            All.Add(it);
+            return Add(new MenuItem(text, keyText, command, hint));
+        }
+
+        /// <summary>Adds an entry built by the caller.</summary>
+        public Menu Add(MenuItem item) {
+            _items.Add(item);
+            _all.Add(item);
             return this;
         }
 
@@ -1307,10 +1319,7 @@ namespace NjTui {
 
         /// <summary>Adds a separator line.</summary>
         public Menu Separator() {
-            MenuItem it = new MenuItem("-", "", null, null);
-            Items.Add(it);
-            All.Add(it);
-            return this;
+            return Add(new MenuItem("-", "", null, null));
         }
 
         /// <summary>
@@ -1342,7 +1351,7 @@ namespace NjTui {
             while (list.Count > 0 && list[list.Count - 1].Text == "-") {
                 list.RemoveAt(list.Count - 1);
             }
-            Items = list;
+            _items = list;
         }
     }
 

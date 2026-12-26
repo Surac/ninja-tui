@@ -160,9 +160,9 @@ namespace NjTui {
             k.Add(new StatusItem("~Enter~ Run", "key:Enter"));
             k.Add(new StatusItem("~↑↓~ History", "key:Up"));
             if (Running > 0) {
-                k.Add(new StatusItem("~Ctrl+C~ Stop job", "terminal.stop"));
+                k.Add(new StatusItem("~Ctrl+C~ Stop job", "key:Ctrl+C"));
             }
-            k.Add(new StatusItem("~Ctrl+L~ Clear", "terminal.clear"));
+            k.Add(new StatusItem("~Ctrl+L~ Clear", "key:Ctrl+L"));
             k.Add(new StatusItem("~PgUp~ Scroll back", "key:PgUp"));
             return k;
         }

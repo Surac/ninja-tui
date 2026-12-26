@@ -40,7 +40,7 @@ namespace NjTui {
                         e.ExpandSnippet(e.CurC, body);
                     }
                 };
-                m.Items.Add(it);
+                m.Add(it);
             }
             App.OpenPopup(m, App.Screen.CursorX, App.Screen.CursorY, true);
             App.Message = names.Count > 20 ? names.Count + " snippets, the first 20 listed; type a prefix and Tab" : names.Count + " snippets: type the prefix and Tab";
@@ -99,7 +99,7 @@ namespace NjTui {
                 }
                 MenuItem it = new MenuItem(label.Replace("~", "~~"), "", null, "Go to " + where);
                 it.Run = delegate() { Jump(at); };
-                m.Items.Add(it);
+                m.Add(it);
             }
             App.Message = l.Count + (title == "References" ? " uses of " : " definitions of ") + name + (l.Count > 20 ? ", the first 20 listed" : "");
             App.OpenPopup(m, Math.Max(0, App.Screen.CursorX - 2), App.Screen.CursorY, true);

@@ -603,7 +603,7 @@ namespace NjTui {
             }
             bool folder = Directory.Exists(path);
             string what = folder ? "the folder and everything in it" : "the file";
-            if (App.MessageBox("Delete", "Delete " + what + "? This cannot be undone.\n" + path, "~D~elete", "Cancel") != 0) {
+            if (!App.Confirm("Delete", "Delete " + what + "? This cannot be undone.\n" + path, "~D~elete")) {
                 return;
             }
             try {
