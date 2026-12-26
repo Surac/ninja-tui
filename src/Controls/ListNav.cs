@@ -54,6 +54,18 @@ namespace NjTui {
             Top = Math.Max(0, Math.Min(Top, Math.Max(0, Count - Rows)));
         }
 
+        int _seenSelected = -2, _seenRows, _seenCount;
+
+        /// <summary>For drawing: scrolls the selection into view when it, the rows or the items changed since the last
+        /// time; else the view stays where the wheel or the scroll lane put it.</summary>
+        public void Follow() {
+            bool changed = Selected != _seenSelected || Rows != _seenRows || Count != _seenCount;
+            Fit(changed);
+            _seenSelected = Selected;
+            _seenRows = Rows;
+            _seenCount = Count;
+        }
+
         /// <summary>Selects an item (clamped) and scrolls it into view.</summary>
         public void Move(int to) {
             if (Count == 0) {

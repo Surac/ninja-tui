@@ -368,11 +368,27 @@ namespace NjTui {
             _top = Math.Max(0, _top);
         }
 
+        int _seenSelected = -2, _seenItems, _seenWidth, _seenHeight;
+        ListViewMode _seenMode;
+
+        /// <summary>For drawing: the selection is scrolled into view when it, the items or the size changed; else the view
+        /// stays where the wheel or the scroll lane put it.</summary>
+        void Follow() {
+            if (SelectedIndex != _seenSelected || _shown.Count != _seenItems || Width != _seenWidth || Height != _seenHeight || Mode != _seenMode) {
+                Fit();
+                _seenSelected = SelectedIndex;
+                _seenItems = _shown.Count;
+                _seenWidth = Width;
+                _seenHeight = Height;
+                _seenMode = Mode;
+            }
+        }
+
         /// <summary>Draws the view of the current mode.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Order();
-            Fit();
+            Follow();
             s.Fill(new Rect(Bounds.X, Bounds.Y, Width, Height), ' ', t.List);
             if (Mode == ListViewMode.Details) {
                 DrawDetails(s, t);
