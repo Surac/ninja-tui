@@ -79,5 +79,5 @@ keys \e[<0;38;10M\e[<32;48;11M\e[<0;48;11m
 expect =F2+E1:E2*C5:
 expect D6
 keys \r
-expect =F2+E1:E2*C5:
+expect 2*C5:D6
 keys \x11
