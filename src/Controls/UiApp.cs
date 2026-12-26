@@ -556,7 +556,7 @@ namespace NjTui {
                 Capture = null;         // a control of the closed dialog held the mouse (maybe on a card)
             }
             if (!d.Done) {
-                d.Result = 0;
+                d.Result = -1;          // the program ended (terminal closed): as cancelled, never the first button
             }
         }
 
