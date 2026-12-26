@@ -99,6 +99,6 @@ there.
 | `src/Term/` | terminal emulator and windows, pty, serial links |
 | `src/Art/` | picture display (blocks, Sixel, kitty), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |
 | `src/Workbench/` | `WorkbenchApp`, the standard workbench look; `Testing/` holds the input driver and fuzzer |
-| `data/syntax/` | TextMate grammars, languages, snippets, word lists |
+| `data/syntax/` | TextMate grammars (`grammars.zip`, packed by `tools/pack-grammars.py`; a file in a `grammars/` folder wins over the packed one), languages, snippets, word lists |
 
 Licenses of the grammars and fonts: `THIRD-PARTY-NOTICES.md`.
