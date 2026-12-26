@@ -26,9 +26,9 @@ namespace NjTui {
     /// top, dragging it moves it, dragging the marks around the selected frame resizes it, a double click activates, the
     /// wheel scrolls.
     /// </summary>
-    public sealed class FrameBoard : Control {
+    public sealed class FrameBoard : Control, ISplittable {
         /// <summary>The frames, the back one first.</summary>
-        public readonly List<FrameBox> Frames = new List<FrameBox>();
+        public List<FrameBox> Frames { get; private set; } = new List<FrameBox>();
         /// <summary>Columns of the page.</summary>
         public int PageWidth { get; set; } = 80;
         /// <summary>Rows of the page.</summary>
@@ -49,6 +49,7 @@ namespace NjTui {
 
         int _scrollX, _scrollY;
         FrameBox _selected;
+        FrameBoard _original;           // a second view: the board whose frames and selection it shows
         FrameBox _drag;                 // the frame the mouse moves or resizes
         int _dragX, _dragY;             // where the drag began, on the screen
         int _sideX, _sideY;             // which sides follow the mouse (-1 left or top, 1 right or bottom, both 0: the frame moves)
@@ -64,15 +65,53 @@ namespace NjTui {
 
         /// <summary>The selected frame (null: none).</summary>
         public FrameBox Selected {
-            get { return _selected; }
+            get { return _original != null ? _original.Selected : _selected; }
             set {
-                if (_selected != value) {
+                if (_original != null) {
+                    _original.Selected = value;
+                } else if (_selected != value) {
                     _selected = value;
                     if (SelectionChanged != null) {
                         SelectionChanged();
                     }
                 }
             }
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            FrameBoard second = new FrameBoard(0, 0, 1, 1);
+            second.App = App;
+            second.Host = Host;
+            second._original = this;
+            second._scrollX = _scrollX;
+            second._scrollY = _scrollY;
+            second.FrameChanged += delegate(FrameBox frame, Rect before) {
+                Report(frame, before);
+            };
+            second.FrameActivated += delegate(FrameBox frame) {
+                if (FrameActivated != null) {
+                    FrameActivated(frame);
+                }
+            };
+            second.SyncView(this);
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            FrameBoard f = (FrameBoard)first;
+            Frames = f.Frames;
+            PageWidth = f.PageWidth;
+            PageHeight = f.PageHeight;
+            DrawContent = f.DrawContent;
+            DeleteRequested = f.DeleteRequested;
+            FrameMenu = f.FrameMenu;
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
+            _drag = null;
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>
@@ -146,8 +185,8 @@ namespace NjTui {
                 }
             }
             s.Clip = page;
-            if (_selected != null && Frames.Contains(_selected)) {
-                DrawMarks(s, OnScreen(_selected), Focused ? t.EditSel : t.Input);
+            if (Selected != null && Frames.Contains(Selected)) {
+                DrawMarks(s, OnScreen(Selected), Focused ? t.EditSel : t.Input);
             }
             s.Clip = clip;
             ScrollLane.DrawV(s, t, v.X + v.W - 1, v.Y, v.H - 1, t.Dialog >> 4, PageHeight + 2, _scrollY, v.H - 1);
@@ -200,8 +239,8 @@ namespace NjTui {
                 return false;
             }
             if (e.Code == KeyCode.Tab) {
-                int next = Frames.IndexOf(_selected) + (e.Shift ? -1 : 1);
-                if (_selected == null) {
+                int next = Frames.IndexOf(Selected) + (e.Shift ? -1 : 1);
+                if (Selected == null) {
                     next = e.Shift ? Frames.Count - 1 : 0;
                 }
                 if (next < 0 || next >= Frames.Count) {
@@ -209,27 +248,27 @@ namespace NjTui {
                     return false;               // past the last frame: the focus moves on
                 }
                 Selected = Frames[next];
-                ScrollTo(_selected);
+                ScrollTo(Selected);
                 return true;
             }
             int dx = e.Code == KeyCode.Left ? -1 : e.Code == KeyCode.Right ? 1 : 0;
             int dy = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : 0;
             if (dx != 0 || dy != 0) {
-                if (_selected == null) {
+                if (Selected == null) {
                     _scrollX = Math.Max(0, Math.Min(PageWidth + 3 - View.W, _scrollX + dx));
                     _scrollY = Math.Max(0, Math.Min(PageHeight + 3 - View.H, _scrollY + dy));
-                } else if (!_selected.Locked) {
-                    Rect a = _selected.Area;
+                } else if (!Selected.Locked) {
+                    Rect a = Selected.Area;
                     Rect to = e.Shift ? Keep(a.X, a.Y, Math.Min(a.W + dx, PageWidth - a.X), Math.Min(a.H + dy, PageHeight - a.Y)) : Keep(a.X + dx, a.Y + dy, a.W, a.H);
                     if (to.X != a.X || to.Y != a.Y || to.W != a.W || to.H != a.H) {
-                        _selected.Area = to;
-                        ScrollTo(_selected);
-                        Report(_selected, a);
+                        Selected.Area = to;
+                        ScrollTo(Selected);
+                        Report(Selected, a);
                     }
                 }
                 return true;
             }
-            if (_selected == null) {
+            if (Selected == null) {
                 return false;
             }
             if (e.Code == KeyCode.Esc) {
@@ -238,18 +277,18 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Enter) {
                 if (FrameActivated != null) {
-                    FrameActivated(_selected);
+                    FrameActivated(Selected);
                 }
                 return true;
             }
             if (e.Code == KeyCode.Del) {
                 if (DeleteRequested != null) {
-                    DeleteRequested(_selected);
+                    DeleteRequested(Selected);
                 }
                 return true;
             }
             if (e.Code == KeyCode.Char && (e.Ch == '+' || e.Ch == '-')) {
-                Order(_selected, Frames.IndexOf(_selected) + (e.Ch == '+' ? 1 : -1));
+                Order(Selected, Frames.IndexOf(Selected) + (e.Ch == '+' ? 1 : -1));
                 return true;
             }
             return false;
@@ -296,18 +335,18 @@ namespace NjTui {
             }
             int sideX = 0, sideY = 0;
             FrameBox hit = null;
-            if (_selected != null && Frames.Contains(_selected)) {          // its outline first: it lies over the others
-                Rect r = OnScreen(_selected);
+            if (Selected != null && Frames.Contains(Selected)) {          // its outline first: it lies over the others
+                Rect r = OnScreen(Selected);
                 if (e.X >= r.X - 1 && e.X <= r.X + r.W && e.Y >= r.Y - 1 && e.Y <= r.Y + r.H && !r.Contains(e.X, e.Y)) {
                     sideX = e.X < r.X ? -1 : e.X >= r.X + r.W ? 1 : 0;
                     sideY = e.Y < r.Y ? -1 : e.Y >= r.Y + r.H ? 1 : 0;
-                    hit = _selected;
+                    hit = Selected;
                 }
             }
             if (hit == null) {
                 hit = At(e.X, e.Y);
             }
-            bool twice = hit != null && hit == _selected && sideX == 0 && sideY == 0 && e.Clicks >= 2;
+            bool twice = hit != null && hit == Selected && sideX == 0 && sideY == 0 && e.Clicks >= 2;
             Selected = hit;
             if (twice && FrameActivated != null) {
                 FrameActivated(hit);

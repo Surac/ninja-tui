@@ -4,3 +4,12 @@ press {Tab}
 keys \e[1;2C
 keys \e[B
 dump
+# split view: both views show the same frames
+keys \ev
+wait 200
+keys s
+expect │
+keys \ev
+wait 200
+keys t
+expect Headline

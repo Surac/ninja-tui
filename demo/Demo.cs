@@ -88,6 +88,28 @@ namespace TuiDemo {
         }
     }
 
+    // A pane with a page of frames that can be split into two views.
+    public sealed class FramesPane : DockingPane, ISplitView {
+        // The box around the board.
+        public SplitBox Splitter { get; private set; }
+
+        // An empty pane in the editor area.
+        public FramesPane(UiApp app) : base(app, "Frames", 1, 1) {
+            Site = DockSite.Editor;
+        }
+
+        // Puts the board into the pane.
+        public void Show(FrameBoard board) {
+            Splitter = new SplitBox(board);
+            Splitter.Left = board.Left;
+            Splitter.Top = board.Top;
+            Splitter.Width = board.Width;
+            Splitter.Height = board.Height;
+            Splitter.Anchor = Anchor.All;
+            Add(Splitter);
+        }
+    }
+
     // A window with a line of every big font.
     public sealed class BigSample : Window {
         // Draw with grey steps.
@@ -183,8 +205,7 @@ namespace TuiDemo {
                 return;
             }
             if (what == "frames:") {
-                DockingPane pane = new DockingPane(app, "Frames", 1, 1);
-                pane.Site = DockSite.Editor;
+                FramesPane pane = new FramesPane(app);
                 FrameBoard board = new FrameBoard(1, 1, 1, 1);
                 board.Anchor = Anchor.All;
                 board.PageWidth = 60;
@@ -197,7 +218,7 @@ namespace TuiDemo {
                     s.Fill(r, ' ', app.Theme.List);
                     s.Text(r.X, r.Y, (string)frame.Tag, app.Theme.List);
                 };
-                pane.Add(board);
+                pane.Show(board);
                 app.AddWindow(pane);
                 app.DockWindow(pane, DockSite.Editor, 0);
                 return;

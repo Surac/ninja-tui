@@ -77,7 +77,8 @@ The same in every control, window and dialog:
 Every document window (editor, hex, memory, disassembly, sheet, rich text, Markdown, logic analyser) shows its
 content once or twice, side by side or one above the other; the mouse drags the divider. The commands are
 `view.panes.columns`, `view.panes.rows` and `view.panes.off` (also in the window menu). Keys and commands go to the view
-clicked last (`window.Splitter.Current`). A program's own control implements `ISplittable` and is wrapped in a
+clicked last (`window.Splitter.Current`). A page of frames (`FrameBoard`) splits too. A program's own control implements
+`ISplittable` and is wrapped in a
 `SplitBox`; its window implements `ISplitView`.
 
 ## Layout
