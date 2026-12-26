@@ -79,6 +79,10 @@ namespace NjTui {
                 int row = 0;
                 while (par < doc.Pars.Count) {
                     RichPar p = doc.Pars[par];
+                    if (p.Kind == (int)RichKind.Page) {
+                        par++;                      // the text goes on in the next frame
+                        break;
+                    }
                     // an image is no higher than the frame, else it would never be placed
                     int rows = p.ImagePath != null ? Math.Max(1, Math.Min(p.ImageRows, f.Height)) : Math.Max(1, p.Size);
                     if (row + rows > f.Height) {
@@ -92,7 +96,7 @@ namespace NjTui {
                         }
                         if (widest.W > 0) {
                             Placed image = new Placed();
-                            image.Line = _layout.MakeLine(par, 0, 0, widest.W);
+                            image.Line = _layout.MakeLine(par, 0, 0, widest.W, 0);
                             image.Line.Height = rows;
                             image.X = widest.X;
                             image.Y = row;
@@ -106,20 +110,21 @@ namespace NjTui {
                         continue;
                     }
                     foreach (Rect free in Free(f, row, rows)) {
-                        int w = free.W - RichLayout.Indent(p), n = p.Text.Length;
-                        if (w < 1 || at < n && RichLayout.CharWidth(p, at) > w) {
+                        int indent, w, n = p.Text.Length;
+                        RichLayout.Margins(p, at, free.W, out indent, out w);
+                        if (indent >= free.W || at < n && RichLayout.CharWidth(p, at) > w) {
                             continue;
                         }
                         int end = RichLayout.Break(p, at, w);
                         Placed line = new Placed();
-                        line.Line = _layout.MakeLine(par, at, end - at, w);
+                        line.Line = _layout.MakeLine(par, at, end - at, w, indent);
                         line.X = free.X;
                         line.Y = row;
                         line.Width = free.W;
                         lines.Add(line);
                         placed = true;
                         at = end;
-                        if (at >= n) {
+                        if (at >= n && !(n > 0 && p.Text[n - 1] == '\n' && line.Line.Length > 0)) {
                             par++;
                             at = 0;
                             break;

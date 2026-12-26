@@ -30,7 +30,9 @@ namespace NjTui {
         /// <summary>A horizontal rule (a paragraph without text).</summary>
         Rule,
         /// <summary>A line of a code block.</summary>
-        Code
+        Code,
+        /// <summary>A page break (a paragraph without text; needs RichFeatures.Breaks).</summary>
+        Page
     }
 
     /// <summary>One paragraph of a RichDocument: its characters with their attributes and what kind of line it is.</summary>
@@ -43,7 +45,8 @@ namespace NjTui {
         public bool Table;
         public int Task;                                // a bullet item with a box: 1 open, 2 done
         public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
-        public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line
+        public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line, 10 page break
+        public int Left, Right, First;                  // indents in columns; First is the first line's, relative to Left
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
         public RichAlign Align;
         public bool Smooth;                             // grey steps in the big font
@@ -130,8 +133,16 @@ namespace NjTui {
                         q.Smooth = false;
                         q.Pixels = BigPixels.Default;
                     }
-                    if (q.Kind > 0 && !Has(RichFeatures.Blocks)) {
+                    if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : RichFeatures.Blocks)) {
                         q.Kind = 0;
+                    }
+                    if (!Has(RichFeatures.Indent)) {
+                        q.Left = 0;
+                        q.Right = 0;
+                        q.First = 0;
+                    }
+                    if (!Has(RichFeatures.Breaks)) {
+                        q.Text.Replace('\n', ' ');
                     }
                 }
                 Forget();
@@ -199,6 +210,14 @@ namespace NjTui {
                     sb.Append("---");
                     continue;
                 }
+                if (q.Kind == (int)RichKind.Page && Has(RichFeatures.Breaks)) {
+                    sb.Append(PageMark);
+                    continue;
+                }
+                if (Has(RichFeatures.Indent) && (q.Left != 0 || q.Right != 0 || q.First != 0)) {
+                    AppendIndents(sb, q);
+                }
+                int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
                     sb.Append(new string('#', q.Kind)).Append(' ');
                 } else if (q.Kind == 7 && Has(RichFeatures.Blocks)) {
@@ -236,8 +255,79 @@ namespace NjTui {
                     sb.Append(gs);
                     k = e;
                 }
+                if (Has(RichFeatures.Breaks)) {
+                    sb.Replace("\n", "\\\n", start, sb.Length - start);      // CommonMark: a backslash ends a hard line
+                    if (EndsOpen(sb)) {
+                        sb.Append(' ');                             // a backslash of the text itself is no break
+                    }
+                }
             }
             return sb.ToString();
+        }
+
+        const string PageMark = "<!-- pagebreak -->";
+
+        /// <summary>Writes the line of indents that stands before a paragraph.</summary>
+        static void AppendIndents(StringBuilder sb, RichPar q) {
+            sb.Append('{');
+            if (q.Left != 0) {
+                sb.Append("indent=").Append(q.Left).Append(' ');
+            }
+            if (q.Right != 0) {
+                sb.Append("right=").Append(q.Right).Append(' ');
+            }
+            if (q.First != 0) {
+                sb.Append("first=").Append(q.First).Append(' ');
+            }
+            sb.Length--;
+            sb.Append("}\n");
+        }
+
+        /// <summary>Reads a line of indents, {indent=4 right=2 first=-2}; false for any other line.</summary>
+        static bool Indents(string line, out int left, out int right, out int first) {
+            left = 0;
+            right = 0;
+            first = 0;
+            if (line.Length < 3 || line[0] != '{' || line[line.Length - 1] != '}') {
+                return false;
+            }
+            string[] parts = line.Substring(1, line.Length - 2).Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++) {
+                int eq = parts[i].IndexOf('=');
+                int n;
+                if (eq < 0 || !int.TryParse(parts[i].Substring(eq + 1), out n)) {
+                    return false;
+                }
+                string key = parts[i].Substring(0, eq);
+                if (key == "indent") {
+                    left = n;
+                } else if (key == "right") {
+                    right = n;
+                } else if (key == "first") {
+                    first = n;
+                } else {
+                    return false;
+                }
+            }
+            return parts.Length > 0;
+        }
+
+        /// <summary>True when the text ends in an odd number of backslashes, which would read as a line break.</summary>
+        static bool EndsOpen(StringBuilder sb) {
+            int n = 0;
+            while (n < sb.Length && sb[sb.Length - 1 - n] == '\\') {
+                n++;
+            }
+            return n % 2 == 1;
+        }
+
+        /// <summary>True when a line ends in a backslash that asks for a line break.</summary>
+        static bool BreaksOff(string line) {
+            int n = 0;
+            while (n < line.Length && line[line.Length - 1 - n] == '\\') {
+                n++;
+            }
+            return n % 2 == 1;
         }
 
         /// <summary>One run as Markdown without its colour: ** * &lt;u&gt; and [text](address) around the words, the blanks outside.</summary>
@@ -274,9 +364,28 @@ namespace NjTui {
             Pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
+            int left = 0, right = 0, first = 0;             // the indents of the next paragraph
             for (int i = 0; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
+                if (!code && Has(RichFeatures.Breaks) && line.Trim() == PageMark) {
+                    q.Kind = (int)RichKind.Page;
+                    Pars.Add(q);
+                    continue;
+                }
+                int a, b, c;
+                if (!code && Has(RichFeatures.Indent) && i + 1 < lines.Length && Indents(line.Trim(), out a, out b, out c)) {
+                    left = a;
+                    right = b;
+                    first = c;
+                    continue;
+                }
+                if (!code) {
+                    SetIndents(q, left, right, first);
+                    left = 0;
+                    right = 0;
+                    first = 0;
+                }
                 if (Has(RichFeatures.Image) && !code && Image(q, line.Trim())) {
                     Pars.Add(q);
                     continue;
@@ -346,6 +455,9 @@ namespace NjTui {
                         }
                     }
                 }
+                while (Has(RichFeatures.Breaks) && BreaksOff(line) && i + 1 < lines.Length) {
+                    line = line.Substring(0, line.Length - 1) + "\n" + lines[++i];
+                }
                 Inline(q, line, 0, null, -1);
                 Pars.Add(q);
             }
@@ -353,6 +465,51 @@ namespace NjTui {
                 Pars.Add(new RichPar());
             }
             Forget();
+        }
+
+        /// <summary>Puts indents on a paragraph within their limits: 0 to 60 columns, the first line not left of the margin.</summary>
+        static void SetIndents(RichPar q, int left, int right, int first) {
+            q.Left = Math.Max(0, Math.Min(60, left));
+            q.Right = Math.Max(0, Math.Min(60, right));
+            q.First = Math.Max(-q.Left, Math.Min(60, first));
+        }
+
+        /// <summary>Sets the left, right and first line indent of paragraph p in columns (first is relative to left and may
+        /// hang: negative); needs the Indent feature.</summary>
+        public void SetIndent(int p, int left, int right, int first) {
+            if (!Has(RichFeatures.Indent) || Pars[p].Table || Pars[p].ImagePath != null) {
+                return;
+            }
+            SetIndents(Own(p), left, right, first);
+            Version++;
+        }
+
+        /// <summary>The indents of paragraph p in columns.</summary>
+        public void IndentOf(int p, out int left, out int right, out int first) {
+            left = Pars[p].Left;
+            right = Pars[p].Right;
+            first = Pars[p].First;
+        }
+
+        /// <summary>Puts a page break in at character col of paragraph row and moves the position behind it.</summary>
+        internal void InsertPage(ref int row, ref int col) {
+            if (col > 0 && Pars[row].ImagePath == null) {
+                Split(row, col);
+                row++;
+            } else if (Pars[row].ImagePath != null) {
+                Split(row, 0);
+                row++;
+            }
+            RichPar page = New();
+            page.Kind = (int)RichKind.Page;
+            Pars.Insert(row, page);
+            row++;
+            col = 0;
+        }
+
+        /// <summary>True for a paragraph that is a line of its own without text: a rule or a page break.</summary>
+        internal static bool IsBreak(RichPar p) {
+            return p.Kind == (int)RichKind.Rule || p.Kind == (int)RichKind.Page;
         }
 
         /// <summary>True when s is not empty and only digits.</summary>
@@ -822,6 +979,9 @@ namespace NjTui {
             q.Number = p.Number;
             q.Table = p.Table;
             q.Kind = p.Kind == (int)RichKind.Quote || p.Kind == (int)RichKind.Code ? p.Kind : 0;     // blocks go on
+            q.Left = p.Left;
+            q.Right = p.Right;
+            q.First = p.First;
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
@@ -844,6 +1004,14 @@ namespace NjTui {
                 } else if (Pars[r].ImagePath == null && Pars[r].Text.Length == 0) {
                     Pars.RemoveAt(r);
                 }
+                return;
+            }
+            if (IsBreak(Pars[r])) {
+                Pars.RemoveAt(r);               // a rule or page break goes away as a whole
+                return;
+            }
+            if (IsBreak(Pars[r + 1])) {
+                Pars.RemoveAt(r + 1);
                 return;
             }
             RichPar a = Own(r), b = Pars[r + 1];
@@ -878,6 +1046,10 @@ namespace NjTui {
                     Split(row, col);
                     row++;
                     col = 0;
+                    if (Has(RichFeatures.Indent)) {
+                        RichPar m = Own(row);
+                        SetIndents(m, src.Left, src.Right, src.First);
+                    }
                     if (Has(RichFeatures.Layout)) {
                         RichPar n = Own(row);
                         n.Size = src.Size;
@@ -1012,7 +1184,7 @@ namespace NjTui {
         /// <summary>Makes paragraph p of a kind; a heading, quote, rule or code line is no list item. A rule goes behind a
         /// paragraph that has text. Table rows keep theirs. Returns the paragraph that got the kind.</summary>
         internal int SetKind(int p, RichKind kind) {
-            if (!Has(RichFeatures.Blocks) || Pars[p].Table || Pars[p].ImagePath != null) {
+            if (!Has(RichFeatures.Blocks) || kind == RichKind.Page || Pars[p].Table || Pars[p].ImagePath != null) {
                 return p;
             }
             if (kind == RichKind.Rule && Pars[p].Text.Length > 0) {

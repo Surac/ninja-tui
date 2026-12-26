@@ -9,6 +9,8 @@
 // gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
+// With Indent a paragraph has left, right and first line indents; with Breaks Shift+Enter starts a line inside the
+// paragraph and Ctrl+Enter a new page (RichFlow goes on in the next frame).
 // The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
 using System;
 using System.Collections.Generic;
@@ -88,7 +90,11 @@ namespace NjTui {
         /// <summary>Every feature of Markdown</summary>
         All = Tables | Background | Image | Blocks,
         /// <summary>A size (big font), an alignment and grey steps per paragraph; Markdown cannot hold them, the program stores them</summary>
-        Layout = 4096
+        Layout = 4096,
+        /// <summary>Left, right and first line indent per paragraph ({indent=4 right=2 first=-2} on the line before it)</summary>
+        Indent = 8192,
+        /// <summary>Line breaks inside a paragraph (a backslash at the end of a line) and page breaks (&lt;!-- pagebreak --&gt;)</summary>
+        Breaks = 16384
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -196,7 +202,7 @@ namespace NjTui {
             get { return Bar == RichBar.Top ? Bounds.Y : Bounds.Y + Height - 1; }
         }
 
-        /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 strike, 4 colour, 5 bullets, 6 numbers, 7 link, 8 table, 9 table align, 10 background, 11 size, 12 alignment, 13 grey steps, 14 pixels).</summary>
+        /// <summary>The buttons: label, width, id (0 bold, 1 italic, 2 underline, 3 strike, 4 colour, 5 bullets, 6 numbers, 7 link, 8 table, 9 table align, 10 background, 11 size, 12 alignment, 13 grey steps, 14 pixels, 15 indent less, 16 indent more).</summary>
         List<int[]> Buttons(out string[] labels) {
             List<int[]> l = new List<int[]>();
             List<string> n = new List<string>();
@@ -209,6 +215,12 @@ namespace NjTui {
                 }
                 n.Add(all[i]);
                 l.Add(new int[] { id, all[i].Length + 2 });
+            }
+            if (Has(RichFeatures.Indent)) {
+                n.Add("<-");
+                l.Add(new int[] { 15, 4 });
+                n.Add("->");
+                l.Add(new int[] { 16, 4 });
             }
             if (Has(RichFeatures.Layout)) {
                 RichPar p = _pars[_row];
@@ -240,6 +252,8 @@ namespace NjTui {
                 case 12: SetAlign((RichAlign)(((int)_pars[_row].Align + 1) % 4)); break;
                 case 13: SetSmooth(!_pars[_row].Smooth); break;
                 case 14: SetPixels((BigPixels)(((int)_pars[_row].Pixels + 1) % 4)); break;
+                case 15: MoveIndent(-IndentStep); break;
+                case 16: MoveIndent(IndentStep); break;
             }
         }
 
@@ -694,8 +708,21 @@ namespace NjTui {
             Entry(m, "~N~umbered list", "Alt+L", delegate() { ToggleNumbered(); });
             Entry(m, "Insert ~t~able", "Alt+T", delegate() { InsertTable(2, 2); });
             Entry(m, "~A~lign table", "Alt+A", delegate() { AlignTable(); });
+            if (Has(RichFeatures.Indent)) {
+                m.Separator();
+                Entry(m, "Inden~t~...", "", delegate() { AskIndent(); });
+                Entry(m, "Indent ~m~ore", "", delegate() { MoveIndent(IndentStep); });
+                Entry(m, "Indent l~e~ss", "", delegate() { MoveIndent(-IndentStep); });
+            }
+            if (Has(RichFeatures.Breaks)) {
+                m.Separator();
+                Entry(m, "Line b~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
+                Entry(m, "~P~age break", "Ctrl+Enter", delegate() { InsertPageBreak(); });
+            }
             return m;
         }
+
+        const int IndentStep = 4;
 
         /// <summary>Adds a menu entry: its text, its key (shown only), what it does.</summary>
         static void Entry(Menu m, string text, string keys, Action run) {
@@ -750,8 +777,9 @@ namespace NjTui {
             }
             _doc.Begin(_row, _col, text.Length == 1 && text != " " ? "type" : "");
             DeleteSelection();
-            if (_pars[_row].ImagePath != null && text.Length > 0 && text[0] != '\n') {
-                Split();                        // an image holds no text: it goes into a paragraph behind it
+            if ((_pars[_row].ImagePath != null || RichDocument.IsBreak(_pars[_row])) && text.Length > 0 && text[0] != '\n') {
+                _col = _pars[_row].Text.Length;
+                Split();                        // an image or a break holds no text: it goes into a paragraph behind it
             }
             for (int i = 0; i < text.Length; i++) {
                 char ch = text[i];
@@ -774,6 +802,75 @@ namespace NjTui {
             _doc.Split(_row, _col);
             _row++;
             _col = 0;
+        }
+
+        /// <summary>Starts a new line inside the paragraph (Shift+Enter); needs the Breaks feature.</summary>
+        public void InsertLineBreak() {
+            RichPar p = _pars[_row];
+            if (!Has(RichFeatures.Breaks) || p.Table || p.ImagePath != null || RichDocument.IsBreak(p) || p.Kind == (int)RichKind.Code) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            DeleteSelection();
+            _doc.Insert(_row, _col, '\n', _pendStyle, _pendColor);
+            _col++;
+            Changed();
+        }
+
+        /// <summary>Puts a page break at the caret (Ctrl+Enter); needs the Breaks feature.</summary>
+        public void InsertPageBreak() {
+            if (!Has(RichFeatures.Breaks) || _pars[_row].Table) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            DeleteSelection();
+            _doc.InsertPage(ref _row, ref _col);
+            _ar = -1;
+            Changed();
+        }
+
+        /// <summary>Sets the left, right and first line indent in columns of the paragraphs of the selection, else of the
+        /// caret's; needs the Indent feature.</summary>
+        public void SetIndent(int left, int right, int first) {
+            if (!Has(RichFeatures.Indent)) {
+                return;
+            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
+            for (int r = r0; r <= r1; r++) {
+                _doc.SetIndent(r, left, right, first);
+            }
+            Changed();
+        }
+
+        /// <summary>Moves the left indent of the paragraphs of the selection, else of the caret's, by some columns.</summary>
+        public void MoveIndent(int by) {
+            if (!Has(RichFeatures.Indent)) {
+                return;
+            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
+            for (int r = r0; r <= r1; r++) {
+                int left, right, first;
+                _doc.IndentOf(r, out left, out right, out first);
+                _doc.SetIndent(r, left + by, right, first);
+            }
+            Changed();
+        }
+
+        /// <summary>Asks for the three indents of the paragraphs of the selection, else of the caret's.</summary>
+        public void AskIndent() {
+            int left, right, first;
+            _doc.IndentOf(_row, out left, out right, out first);
+            List<FormField> fields = new List<FormField>();
+            fields.Add(FormField.Number("left", "~L~eft", left, 0, 60, 1));
+            fields.Add(FormField.Number("right", "~R~ight", right, 0, 60, 1));
+            fields.Add(FormField.Number("first", "~F~irst line", first, -60, 60, 1));
+            if (FormDialog.Ask(App, "Indent (columns)", fields, null)) {
+                SetIndent(fields[0].Value, fields[1].Value, fields[2].Value);
+            }
         }
 
         /// <summary>The attributes of the character before the caret (or after it at the start): what typing continues with.</summary>
@@ -1297,10 +1394,10 @@ namespace NjTui {
 
         /// <summary>The start of the previous word before column c of a paragraph.</summary>
         static int WordLeft(RichPar p, int c) {
-            while (c > 0 && p.Text[c - 1] == ' ') {
+            while (c > 0 && (p.Text[c - 1] == ' ' || p.Text[c - 1] == '\n')) {
                 c--;
             }
-            while (c > 0 && p.Text[c - 1] != ' ') {
+            while (c > 0 && p.Text[c - 1] != ' ' && p.Text[c - 1] != '\n') {
                 c--;
             }
             return c;
@@ -1309,10 +1406,10 @@ namespace NjTui {
         /// <summary>The start of the next word after column c of a paragraph.</summary>
         static int WordRight(RichPar p, int c) {
             int n = p.Text.Length;
-            while (c < n && p.Text[c] != ' ') {
+            while (c < n && p.Text[c] != ' ' && p.Text[c] != '\n') {
                 c++;
             }
-            while (c < n && p.Text[c] == ' ') {
+            while (c < n && (p.Text[c] == ' ' || p.Text[c] == '\n')) {
                 c++;
             }
             return c;
@@ -1504,6 +1601,14 @@ namespace NjTui {
                     Paste(e.Text);
                     return true;
                 case KeyCode.Enter:
+                    if (Has(RichFeatures.Breaks) && e.Ctrl) {
+                        InsertPageBreak();
+                        return true;
+                    }
+                    if (Has(RichFeatures.Breaks) && e.Shift) {
+                        InsertLineBreak();
+                        return true;
+                    }
                     if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
                         LeaveList();
                         return true;
@@ -1697,7 +1802,7 @@ namespace NjTui {
             RichLine l = _lines[k];
             int x = e.X - Bounds.X - 1 - l.Indent;
             int col = _layout.ColumnAt(k, x);
-            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == 2 * _pars[l.Par].Depth && e.Ctrl) {
+            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == l.Indent - 2 && e.Ctrl) {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it
                 Changed();
@@ -1727,10 +1832,10 @@ namespace NjTui {
                 if (e.Clicks >= 2) {
                     RichPar p = _pars[l.Par];
                     int a = col, b = col;
-                    while (a > 0 && p.Text[a - 1] != ' ') {
+                    while (a > 0 && p.Text[a - 1] != ' ' && p.Text[a - 1] != '\n') {
                         a--;
                     }
-                    while (b < p.Text.Length && p.Text[b] != ' ') {
+                    while (b < p.Text.Length && p.Text[b] != ' ' && p.Text[b] != '\n') {
                         b++;
                     }
                     _ar = l.Par;

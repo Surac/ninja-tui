@@ -62,12 +62,14 @@ namespace NjTui {
             Lines.Clear();
             for (int i = 0; i < _doc.Pars.Count; i++) {
                 RichPar p = _doc.Pars[i];
-                int w = Math.Max(1, width - 2 - Indent(p)), n = p.Text.Length, at = 0;
+                int n = p.Text.Length, at = 0;
                 do {
+                    int indent, w;
+                    Margins(p, at, width - 2, out indent, out w);
                     int end = Break(p, at, w);
-                    Lines.Add(MakeLine(i, at, end - at, w));
+                    Lines.Add(MakeLine(i, at, end - at, w, indent));
                     at = end;
-                } while (at < n);
+                } while (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && Lines[Lines.Count - 1].Length > 0);
             }
         }
 
@@ -86,9 +88,18 @@ namespace NjTui {
             s.Clip = clip;
         }
 
-        /// <summary>Indent of the text of a paragraph: bullets take two columns, numbers three.</summary>
-        internal static int Indent(RichPar p) {
-            return (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
+        const int MinText = 8;      // columns the indents leave for the text where the width allows it
+
+        /// <summary>Indent of the text of the line that starts at character at, and the columns left for it: bullets take two
+        /// columns, numbers three, then the paragraph's indents, which give way in a narrow view.</summary>
+        internal static void Margins(RichPar p, int at, int width, out int indent, out int text) {
+            int mark = (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
+            bool plain = p.Table || p.ImagePath != null || p.Kind == (int)RichKind.Code;
+            int own = plain ? 0 : p.Left + (at == 0 ? p.First : 0), right = plain ? 0 : p.Right;
+            own = Math.Max(0, Math.Min(own, width - mark - MinText));
+            right = Math.Max(0, Math.Min(right, width - mark - own - MinText));
+            indent = mark + own;
+            text = Math.Max(1, width - indent - right);
         }
 
         /// <summary>The big font of a character (null: the terminal's font).</summary>
@@ -99,16 +110,19 @@ namespace NjTui {
         /// <summary>The columns character c of a paragraph takes.</summary>
         internal static int CharWidth(RichPar p, int c) {
             BigFont f = FontOf(p, c);
-            return f == null ? 1 : f.WidthOf(p.Text[c]);
+            return p.Text[c] == '\n' ? 0 : f == null ? 1 : f.WidthOf(p.Text[c]);
         }
 
         /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where
         /// there is one, after one character at least.</summary>
         internal static int Break(RichPar p, int at, int w) {
             int n = p.Text.Length, end = at, used = 0;
-            while (end < n && (end == at || used + CharWidth(p, end) <= w)) {
+            while (end < n && (end == at || used + CharWidth(p, end) <= w || p.Text[end] == '\n')) {
                 used += CharWidth(p, end);
                 end++;
+                if (p.Text[end - 1] == '\n') {
+                    return end;                 // a line break ends the line
+                }
             }
             if (end < n && p.Text[end] != ' ') {
                 for (int k = end; k > at; k--) {
@@ -121,17 +135,17 @@ namespace NjTui {
         }
 
         /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
-        internal RichLine MakeLine(int par, int at, int length, int width) {
+        internal RichLine MakeLine(int par, int at, int length, int width, int indent) {
             RichPar p = _doc.Pars[par];
             RichLine l = new RichLine();
             l.Par = par;
             l.At = at;
             l.Length = length;
-            l.Indent = Indent(p);
+            l.Indent = indent;
             l.Height = p.ImagePath != null ? p.ImageRows : p.Size;
             l.X = new int[length + 1];
             int shown = length;                 // blanks at the end do not count for the alignment
-            while (shown > 0 && p.Text[at + shown - 1] == ' ') {
+            while (shown > 0 && (p.Text[at + shown - 1] == ' ' || p.Text[at + shown - 1] == '\n')) {
                 shown--;
             }
             int used = 0, blanks = 0;
@@ -146,7 +160,7 @@ namespace NjTui {
             }
             int free = Math.Max(0, width - used);
             int x = p.Align == RichAlign.Center ? free / 2 : p.Align == RichAlign.Right ? free : 0;
-            bool justify = p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0;
+            bool justify = p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0 && p.Text[at + length - 1] != '\n';
             int blank = 0;
             for (int i = 0; i < length; i++) {
                 l.X[i] = x;
@@ -202,9 +216,20 @@ namespace NjTui {
                 s.PutSeal(sealX, y, seal);
                 return;
             }
+            if (p.Kind == (int)RichKind.Page) {
+                const string label = " page break ";
+                for (int rx = 1; rx < width - 1; rx++) {
+                    s.Put(left + rx, y, s.Ascii ? '.' : '┄', field);
+                }
+                if (width - 2 > label.Length) {
+                    s.Text(left + (width - label.Length) / 2, y, label, field);
+                }
+                s.PutSeal(sealX, y, seal);
+                return;
+            }
             for (int row = 0; row < l.Height; row++) {
                 if (p.Kind == 7) {
-                    s.Put(left + 1, y + row, s.Ascii ? '|' : '│', field);
+                    s.Put(left + 1 + Math.Max(0, l.Indent - 2 - (first ? p.First : 0)), y + row, s.Ascii ? '|' : '│', field);
                 }
                 if (p.Kind == 9) {
                     for (int rx = 1; rx < width - 1; rx++) {
@@ -213,12 +238,15 @@ namespace NjTui {
                 }
             }
             if (p.Bullet && first) {
-                s.Put(left + 1 + 2 * p.Depth, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
+                s.Put(left + 1 + l.Indent - 2, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
             } else if (p.Number && first) {
-                s.Text(left + 1 + 2 * p.Depth, y, _doc.NumberOf(l.Par) + ".", field);
+                s.Text(left + 1 + l.Indent - 3, y, _doc.NumberOf(l.Par) + ".", field);
             }
             for (int i = 0; i < l.Length; i++) {
                 int c = l.At + i;
+                if (p.Text[c] == '\n') {
+                    continue;
+                }
                 int x = left + 1 + l.Indent + l.X[i];
                 bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
                 DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel);

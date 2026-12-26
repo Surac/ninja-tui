@@ -2,7 +2,17 @@
 expect █
 # the second paragraph lies below a small screen: to the end of the text
 keys \e[1;5F
-expect Danach normaler Text
+expect Hinter dem Seitenumbruch.
 keys X
+expect Seitenumbruch.X
+# indented paragraph, line break, page break
+expect     Ein Absatz mit Einzug
+expect     Diese Zeile beginnt
+expect page break
+# Shift+Enter starts a line in the paragraph, Ctrl+Enter a page
+keys \e[13;2uzweite
+expect zweite
+keys \e[13;5udritte
+expect dritte
 dump
 keys \x11
