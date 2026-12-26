@@ -985,6 +985,12 @@ namespace NjTui {
             p.Number = false;
         }
 
+        /// <summary>Moves a list item deeper or back (0 to 6).</summary>
+        internal void Indent(int r, int by) {
+            RichPar p = Own(r);
+            p.Depth = Math.Max(0, Math.Min(6, p.Depth + by));
+        }
+
         /// <summary>Ticks or unticks the box of a task item.</summary>
         internal void ToggleTask(int r) {
             RichPar p = Own(r);

@@ -17,4 +17,8 @@ keys \x1a
 absent qqq
 keys \r\rzz\x1a\x1a
 absent zz
+# Ctrl+Backspace takes the word before the caret
+keys \e[1;5Hmm vv\e[127;5u
+expect mm
+absent vv
 keys \x11

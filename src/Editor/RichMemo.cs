@@ -3,7 +3,10 @@
 // the control knows (Features is a bit pattern the program sets: Bold, Italic, Underline, Color, Background, Link, Bullet, Number, Table, Image;
 // presets Text, Links, Lists, Tables and All); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
-// keys Ctrl+Z and Ctrl+Y (undo and redo), Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U, Ctrl+K (colour) and Ctrl+L (bullet list), and gives its content as runs: stretches
+// keys Ctrl+Z and Ctrl+Y (undo and redo), Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U,
+// Ctrl+K (link), Alt+R (colour), Ctrl+L, Ctrl+E, Ctrl+R (align, with RichFeatures.Layout; else Ctrl+L is the bullet
+// list, as Alt+N always), Tab and Shift+Tab (list depth), Ctrl+Up/Down (paragraphs), Ctrl+Backspace/Del (words), and
+// gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
 // The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
@@ -642,7 +645,7 @@ namespace NjTui {
             Entry(m, "~I~talic", "Alt+I", delegate() { ToggleItalic(); });
             Entry(m, "~U~nderline", "Alt+U", delegate() { ToggleUnderline(); });
             Entry(m, "~C~olor...", "Alt+R", delegate() { AskColor(); });
-            Entry(m, "~L~ink...", "Alt+K", delegate() { AskLink(); });
+            Entry(m, "~L~ink...", "Ctrl+K", delegate() { AskLink(); });
             m.Separator();
             Entry(m, "~B~ullet list", "Alt+N", delegate() { ToggleBullet(); });
             Entry(m, "~N~umbered list", "Alt+L", delegate() { ToggleNumbered(); });
@@ -1291,7 +1294,7 @@ namespace NjTui {
             TakePending();
         }
 
-        /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
+        /// <summary>Typing and editing keys, the style and alignment keys, copy, cut and paste; Tab moves list items, else it and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
                 FindNext(e.Shift);
@@ -1327,6 +1330,13 @@ namespace NjTui {
                     case 'V':
                         Paste(TextClipboard.Get());
                         return true;
+                    case 'E':
+                    case 'R':
+                        if (!Has(RichFeatures.Layout)) {
+                            break;
+                        }
+                        SetAlign(c == 'E' ? RichAlign.Center : RichAlign.Right);
+                        return true;
                     case 'B':
                         ToggleBold();
                         return true;
@@ -1337,10 +1347,18 @@ namespace NjTui {
                         ToggleUnderline();
                         return true;
                     case 'L':
-                        ToggleBullet();
+                        if (Has(RichFeatures.Layout) && !e.Shift) {
+                            SetAlign(RichAlign.Left);
+                        } else {
+                            ToggleBullet();
+                        }
                         return true;
                     case 'K':
-                        AskColor();
+                        if (Has(RichFeatures.Link)) {
+                            AskLink();
+                        } else {
+                            AskColor();
+                        }
                         return true;
                 }
                 return false;
@@ -1398,8 +1416,42 @@ namespace NjTui {
             if (e.Code == KeyCode.Tab && e.Shift && _pars[_row].Table) {
                 return NextCell(true);
             }
+            if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && (p.Bullet || p.Number)) {
+                int from, to;
+                Paragraphs(out from, out to);
+                _doc.Begin(_row, _col, "");
+                for (int i = from; i <= to; i++) {
+                    if (_pars[i].Bullet || _pars[i].Number) {
+                        _doc.Indent(i, e.Shift ? -1 : 1);           // Tab moves list items in, Shift+Tab out
+                    }
+                }
+                _doc.End(_row, _col);
+                Changed();
+                return true;
+            }
             if (e.Alt) {
                 return false;
+            }
+            if (e.Ctrl && (e.Code == KeyCode.Backspace || e.Code == KeyCode.Del)) {
+                if (!HasSelection) {                                // the word before or after the caret goes
+                    int to = e.Code == KeyCode.Backspace ? WordLeft(p, _col) : WordRight(p, _col);
+                    if (to != _col) {
+                        Go(_row, to, true, false);
+                    }
+                }
+                if (Remove()) {
+                    return true;
+                }
+            }
+            if (e.Ctrl && (e.Code == KeyCode.Up || e.Code == KeyCode.Down)) {
+                if (e.Code == KeyCode.Up) {                         // paragraph by paragraph
+                    Go(_col > 0 || _row == 0 ? _row : _row - 1, 0, e.Shift, false);
+                } else if (_row + 1 < _pars.Count) {
+                    Go(_row + 1, 0, e.Shift, false);
+                } else {
+                    Go(_row, p.Text.Length, e.Shift, false);
+                }
+                return true;
             }
             switch (e.Code) {
                 case KeyCode.Char:
@@ -1515,7 +1567,7 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
+        /// <inheritdoc/>
         public override Menu MenuAt(int x, int y) {
             if (!Bounds.Contains(x, y)) {
                 return null;
@@ -1575,7 +1627,8 @@ namespace NjTui {
             }
         }
 
-        /// <inheritdoc/>
+        /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
+        /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
@@ -1621,6 +1674,13 @@ namespace NjTui {
             }
             if (press) {
                 App.Capture = this;
+                if (e.Clicks >= 3) {                            // the paragraph
+                    _ar = l.Par;
+                    _ac = 0;
+                    _row = l.Par;
+                    _col = _pars[l.Par].Text.Length;
+                    return true;
+                }
                 if (e.Clicks >= 2) {
                     RichPar p = _pars[l.Par];
                     int a = col, b = col;
