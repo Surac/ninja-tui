@@ -60,6 +60,8 @@ namespace NjTui.Testing {
         public string Replay { get; set; }
         /// <summary>Per session one of them is passed to the program (none: no argument)</summary>
         public string[] Args { get; set; } = new string[0];
+        /// <summary>The Alt letters that open the program's menus (null: the generator's own).</summary>
+        public string MenuLetters { get; set; }
         /// <summary>Terminal width in columns.</summary>
         public int Width { get; set; } = 100;
         /// <summary>Terminal height in rows.</summary>
@@ -339,6 +341,9 @@ namespace NjTui.Testing {
             }
             Directory.CreateDirectory(_o.OutDir);
             FuzzGenerator gen = new FuzzGenerator(_o.Seed);
+            if (!string.IsNullOrEmpty(_o.MenuLetters)) {
+                gen.MenuLetters = _o.MenuLetters;
+            }
             List<FuzzEvent> replay = null;
             string[] replayArgs = null;
             if (!string.IsNullOrEmpty(_o.Replay)) {

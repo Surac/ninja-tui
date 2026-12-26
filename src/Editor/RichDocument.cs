@@ -1455,6 +1455,20 @@ namespace NjTui {
             p.Color.Insert(c, color);
         }
 
+        /// <summary>Puts characters of the same attributes into paragraph r at c in one step: one by one a long paste takes
+        /// quadratic time.</summary>
+        internal void Insert(int r, int c, string chars, int style, int color) {
+            RichPar p = Own(r);
+            p.Text = new StringBuilder(p.Text.ToString().Insert(c, chars));       // one piece: fast to index
+            List<int> styles = new List<int>(chars.Length), colors = new List<int>(chars.Length);
+            for (int i = 0; i < chars.Length; i++) {
+                styles.Add(style);
+                colors.Add(color);
+            }
+            p.Style.InsertRange(c, styles);
+            p.Color.InsertRange(c, colors);
+        }
+
         /// <summary>Takes the character at c out of paragraph r.</summary>
         internal void Remove(int r, int c) {
             RichPar p = Own(r);

@@ -115,6 +115,9 @@ namespace NjTui {
         /// </summary>
         public Func<int, int, int, int, string> ReferenceText { get; set; }
 
+        /// <summary>The longest text a cell takes from typing or pasting (the limit Excel documents for a cell).</summary>
+        public const int MaxCellText = 32767;
+
         const string RefFollows = "=+-*/^&(,;:<>";     // after these the arrows point at cells
 
         int _refStart = -1;             // where the reference just written begins in the edited text (-1: none)
@@ -679,6 +682,9 @@ namespace NjTui {
             for (int r = 0; r < rows; r++) {
                 for (int c = 0; c < columns; c++) {
                     string value = fill ? cells[0][0] : c < cells[r].Count ? cells[r][c] : "";
+                    if (value.Length > MaxCellText) {
+                        value = value.Substring(0, MaxCellText);
+                    }
                     if (PasteText != null) {
                         value = PasteText(top + r, left + c, ours ? _copiedRow + (fill ? 0 : r) : -1, ours ? _copiedColumn + (fill ? 0 : c) : -1, value);
                     }
@@ -1249,14 +1255,16 @@ namespace NjTui {
                 }
             } else if (e.Code == KeyCode.Paste || ctrlV) {
                 string raw = (ctrlV ? TextClipboard.Get() : e.Text) ?? "";
-                for (int i = 0; i < raw.Length; i++) {
+                StringBuilder add = new StringBuilder();
+                for (int i = 0; i < raw.Length && _edit.Length + add.Length < MaxCellText; i++) {
                     char c = raw[i] == '\t' ? ' ' : raw[i];
                     if (c == '\n' || (c >= ' ' && c != '\x7f')) {
-                        _edit = _edit.Insert(_caret, c.ToString());
-                        _caret++;
+                        add.Append(c);
                     }
                 }
-            } else if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt && e.Ch >= ' ' && e.Ch != '\x7f') {
+                _edit = _edit.Insert(_caret, add.ToString());
+                _caret += add.Length;
+            } else if (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt && e.Ch >= ' ' && e.Ch != '\x7f' && _edit.Length < MaxCellText) {
                 _edit = _edit.Insert(_caret, e.Ch.ToString());
                 _caret++;
             }

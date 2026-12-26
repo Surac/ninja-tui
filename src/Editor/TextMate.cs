@@ -128,6 +128,18 @@ namespace NjTui {
             JsonDocumentOptions o = new JsonDocumentOptions();
             o.CommentHandling = JsonCommentHandling.Skip;
             o.AllowTrailingCommas = true;
+            try {
+                ReadGrammar(g, json, o);
+            } catch (InvalidOperationException ex) {                // JSON of another shape than a grammar
+                throw new FormatException("not a TextMate grammar: " + ex.Message, ex);
+            }
+            g.Stacks.Add(new List<TmFrame>());
+            g.StackIds[""] = 0;
+            return g;
+        }
+
+        /// <summary>Reads the parts of a grammar's JSON into g.</summary>
+        static void ReadGrammar(TmGrammar g, string json, JsonDocumentOptions o) {
             using (JsonDocument d = JsonDocument.Parse(json, o)) {
                 JsonElement r = d.RootElement;
                 g.Name = Str(r, "name");
@@ -150,9 +162,6 @@ namespace NjTui {
                 }
                 g.Root = Rule(r);
             }
-            g.Stacks.Add(new List<TmFrame>());
-            g.StackIds[""] = 0;
-            return g;
         }
 
         /// <summary>Loads a grammar that an include names but nobody registered yet (Languages sets it); null: none.</summary>
@@ -858,6 +867,10 @@ namespace NjTui {
         /// </summary>
         static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
 
+        const long LineTime = 500;      // ms one line may take: many slow patterns add up; its rest then stays uncoloured
+        [ThreadStatic]
+        static long _deadline;          // when the line at work has to be done
+
         /// <summary>Counts the texts scanned; a pattern's remembered search (TmRx.Stamp) holds for one text only.</summary>
         static int _stamp;              // numbers each searched text, unique over all threads
 
@@ -1260,6 +1273,7 @@ namespace NjTui {
                 st.AddRange(g.Stacks[state]);
             }
             int stamp = System.Threading.Interlocked.Increment(ref _stamp);
+            _deadline = Environment.TickCount64 + LineTime;
             int pos = 0;
             int anchor = st.Count > 0 && st[st.Count - 1].CapturedEol ? 0 : -1;
             // begin/while regions that no longer hold end here; each while match moves the position and the anchor on
@@ -1284,7 +1298,7 @@ namespace NjTui {
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
         static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth, int anchor, int stamp) {
             int guard = 0;
-            while (pos <= len && guard++ < 4 * (len + 8)) {
+            while (pos <= len && guard++ < 4 * (len + 8) && Environment.TickCount64 < _deadline) {
                 TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
                 TmRule scopeRule = top != null ? top.Rule : g.Root;
                 int baseAttr = top != null ? top.ContentAttr : -1;
@@ -1308,7 +1322,7 @@ namespace NjTui {
                 }
                 List<TmRule> flat = Flat(g, scopeRule);
                 // a match right at pos cannot be beaten (a later rule needs an earlier match): the rest need not run
-                for (int i = 0; i < flat.Count && (best == null || bi > pos); i++) {
+                for (int i = 0; i < flat.Count && (best == null || bi > pos) && Environment.TickCount64 < _deadline; i++) {
                     TmRule r = flat[i];
                     Prepare(r);
                     TmRx rx = anchor == pos ? r.Pat : r.PatNoG;

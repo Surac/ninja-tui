@@ -886,20 +886,18 @@ namespace NjTui {
                 _col = _pars[_row].Text.Length;
                 Split();                        // an image or a break holds no text: it goes into a paragraph behind it
             }
-            for (int i = 0; i < text.Length; i++) {
-                char ch = text[i];
-                if (ch == '\r') {
-                    continue;
-                }
-                if (ch == '\t' && !Has(RichFeatures.TabStops)) {
-                    ch = ' ';
-                }
-                if (ch == '\n') {
+            string[] lines = text.Replace("\r", "").Split('\n');
+            for (int i = 0; i < lines.Length; i++) {
+                string line = Has(RichFeatures.TabStops) ? lines[i] : lines[i].Replace('\t', ' ');
+                if (i > 0) {
                     Split();
-                    continue;
                 }
-                _doc.Insert(_row, _col, ch, _pendStyle, _pendColor);
-                _col++;
+                if (line.Length == 1) {
+                    _doc.Insert(_row, _col, line[0], _pendStyle, _pendColor);
+                } else if (line.Length > 1) {
+                    _doc.Insert(_row, _col, line, _pendStyle, _pendColor);
+                }
+                _col += line.Length;
             }
             _doc.End(_row, _col);
             Changed();
