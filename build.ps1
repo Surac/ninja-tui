@@ -22,7 +22,8 @@ Copy-Item -Recurse (Join-Path $root 'data') (Join-Path $out 'data')
 Copy-Item -Recurse (Join-Path $art 'bin\demo\release') (Join-Path $out 'demo')
 Copy-Item (Join-Path $root 'README.md') $out
 Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') $out
+$version = ([xml](Get-Content (Join-Path $root 'src/ninja-tui.csproj'))).Project.PropertyGroup.Version
 $commit = (& git -C $root rev-parse --short HEAD)
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
-[IO.File]::WriteAllText((Join-Path $out 'VERSION.txt'), "ninja-tui`r`ncommit $commit`r`nbuilt $stamp`r`n")
+[IO.File]::WriteAllText((Join-Path $out 'VERSION.txt'), "ninja-tui $version`r`ncommit $commit`r`nbuilt $stamp`r`n")
 Write-Host "output\ filled: ninja-tui.dll, commit $commit"

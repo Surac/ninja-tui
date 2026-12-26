@@ -5,6 +5,9 @@ terminals, windows, dialogs and controls, a docked workbench, a text editor with
 Markdown views, debugger windows, a terminal emulator and picture display. It needs only .NET and the files of
 `data/syntax/`. The ninja IDE (`surac/ninja`) is built on it.
 
+The version is in `src/ninja-tui.csproj` (semantic versioning, https://semver.org: below 1.0.0 the API may still
+change); `output/VERSION.txt` names it with the commit.
+
 ## Build and test
 
 ```
@@ -16,6 +19,26 @@ tests/run.sh        # builds and drives demo/ on a virtual terminal, at 80x25 an
 ## Use
 
 Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
+A program with one editor window:
+
+```csharp
+using NjTui;
+
+class Hello {
+    /// <summary>One editor window in the workbench, until Ctrl+Q.</summary>
+    static void Main() {
+        using WorkbenchApp app = new WorkbenchApp();
+        app.Open();
+        EditorWindow w = new EditorWindow(app, new EditorOptions());
+        w.SetText("Hello, world\n");
+        app.AddWindow(w);
+        app.Command("app.quit", delegate() { app.Quit = true; });
+        app.Bind("Ctrl+Q", "app.quit");
+        app.Run();
+    }
+}
+```
+
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 Big text is drawn with half blocks, quadrant blocks or Sixel pixels: `Screen.DefaultBigPixels` sets it for all, and
 `BigPixels` of a call, a sheet cell or a paragraph follows that default or chooses its own. Environment variables are `NJTUI_*`.

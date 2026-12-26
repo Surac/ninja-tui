@@ -12,5 +12,6 @@ cp "$art/bin/ninja-tui/release/ninja-tui.dll" "$art/bin/ninja-tui/release/ninja-
 cp -r "$here/data" "$out/data"
 cp -r "$art/bin/demo/release" "$out/demo"
 cp "$here/README.md" "$here/THIRD-PARTY-NOTICES.md" "$out/"
-printf 'ninja-tui\ncommit %s\nbuilt %s\n' "$(git -C "$here" rev-parse --short HEAD)" "$(date -u '+%Y-%m-%d %H:%M UTC')" > "$out/VERSION.txt"
+version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$here/src/ninja-tui.csproj")
+printf 'ninja-tui %s\ncommit %s\nbuilt %s\n' "$version" "$(git -C "$here" rev-parse --short HEAD)" "$(date -u '+%Y-%m-%d %H:%M UTC')" > "$out/VERSION.txt"
 echo "built ninja-tui in $out"
