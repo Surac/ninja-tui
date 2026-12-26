@@ -295,7 +295,7 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             Rebuild();
-            Nav.Fit(true);
+            Nav.Follow();
             bool lane = _rows.Count > Height;
             int tw = lane ? Width - 1 : Width;
             for (int i = 0; i < Height; i++) {
@@ -348,16 +348,13 @@ namespace NjTui {
             Rebuild();
             TreeNode n = SelectedNode;
             if (n != null && e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) {
-                if (e.Ch == '+') {
-                    SetOpen(n, true);
-                    return true;
-                }
-                if (e.Ch == '-') {
-                    SetOpen(n, false);
-                    return true;
-                }
-                if (e.Ch == '*' && Fold == null) {
-                    OpenAll(n);
+                if (e.Ch == '+' || e.Ch == '-' || e.Ch == '*' && Fold == null) {
+                    if (e.Ch == '*') {
+                        OpenAll(n);
+                    } else {
+                        SetOpen(n, e.Ch == '+');
+                    }
+                    Nav.Fit(true);              // a key on the selected node shows it
                     return true;
                 }
             }

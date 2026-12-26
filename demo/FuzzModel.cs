@@ -561,12 +561,31 @@ namespace TuiDemo {
 
     /// <summary>Runs the subjects under random input.</summary>
     static class FuzzModel {
-        /// <summary>Runs --fuzz-model [--seconds N] [--seed N]; every first mismatch of a subject and input kind is printed
+        const int Kinds = 8;
+
+        /// <summary>The subject of a kind.</summary>
+        static Subject Make(int kind, Random r) {
+            switch (kind) {
+                case 0: return new FormSubject();
+                case 1: return new TextSubject(false);
+                case 2: return new TextSubject(true);
+                case 3: return new SheetSubject();
+                case 4: return new ListSubject(r);
+                case 5: return new TreeSubject(r);
+                case 6: return new ComboSubject(r);
+                default: return new TabSubject();
+            }
+        }
+
+        /// <summary>Runs --fuzz-model [--seconds N] [--seed N] [--only KIND]; every first mismatch of a subject and input kind is printed
         /// with the steps before it; exit status 1 when there was one.</summary>
         public static int Run(string[] args) {
             double seconds = 60;
-            int seed = 1;
+            int seed = 1, only = -1;
             for (int i = 1; i + 1 < args.Length; i += 2) {
+                if (args[i] == "--only") {
+                    only = int.Parse(args[i + 1], CultureInfo.InvariantCulture);
+                }
                 if (args[i] == "--seconds") {
                     seconds = double.Parse(args[i + 1], CultureInfo.InvariantCulture);
                 } else if (args[i] == "--seed") {
@@ -580,8 +599,8 @@ namespace TuiDemo {
             long steps = 0;
             while (Environment.TickCount64 < end) {
                 Random r = new Random(unchecked(seed * 1000003 + session));
-                Subject subject = session % 4 == 0 ? new FormSubject() : session % 4 == 1 ? new TextSubject(false) : session % 4 == 2 ? new TextSubject(true) : (Subject)new SheetSubject();
-                VirtualTerminal term = new VirtualTerminal(session % 8 < 4 ? 80 : 160, session % 8 < 4 ? 25 : 45);
+                Subject subject = Make(only >= 0 ? only : session % Kinds, r);
+                VirtualTerminal term = new VirtualTerminal(session / Kinds % 2 == 0 ? 80 : 160, session / Kinds % 2 == 0 ? 25 : 45);
                 UiApp app = null;
                 Dialog dialog = null;
                 Exception fatal = null;
