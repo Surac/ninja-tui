@@ -103,6 +103,8 @@ namespace NjTui {
         public Func<Menu> AreaMenu;
         /// <summary>Sees a key before the tree does; true when it took it.</summary>
         public Func<KeyEvent, bool> KeyHook;
+        /// <summary>True when one click on line k activates it at once (a command line, a link); null: a double click does.</summary>
+        public Func<int, bool> ClickActivates;
         /// <summary>Sees a mouse event after the tree handled it.</summary>
         public Action<KeyEvent> AfterMouse;
         List<TreeNode> _rows = new List<TreeNode>();
@@ -378,6 +380,12 @@ namespace NjTui {
                 return true;
             }
             int k = Nav.Top + row;
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && row >= 0 && row < Height && k < _rows.Count && ClickActivates != null && Nav.Activate != null
+                && ClickActivates(k)) {
+                Nav.Selected = k;
+                Nav.Activate(k);
+                return true;
+            }
             if (e.Mouse == MouseKind.Press && row >= 0 && row < Height && k < _rows.Count) {
                 TreeNode n = _rows[k];
                 int markX = Bounds.X + 1 + n.Depth * 2;

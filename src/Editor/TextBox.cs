@@ -27,6 +27,10 @@ namespace NjTui {
         public Func<int, Seal> LineSeal;
         /// <summary>right click on a line (the line is selected first)</summary>
         public Func<int, Menu> LineMenu;
+        /// <summary>Sees a key before the box does; true when it took it.</summary>
+        public Func<KeyEvent, bool> KeyHook;
+        /// <summary>True when one click on line k activates it at once (a link); null: a double click does.</summary>
+        public Func<int, bool> ClickActivates;
         /// <summary>fetch the lines again before each paint</summary>
         public bool AutoRefresh;
         HashSet<int> _changed = new HashSet<int>();
@@ -168,6 +172,9 @@ namespace NjTui {
 
         /// <summary>The list keys (see ListNav); an output pane only scrolls.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (KeyHook != null && KeyHook(e)) {
+                return true;
+            }
             Sync();
             if (Pick) {
                 return Nav.Key(e);
@@ -189,6 +196,14 @@ namespace NjTui {
             Sync();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 return Nav.Mouse(e, -1);
+            }
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && Area.Contains(e.X, e.Y) && ClickActivates != null && Nav.Activate != null) {
+                int k = FirstLine + e.Y - Area.Y;
+                if (k < Lines.Count && ClickActivates(k)) {
+                    Selected = k;
+                    Nav.Activate(k);
+                    return true;
+                }
             }
             if (Pick && e.Mouse == MouseKind.Press && e.Button == 0 && Area.Contains(e.X, e.Y)) {
                 return Nav.Mouse(e, e.Y - Area.Y);
