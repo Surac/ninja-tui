@@ -9,6 +9,30 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>What kind of line a paragraph is (needs RichFeatures.Blocks).</summary>
+    public enum RichKind {
+        /// <summary>Running text (also list items and table rows).</summary>
+        Text,
+        /// <summary>A heading of level 1.</summary>
+        Heading1,
+        /// <summary>A heading of level 2.</summary>
+        Heading2,
+        /// <summary>A heading of level 3.</summary>
+        Heading3,
+        /// <summary>A heading of level 4.</summary>
+        Heading4,
+        /// <summary>A heading of level 5.</summary>
+        Heading5,
+        /// <summary>A heading of level 6.</summary>
+        Heading6,
+        /// <summary>A quoted line.</summary>
+        Quote,
+        /// <summary>A horizontal rule (a paragraph without text).</summary>
+        Rule,
+        /// <summary>A line of a code block.</summary>
+        Code
+    }
+
     /// <summary>One paragraph of a RichDocument: its characters with their attributes and what kind of line it is.</summary>
     internal sealed class RichPar {
         public StringBuilder Text = new StringBuilder();
@@ -706,6 +730,7 @@ namespace NjTui {
             q.Bullet = p.Bullet;
             q.Number = p.Number;
             q.Table = p.Table;
+            q.Kind = p.Kind == (int)RichKind.Quote || p.Kind == (int)RichKind.Code ? p.Kind : 0;     // blocks go on
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
@@ -859,6 +884,54 @@ namespace NjTui {
             q.Align = q.Table ? RichAlign.Left : align;
             q.Smooth = smooth;
             Version++;
+        }
+
+        /// <summary>Makes paragraph p of a kind; a heading, quote, rule or code line is no list item. A rule goes behind a
+        /// paragraph that has text. Table rows keep theirs. Returns the paragraph that got the kind.</summary>
+        internal int SetKind(int p, RichKind kind) {
+            if (!Has(RichFeatures.Blocks) || Pars[p].Table) {
+                return p;
+            }
+            if (kind == RichKind.Rule && Pars[p].Text.Length > 0) {
+                Pars.Insert(++p, New());
+            }
+            RichPar q = Own(p);
+            q.Kind = (int)kind;
+            if (kind != RichKind.Text) {
+                q.Bullet = false;
+                q.Number = false;
+                q.Task = 0;
+                q.Depth = 0;
+            }
+            return p;
+        }
+
+        /// <summary>Puts the paragraphs of a Markdown text in before paragraph at (ParagraphCount: at the end); returns how
+        /// many. What the features do not know is left out as in SetMarkdown.</summary>
+        internal int InsertMarkdown(int at, string md) {
+            RichDocument part = new RichDocument();
+            part._features = _features;
+            part.SetMarkdown(md);
+            for (int i = 0; i < part.Pars.Count; i++) {
+                RichPar q = part.Pars[i];
+                q.Epoch = _epoch;
+                for (int c = 0; c < q.Style.Count; c++) {          // the addresses of links are numbered per document
+                    int id = q.Style[c] >> LinkShift;
+                    if (id > 0) {
+                        q.Style[c] = (q.Style[c] & ((1 << LinkShift) - 1)) | LinkId(part._links[id - 1]) << LinkShift;
+                    }
+                }
+                Pars.Insert(at + i, q);
+            }
+            return part.Pars.Count;
+        }
+
+        /// <summary>Takes count paragraphs from at on out; one empty paragraph stays when none would be left.</summary>
+        internal void RemoveParagraphs(int at, int count) {
+            Pars.RemoveRange(at, count);
+            if (Pars.Count == 0) {
+                Pars.Add(New());
+            }
         }
 
         /// <summary>Sets what the big text of a paragraph is drawn with.</summary>

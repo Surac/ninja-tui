@@ -372,6 +372,96 @@ namespace NjTui {
             return _pars[p].Table;
         }
 
+        // ---- kinds, caret and paragraphs ----
+
+        /// <summary>What kind of line paragraph p is.</summary>
+        public RichKind KindOf(int p) {
+            return (RichKind)_pars[p].Kind;
+        }
+
+        /// <summary>Makes the paragraphs of the selection, else the caret's, of a kind; needs the Blocks feature. A rule
+        /// is one paragraph: behind the caret's when that has text. One step for Undo.</summary>
+        public void SetKind(RichKind kind) {
+            if (!Has(RichFeatures.Blocks)) {
+                return;
+            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            if (kind == RichKind.Rule) {
+                r0 = r1 = _row;
+                _ar = -1;
+            }
+            _doc.Begin(_row, _col, "");
+            for (int r = r0; r <= r1; r++) {
+                int at = _doc.SetKind(r, kind);
+                if (at != r) {
+                    _row = at;
+                    _col = 0;
+                }
+            }
+            Changed();
+        }
+
+        /// <summary>The paragraph the caret is in.</summary>
+        public int CaretParagraph {
+            get { return _row; }
+        }
+
+        /// <summary>The character of the paragraph the caret is before.</summary>
+        public int CaretColumn {
+            get { return _col; }
+        }
+
+        /// <summary>The selection in order; false when nothing is selected.</summary>
+        public bool SelectedRange(out int paragraph0, out int column0, out int paragraph1, out int column1) {
+            return Selection(out paragraph0, out column0, out paragraph1, out column1);
+        }
+
+        /// <summary>Puts the caret to a place, nothing selected; places outside the text are moved into it.</summary>
+        public void SetCaret(int paragraph, int column) {
+            Select(paragraph, column, paragraph, column);
+        }
+
+        /// <summary>Selects from (p0, c0) to (p1, c1), where the caret goes; the text scrolls to it.</summary>
+        public void Select(int p0, int c0, int p1, int c1) {
+            _ar = Math.Max(0, Math.Min(_pars.Count - 1, p0));
+            _ac = Math.Max(0, Math.Min(_pars[_ar].Text.Length, c0));
+            _row = Math.Max(0, Math.Min(_pars.Count - 1, p1));
+            _col = Math.Max(0, Math.Min(_pars[_row].Text.Length, c1));
+            if (_ar == _row && _ac == _col) {
+                _ar = -1;
+            }
+            _wantX = -1;
+            _doc.Break();
+        }
+
+        /// <summary>Puts the paragraphs of a Markdown text in before paragraph at (ParagraphCount: at the end), the caret
+        /// behind them; returns how many. One step for Undo.</summary>
+        public int InsertParagraphs(int at, string markdown) {
+            at = Math.Max(0, Math.Min(_pars.Count, at));
+            _doc.Begin(_row, _col, "");
+            int n = _doc.InsertMarkdown(at, markdown);
+            _ar = -1;
+            _row = at + n - 1;
+            _col = _pars[_row].Text.Length;
+            Changed();
+            return n;
+        }
+
+        /// <summary>Takes count paragraphs from at on out (one empty one stays of an emptied text). One step for Undo.</summary>
+        public void DeleteParagraphs(int at, int count) {
+            at = Math.Max(0, Math.Min(_pars.Count - 1, at));
+            count = Math.Min(count, _pars.Count - at);
+            if (count <= 0) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            _doc.RemoveParagraphs(at, count);
+            _ar = -1;
+            SetCaret(Math.Min(at, _pars.Count - 1), 0);
+            Changed();
+        }
+
         // ---- the content (RichDocument) ----
 
         /// <summary>The text as Markdown at the control's level (see RichDocument.ToMarkdown).</summary>
@@ -1246,6 +1336,10 @@ namespace NjTui {
                 case KeyCode.Enter:
                     if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
                         LeaveList();
+                        return true;
+                    }
+                    if ((p.Kind == (int)RichKind.Quote || p.Kind == (int)RichKind.Code) && p.Text.Length == 0) {
+                        SetKind(RichKind.Text);                 // Enter on an empty line ends the block
                         return true;
                     }
                     if (p.Table) {                              // Enter in a table row goes to the same cell of the next row
