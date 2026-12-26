@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 
 namespace NjTui {
 
@@ -37,10 +38,26 @@ namespace NjTui {
             return Path.Combine(Root, file.Replace('/', Path.DirectorySeparatorChar));
         }
 
-        /// <summary>The text of a data file, null when it is missing.</summary>
+        /// <summary>The text of a data file, null when it is missing. A file that is not there may be packed in a ZIP named
+        /// like its folder: "syntax/grammars/c.tmLanguage.json" in syntax/grammars.zip.</summary>
         public static string Text(string file) {
             string path = PathOf(file);
-            return File.Exists(path) ? File.ReadAllText(path) : null;
+            if (File.Exists(path)) {
+                return File.ReadAllText(path);
+            }
+            string zip = Path.GetDirectoryName(path) + ".zip";
+            if (!File.Exists(zip)) {
+                return null;
+            }
+            using (ZipArchive archive = ZipFile.OpenRead(zip)) {
+                ZipArchiveEntry entry = archive.GetEntry(Path.GetFileName(path));
+                if (entry == null) {
+                    return null;
+                }
+                using (StreamReader reader = new StreamReader(entry.Open())) {
+                    return reader.ReadToEnd();
+                }
+            }
         }
 
         /// <summary>The words of a word list: the blank separated words of every line not starting with "# "; empty when the file is missing.</summary>

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -65,7 +66,7 @@ namespace TuiDemo {
         static string _last = "";     // what the reader at work was given last, printed for a hang
 
         /// <summary>Reads one mutated input with the reader of that number.</summary>
-        static void Read(int kind, Random r, List<string> seeds, List<TmGrammar> grammars, string[] grammarFiles, string work) {
+        static void Read(int kind, Random r, List<string> seeds, List<TmGrammar> grammars, List<string> grammarTexts, string work) {
             string text = Clean(Mutate(r, seeds[r.Next(seeds.Count)]));
             switch (kind) {
                 case 0: {
@@ -94,7 +95,7 @@ namespace TuiDemo {
                     break;
                 case 3:
                     try {
-                        TextMate.Parse(Clean(Mutate(r, File.ReadAllText(grammarFiles[r.Next(grammarFiles.Length)]))));
+                        TextMate.Parse(Clean(Mutate(r, grammarTexts[r.Next(grammarTexts.Count)])));
                     } catch (JsonException) {
                     } catch (FormatException) {
                     }
@@ -163,10 +164,17 @@ namespace TuiDemo {
                 }
             }
             string data = Path.Combine(AppContext.BaseDirectory, "data", "syntax");
-            string[] grammarFiles = Directory.GetFiles(Path.Combine(data, "grammars"), "*.json");
+            List<string> grammarTexts = new List<string>();
             List<TmGrammar> grammars = new List<TmGrammar>();
-            for (int i = 0; i < grammarFiles.Length; i++) {
-                grammars.Add(TextMate.Parse(File.ReadAllText(grammarFiles[i])));
+            using (ZipArchive archive = ZipFile.OpenRead(Path.Combine(data, "grammars.zip"))) {
+                foreach (ZipArchiveEntry entry in archive.Entries) {
+                    if (entry.Name.EndsWith(".json", StringComparison.Ordinal)) {
+                        using (StreamReader reader = new StreamReader(entry.Open())) {
+                            grammarTexts.Add(reader.ReadToEnd());
+                        }
+                        grammars.Add(TextMate.Parse(grammarTexts[grammarTexts.Count - 1]));
+                    }
+                }
             }
             List<string> seeds = new List<string>();
             string[] samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "samples"));
@@ -186,7 +194,7 @@ namespace TuiDemo {
                 Random r = new Random(unchecked(seed * 1000003 + number));
                 Thread t = new Thread(delegate() {
                     try {
-                        Read(number % 8, r, seeds, grammars, grammarFiles, work);
+                        Read(number % 8, r, seeds, grammars, grammarTexts, work);
                     } catch (Exception ex) {
                         got = ex;
                     }
