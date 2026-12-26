@@ -1,0 +1,22 @@
+# a table of contents follows the headings; a click on a line goes to the heading
+expect 1.1 Ziel
+expect     1.2.1 Zu Fuß
+expect   1.2 Weg
+keys \e[1;5F
+keys \e[1;5H
+# Down walks through the block and out of it, Up back over it
+keys \e[B\e[B\e[H
+keys Q
+expect QZiel
+keys \x1a
+absent QZiel
+# a click on a line of the table goes to its heading
+keys \e[1;5H\e[<0;10;11M\e[<0;10;11mQ
+expect QWeg
+keys \x1a
+# Menu: depth
+keys \e[<2;10;9M\e[<2;10;9m
+keys v
+expect Levels
+keys \e
+keys \x11

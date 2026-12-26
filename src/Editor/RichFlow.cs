@@ -46,6 +46,9 @@ namespace NjTui {
             _layout = new RichLayout(document);
         }
 
+        /// <summary>The page number a table of contents shows for a heading in a frame (null: the frame's number, from 1).</summary>
+        public Func<int, string> PageNumber { get; set; }
+
         /// <summary>Draws what an image block shows (see RichLayout.DrawImage).</summary>
         public Action<Screen, Rect, string, string> DrawImage {
             get { return _layout.DrawImage; }
@@ -83,6 +86,27 @@ namespace NjTui {
                     if (p.Kind == (int)RichKind.Page) {
                         par++;                      // the text goes on in the next frame
                         break;
+                    }
+                    if (p.Kind == (int)RichKind.Contents) {
+                        // the entries go on over frames; at counts those already placed
+                        List<int> headings = doc.ContentsOf(p.Depth);
+                        foreach (Rect free in Free(f, row, 1)) {
+                            Placed entry = new Placed();
+                            entry.Line = _layout.MakeLine(par, 0, 0, free.W, 0);
+                            entry.Line.Target = at < headings.Count ? headings[at] : -1;
+                            entry.X = free.X;
+                            entry.Y = row;
+                            entry.Width = free.W;
+                            lines.Add(entry);
+                            at++;
+                            break;
+                        }
+                        if (at >= headings.Count && at > 0) {
+                            par++;
+                            at = 0;
+                        }
+                        row++;
+                        continue;
                     }
                     // an image is no higher than the frame, else it would never be placed
                     int rows = p.ImagePath != null ? Math.Max(1, Math.Min(p.ImageRows, f.Height)) : Math.Max(1, p.Size);
@@ -194,9 +218,19 @@ namespace NjTui {
             int left = Math.Max(clip.X, x), top = Math.Max(clip.Y, y);
             s.Clip = new Rect(left, top, Math.Max(0, Math.Min(clip.X + clip.W, x + f.Width) - left), Math.Max(0, Math.Min(clip.Y + clip.H, y + rows) - top));
             List<Placed> lines = _lines[frame];
+            RichDocument doc = _layout.Document;
             for (int i = 0; i < lines.Count; i++) {
                 Placed l = lines[i];
                 if (l.Y + l.Line.Height <= firstRow || l.Y >= firstRow + rows) {
+                    continue;
+                }
+                if (doc.Pars[l.Line.Par].Kind == (int)RichKind.Contents) {
+                    string page = null;
+                    int hf, hc, hr;
+                    if (l.Line.Target >= 0 && CellOf(l.Line.Target, 0, out hf, out hc, out hr)) {
+                        page = PageNumber != null ? PageNumber(hf) : (hf + 1).ToString();
+                    }
+                    _layout.DrawEntry(s, t, l.Line, x + l.X, y + l.Y - firstRow, l.Width, page);
                     continue;
                 }
                 // DrawLine keeps a column of margin on both sides of the width it is given
@@ -223,6 +257,20 @@ namespace NjTui {
                 paragraph = l.Line.Par;
                 character = l.Line.At + k;
                 return true;
+            }
+            return false;
+        }
+
+        /// <summary>The heading that the line of a table of contents at a cell of a frame names; false where none is.</summary>
+        public bool ContentsAt(int frame, int column, int row, out int heading) {
+            heading = -1;
+            List<Placed> lines = _lines[frame];
+            for (int i = 0; i < lines.Count; i++) {
+                Placed l = lines[i];
+                if (row == l.Y && column >= l.X && column < l.X + l.Width && l.Line.Target >= 0) {
+                    heading = l.Line.Target;
+                    return true;
+                }
             }
             return false;
         }

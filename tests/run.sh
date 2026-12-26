@@ -25,6 +25,7 @@ script sheet sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md
 script number write:demo/number.md
+script toc write:demo/toc.md
 script gestures write:demo/write.md
 script split demo/notes.md
 script dialogs demo/notes.md

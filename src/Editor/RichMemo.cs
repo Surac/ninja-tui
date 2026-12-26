@@ -14,6 +14,9 @@
 // (in a list item behind its start; Tab at the start still changes the depth) and each paragraph has its stops; with
 // Ruler a row above the text shows indents and stops: a click sets a stop of the kind the button at the left shows,
 // marks are dragged, a stop dragged off the row goes away, Ctrl takes the first line's mark out of the joined one.
+// With HeadingNumbers and ListStyles the headings and lists are numbered after the chosen scheme and style; with
+// Contents a table of contents follows the headings, a click on a line of it goes to the heading (RichFlow shows the
+// number of the frame a heading is in).
 // The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
 using System;
 using System.Collections.Generic;
@@ -108,7 +111,9 @@ namespace NjTui {
         HeadingNumbers = 131072,
         /// <summary>Numbered lists with 1, a, A, i or I, starting at a number or continuing the list before ({list=a start=3}
         /// on the line before the item)</summary>
-        ListStyles = 262144
+        ListStyles = 262144,
+        /// <summary>A table of contents as a block of its own that follows the headings ([TOC] or [TOC]{depth=2} on a line)</summary>
+        Contents = 524288
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -731,6 +736,9 @@ namespace NjTui {
             if (Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
                 Entry(m, "Numbering ~1~.1...", "", delegate() { AskNumbering(); });
             }
+            if (Has(RichFeatures.Contents)) {
+                Entry(m, "Contents o~v~erview...", "", delegate() { AskContents(); });
+            }
             if (Has(RichFeatures.Ruler)) {
                 m.Separator();
                 Entry(m, ShowRuler ? "Hide r~u~ler" : "Show r~u~ler", "", delegate() { ShowRuler = !ShowRuler; });
@@ -839,6 +847,29 @@ namespace NjTui {
             _doc.Insert(_row, _col, '\n', _pendStyle, _pendColor);
             _col++;
             Changed();
+        }
+
+        /// <summary>Puts a table of contents of the heading levels 1 to depth at the caret, or sets the depth of the one the
+        /// caret is on; needs the Contents feature.</summary>
+        public void InsertContents(int depth) {
+            if (!Has(RichFeatures.Contents) || _pars[_row].Table) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            DeleteSelection();
+            _doc.InsertContents(ref _row, ref _col, depth);
+            _ar = -1;
+            Changed();
+        }
+
+        /// <summary>Asks for the depth of the table of contents and puts it in or changes it.</summary>
+        public void AskContents() {
+            int now = _doc.ContentsDepthOf(_row);
+            List<FormField> fields = new List<FormField>();
+            fields.Add(FormField.Number("depth", "~L~evels", now > 0 ? now : 3, 1, 6, 1));
+            if (FormDialog.Ask(App, "Table of contents", fields, null)) {
+                InsertContents(fields[0].Value);
+            }
         }
 
         /// <summary>Puts a page break at the caret (Ctrl+Enter); needs the Breaks feature.</summary>
@@ -1452,6 +1483,17 @@ namespace NjTui {
             _col = _layout.ColumnAt(k, x);
         }
 
+        /// <summary>Scrolls a paragraph to the top of the view, as far as the text goes.</summary>
+        void ShowParagraph(int par) {
+            Rewrap();
+            for (int k = 0; k < _lines.Count; k++) {
+                if (_lines[k].Par == par) {
+                    _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), k));
+                    break;
+                }
+            }
+        }
+
         /// <summary>The first line from which everything up to line k still fits the control.</summary>
         int FirstTopFor(int k) {
             int height = _lines[k].Height;
@@ -1981,6 +2023,11 @@ namespace NjTui {
                 case KeyCode.PgUp:
                 case KeyCode.PgDn: {
                     int k = CaretLine();
+                    if (e.Code == KeyCode.Up || e.Code == KeyCode.PgUp) {
+                        while (k > 0 && _lines[k - 1].Target >= 0 && _lines[k - 1].Par == _row) {
+                            k--;                    // the lines of a table of contents are one paragraph
+                        }
+                    }
                     if (_wantX < 0) {
                         _wantX = _lines[k].X[_col - _lines[k].At];
                     }
@@ -2097,6 +2144,12 @@ namespace NjTui {
             RichLine l = _lines[k];
             int x = e.X - Bounds.X - 1 - l.Indent;
             int col = _layout.ColumnAt(k, x);
+            if (press && l.Target >= 0) {
+                App.Capture = null;
+                Go(l.Target, 0, false, false);
+                ShowParagraph(l.Target);
+                return true;
+            }
             if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - Bounds.X - 1 == l.Indent - 2 && e.Ctrl) {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it

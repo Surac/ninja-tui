@@ -32,7 +32,9 @@ namespace NjTui {
         /// <summary>A line of a code block.</summary>
         Code,
         /// <summary>A page break (a paragraph without text; needs RichFeatures.Breaks).</summary>
-        Page
+        Page,
+        /// <summary>A table of contents (a paragraph without text; needs RichFeatures.Contents).</summary>
+        Contents
     }
 
     /// <summary>The scheme of the numbers before headings.</summary>
@@ -83,7 +85,7 @@ namespace NjTui {
         public bool Table;
         public int Task;                                // a bullet item with a box: 1 open, 2 done
         public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
-        public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line, 10 page break
+        public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line, 10 page break, 11 contents (Depth: levels)
         public int Left, Right, First;                  // indents in columns; First is the first line's, relative to Left
         public RichTab[] Tabs;                          // by column (null: none); replaced, never changed in place
         public char ListStyle;                          // of a numbered item: a, A, i or I (0: digits)
@@ -181,7 +183,7 @@ namespace NjTui {
                         q.Smooth = false;
                         q.Pixels = BigPixels.Default;
                     }
-                    if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : RichFeatures.Blocks)) {
+                    if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : RichFeatures.Blocks)) {
                         q.Kind = 0;
                     }
                     if (!Has(RichFeatures.Indent)) {
@@ -283,6 +285,13 @@ namespace NjTui {
                     sb.Append(PageMark);
                     continue;
                 }
+                if (q.Kind == (int)RichKind.Contents && Has(RichFeatures.Contents)) {
+                    sb.Append(ContentsMark);
+                    if (q.Depth != ContentsLevels) {
+                        sb.Append("{depth=").Append(q.Depth).Append('}');
+                    }
+                    continue;
+                }
                 bool indented = Has(RichFeatures.Indent) && (q.Left != 0 || q.Right != 0 || q.First != 0);
                 bool stopped = Has(RichFeatures.TabStops) && q.Tabs != null;
                 bool listed = q.Number && Has(RichFeatures.ListStyles) && (q.ListStart > 0 || q.Continue
@@ -342,6 +351,8 @@ namespace NjTui {
         }
 
         const string PageMark = "<!-- pagebreak -->";
+        const string ContentsMark = "[TOC]";
+        const int ContentsLevels = 3;       // the heading levels a table of contents lists when nothing else is said
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
         static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed) {
@@ -580,6 +591,16 @@ namespace NjTui {
             for (int i = from; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
+                if (!code && Has(RichFeatures.Contents) && line.Trim().StartsWith(ContentsMark, StringComparison.Ordinal)) {
+                    string rest = line.Trim().Substring(ContentsMark.Length);
+                    int depth = ContentsLevels;
+                    if (rest.Length == 0 || rest.StartsWith("{depth=", StringComparison.Ordinal) && rest.EndsWith("}", StringComparison.Ordinal) && int.TryParse(rest.Substring(7, rest.Length - 8), out depth)) {
+                        q.Kind = (int)RichKind.Contents;
+                        q.Depth = Math.Max(1, Math.Min(6, depth));
+                        Pars.Add(q);
+                        continue;
+                    }
+                }
                 if (!code && Has(RichFeatures.Breaks) && line.Trim() == PageMark) {
                     q.Kind = (int)RichKind.Page;
                     Pars.Add(q);
@@ -742,9 +763,39 @@ namespace NjTui {
             col = 0;
         }
 
+        /// <summary>Puts a table of contents of the heading levels 1 to depth in before the caret's paragraph, or behind it
+        /// when the position is at its end, and moves the position behind the table; on a table it only sets the depth.</summary>
+        internal void InsertContents(ref int row, ref int col, int depth) {
+            depth = Math.Max(1, Math.Min(6, depth));
+            if (Pars[row].Kind == (int)RichKind.Contents) {
+                Own(row).Depth = depth;
+                return;
+            }
+            InsertPage(ref row, ref col);
+            RichPar q = Own(row - 1);
+            q.Kind = (int)RichKind.Contents;
+            q.Depth = depth;
+        }
+
+        /// <summary>The depth of the table of contents in paragraph p (0: the paragraph is none).</summary>
+        public int ContentsDepthOf(int p) {
+            return Pars[p].Kind == (int)RichKind.Contents ? Pars[p].Depth : 0;
+        }
+
+        /// <summary>The headings a table of contents of a depth lists, as paragraph numbers.</summary>
+        internal List<int> ContentsOf(int depth) {
+            List<int> list = new List<int>();
+            for (int i = 0; i < Pars.Count; i++) {
+                if (Pars[i].Kind >= 1 && Pars[i].Kind <= depth) {
+                    list.Add(i);
+                }
+            }
+            return list;
+        }
+
         /// <summary>True for a paragraph that is a line of its own without text: a rule or a page break.</summary>
         internal static bool IsBreak(RichPar p) {
-            return p.Kind == (int)RichKind.Rule || p.Kind == (int)RichKind.Page;
+            return p.Kind == (int)RichKind.Rule || p.Kind == (int)RichKind.Page || p.Kind == (int)RichKind.Contents;
         }
 
         /// <summary>True when s is not empty and only digits.</summary>

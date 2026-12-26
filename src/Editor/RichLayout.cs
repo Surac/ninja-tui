@@ -10,6 +10,7 @@ namespace NjTui {
         public int Par, At, Length, Indent;
         public int Height;                              // screen rows
         public int[] X;                                 // column of each character from the text's start, and of the end
+        public int Target = -1;                         // of a line of a table of contents: the heading it names
     }
 
     /// <summary>A RichDocument wrapped to a width: its visual lines, and drawing them into a rectangle from any line on.
@@ -64,6 +65,15 @@ namespace NjTui {
             for (int i = 0; i < _doc.Pars.Count; i++) {
                 RichPar p = _doc.Pars[i];
                 int n = p.Text.Length, at = 0;
+                if (p.Kind == (int)RichKind.Contents) {
+                    List<int> headings = _doc.ContentsOf(p.Depth);
+                    for (int h = 0; h < Math.Max(1, headings.Count); h++) {
+                        RichLine entry = MakeLine(i, 0, 0, width - 2, 0);
+                        entry.Target = h < headings.Count ? headings[h] : -1;
+                        Lines.Add(entry);
+                    }
+                    continue;
+                }
                 do {
                     int indent, w;
                     Margins(p, at, width - 2, out indent, out w);
@@ -308,6 +318,11 @@ namespace NjTui {
                 s.PutSeal(sealX, y, seal);
                 return;
             }
+            if (p.Kind == (int)RichKind.Contents) {
+                DrawEntry(s, t, l, left + 1, y, Math.Max(1, width - 2), null);
+                s.PutSeal(sealX, y, seal);
+                return;
+            }
             if (p.Kind == (int)RichKind.Page) {
                 const string label = " page break ";
                 for (int rx = 1; rx < width - 1; rx++) {
@@ -346,6 +361,34 @@ namespace NjTui {
                 DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel);
             }
             s.PutSeal(sealX, y, seal);
+        }
+
+        /// <summary>Draws a line of a table of contents at (x, y) over width columns: the heading with its number, indented
+        /// by its level; with a page number, dots lead to it at the right.</summary>
+        internal void DrawEntry(Screen s, Theme t, RichLine l, int x, int y, int width, string page) {
+            byte a = t.Input;
+            if (l.Target < 0) {
+                const string none = "(no headings)";
+                s.Text(x, y, none.Length > width ? Hot.Shorten(none, width) : none, a);
+                return;
+            }
+            RichPar h = _doc.Pars[l.Target];
+            int indent = Math.Min(2 * (h.Kind - 1), width / 2);
+            string text = (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace('\n', ' ').Replace('\t', ' ');
+            int room = width - indent - (page == null ? 0 : page.Length + 3);
+            if (room < 1) {
+                return;
+            }
+            if (text.Length > room) {
+                text = Hot.Shorten(text, room);
+            }
+            s.Text(x + indent, y, text, a);
+            if (page != null) {
+                for (int c = indent + text.Length + 1; c < width - page.Length - 1; c++) {
+                    s.Put(x + c, y, '.', a);
+                }
+                s.Text(x + width - page.Length, y, page, a);
+            }
         }
 
         /// <summary>Draws the number of a heading at (x, y) in the heading's font and color.</summary>
