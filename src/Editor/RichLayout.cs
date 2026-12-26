@@ -60,6 +60,7 @@ namespace NjTui {
             _width = width;
             _version = _doc.Version;
             Lines.Clear();
+            _doc.Renumber();
             for (int i = 0; i < _doc.Pars.Count; i++) {
                 RichPar p = _doc.Pars[i];
                 int n = p.Text.Length, at = 0;
@@ -93,13 +94,35 @@ namespace NjTui {
         /// <summary>Indent of the text of the line that starts at character at, and the columns left for it: bullets take two
         /// columns, numbers three, then the paragraph's indents, which give way in a narrow view.</summary>
         internal static void Margins(RichPar p, int at, int width, out int indent, out int text) {
-            int mark = (p.Bullet || p.Number ? 2 * p.Depth : 0) + (p.Number ? 3 : p.Bullet ? 2 : p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0);
+            int mark = (p.Bullet || p.Number ? 2 * p.Depth : 0) + MarkWidth(p);
             bool plain = p.Table || p.ImagePath != null || p.Kind == (int)RichKind.Code;
             int own = plain ? 0 : p.Left + (at == 0 ? p.First : 0), right = plain ? 0 : p.Right;
             own = Math.Max(0, Math.Min(own, width - mark - MinText));
             right = Math.Max(0, Math.Min(right, width - mark - own - MinText));
             indent = mark + own;
             text = Math.Max(1, width - indent - right);
+        }
+
+        /// <summary>The columns before the text of a paragraph: its bullet, number, quote bar or code margin.</summary>
+        static int MarkWidth(RichPar p) {
+            if (p.Bullet) {
+                return 2;
+            }
+            if (p.Number) {
+                return Math.Max(3, (p.Label == null ? 0 : p.LabelRoom) + 1);
+            }
+            if (p.Label != null) {                  // a numbered heading, in the heading's font
+                BigFont f = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
+                if (f == null) {
+                    return p.Label.Length + 1;
+                }
+                int w = f.WidthOf(' ');
+                for (int i = 0; i < p.Label.Length; i++) {
+                    w += f.WidthOf(p.Label[i]);
+                }
+                return w;
+            }
+            return p.Kind == 7 ? 2 : p.Kind == 9 ? 1 : 0;
         }
 
         /// <summary>The big font of a character (null: the terminal's font).</summary>
@@ -309,7 +332,9 @@ namespace NjTui {
             if (p.Bullet && first) {
                 s.Put(left + 1 + l.Indent - 2, y, p.Task == 1 ? (s.Ascii ? 'o' : '☐') : p.Task == 2 ? (s.Ascii ? 'x' : '☑') : s.Ascii ? '*' : '•', field);
             } else if (p.Number && first) {
-                s.Text(left + 1 + l.Indent - 3, y, _doc.NumberOf(l.Par) + ".", field);
+                s.Text(left + 1 + l.Indent - MarkWidth(p), y, p.Label, field);
+            } else if (p.Label != null && first) {
+                DrawLabel(s, t, p, left + 1 + l.Indent - MarkWidth(p), y);
             }
             for (int i = 0; i < l.Length; i++) {
                 int c = l.At + i;
@@ -321,6 +346,23 @@ namespace NjTui {
                 DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel);
             }
             s.PutSeal(sealX, y, seal);
+        }
+
+        /// <summary>Draws the number of a heading at (x, y) in the heading's font and color.</summary>
+        static void DrawLabel(Screen s, Theme t, RichPar p, int x, int y) {
+            int fg = p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787;
+            BigFont font = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
+            if (font == null) {
+                s.Text(x, y, p.Label, t.Input);
+                for (int i = 0; i < p.Label.Length; i++) {
+                    s.SetStyle(x + i, y, Screen.StyleBold);
+                    s.SetFgRgb(x + i, y, fg);
+                }
+                return;
+            }
+            for (int row = 0; row < font.Rows; row++) {
+                s.BigRow(x, y + row, p.Label, font, row, t.Input, p.Smooth, fg, p.Pixels);
+            }
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>

@@ -24,6 +24,7 @@ script sixel
 script sheet sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md
+script number write:demo/number.md
 script gestures write:demo/write.md
 script split demo/notes.md
 script dialogs demo/notes.md

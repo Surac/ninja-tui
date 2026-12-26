@@ -1,0 +1,19 @@
+# numbered headings (a chapter word, levels) and lists (letters, roman, start and continuation)
+expect 1.1 Ziel
+expect a. erstens
+expect b. zweitens
+dump
+keys \e[1;5F
+expect 1.2.1 Zu Fuß
+expect IV. vier
+expect V.  fünf
+expect VI. sechs
+expect Kapitel 2 Ende
+absent Ohne Zahl {-}
+dump
+# the numbering dialog from the context menu
+keys \e[<2;10;8M\e[<2;10;8m
+keys 1
+expect Chapter word
+keys \e
+keys \x11

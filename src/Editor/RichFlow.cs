@@ -66,6 +66,7 @@ namespace NjTui {
             _frames.Clear();
             _lines.Clear();
             Overflow = false;
+            doc.Renumber();
             int par = 0, at = 0, empty = 0;
             while (par < doc.Pars.Count) {
                 RichFrame f = frame(_frames.Count);

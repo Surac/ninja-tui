@@ -102,7 +102,13 @@ namespace NjTui {
         /// every 4 columns</summary>
         TabStops = 32768,
         /// <summary>A ruler above the text of a RichMemo that shows and sets indents and tab stops</summary>
-        Ruler = 65536
+        Ruler = 65536,
+        /// <summary>Numbers before the headings, after a scheme of the document ({numbering=decimal} on the first line; "{-}"
+        /// behind a heading leaves it out)</summary>
+        HeadingNumbers = 131072,
+        /// <summary>Numbered lists with 1, a, A, i or I, starting at a number or continuing the list before ({list=a start=3}
+        /// on the line before the item)</summary>
+        ListStyles = 262144
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -716,16 +722,14 @@ namespace NjTui {
             Entry(m, "~N~umbered list", "Alt+L", delegate() { ToggleNumbered(); });
             Entry(m, "Insert ~t~able", "Alt+T", delegate() { InsertTable(2, 2); });
             Entry(m, "~A~lign table", "Alt+A", delegate() { AlignTable(); });
-            if (Has(RichFeatures.Indent)) {
+            if (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
                 m.Separator();
-                Entry(m, "Inden~t~...", "", delegate() { AskIndent(); });
-                Entry(m, "Indent ~m~ore", "", delegate() { MoveIndent(IndentStep); });
-                Entry(m, "Indent l~e~ss", "", delegate() { MoveIndent(-IndentStep); });
             }
-            if (Has(RichFeatures.TabStops)) {
-                m.Separator();
-                Entry(m, "Ta~b~ stops...", "", delegate() { AskTabs(); });
-                Entry(m, "Clear tab stops", "", delegate() { SetTabs(null); });
+            if (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops)) {
+                Entry(m, "Paragrap~h~...", "", delegate() { AskParagraph(); });
+            }
+            if (Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
+                Entry(m, "Numbering ~1~.1...", "", delegate() { AskNumbering(); });
             }
             if (Has(RichFeatures.Ruler)) {
                 m.Separator();
@@ -881,17 +885,114 @@ namespace NjTui {
             Changed();
         }
 
-        /// <summary>Asks for the three indents of the paragraphs of the selection, else of the caret's.</summary>
-        public void AskIndent() {
+        /// <summary>Asks for the indents and tab stops of the paragraphs of the selection, else of the caret's.</summary>
+        public void AskParagraph() {
             int left, right, first;
             _doc.IndentOf(_row, out left, out right, out first);
+            string stops = RichDocument.TabText(_doc.TabsOf(_row));
             List<FormField> fields = new List<FormField>();
-            fields.Add(FormField.Number("left", "~L~eft", left, 0, 60, 1));
-            fields.Add(FormField.Number("right", "~R~ight", right, 0, 60, 1));
-            fields.Add(FormField.Number("first", "~F~irst line", first, -60, 60, 1));
-            if (FormDialog.Ask(App, "Indent (columns)", fields, null)) {
+            if (Has(RichFeatures.Indent)) {
+                fields.Add(FormField.Number("left", "~L~eft indent", left, 0, 60, 1));
+                fields.Add(FormField.Number("right", "~R~ight indent", right, 0, 60, 1));
+                fields.Add(FormField.Number("first", "~F~irst line", first, -60, 60, 1));
+            }
+            if (Has(RichFeatures.TabStops)) {
+                FormField f = FormField.TextLine("tabs", "~T~abs (8l 20d)", stops);
+                f.Check = delegate(string text) {
+                    List<RichTab> unused;
+                    return RichDocument.TryTabs(text, out unused) ? null : "column and l, c, r or d";
+                };
+                fields.Add(f);
+            }
+            if (!FormDialog.Ask(App, "Paragraph", fields, null)) {
+                return;
+            }
+            if (Has(RichFeatures.Indent) && (fields[0].Value != left || fields[1].Value != right || fields[2].Value != first)) {
                 SetIndent(fields[0].Value, fields[1].Value, fields[2].Value);
             }
+            List<RichTab> tabs;
+            if (Has(RichFeatures.TabStops) && fields[fields.Count - 1].Text != stops && RichDocument.TryTabs(fields[fields.Count - 1].Text, out tabs)) {
+                SetTabs(tabs);
+            }
+        }
+
+        /// <summary>Asks for the heading numbers of the document and the numbering of the caret's list item.</summary>
+        public void AskNumbering() {
+            const string styles = "1aAiI";
+            List<FormField> fields = new List<FormField>();
+            FormField scheme = null, word = null, without = null, style = null, start = null, goOn = null;
+            if (Has(RichFeatures.HeadingNumbers)) {
+                scheme = FormField.Choice("scheme", "~H~eadings", (int)_doc.HeadingScheme, "No numbers", "1, 1.1, 1.1.1", "I., A., 1., a)", "Chapter 1, 1.1");
+                word = FormField.TextLine("word", "Chapter ~w~ord", _doc.ChapterWord);
+                fields.Add(scheme);
+                fields.Add(word);
+                if (_pars[_row].Kind >= 1 && _pars[_row].Kind <= 6) {
+                    without = new FormField(FormKind.Check, "without", "~T~his one without", _doc.IsUnnumbered(_row) ? 1 : 0);
+                    fields.Add(without);
+                }
+            }
+            char was = '1';
+            int number = 0;
+            bool more = false;
+            if (Has(RichFeatures.ListStyles) && _pars[_row].Number) {
+                _doc.ListOf(_row, out was, out number, out more);
+                style = FormField.Choice("style", "~L~ist", styles.IndexOf(was), "1, 2, 3", "a, b, c", "A, B, C", "i, ii, iii", "I, II, III");
+                start = FormField.Number("start", "~S~tart at (0: next)", number, 0, 9999, 1);
+                goOn = new FormField(FormKind.Check, "continue", "~C~ontinue the list", more ? 1 : 0);
+                fields.Add(style);
+                fields.Add(start);
+                fields.Add(goOn);
+            }
+            if (fields.Count == 0) {
+                App.Message = "The caret is in no numbered list";
+                return;
+            }
+            if (!FormDialog.Ask(App, "Numbering", fields, null)) {
+                return;
+            }
+            if (scheme != null) {
+                SetHeadingNumbers((RichHeadingScheme)scheme.Value, word.Text);
+            }
+            if (without != null && (without.Value != 0) != _doc.IsUnnumbered(_row)) {
+                SetUnnumbered(without.Value != 0);
+            }
+            if (style != null && styles[style.Value] != was) {
+                SetListStyle(styles[style.Value]);
+            }
+            if (start != null && (start.Value != number || (goOn.Value != 0) != more)) {
+                SetListStart(start.Value, goOn.Value != 0);
+            }
+        }
+
+        /// <summary>Sets the scheme of the heading numbers and the chapter word; needs the HeadingNumbers feature.</summary>
+        public void SetHeadingNumbers(RichHeadingScheme scheme, string chapterWord) {
+            if (!Has(RichFeatures.HeadingNumbers) || scheme == _doc.HeadingScheme && chapterWord == _doc.ChapterWord) {
+                return;
+            }
+            _doc.HeadingScheme = scheme;
+            _doc.ChapterWord = chapterWord;
+            Changed();
+        }
+
+        /// <summary>Leaves the number of the caret's heading out, or puts it back.</summary>
+        public void SetUnnumbered(bool without) {
+            _doc.Begin(_row, _col, "");
+            _doc.SetUnnumbered(_row, without);
+            Changed();
+        }
+
+        /// <summary>Gives the caret's numbered list its style: '1', 'a', 'A', 'i' or 'I'.</summary>
+        public void SetListStyle(char style) {
+            _doc.Begin(_row, _col, "");
+            _doc.SetListStyle(_row, style);
+            Changed();
+        }
+
+        /// <summary>Lets the caret's item start at a number (0: the next one) or count on from the list before.</summary>
+        public void SetListStart(int start, bool goOn) {
+            _doc.Begin(_row, _col, "");
+            _doc.SetListStart(_row, start, goOn);
+            Changed();
         }
 
         /// <summary>Sets the tab stops of the paragraphs of the selection, else of the caret's (null or empty: none); needs
@@ -908,20 +1009,6 @@ namespace NjTui {
             }
             _doc.End(_row, _col);
             Changed();
-        }
-
-        /// <summary>Asks for the tab stops as a text, "20l 32c 48r 60d".</summary>
-        public void AskTabs() {
-            string text = App.InputBox("Tab stops", "~C~olumn and l, c, r or d", RichDocument.TabText(_doc.TabsOf(_row)));
-            if (text == null) {
-                return;
-            }
-            List<RichTab> tabs;
-            if (!RichDocument.TryTabs(text, out tabs)) {
-                App.Message = "Not tab stops: " + text;
-                return;
-            }
-            SetTabs(tabs);
         }
 
         /// <summary>The attributes of the character before the caret (or after it at the start): what typing continues with.</summary>

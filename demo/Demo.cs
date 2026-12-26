@@ -246,7 +246,7 @@ namespace TuiDemo {
                 return;
             }
             if (what.StartsWith("write:", StringComparison.Ordinal)) {
-                RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout | RichFeatures.Indent | RichFeatures.Breaks | RichFeatures.TabStops | RichFeatures.Ruler);
+                RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout | RichFeatures.Indent | RichFeatures.Breaks | RichFeatures.TabStops | RichFeatures.Ruler | RichFeatures.Blocks | RichFeatures.HeadingNumbers | RichFeatures.ListStyles);
                 write.Memo.Load(what.Substring(6));
                 write.Memo.Bar = RichBar.Top;
                 write.Memo.SetParagraph(0, 4, RichAlign.Center, true);

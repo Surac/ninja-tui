@@ -35,6 +35,18 @@ namespace NjTui {
         Page
     }
 
+    /// <summary>The scheme of the numbers before headings.</summary>
+    public enum RichHeadingScheme {
+        /// <summary>No numbers.</summary>
+        None,
+        /// <summary>1, 1.1, 1.1.1.</summary>
+        Decimal,
+        /// <summary>I., A., 1., a), i) by level.</summary>
+        Outline,
+        /// <summary>A chapter word and a number at level 1 ("Chapter 1"), below it 1.1, 1.1.1.</summary>
+        Chapter
+    }
+
     /// <summary>How text stands at a tab stop.</summary>
     public enum RichTabKind {
         /// <summary>It starts at the stop.</summary>
@@ -74,6 +86,13 @@ namespace NjTui {
         public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line, 10 page break
         public int Left, Right, First;                  // indents in columns; First is the first line's, relative to Left
         public RichTab[] Tabs;                          // by column (null: none); replaced, never changed in place
+        public char ListStyle;                          // of a numbered item: a, A, i or I (0: digits)
+        public int ListStart;                           // the item's number (0: the next one)
+        public bool Continue;                           // the item counts on from the list before
+        public bool Unnumbered;                         // a heading without a number
+        public int Count;                               // derived by Renumber: the number of a numbered item
+        public string Label;                            // derived by Renumber: what stands before the text (null: nothing)
+        public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
         public RichAlign Align;
         public bool Smooth;                             // grey steps in the big font
@@ -103,6 +122,8 @@ namespace NjTui {
         readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the style bits
         readonly List<Step> _undo = new List<Step>(), _redo = new List<Step>();
         RichFeatures _features = RichFeatures.Lists;
+        RichHeadingScheme _scheme;
+        string _chapterWord = "Chapter";
         string _kind = "";
         int _row, _col, _epoch;
 
@@ -171,6 +192,15 @@ namespace NjTui {
                     if (!Has(RichFeatures.Breaks)) {
                         q.Text.Replace('\n', ' ');
                     }
+                    if (!Has(RichFeatures.ListStyles)) {
+                        q.ListStyle = '\0';
+                        q.ListStart = 0;
+                        q.Continue = false;
+                    }
+                    if (!Has(RichFeatures.HeadingNumbers)) {
+                        q.Unnumbered = false;
+                        _scheme = RichHeadingScheme.None;
+                    }
                     if (!Has(RichFeatures.TabStops)) {
                         q.Text.Replace('\t', ' ');
                         q.Tabs = null;
@@ -212,6 +242,14 @@ namespace NjTui {
         /// <summary>The text as Markdown at the control's level: **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, [text](address), "- " and "1. " list items and table rows as they are; colours have no Markdown form and are left out.</summary>
         public string ToMarkdown() {
             StringBuilder sb = new StringBuilder();
+            Renumber();
+            if (_scheme != RichHeadingScheme.None) {
+                sb.Append("{numbering=").Append(_scheme.ToString().ToLowerInvariant());
+                if (_scheme == RichHeadingScheme.Chapter) {
+                    sb.Append(" word=\"").Append(_chapterWord).Append('"');
+                }
+                sb.Append("}\n");
+            }
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 if (i > 0) {
@@ -247,8 +285,10 @@ namespace NjTui {
                 }
                 bool indented = Has(RichFeatures.Indent) && (q.Left != 0 || q.Right != 0 || q.First != 0);
                 bool stopped = Has(RichFeatures.TabStops) && q.Tabs != null;
-                if (indented || stopped) {
-                    AppendLayout(sb, q, indented, stopped);
+                bool listed = q.Number && Has(RichFeatures.ListStyles) && (q.ListStart > 0 || q.Continue
+                    || q.ListStyle != '\0' && !(i > 0 && Pars[i - 1].Number && Pars[i - 1].Depth == q.Depth && Pars[i - 1].ListStyle == q.ListStyle));
+                if (indented || stopped || listed) {
+                    AppendLayout(sb, q, indented, stopped, listed);
                 }
                 int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
@@ -262,7 +302,7 @@ namespace NjTui {
                 if (q.Bullet && Has(RichFeatures.Bullet)) {
                     sb.Append(q.Task == 1 && Has(RichFeatures.Blocks) ? "- [ ] " : q.Task == 2 && Has(RichFeatures.Blocks) ? "- [x] " : "- ");
                 } else if (q.Number && Has(RichFeatures.Number)) {
-                    sb.Append(NumberOf(i)).Append(". ");
+                    sb.Append(q.Count).Append(". ");
                 }
                 List<RichRun> runs = Runs(i);
                 int k = 0;
@@ -288,6 +328,9 @@ namespace NjTui {
                     sb.Append(gs);
                     k = e;
                 }
+                if (q.Unnumbered && q.Kind >= 1 && q.Kind <= 6) {
+                    sb.Append(" {-}");
+                }
                 if (Has(RichFeatures.Breaks)) {
                     sb.Replace("\n", "\\\n", start, sb.Length - start);      // CommonMark: a backslash ends a hard line
                     if (EndsOpen(sb)) {
@@ -301,8 +344,17 @@ namespace NjTui {
         const string PageMark = "<!-- pagebreak -->";
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
-        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped) {
+        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed) {
             sb.Append('{');
+            if (listed) {
+                sb.Append("list=").Append(q.ListStyle == '\0' ? '1' : q.ListStyle).Append(' ');
+                if (q.ListStart > 0) {
+                    sb.Append("start=").Append(q.ListStart).Append(' ');
+                }
+                if (q.Continue) {
+                    sb.Append("continue=1 ");
+                }
+            }
             if (indented && q.Left != 0) {
                 sb.Append("indent=").Append(q.Left).Append(' ');
             }
@@ -377,8 +429,47 @@ namespace NjTui {
             return Pars[p].Tabs == null ? new List<RichTab>() : new List<RichTab>(Pars[p].Tabs);
         }
 
+        /// <summary>Gives the items of a read list the style their first item names.</summary>
+        void SpreadListStyles() {
+            char[] style = new char[7];
+            for (int i = 0; i < Pars.Count; i++) {
+                RichPar q = Pars[i];
+                if (q.Number) {
+                    if (q.ListStyle != '\0') {
+                        style[q.Depth] = q.ListStyle;
+                    }
+                    q.ListStyle = style[q.Depth] == '1' ? '\0' : style[q.Depth];
+                    Array.Clear(style, q.Depth + 1, style.Length - q.Depth - 1);
+                } else if (!q.Bullet && !(i + 1 < Pars.Count && Pars[i + 1].Number && Pars[i + 1].Continue)) {
+                    Array.Clear(style, 0, style.Length);
+                }
+            }
+        }
+
+        /// <summary>Reads the first line of a text when it names the heading numbers, {numbering=chapter word="Kapitel"}.</summary>
+        bool SchemeLine(string line) {
+            if (!line.StartsWith("{numbering=", StringComparison.Ordinal) || !line.EndsWith("}", StringComparison.Ordinal)) {
+                return false;
+            }
+            string body = line.Substring(11, line.Length - 12);
+            int at = body.IndexOf(" word=\"", StringComparison.Ordinal);
+            if (at >= 0 && body.EndsWith("\"", StringComparison.Ordinal) && body.Length >= at + 8) {
+                _chapterWord = body.Substring(at + 7, body.Length - at - 8);
+                body = body.Substring(0, at);
+            }
+            RichHeadingScheme scheme;
+            if (!Enum.TryParse(body, true, out scheme) || !Enum.IsDefined(typeof(RichHeadingScheme), scheme)) {
+                return false;
+            }
+            _scheme = scheme;
+            return true;
+        }
+
         /// <summary>Reads a line of indents and tab stops, {indent=4 right=2 first=-2 tabs="20l 48r"}; false for any other line.</summary>
-        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs) {
+        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn) {
+            list = '\0';
+            start = 0;
+            goOn = false;
             left = 0;
             right = 0;
             first = 0;
@@ -399,6 +490,10 @@ namespace NjTui {
             for (int i = 0; i < parts.Length; i++) {
                 int eq = parts[i].IndexOf('=');
                 int n;
+                if (eq == 4 && parts[i].Length == 6 && parts[i].StartsWith("list", StringComparison.Ordinal) && "1aAiI".IndexOf(parts[i][5]) >= 0) {
+                    list = parts[i][5];
+                    continue;
+                }
                 if (eq < 0 || !int.TryParse(parts[i].Substring(eq + 1), out n)) {
                     return false;
                 }
@@ -409,6 +504,10 @@ namespace NjTui {
                     right = n;
                 } else if (key == "first") {
                     first = n;
+                } else if (key == "start") {
+                    start = Math.Max(0, n);
+                } else if (key == "continue") {
+                    goOn = n != 0;
                 } else {
                     return false;
                 }
@@ -470,7 +569,15 @@ namespace NjTui {
             bool code = false;
             int left = 0, right = 0, first = 0;             // the indents and tab stops of the next paragraph
             List<RichTab> tabs = null;
-            for (int i = 0; i < lines.Length; i++) {
+            char list = '\0';
+            int start = 0;
+            bool goOn = false;
+            _scheme = RichHeadingScheme.None;
+            int from = 0;
+            if (Has(RichFeatures.HeadingNumbers) && SchemeLine(lines[0].Trim())) {
+                from = 1;
+            }
+            for (int i = from; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
                 if (!code && Has(RichFeatures.Breaks) && line.Trim() == PageMark) {
@@ -480,7 +587,13 @@ namespace NjTui {
                 }
                 int a, b, c;
                 List<RichTab> stops;
-                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops)) {
+                char style;
+                int number;
+                bool more;
+                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more)) {
+                    list = Has(RichFeatures.ListStyles) ? style : '\0';
+                    start = Has(RichFeatures.ListStyles) ? number : 0;
+                    goOn = Has(RichFeatures.ListStyles) && more;
                     left = Has(RichFeatures.Indent) ? a : 0;
                     right = Has(RichFeatures.Indent) ? b : 0;
                     first = Has(RichFeatures.Indent) ? c : 0;
@@ -523,6 +636,10 @@ namespace NjTui {
                     if (h >= 1 && h <= 6 && h < line.Length && line[h] == ' ') {
                         q.Kind = h;
                         line = line.Substring(h + 1);
+                        if (Has(RichFeatures.HeadingNumbers) && line.EndsWith(" {-}", StringComparison.Ordinal)) {
+                            q.Unnumbered = true;
+                            line = line.Substring(0, line.Length - 4);
+                        }
                     } else if (line.StartsWith("> ", StringComparison.Ordinal)) {
                         q.Kind = 7;
                         line = line.Substring(2);
@@ -568,8 +685,17 @@ namespace NjTui {
                     line = line.Substring(0, line.Length - 1) + "\n" + lines[++i];
                 }
                 Inline(q, line, 0, null, -1);
+                if (q.Number) {
+                    q.ListStyle = list;                  // '1' is kept until SpreadListStyles has seen it
+                    q.ListStart = start;
+                    q.Continue = goOn;
+                }
                 Pars.Add(q);
+                list = '\0';
+                start = 0;
+                goOn = false;
             }
+            SpreadListStyles();
             if (Pars.Count == 0) {
                 Pars.Add(new RichPar());
             }
@@ -858,16 +984,191 @@ namespace NjTui {
             Forget();
         }
 
-        /// <summary>The number of a numbered item: its place among the numbered paragraphs just above it.</summary>
-        internal int NumberOf(int par) {
-            int n = 1;
-            int depth = Pars[par].Depth;
-            for (int i = par - 1; i >= 0 && Pars[i].Number && Pars[i].Depth >= depth; i--) {
-                if (Pars[i].Depth == depth) {
-                    n++;
+        /// <summary>The scheme of the numbers before the headings; needs the HeadingNumbers feature.</summary>
+        public RichHeadingScheme HeadingScheme {
+            get { return _scheme; }
+            set {
+                if (Has(RichFeatures.HeadingNumbers) && value != _scheme) {
+                    _scheme = value;
+                    Version++;
                 }
             }
-            return n;
+        }
+
+        /// <summary>The word before the number of a level 1 heading in the Chapter scheme.</summary>
+        public string ChapterWord {
+            get { return _chapterWord; }
+            set {
+                _chapterWord = (value ?? "").Replace("\"", "").Trim();
+                Version++;
+            }
+        }
+
+        /// <summary>A number in a list style: 3, c, C, iii or III.</summary>
+        static string Format(int n, char style) {
+            if (n > 0 && (style == 'a' || style == 'A')) {
+                string letters = "";
+                for (int v = n; v > 0; v = (v - 1) / 26) {
+                    letters = (char)((style == 'a' ? 'a' : 'A') + (v - 1) % 26) + letters;
+                }
+                return letters;
+            }
+            if (n > 0 && n < 4000 && (style == 'i' || style == 'I')) {
+                int[] values = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
+                string[] signs = { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < values.Length; i++) {
+                    while (n >= values[i]) {
+                        sb.Append(signs[i]);
+                        n -= values[i];
+                    }
+                }
+                return style == 'i' ? sb.ToString().ToLowerInvariant() : sb.ToString();
+            }
+            return n.ToString();
+        }
+
+        /// <summary>Sets the number of every numbered item and the label before every item and numbered heading; layouts and
+        /// the Markdown writer call it.</summary>
+        internal void Renumber() {
+            int[] last = new int[7], level = new int[6];
+            bool[] open = new bool[7];
+            List<RichPar>[] lists = new List<RichPar>[7];
+            for (int k = 0; k < lists.Length; k++) {
+                lists[k] = new List<RichPar>();
+            }
+            for (int i = 0; i < Pars.Count; i++) {
+                RichPar q = Pars[i];
+                q.Label = null;
+                if (q.Number) {
+                    int d = q.Depth;
+                    q.Count = q.ListStart > 0 ? q.ListStart : open[d] || q.Continue ? last[d] + 1 : 1;
+                    last[d] = q.Count;
+                    open[d] = true;
+                    for (int k = d + 1; k < open.Length; k++) {
+                        open[k] = false;
+                        last[k] = 0;
+                        Align(lists[k]);
+                    }
+                    q.Label = Format(q.Count, q.ListStyle) + ".";
+                    lists[d].Add(q);
+                    continue;
+                }
+                for (int k = q.Bullet ? q.Depth : 0; k < open.Length; k++) {
+                    open[k] = false;            // a bullet deeper down leaves the list above it open
+                    Align(lists[k]);
+                }
+                if (q.Kind >= 1 && q.Kind <= 6 && _scheme != RichHeadingScheme.None && !q.Unnumbered) {
+                    int h = q.Kind - 1;
+                    for (int k = 0; k < h; k++) {
+                        level[k] = Math.Max(1, level[k]);
+                    }
+                    level[h]++;
+                    for (int k = h + 1; k < level.Length; k++) {
+                        level[k] = 0;
+                    }
+                    q.Label = HeadingLabel(level, h);
+                }
+            }
+            for (int k = 0; k < lists.Length; k++) {
+                Align(lists[k]);
+            }
+        }
+
+        /// <summary>Gives the items of a list that ended the room of its widest label, so their texts line up.</summary>
+        static void Align(List<RichPar> list) {
+            int room = 0;
+            for (int i = 0; i < list.Count; i++) {
+                room = Math.Max(room, list[i].Label.Length);
+            }
+            for (int i = 0; i < list.Count; i++) {
+                list[i].LabelRoom = room;
+            }
+            list.Clear();
+        }
+
+        /// <summary>The label of a heading of level h + 1 with the counts of the levels.</summary>
+        string HeadingLabel(int[] level, int h) {
+            if (_scheme == RichHeadingScheme.Outline) {
+                return Format(level[h], "IA\0ai\0"[h]) + (h < 3 ? "." : ")");
+            }
+            if (_scheme == RichHeadingScheme.Chapter && h == 0) {
+                return (_chapterWord.Length > 0 ? _chapterWord + " " : "") + level[0];
+            }
+            string s = level[0].ToString();
+            for (int k = 1; k <= h; k++) {
+                s += "." + level[k];
+            }
+            return s;
+        }
+
+        /// <summary>The numbered items around item p that belong to its list: same depth, deeper items between them allowed.</summary>
+        void ListAround(int p, out int first, out int lastItem) {
+            int depth = Pars[p].Depth;
+            first = p;
+            lastItem = p;
+            for (int i = p - 1; i >= 0 && (Pars[i].Number || Pars[i].Bullet) && Pars[i].Depth >= depth && (Pars[i].Number || Pars[i].Depth > depth); i--) {
+                if (Pars[i].Depth == depth) {
+                    first = i;
+                }
+            }
+            for (int i = p + 1; i < Pars.Count && (Pars[i].Number || Pars[i].Bullet) && Pars[i].Depth >= depth && (Pars[i].Number || Pars[i].Depth > depth); i++) {
+                if (Pars[i].Depth == depth) {
+                    lastItem = i;
+                }
+            }
+        }
+
+        /// <summary>Gives the list around item p its style: '1', 'a', 'A', 'i' or 'I'; needs the ListStyles feature.</summary>
+        public void SetListStyle(int p, char style) {
+            if (!Has(RichFeatures.ListStyles) || !Pars[p].Number || "1aAiI".IndexOf(style) < 0) {
+                return;
+            }
+            int first, lastItem, depth = Pars[p].Depth;
+            ListAround(p, out first, out lastItem);
+            for (int i = first; i <= lastItem; i++) {
+                if (Pars[i].Number && Pars[i].Depth == depth) {
+                    Own(i).ListStyle = style == '1' ? '\0' : style;
+                }
+            }
+            Version++;
+        }
+
+        /// <summary>Lets item p start at a number (0: the next one) or count on from the list before it.</summary>
+        public void SetListStart(int p, int start, bool goOn) {
+            if (!Has(RichFeatures.ListStyles) || !Pars[p].Number) {
+                return;
+            }
+            RichPar q = Own(p);
+            q.ListStart = Math.Max(0, start);
+            q.Continue = goOn && start <= 0;
+            Version++;
+        }
+
+        /// <summary>The style, start and continuation of numbered item p.</summary>
+        public void ListOf(int p, out char style, out int start, out bool goOn) {
+            style = Pars[p].ListStyle == '\0' ? '1' : Pars[p].ListStyle;
+            start = Pars[p].ListStart;
+            goOn = Pars[p].Continue;
+        }
+
+        /// <summary>Leaves the number of heading p out, or puts it back.</summary>
+        public void SetUnnumbered(int p, bool without) {
+            if (Has(RichFeatures.HeadingNumbers) && Pars[p].Kind >= 1 && Pars[p].Kind <= 6) {
+                Own(p).Unnumbered = without;
+                Version++;
+            }
+        }
+
+        /// <summary>True when heading p has its number left out.</summary>
+        public bool IsUnnumbered(int p) {
+            return Pars[p].Unnumbered;
+        }
+
+        /// <summary>The label before paragraph p: a list number, a heading number or null.</summary>
+        public string LabelOf(int p) {
+            Renumber();
+            return Pars[p].Label;
         }
 
         /// <summary>The anchor of a heading as GitHub makes it: lower case, blanks to dashes, other punctuation dropped.</summary>
@@ -1092,6 +1393,7 @@ namespace NjTui {
             q.Right = p.Right;
             q.First = p.First;
             q.Tabs = p.Tabs;
+            q.ListStyle = p.ListStyle;
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
@@ -1162,6 +1464,9 @@ namespace NjTui {
                     }
                     if (Has(RichFeatures.TabStops)) {
                         Own(row).Tabs = src.Tabs;
+                    }
+                    if (Has(RichFeatures.ListStyles)) {
+                        Own(row).ListStyle = src.ListStyle;
                     }
                     if (Has(RichFeatures.Layout)) {
                         RichPar n = Own(row);
