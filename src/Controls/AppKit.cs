@@ -243,10 +243,10 @@ namespace NjTui {
             preview.Left = lw + 4;
             preview.Top = 2;
             d.Add(preview);
-            Button ok = new Button(w - 39, h - 3, "O~K~", 1);
+            Button ok = new Button(w - 39, h - 3, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            Button copy = new Button(w - 30, h - 3, "~S~ave copy...", -1);
+            Button copy = new Button(w - 30, h - 3, "~S~ave copy...", DialogResult.Cancelled);
             copy.Click += delegate(object sender, System.EventArgs args) {
                 string name = SaveThemeCopy();
                 if (name != null && names.IndexOf(name) < 0) {
@@ -258,7 +258,7 @@ namespace NjTui {
             d.Add(new Button(w - 12, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 _app.SetTheme(before);
                 return;
             }
@@ -376,10 +376,10 @@ namespace NjTui {
             collect();
             fill();
             int by = h - 2;
-            Button ok = new Button(2, by, "O~K~", 1);
+            Button ok = new Button(2, by, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            Button change = new Button(10, by, "~C~hange...", -1);
+            Button change = new Button(10, by, "~C~hange...", DialogResult.Cancelled);
             change.Click += delegate(object sender, System.EventArgs args) {
                 KeyBinding b = current();
                 if (b != null && ChangeKey(b.Text, b.Command)) {
@@ -389,7 +389,7 @@ namespace NjTui {
                 }
             };
             d.Add(change);
-            Button remove = new Button(25, by, "~R~emove", -1);
+            Button remove = new Button(25, by, "~R~emove", DialogResult.Cancelled);
             remove.Click += delegate(object sender, System.EventArgs args) {
                 KeyBinding b = current();
                 if (b != null) {
@@ -402,7 +402,7 @@ namespace NjTui {
                 }
             };
             d.Add(remove);
-            Button defaults = new Button(37, by, "~D~efaults", -1);
+            Button defaults = new Button(37, by, "~D~efaults", DialogResult.Cancelled);
             defaults.Click += delegate(object sender, System.EventArgs args) {
                 ResetKeys();
                 changed = true;
@@ -432,7 +432,7 @@ namespace NjTui {
             d.FocusOn(catcher);
             _app.Exec(d);
             string key = catcher.Key;
-            if (d.Result != 1 || key == null || key == oldKey) {
+            if (d.Result != DialogResult.Ok || key == null || key == oldKey) {
                 return false;
             }
             string other = _app.CommandOfKey(key);
@@ -561,15 +561,15 @@ namespace NjTui {
                 list.Items.Add(File.Exists(Recent[i]) ? Recent[i] : Recent[i] + "  (missing)");
             }
             list.SelectedIndex = 0;
-            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };
             d.Add(list);
-            Button open = new Button(w / 2 - 12, h - 3, "~O~pen", 1);
+            Button open = new Button(w / 2 - 12, h - 3, "~O~pen", DialogResult.Ok);
             open.Default = true;
             d.Add(open);
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < Recent.Count) {
+            if (d.Result == DialogResult.Ok && list.SelectedIndex >= 0 && list.SelectedIndex < Recent.Count) {
                 string p = Recent[list.SelectedIndex];
                 AddRecent(p);
                 OpenRecent(p);
@@ -631,13 +631,13 @@ namespace NjTui {
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Esc && !e.Ctrl && !e.Alt) {
-                _dialog.Close(0);
+                _dialog.Close(DialogResult.Cancelled);
                 return true;
             }
             string n = UiApp.KeyName(e);
             if (n != null) {
                 Key = n;
-                _dialog.Close(1);
+                _dialog.Close(DialogResult.Ok);
             }
             return true;
         }

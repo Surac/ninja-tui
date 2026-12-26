@@ -30,7 +30,7 @@ namespace NjTui {
             string off = app.SixelAutomatic && app.SixelDropped != SixelUse.None ? "Off now for the budget: " + app.SixelDropped : "";
             Label now = new Label(3, 12, off, null);
             now.Width = w - 6;
-            Button detect = new Button(3, h - 3, "~A~uto detect", 0);
+            Button detect = new Button(3, h - 3, "~A~uto detect", DialogResult.Cancelled);
             detect.Enabled = app.HasSixel;
             detect.Click += delegate(object sender, EventArgs args) {
                 double cost1k;
@@ -63,13 +63,13 @@ namespace NjTui {
             d.Add(note);
             d.Add(now);
             d.Add(detect);
-            Button ok = new Button(w - 23, h - 3, "O~K~", 1);
+            Button ok = new Button(w - 23, h - 3, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w - 13, h - 3, "Cancel", 0));
             d.FocusOn(on);
             app.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return false;
             }
             SixelUse uses = SixelUse.None;

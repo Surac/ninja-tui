@@ -119,13 +119,13 @@ namespace NjTui {
             CheckGroup g = new CheckGroup(3, 5, 46, new string[] { "~W~ord wrap breaks at the guide" }, false);
             g.Checked[0] = o.WrapAtGuide;
             d.Add(g);
-            Button ok = new Button(12, 7, "O~K~", 1);
+            Button ok = new Button(12, 7, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(26, 7, "Cancel", 0));
             d.FocusOn(col);
             Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return;
             }
             int n;

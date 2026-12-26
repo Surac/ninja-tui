@@ -197,11 +197,11 @@ namespace NjTui {
             _grid.ItemActivate += delegate(object sender, System.EventArgs args) {
                 if (_grid.SelectedIndex >= 0) {
                     Rgb = _grid.Colors[_grid.SelectedIndex];
-                    Close(1);
+                    Close(DialogResult.Ok);
                 }
             };
-            _more = new Button(1, 8, "~M~ore", 0);
-            _more.Click += delegate(object sender, System.EventArgs args) { Close(2); };
+            _more = new Button(1, 8, "~M~ore", DialogResult.Cancelled);
+            _more.Click += delegate(object sender, System.EventArgs args) { Close(DialogResult.Extra); };
             Add(_grid);
             Add(_more);
             FocusOn(_grid);
@@ -220,7 +220,7 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             if (!Bounds.Contains(e.X, e.Y)) {
                 if (e.Mouse == MouseKind.Press) {
-                    Close(0);
+                    Close(DialogResult.Cancelled);
                 }
                 return true;
             }
@@ -276,10 +276,10 @@ namespace NjTui {
         public static int DropDown(UiApp app, string title, Rect anchor, int rgb) {
             ColorDrop d = new ColorDrop(app, anchor, rgb);
             app.Exec(d);
-            if (d.Result == 2) {
+            if (d.Result == DialogResult.Extra) {
                 return Ask(app, title, rgb);
             }
-            return d.Result == 1 ? d.Rgb : -1;
+            return d.Result == DialogResult.Ok ? d.Rgb : -1;
         }
 
         /// <summary>Asks for a colour starting at rgb; the chosen RGB, or -1 on Cancel.</summary>
@@ -311,7 +311,7 @@ namespace NjTui {
                 }
             };
             show(rgb);
-            Action done = delegate() { d.Close(1); };
+            Action done = delegate() { d.Close(DialogResult.Ok); };
             basic.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
             pal.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
             gray.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
@@ -325,13 +325,13 @@ namespace NjTui {
             d.Add(gray);
             d.Add(new Label(2, 16, "~R~GB (#RRGGBB)", text));
             d.Add(text);
-            Button ok = new Button(w / 2 - 12, h - 2, "O~K~", 1);
+            Button ok = new Button(w / 2 - 12, h - 2, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, h - 2, "Cancel", 0));
             d.FocusOn(basic);
             app.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return -1;
             }
             int r = Parse(text.Text);

@@ -77,7 +77,7 @@ namespace NjTui {
             string encoding = start.Encoding;
             Label encName = new Label(15, 5, "", null);
             encName.Width = 30;
-            Button encButton = new Button(47, 5, "~S~elect...", 0);
+            Button encButton = new Button(47, 5, "~S~elect...", DialogResult.Cancelled);
             encButton.Click += delegate(object sender, System.EventArgs args) {
                 string e = EncodingDialog.Ask(app, "Terminal Encoding", encoding);
                 if (e != null) {
@@ -110,9 +110,9 @@ namespace NjTui {
             ListBox saved = null;
             if (sessions != null) {
                 saved = new ListBox(3, 4, Math.Max(10, w - 22), Math.Max(3, h - 9));
-                Button load = new Button(w - 16, 4, "~L~oad", 0);
-                Button save = new Button(w - 16, 6, "~S~ave", 0);
-                Button del = new Button(w - 16, 8, "~D~elete", 0);
+                Button load = new Button(w - 16, 4, "~L~oad", DialogResult.Cancelled);
+                Button save = new Button(w - 16, 6, "~S~ave", DialogResult.Cancelled);
+                Button del = new Button(w - 16, 8, "~D~elete", DialogResult.Cancelled);
                 tabs.AddPage("Sa~v~ed", new Label(2, 3, "Saved sessions (.term)", saved), saved, load, save, del);
                 ListBox list = saved;
                 Action reload = delegate() {
@@ -269,17 +269,17 @@ namespace NjTui {
 
             Fill(start);
             tabs.AddTo(d);
-            Button ok = new Button(w / 2 - 20, h - 2, "OK", 1);
+            Button ok = new Button(w / 2 - 20, h - 2, "OK", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            d.Add(new Button(w / 2 - 8, h - 2, "Connect", 2));
+            d.Add(new Button(w / 2 - 8, h - 2, "Connect", DialogResult.Extra));
             d.Add(new Button(w / 2 + 7, h - 2, "Cancel", 0));
             d.FocusOn(kind);
             app.Exec(d);
-            if (d.Result != 1 && d.Result != 2) {
+            if (d.Result != DialogResult.Ok && d.Result != DialogResult.Extra) {
                 return null;
             }
-            connect = d.Result == 2;
+            connect = d.Result == DialogResult.Extra;
             return Read();
         }
     }
@@ -392,15 +392,15 @@ namespace NjTui {
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);
             list.Items.AddRange(names);
-            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };
             d.Add(list);
-            Button open = new Button(w / 2 - 12, h - 3, "~O~pen", 1);
+            Button open = new Button(w / 2 - 12, h - 3, "~O~pen", DialogResult.Ok);
             open.Default = true;
             d.Add(open);
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(list);
             _app.Exec(d);
-            if (d.Result != 1 || list.SelectedIndex < 0 || list.SelectedIndex >= names.Count) {
+            if (d.Result != DialogResult.Ok || list.SelectedIndex < 0 || list.SelectedIndex >= names.Count) {
                 return;
             }
             try {

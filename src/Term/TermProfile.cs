@@ -315,13 +315,13 @@ namespace NjTui {
                 showHint();
             };
             showHint();
-            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", 1);
+            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(kind);
             app.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return null;
             }
             p.Kind = TermProfile.Kinds[Math.Max(0, Math.Min(TermProfile.Kinds.Length - 1, kind.Value))];

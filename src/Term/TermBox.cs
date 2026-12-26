@@ -1076,13 +1076,13 @@ namespace NjTui {
             CheckGroup host = new CheckGroup(2, 4 + lh, w - 6, new string[] { "The ~h~ost may switch sets (ESC ( F, ESC ) F)" }, false);
             host.Checked[0] = Emu.HostSets;
             d.Add(host);
-            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", 1);
+            Button ok = new Button(w / 2 - 12, h - 3, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(g0);
             App.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return;
             }
             Emu.HostSets = host.Checked[0];

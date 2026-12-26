@@ -173,7 +173,7 @@ namespace NjTui {
         }
 
         /// <summary>A control asks the window to end (a button with a result); a dialog closes, a pane ignores it.</summary>
-        public virtual void Finish(int result) {
+        public virtual void Finish(DialogResult result) {
         }
 
         /// <summary>Escape reached no control: true when the window handled it (a dialog closes).</summary>
@@ -377,12 +377,24 @@ namespace NjTui {
         }
     }
 
+    /// <summary>How a dialog was left.</summary>
+    public enum DialogResult {
+        /// <summary>Esc, Cancel, the close box, or the program ended: nothing is to be done.</summary>
+        Cancelled,
+        /// <summary>The main action.</summary>
+        Ok,
+        /// <summary>A second action that the dialog offers beside the main one ("Replace all", "Connect").</summary>
+        Extra
+    }
+
     /// <summary>A modal dialog with controls.</summary>
     public class Dialog : ControlSurface {
         /// <summary>Set when the dialog ends; the modal loop returns then.</summary>
         public bool Done { get; set; }
-        /// <summary>The result of the dialog (the Result of the button that closed it; -1: none yet).</summary>
-        public int Result { get; set; } = -1;
+        /// <summary>How the dialog was left (the Result of the button that closed it; Cancelled while it is open).</summary>
+        public DialogResult Result { get; set; }
+        /// <summary>The entry that was chosen in a dialog that offers a list of equal buttons or entries (-1: none).</summary>
+        public int Choice { get; set; } = -1;
         /// <summary>On a tall terminal the biggest list grows by the spare rows (the controls below move down)</summary>
         public bool GrowTall { get; set; } = true;
         /// <summary>On a wide terminal the dialog grows (to 1.5 times) and its wide controls with it</summary>
@@ -432,19 +444,25 @@ namespace NjTui {
         }
 
         /// <summary>Ends the dialog with a result.</summary>
-        public void Close(int result) {
+        public void Close(DialogResult result) {
             Result = result;
             Done = true;
         }
 
+        /// <summary>Ends the dialog with the chosen entry.</summary>
+        public void Choose(int choice) {
+            Choice = choice;
+            Close(DialogResult.Ok);
+        }
+
         /// <summary>A button with a result ends the dialog.</summary>
-        public override void Finish(int result) {
+        public override void Finish(DialogResult result) {
             Close(result);
         }
 
         /// <summary>Escape closes the dialog without a result.</summary>
         protected override bool OnEscape() {
-            Close(-1);
+            Close(DialogResult.Cancelled);
             return true;
         }
 
@@ -830,7 +848,7 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             int cx = Bounds.X + Bounds.W - 3;
             if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + 1) {
-                Close(-1);
+                Close(DialogResult.Cancelled);
                 return true;
             }
             if (e.Mouse == MouseKind.Press && e.Button == 2) {
@@ -1154,9 +1172,9 @@ namespace NjTui {
             List<string> shown = ChoiceTexts != null && ChoiceTexts.Count == Choices.Count ? ChoiceTexts : Choices;
             DropList d = new DropList(App, Bounds, shown, Choices.IndexOf(Text), 12);
             App.Exec(d);
-            if (d.Result >= 0 && d.Result < Choices.Count) {
+            if (d.Choice >= 0 && d.Choice < Choices.Count) {
                 string before = Text;
-                Text = Choices[d.Result];
+                Text = Choices[d.Choice];
                 Pos = Text.Length;
                 _selectAll = true;
             }
@@ -1377,14 +1395,14 @@ namespace NjTui {
         }
 
         /// <summary>The dialog result the button sets when pressed.</summary>
-        public int Result { get; set; }
+        public DialogResult Result { get; set; }
         /// <summary>The default button: Enter presses it.</summary>
         public bool Default { get; set; }
         /// <summary>ArrangeButtons put it into the column at the right edge (it stays there)</summary>
         public bool RightColumn { get; set; }
 
         /// <summary>Button at a position.</summary>
-        public Button(int x, int y, string text, int result) {
+        public Button(int x, int y, string text, DialogResult result) {
             Left = x;
             Top = y;
             Text = text;
@@ -2208,10 +2226,10 @@ namespace NjTui {
             d.Add(tree);
             Label dirLabel = new Label(2, h - 2, "", null);
             d.Add(dirLabel);
-            Button ok = new Button(w - 14, 3, okText ?? (folder ? "~S~elect" : save ? "~S~ave" : "~O~pen"), 1);
+            Button ok = new Button(w - 14, 3, okText ?? (folder ? "~S~elect" : save ? "~S~ave" : "~O~pen"), DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            Button up = new Button(w - 14, 6, "~U~p", 2);
+            Button up = new Button(w - 14, 6, "~U~p", DialogResult.Extra);
             d.Add(up);
             d.Add(new Button(w - 14, 9, "Cancel", 0));
             FileBrowser fb = new FileBrowser(start != null && Directory.Exists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
@@ -2386,7 +2404,7 @@ namespace NjTui {
             list.ItemActivate += delegate(object sender, System.EventArgs args) {
                 int i = ((NjTui.ListBox)sender).SelectedIndex;
                 if (i >= 0 && i < list.Items.Count && accept(list.Items[i])) {
-                    d.Close(1);
+                    d.Close(DialogResult.Ok);
                 }
             };
             up.Click += delegate(object sender, System.EventArgs args) { goUp(); };
@@ -2431,7 +2449,7 @@ namespace NjTui {
             ok.Click += delegate(object sender, System.EventArgs args) {
                 if (folder && d.Focus != tree && d.Focus != list) {
                     if (accept(name.Text.Trim())) {
-                        d.Close(1);
+                        d.Close(DialogResult.Ok);
                     }
                     return;
                 }
@@ -2441,18 +2459,18 @@ namespace NjTui {
                 }
                 if (d.Focus == list && list.Items.Count > 0) {
                     if (accept(list.Items[list.SelectedIndex])) {
-                        d.Close(1);
+                        d.Close(DialogResult.Ok);
                     }
                     return;
                 }
                 if (accept(name.Text.Trim())) {
-                    d.Close(1);
+                    d.Close(DialogResult.Ok);
                 }
             };
             fill();
             d.FocusOn(name);
             app.Exec(d);
-            return d.Result == 1 ? result : null;
+            return d.Result == DialogResult.Ok ? result : null;
         }
     }
 }

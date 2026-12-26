@@ -569,7 +569,8 @@ namespace NjTui {
                 Capture = null;         // a control of the closed dialog held the mouse (maybe on a card)
             }
             if (!d.Done) {
-                d.Result = -1;          // the program ended (terminal closed): as cancelled, never the first button
+                d.Choice = -1;
+                d.Result = DialogResult.Cancelled;          // the program ended (terminal closed): as cancelled, never the first button
             }
         }
 
@@ -1833,7 +1834,9 @@ namespace NjTui {
                     lastRow = rowOf[i];
                     bx = Math.Max(1, (w - rowWidth[lastRow]) / 2);
                 }
-                Button b = new Button(bx, h - 2 - rowWidth.Count + rowOf[i], buttons[i], i);
+                Button b = new Button(bx, h - 2 - rowWidth.Count + rowOf[i], buttons[i], DialogResult.Ok);
+                int index = i;
+                b.Click += delegate(object sender, EventArgs args) { d.Choose(index); };
                 b.Default = i == chosen;
                 d.Add(b);
                 if (i == chosen) {
@@ -1842,7 +1845,7 @@ namespace NjTui {
                 bx += Hot.Length(buttons[i]) + 6;
             }
             Exec(d);
-            return d.Result;
+            return d.Choice;
         }
 
         /// <summary>Asks for one line of text; null when cancelled.</summary>
@@ -1854,13 +1857,13 @@ namespace NjTui {
             InputLine il = new InputLine(3, 3, w - 6, value);
             d.Add(new Label(2, 2, label, il));
             d.Add(il);
-            Button ok = new Button(w / 2 - 12, 5, "O~K~", 1);
+            Button ok = new Button(w / 2 - 12, 5, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, 5, "Cancel", 0));
             d.FocusOn(il);
             Exec(d);
-            return d.Result == 1 ? il.Text : null;
+            return d.Result == DialogResult.Ok ? il.Text : null;
         }
 
         /// <summary>Columns one status item takes, the gap after it included.</summary>

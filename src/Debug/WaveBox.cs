@@ -304,14 +304,14 @@ namespace NjTui {
             d.Add(new Label(29, 5, "~B~aud or mode", param));
             d.Add(param);
             d.Add(new Label(2, 8, "UART: one channel; SPI: clock, data and an optional chip select; I2C: SCL and SDA.", null));
-            Button ok = new Button(0, 12, "O~K~", 1);
+            Button ok = new Button(0, 12, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(0, 12, "Cancel", 0));
             d.FocusOn(chans);
             while (true) {
                 App.Exec(d);
-                if (d.Result != 1) {
+                if (d.Result != DialogResult.Ok) {
                     return;
                 }
                 string k = kind.Value == 1 ? "spi" : kind.Value == 2 ? "i2c" : "uart";

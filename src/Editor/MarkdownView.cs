@@ -249,7 +249,7 @@ namespace NjTui {
         /// <summary>Ctrl+F: asks for a text (Find dialog of the library) and finds it on the page.</summary>
         public void Find() {
             HelpSearch.FromCursor = true;
-            if (FindDialog.Ask(App, HelpSearch, false, "", HelpHistory, true, null) < 1) {
+            if (FindDialog.Ask(App, HelpSearch, false, "", HelpHistory, true, null) == DialogResult.Cancelled) {
                 return;
             }
             FindNext(!HelpSearch.FromCursor);

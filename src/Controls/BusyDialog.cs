@@ -68,7 +68,7 @@ namespace NjTui {
             int w = Math.Min(60, Math.Max(30, app.Screen.Width - 4));
             d.Center(w, 8, app);
             d.Add(new ProgressBar(2, 2, w - 4, job));
-            Button cancel = new Button(w / 2 - 6, 5, "Cancel", 0);
+            Button cancel = new Button(w / 2 - 6, 5, "Cancel", DialogResult.Cancelled);
             cancel.Default = true;
             cancel.Click += delegate(object sender, System.EventArgs args) { job._cancel = true; };
             d.Add(cancel);
@@ -79,12 +79,12 @@ namespace NjTui {
                 } catch (Exception ex) {
                     failed = ex;
                 }
-                app.Post(delegate() { d.Close(1); });
+                app.Post(delegate() { d.Close(DialogResult.Ok); });
             });
             t.IsBackground = true;
             t.Start();
             app.Exec(d);
-            if (d.Result != 1) {                    // the program quits: the work must stop too
+            if (d.Result != DialogResult.Ok) {                    // the program quits: the work must stop too
                 job._cancel = true;
                 t.Join(2000);
             }

@@ -291,7 +291,7 @@ namespace NjTui {
                 }
                 case FormKind.File: {
                     InputLine il = new InputLine(x, y, Math.Max(4, w - 6), f.Text);
-                    Button browse = new Button(x + Math.Max(4, w - 6) + 1, y, "…", 0);
+                    Button browse = new Button(x + Math.Max(4, w - 6) + 1, y, "…", DialogResult.Cancelled);
                     il.TextChanged += delegate(object sender, System.EventArgs args) {
                         f.Text = il.Text;
                         if (tell != null) {
@@ -323,12 +323,12 @@ namespace NjTui {
                     return m;
                 }
                 case FormKind.Color: {
-                    Button b = new Button(x + 3, y, "", 0);
+                    Button b = new Button(x + 3, y, "", DialogResult.Cancelled);
                     ColorSwatch sw = new ColorSwatch(x, y, 2, 1);
                     sw.Rgb = ColorModels.Xterm(Math.Max(0, Math.Min(255, f.Value)));
                     Button none = null;
                     if (f.AllowNone) {
-                        none = new Button(x, y, "None", 0);
+                        none = new Button(x, y, "None", DialogResult.Cancelled);
                     }
                     b.Text = ColorText(f.Value);
                     b.Width = Hot.Length(b.Text) + 4;
@@ -452,11 +452,11 @@ namespace NjTui {
                 show();
                 y++;
             }
-            Button ok = new Button(w / 2 - 12, y + 1, "O~K~", 1);
+            Button ok = new Button(w / 2 - 12, y + 1, "O~K~", DialogResult.Ok);
             ok.Default = true;
             ok.Click += delegate(object sender, System.EventArgs args) {
                 if (wrong() == null) {
-                    d.Close(1);
+                    d.Close(DialogResult.Ok);
                 }
             };
             d.Add(ok);
@@ -465,7 +465,7 @@ namespace NjTui {
                 d.FocusOn(ok);
             }
             app.Exec(d);
-            if (d.Result == 1) {
+            if (d.Result == DialogResult.Ok) {
                 return true;
             }
             for (int i = 0; i < fields.Count; i++) {

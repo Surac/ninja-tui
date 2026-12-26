@@ -146,8 +146,8 @@ namespace NjTui {
             }
             DropList d = new DropList(App, Bounds, Items, _selected, MaxRows);
             App.Exec(d);
-            if (d.Result >= 0) {
-                Choose(d.Result);
+            if (d.Choice >= 0) {
+                Choose(d.Choice);
             }
         }
     }
@@ -185,7 +185,7 @@ namespace NjTui {
             _list.ItemActivate += delegate(object sender, System.EventArgs args) {
                 int k = ((NjTui.ListBox)sender).SelectedIndex;
                 if (k >= 0 && k < _map.Count) {
-                    Close(_map[k]);
+                    Choose(_map[k]);
                 }
             };
             Add(_list);
@@ -230,12 +230,12 @@ namespace NjTui {
         /// <summary>Typing filters, Backspace takes a letter back, Enter chooses, Esc closes; the rest moves in the list.</summary>
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Esc || (e.Code == KeyCode.Up && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Tab) {
-                Close(-1);
+                Close(DialogResult.Cancelled);
                 return true;
             }
             if (e.Code == KeyCode.Enter) {
                 int k = _list.SelectedIndex;
-                Close(k >= 0 && k < _map.Count ? _map[k] : -1);
+                Choose(k >= 0 && k < _map.Count ? _map[k] : -1);
                 return true;
             }
             if (e.Code == KeyCode.Backspace) {
@@ -257,7 +257,7 @@ namespace NjTui {
         public override bool OnMouse(KeyEvent e) {
             if (!Bounds.Contains(e.X, e.Y)) {
                 if (e.Mouse == MouseKind.Press) {
-                    Close(-1);
+                    Close(DialogResult.Cancelled);
                 }
                 return true;
             }

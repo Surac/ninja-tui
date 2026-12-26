@@ -54,7 +54,7 @@ namespace TuiDemo {
                 return m;
             };
             d.Add(tree);
-            Button ok = new Button(0, 17, "O~K~", 1);
+            Button ok = new Button(0, 17, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(0, 17, "Cancel", 0));
@@ -72,7 +72,7 @@ namespace TuiDemo {
             Dialog d = new Dialog("Chart", 0, 0);
             d.Center(68, 20, app);
             d.Add(new ChartView(2, 2, 62, 14, data));
-            Button ok = new Button(0, 17, "O~K~", 1);
+            Button ok = new Button(0, 17, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             app.Exec(d);

@@ -10,11 +10,11 @@ namespace NjTui {
     public static class FindDialog {
 
         /// <summary>
-        /// Asks for a search; fills o and returns 1 (Find / Replace), 2 (Replace all) or 0 (Cancel). word is the
+        /// Asks for a search; fills o and returns Ok (Find / Replace), Extra (Replace all) or Cancelled. word is the
         /// proposed text (empty: the last one), history the earlier texts (Up/Down in the line; the new text is
         /// added), words false hides Whole words and Regular expression (byte searches).
         /// </summary>
-        public static int Ask(UiApp app, SearchOptions o, bool replace, string word, List<string> history, bool words, string label) {
+        public static DialogResult Ask(UiApp app, SearchOptions o, bool replace, string word, List<string> history, bool words, string label) {
             Dialog d = new Dialog(replace ? "Replace" : "Find", 0, 0);
             int h = replace ? 21 : 18;           // the group boxes keep a blank column and row between them
             d.Center(60, h, app);
@@ -59,17 +59,17 @@ namespace NjTui {
             origin.Value = o.FromCursor ? 0 : 1;
             d.Add(new GroupBox("Origin", origin));
             d.Add(origin);
-            Button ok = new Button(replace ? 4 : 14, h - 3, replace ? "Replace" : "Find", 1);
+            Button ok = new Button(replace ? 4 : 14, h - 3, replace ? "Replace" : "Find", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             if (replace) {
-                d.Add(new Button(18, h - 3, "Replace ~a~ll", 2));
+                d.Add(new Button(18, h - 3, "Replace ~a~ll", DialogResult.Extra));
             }
             d.Add(new Button(replace ? 38 : 32, h - 3, "Cancel", 0));
             d.FocusOn(find);
             app.Exec(d);
-            if (d.Result < 1) {
-                return 0;
+            if (d.Result == DialogResult.Cancelled) {
+                return DialogResult.Cancelled;
             }
             o.Find = find.Text;
             if (history != null && o.Find.Length > 0) {
@@ -84,7 +84,7 @@ namespace NjTui {
             o.Backward = dir.Value == 1;
             o.FromCursor = origin.Value == 0;
             o.IsReplace = replace;
-            o.ReplaceAll = d.Result == 2;
+            o.ReplaceAll = d.Result == DialogResult.Extra;
             return d.Result;
         }
     }

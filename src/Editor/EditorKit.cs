@@ -347,8 +347,8 @@ namespace NjTui {
 
         /// <summary>View &gt; Settings: the settings dialog for Options; Save also calls SaveSettings.</summary>
         public void Settings() {
-            int r = EditorSettingsDialog.Ask(App, Options);
-            if (r == 2 && SaveSettings != null) {
+            DialogResult r = EditorSettingsDialog.Ask(App, Options);
+            if (r == DialogResult.Extra && SaveSettings != null) {
                 SaveSettings();
             }
         }
@@ -412,8 +412,8 @@ namespace NjTui {
                 return;
             }
             string word = e.Current.HasSelection && e.Current.SelectedText().IndexOf('\n') < 0 ? e.Current.SelectedText() : e.Current.WordAtCursor();
-            int r = FindDialog.Ask(App, Search, replace, word, SearchHistory, true, null);
-            if (r == 0) {
+            DialogResult r = FindDialog.Ask(App, Search, replace, word, SearchHistory, true, null);
+            if (r == DialogResult.Cancelled) {
                 return;
             }
             if (!replace) {
@@ -422,7 +422,7 @@ namespace NjTui {
                 }
                 return;
             }
-            Replace(e, r == 2);
+            Replace(e, r == DialogResult.Extra);
         }
 
         /// <summary>Replaces matches: all of them, or one after the other with a question when PromptOnReplace is set.</summary>
@@ -550,15 +550,15 @@ namespace NjTui {
             fill();
             filter.TextChanged += delegate(object sender, System.EventArgs args) { fill(); };
             filter.Steers = list;
-            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };
             d.Add(list);
-            Button ok = new Button(10, h - 3, "OK", 1);
+            Button ok = new Button(10, h - 3, "OK", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(24, h - 3, "Cancel", 0));
             d.FocusOn(filter);
             app.Exec(d);
-            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
+            if (d.Result == DialogResult.Ok && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
                 return shown[list.SelectedIndex];
             }
             return null;
@@ -599,15 +599,15 @@ namespace NjTui {
             fill();
             filter.TextChanged += delegate(object sender, System.EventArgs args) { fill(); };
             filter.Steers = list;
-            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(1); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };
             d.Add(list);
-            Button ok = new Button(12, h - 3, "OK", 1);
+            Button ok = new Button(12, h - 3, "OK", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(26, h - 3, "Cancel", 0));
             d.FocusOn(filter);
             app.Exec(d);
-            if (d.Result == 1 && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
+            if (d.Result == DialogResult.Ok && list.SelectedIndex >= 0 && list.SelectedIndex < shown.Count) {
                 return shown[list.SelectedIndex];
             }
             return null;
@@ -617,8 +617,8 @@ namespace NjTui {
     /// <summary>The editor settings dialog: tab size, indent size, tabs or spaces, wrap guide and the view switches.</summary>
     public static class EditorSettingsDialog {
 
-        /// <summary>Shows the dialog for o; OK (1) and Save (2) apply the values, Cancel (0) leaves o as it was.</summary>
-        public static int Ask(UiApp app, EditorOptions o) {
+        /// <summary>Shows the dialog for o; OK and Save (Extra) apply the values, Cancel leaves o as it was.</summary>
+        public static DialogResult Ask(UiApp app, EditorOptions o) {
             Dialog d = new Dialog("Settings", 0, 0);
             int h = 19;
             d.Center(60, h, app);
@@ -647,15 +647,15 @@ namespace NjTui {
             view.Checked[7] = o.TabComplete;
             d.Add(new GroupBox("View", view));
             d.Add(view);
-            Button ok = new Button(10, h - 3, "OK", 1);
+            Button ok = new Button(10, h - 3, "OK", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            d.Add(new Button(22, h - 3, "Sa~v~e", 2));
-            d.Add(new Button(36, h - 3, "Cancel", 0));
+            d.Add(new Button(22, h - 3, "Sa~v~e", DialogResult.Extra));
+            d.Add(new Button(36, h - 3, "Cancel", DialogResult.Cancelled));
             d.FocusOn(tab);
             app.Exec(d);
-            if (d.Result < 1) {
-                return 0;
+            if (d.Result == DialogResult.Cancelled) {
+                return DialogResult.Cancelled;
             }
             int n;
             if (int.TryParse(tab.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) {

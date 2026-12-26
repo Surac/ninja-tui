@@ -432,13 +432,13 @@ namespace NjTui {
             d.Add(grid);
             d.Add(info);
             d.Add(text);
-            Button ok = new Button(w / 2 - 14, h - 3, "~I~nsert", 1);
+            Button ok = new Button(w / 2 - 14, h - 3, "~I~nsert", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
             d.Add(new Button(w / 2 + 2, h - 3, "Cancel", 0));
             d.FocusOn(grid);
             app.Exec(d);
-            if (d.Result != 1) {
+            if (d.Result != DialogResult.Ok) {
                 return null;
             }
             string r = text.Text.Length > 0 ? text.Text : grid.SelectedText;
