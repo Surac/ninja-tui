@@ -92,6 +92,7 @@ namespace NjTui {
         public int ListStart;                           // the item's number (0: the next one)
         public bool Continue;                           // the item counts on from the list before
         public bool Unnumbered;                         // a heading without a number
+        public string StyleName;                        // the program's style of the paragraph (null: none)
         public int Count;                               // derived by Renumber: the number of a numbered item
         public string Label;                            // derived by Renumber: what stands before the text (null: nothing)
         public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
@@ -203,6 +204,9 @@ namespace NjTui {
                         q.Unnumbered = false;
                         _scheme = RichHeadingScheme.None;
                     }
+                    if (!Has(RichFeatures.StyleNames)) {
+                        q.StyleName = null;
+                    }
                     if (!Has(RichFeatures.TabStops)) {
                         q.Text.Replace('\t', ' ');
                         q.Tabs = null;
@@ -257,6 +261,11 @@ namespace NjTui {
                 if (i > 0) {
                     sb.Append('\n');
                 }
+                // what returns before the layout line gets its style line here, a table or code block once at its start
+                bool code = q.Kind == 9 && Has(RichFeatures.Blocks), table = q.Table && Has(RichFeatures.Table);
+                if (q.StyleName != null && Has(RichFeatures.StyleNames) && (q.ImagePath != null || IsBreak(q) || table && !(i > 0 && Pars[i - 1].Table) || code && !(i > 0 && Pars[i - 1].Kind == 9))) {
+                    sb.Append("{style=\"").Append(q.StyleName).Append("\"}\n");
+                }
                 if (q.ImagePath != null) {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
                     bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
@@ -296,8 +305,9 @@ namespace NjTui {
                 bool stopped = Has(RichFeatures.TabStops) && q.Tabs != null;
                 bool listed = q.Number && Has(RichFeatures.ListStyles) && (q.ListStart > 0 || q.Continue
                     || q.ListStyle != '\0' && !(i > 0 && Pars[i - 1].Number && Pars[i - 1].Depth == q.Depth && Pars[i - 1].ListStyle == q.ListStyle));
-                if (indented || stopped || listed) {
-                    AppendLayout(sb, q, indented, stopped, listed);
+                bool styled = q.StyleName != null && Has(RichFeatures.StyleNames);
+                if (indented || stopped || listed || styled) {
+                    AppendLayout(sb, q, indented, stopped, listed, styled);
                 }
                 int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
@@ -355,8 +365,11 @@ namespace NjTui {
         const int ContentsLevels = 3;       // the heading levels a table of contents lists when nothing else is said
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
-        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed) {
+        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed, bool styled) {
             sb.Append('{');
+            if (styled) {
+                sb.Append("style=\"").Append(q.StyleName).Append("\" ");
+            }
             if (listed) {
                 sb.Append("list=").Append(q.ListStyle == '\0' ? '1' : q.ListStyle).Append(' ');
                 if (q.ListStart > 0) {
@@ -477,7 +490,8 @@ namespace NjTui {
         }
 
         /// <summary>Reads a line of indents and tab stops, {indent=4 right=2 first=-2 tabs="20l 48r"}; false for any other line.</summary>
-        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn) {
+        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn, out string name) {
+            name = null;
             list = '\0';
             start = 0;
             goOn = false;
@@ -489,6 +503,15 @@ namespace NjTui {
                 return false;
             }
             string body = line.Substring(1, line.Length - 2);
+            int named = body.IndexOf("style=\"", StringComparison.Ordinal);
+            if (named >= 0) {
+                int end = body.IndexOf('"', named + 7);
+                if (end < 0) {
+                    return false;
+                }
+                name = body.Substring(named + 7, end - named - 7);
+                body = body.Remove(named, end + 1 - named);
+            }
             int at = body.IndexOf("tabs=\"", StringComparison.Ordinal);
             if (at >= 0) {
                 int end = body.IndexOf('"', at + 6);
@@ -523,7 +546,7 @@ namespace NjTui {
                     return false;
                 }
             }
-            return parts.Length > 0 || tabs != null;
+            return parts.Length > 0 || tabs != null || name != null;
         }
 
         /// <summary>True when the text ends in an odd number of backslashes, which would read as a line break.</summary>
@@ -583,6 +606,7 @@ namespace NjTui {
             char list = '\0';
             int start = 0;
             bool goOn = false;
+            string named = null, codeStyle = null, tableStyle = null;
             _scheme = RichHeadingScheme.None;
             int from = 0;
             if (Has(RichFeatures.HeadingNumbers) && SchemeLine(lines[0].Trim())) {
@@ -591,6 +615,19 @@ namespace NjTui {
             for (int i = from; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
+                if (!code && named != null && !(line.Length > 1 && line[0] == '{' && line[line.Length - 1] == '}')) {
+                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
+                        codeStyle = named;
+                    } else {
+                        q.StyleName = named;
+                        tableStyle = line.TrimStart().StartsWith("|", StringComparison.Ordinal) ? named : null;
+                    }
+                    named = null;
+                } else if (!code && line.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                    q.StyleName = tableStyle;           // the further rows of a styled table
+                } else if (!code) {
+                    tableStyle = null;
+                }
                 if (!code && Has(RichFeatures.Contents) && line.Trim().StartsWith(ContentsMark, StringComparison.Ordinal)) {
                     string rest = line.Trim().Substring(ContentsMark.Length);
                     int depth = ContentsLevels;
@@ -611,7 +648,9 @@ namespace NjTui {
                 char style;
                 int number;
                 bool more;
-                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more)) {
+                string name;
+                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles) || Has(RichFeatures.StyleNames)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more, out name)) {
+                    named = Has(RichFeatures.StyleNames) && name != null && name.Length > 0 ? name : null;
                     list = Has(RichFeatures.ListStyles) ? style : '\0';
                     start = Has(RichFeatures.ListStyles) ? number : 0;
                     goOn = Has(RichFeatures.ListStyles) && more;
@@ -636,10 +675,14 @@ namespace NjTui {
                 if (Has(RichFeatures.Blocks)) {
                     if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
                         code = !code;           // the fences are not kept: the lines between them are code
+                        if (!code) {
+                            codeStyle = null;
+                        }
                         continue;
                     }
                     if (code) {
                         q.Kind = 9;
+                        q.StyleName = codeStyle;
                         AppendPlain(q, line);
                         Pars.Add(q);
                         continue;
@@ -745,6 +788,37 @@ namespace NjTui {
             left = Pars[p].Left;
             right = Pars[p].Right;
             first = Pars[p].First;
+        }
+
+        /// <summary>Gives paragraph p a style name (null or empty: none; quotes and line ends are left out); needs the
+        /// StyleNames feature.</summary>
+        public void SetStyleName(int p, string name) {
+            if (!Has(RichFeatures.StyleNames)) {
+                return;
+            }
+            name = (name ?? "").Replace("\"", "").Replace("\n", " ").Replace("\r", "").Trim();
+            Own(p).StyleName = name.Length == 0 ? null : name;
+            Version++;
+        }
+
+        /// <summary>The style name of paragraph p ("": none).</summary>
+        public string StyleNameOf(int p) {
+            return Pars[p].StyleName ?? "";
+        }
+
+        /// <summary>Makes paragraph p running text, a heading, a quote or a code line (needs the Blocks feature); tables, images,
+        /// rules, breaks and tables of contents keep what they are.</summary>
+        public void SetKind(int p, RichKind kind) {
+            if (kind == RichKind.Rule || kind == RichKind.Page || kind == RichKind.Contents || IsBreak(Pars[p])) {
+                return;
+            }
+            SetKindAt(p, kind);
+            Version++;
+        }
+
+        /// <summary>The kind of paragraph p.</summary>
+        public RichKind KindOf(int p) {
+            return (RichKind)Pars[p].Kind;
         }
 
         /// <summary>Puts a page break in at character col of paragraph row and moves the position behind it.</summary>
@@ -1445,6 +1519,7 @@ namespace NjTui {
             q.First = p.First;
             q.Tabs = p.Tabs;
             q.ListStyle = p.ListStyle;
+            q.StyleName = p.StyleName;
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
@@ -1528,6 +1603,9 @@ namespace NjTui {
                     }
                 }
                 RichPar p = Own(row);
+                if (Has(RichFeatures.StyleNames) && (i > 0 || p.Text.Length == 0)) {
+                    p.StyleName = src.StyleName;
+                }
                 p.Text.Insert(col, src.Text.ToString());
                 p.Style.InsertRange(col, src.Style);
                 p.Color.InsertRange(col, src.Color);
@@ -1652,7 +1730,7 @@ namespace NjTui {
 
         /// <summary>Makes paragraph p of a kind; a heading, quote, rule or code line is no list item. A rule goes behind a
         /// paragraph that has text. Table rows keep theirs. Returns the paragraph that got the kind.</summary>
-        internal int SetKind(int p, RichKind kind) {
+        internal int SetKindAt(int p, RichKind kind) {
             if (!Has(RichFeatures.Blocks) || kind == RichKind.Page || Pars[p].Table || Pars[p].ImagePath != null) {
                 return p;
             }

@@ -16,7 +16,7 @@
 // marks are dragged, a stop dragged off the row goes away, Ctrl takes the first line's mark out of the joined one.
 // With HeadingNumbers and ListStyles the headings and lists are numbered after the chosen scheme and style; with
 // Contents a table of contents follows the headings, a click on a line of it goes to the heading (RichFlow shows the
-// number of the frame a heading is in).
+// number of the frame a heading is in). With StyleNames a paragraph carries the name of the program's style.
 // The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
 using System;
 using System.Collections.Generic;
@@ -113,7 +113,9 @@ namespace NjTui {
         /// on the line before the item)</summary>
         ListStyles = 262144,
         /// <summary>A table of contents as a block of its own that follows the headings ([TOC] or [TOC]{depth=2} on a line)</summary>
-        Contents = 524288
+        Contents = 524288,
+        /// <summary>A style name per paragraph ({style="Name"} on the line before it); what a style looks like is the program's</summary>
+        StyleNames = 1048576
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -528,7 +530,7 @@ namespace NjTui {
             }
             _doc.Begin(_row, _col, "");
             for (int r = r0; r <= r1; r++) {
-                int at = _doc.SetKind(r, kind);
+                int at = _doc.SetKindAt(r, kind);
                 if (at != r) {
                     _row = at;
                     _col = 0;
@@ -870,6 +872,40 @@ namespace NjTui {
             if (FormDialog.Ask(App, "Table of contents", fields, null)) {
                 InsertContents(fields[0].Value);
             }
+        }
+
+        /// <summary>Gives the paragraphs of the selection, else the caret's, a style name (null or empty: none); needs the
+        /// StyleNames feature.</summary>
+        public void SetStyleName(string name) {
+            if (!Has(RichFeatures.StyleNames)) {
+                return;
+            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, "");
+            for (int r = r0; r <= r1; r++) {
+                _doc.SetStyleName(r, name);
+            }
+            Changed();
+        }
+
+        /// <summary>The style name of paragraph p ("": none).</summary>
+        public string StyleNameOf(int p) {
+            return _doc.StyleNameOf(p);
+        }
+
+        /// <summary>Changes paragraphs through the document as one step to take back: the program sets what it wants by
+        /// paragraph number (SetParagraph, SetIndent, SetTabs, SetKind, SetStyleName) inside change.</summary>
+        public void ChangeParagraphs(Action<RichDocument> change) {
+            _doc.Begin(_row, _col, "");
+            change(_doc);
+            _row = Math.Min(_row, _pars.Count - 1);
+            _col = Math.Min(_col, _pars[_row].Text.Length);
+            _ar = Math.Min(_ar, _pars.Count - 1);
+            if (_ar >= 0) {
+                _ac = Math.Min(_ac, _pars[_ar].Text.Length);
+            }
+            Changed();
         }
 
         /// <summary>Puts a page break at the caret (Ctrl+Enter); needs the Breaks feature.</summary>
