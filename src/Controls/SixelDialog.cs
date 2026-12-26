@@ -8,7 +8,7 @@ namespace NjTui {
     public static class SixelDialog {
         /// <summary>Shows the dialog; true when the user accepted (UiApp.SixelUses and SixelBudgetMs are set then).</summary>
         public static bool Show(UiApp app) {
-            int w = 58, h = 15;
+            int w = 58, h = 17;
             Dialog d = new Dialog("Sixel pictures", w, h);
             d.Center(w, h, app);
             d.HelpContext = "menu:Sixel";
@@ -21,13 +21,20 @@ namespace NjTui {
                 cost[i].Width = 14;
             }
             InputLine budget = new InputLine(20, 8, 6, app.SixelBudgetMs.ToString());
+            CheckGroup auto = new CheckGroup(3, 9, 50, new string[] { "Swit~c~h kinds off and on to keep the budget" }, false);
+            auto.Checked[0] = app.SixelAutomatic;
+            double measured = app.SixelMsPerKB;
             string start = !app.HasSixel ? "This terminal shows no Sixel pictures." : !app.CanShowIcons ? "No cell size: no small pictures here." : "Auto detect measures this terminal.";
-            Label note = new Label(3, 10, start, null);
+            Label note = new Label(3, 11, start, null);
             note.Width = w - 6;
+            string off = app.SixelAutomatic && app.SixelDropped != SixelUse.None ? "Off now for the budget: " + app.SixelDropped : "";
+            Label now = new Label(3, 12, off, null);
+            now.Width = w - 6;
             Button detect = new Button(3, h - 3, "~A~uto detect", 0);
             detect.Enabled = app.HasSixel;
             detect.Click += delegate(object sender, EventArgs args) {
-                int[] ms = SixelProbe.Measure(app.Term, app.CellPixelW, app.CellPixelH);
+                double cost1k;
+                int[] ms = SixelProbe.Measure(app.Term, app.CellPixelW, app.CellPixelH, out cost1k);
                 app.Screen.Invalidate();
                 if (ms == null) {
                     note.Text = "The terminal does not answer: choose by hand.";
@@ -37,6 +44,7 @@ namespace NjTui {
                 if (!int.TryParse(budget.Text, out limit) || limit < 0) {
                     limit = app.SixelBudgetMs;
                 }
+                measured = cost1k;
                 SixelUse proposed = SixelProbe.Propose(ms, limit);
                 for (int i = 0; i < order.Length; i++) {
                     on.Checked[i] = (proposed & order[i]) != 0;
@@ -51,7 +59,9 @@ namespace NjTui {
             d.Add(new Label(3, 8, "~R~edraw budget", budget));
             d.Add(budget);
             d.Add(new Label(27, 8, "ms", null));
+            d.Add(auto);
             d.Add(note);
+            d.Add(now);
             d.Add(detect);
             Button ok = new Button(w - 23, h - 3, "O~K~", 1);
             ok.Default = true;
@@ -69,6 +79,8 @@ namespace NjTui {
                 }
             }
             app.SixelUses = uses;
+            app.SixelAutomatic = auto.Checked[0];
+            app.SixelMsPerKB = measured;
             int set;
             if (int.TryParse(budget.Text, out set) && set >= 0) {
                 app.SixelBudgetMs = set;

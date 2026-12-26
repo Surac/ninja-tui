@@ -424,6 +424,9 @@ namespace NjTui {
                 int high = Math.Min(rows * cellH, ph - row * cellH);
                 if (same && count < _strips.Count) {
                     Strip kept = _strips[count];
+                    if (!kitty) {
+                        s.Spend(SixelUse.Pictures, kept.Data.Length);
+                    }
                     s.AddGraphic(r.X, r.Y + row, r.W, rows, kept.Data, kept.Key, kept.Gone);
                     continue;
                 }
@@ -450,6 +453,9 @@ namespace NjTui {
                     st.Data = kitty ? KittyCodec.Encode(q, pw, high, st.Image) : SixelCodec.Encode(q, pw, high);
                     st.Key = key;
                     st.Gone = kitty ? KittyCodec.Delete(st.Image) : null;
+                }
+                if (!kitty) {
+                    s.Spend(SixelUse.Pictures, st.Data.Length);
                 }
                 s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key, st.Gone);
             }

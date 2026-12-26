@@ -442,6 +442,24 @@ namespace NjTui {
         /// <summary>The time a full redraw with Sixel pictures may take, for Auto detect (100 ms still feels instantaneous,
         /// Nielsen's response time limits).</summary>
         public int SixelBudgetMs = 100;
+        /// <summary>Leave kinds of Sixel pictures out while a full redraw of the screen would exceed SixelBudgetMs, and take
+        /// them up again when there is room (on by default).</summary>
+        public bool SixelAutomatic = true;
+        /// <summary>Milliseconds 1024 bytes of Sixel data take on this terminal: measured by Auto detect, and raised while
+        /// writing a frame takes longer. A program keeps it in its settings.</summary>
+        public double SixelMsPerKB {
+            get { return _sixelCost; }
+            set {
+                _sixelCost = Math.Max(0, value);
+                _sixelSlow = _sixelCost;
+            }
+        }
+        /// <summary>The kinds that are left out at the moment to stay within the budget.</summary>
+        public SixelUse SixelDropped {
+            get { return Screen.SixelDropped; }
+        }
+        double _sixelCost = 0.2;        // the measured cost (0.2 ms: 5 MB a second, a local terminal)
+        double _sixelSlow = 0.2;        // the cost in use: more while the line is slow
         bool _cellReported;
 
         /// <summary>The terminal can show small pictures: it has Sixel and tells the pixel size of its cells (a picture of
@@ -678,11 +696,65 @@ namespace NjTui {
                 s.Invalidate();
             }
             s.SixelUses = SixelUses;
+            SixelUse before = SixelAutomatic ? s.SixelDropped : SixelUse.None;
+            s.SixelDropped = SixelUse.None;         // draw with everything wanted first: what was left out may fit now
             s.SmallPictures = CanShowIcons;
             s.Sixel = SixelChoice.Setting;
             s.HasSixel = HasSixel;
             s.CellPixelW = CellPixelW;
             s.CellPixelH = CellPixelH;
+            DrawFrame(s);
+            if (SixelAutomatic && SixelUses != SixelUse.None && s.HasSixel) {
+                KeepSixelBudget(s, before);
+            }
+            string d = s.Diff();
+            if (d.Length > 0) {
+                long from = Environment.TickCount64;
+                Term.Write(d);
+                Pace(d.Length, Environment.TickCount64 - from);
+            }
+        }
+
+        /// <summary>
+        /// Decides which kinds fit the budget with what the frame just drawn holds, and draws it again when that is not
+        /// what it was drawn with: nothing over the budget is ever sent.
+        /// </summary>
+        void KeepSixelBudget(Screen s, SixelUse before) {
+            s.CompletePictures();
+            int[] bytes = new int[SixelProbe.Order.Length];
+            for (int i = 0; i < bytes.Length; i++) {
+                bytes[i] = s.SixelBytes(SixelProbe.Order[i]);
+            }
+            SixelUse drop = SixelProbe.Drop(SixelUses, before, bytes, _sixelSlow, SixelBudgetMs);
+            if (drop != SixelUse.None) {
+                if (drop != before) {
+                    Message = "Over the redraw budget, no Sixel for: " + drop;
+                }
+                Again(s, drop);
+            }
+        }
+
+        /// <summary>Draws the frame once more with these kinds left out.</summary>
+        void Again(Screen s, SixelUse dropped) {
+            s.DropPictures();
+            s.SixelDropped = dropped;
+            s.Clip = new Rect(0, 0, s.Width, s.Height);
+            s.CursorX = -1;
+            DrawFrame(s);
+        }
+
+        /// <summary>Takes the time a write of a frame took into the cost of Sixel data: a slow line shows in big writes.</summary>
+        void Pace(int bytes, long ms) {
+            if (bytes >= 8192 && ms * 1024.0 / bytes > _sixelSlow) {
+                _sixelSlow = 0.7 * _sixelSlow + 0.3 * (ms * 1024.0 / bytes);
+            } else {
+                _sixelSlow = Math.Max(_sixelCost, _sixelSlow * 0.98);
+            }
+        }
+
+        /// <summary>Draws the whole screen: workbench, floating windows, dialogs, menu, status line.</summary>
+        void DrawFrame(Screen s) {
+            s.Sixel = SixelChoice.Setting;
             s.GraphicsAllowed = Modal.Count == 0 && _menu < 0;
             DrawWorkbench(s);
             for (int i = 0; i < Windows.Count; i++) {
@@ -711,10 +783,6 @@ namespace NjTui {
             }
             DrawWorkbenchStatus(s);
             DrawTooltip(s);
-            string d = s.Diff();
-            if (d.Length > 0) {
-                Term.Write(d);
-            }
         }
 
         /// <summary>Who keys are meant for: the focused control of the modal dialog, else the active window.</summary>

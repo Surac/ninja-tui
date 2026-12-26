@@ -24,7 +24,11 @@ Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges,
 A control, window or dialog overrides that for what it draws (`Sixel` = `On`, `Off` or `Setting`); an explicit
 `PictureBox.Mode` or `BigPixels` still says more exactly. `SixelDialog.Show` lets the user choose, and its Auto detect
 measures the terminal (test pictures, each followed by a cursor position request) and proposes what stays within
-`UiApp.SixelBudgetMs` for a full redraw. A program keeps both values in its settings.
+`UiApp.SixelBudgetMs` for a full redraw. While the program runs, the budget stays in force (`UiApp.SixelAutomatic`, on by default): a frame whose pictures
+would take longer for a full redraw is drawn again without the dearest kinds (pictures and big text go first, symbols
+last) before anything is sent, and they come back once they fit with a fifth to spare. The cost per byte is what Auto
+detect measured, raised while writes are slow. A control with `Sixel = On` is never left out. A program keeps
+`SixelUses`, `SixelBudgetMs`, `SixelAutomatic` and `SixelMsPerKB` in its settings.
 
 Sixel is found by asking the terminal (in a Windows console: Windows Terminal by `WT_SESSION`). Where that fails,
 `NJTUI_SIXEL=on` or `off` sets it, and `NJTUI_CELL=WxH` (pixels of one cell, e.g. `9x18`) sets the cell size. With

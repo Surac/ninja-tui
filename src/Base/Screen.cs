@@ -225,9 +225,39 @@ namespace NjTui {
         /// <summary>Small pictures are possible: the terminal has Sixel and tells the size of its cells.</summary>
         public bool SmallPictures;
 
+        /// <summary>Kinds left out for now because the redraw budget would be exceeded (UiApp.SixelAutomatic).</summary>
+        public SixelUse SixelDropped;
+        readonly int[] _sixelBytes = new int[SixelProbe.Order.Length];     // Sixel data on the screen of this frame, by kind
+
+        /// <summary>Bytes of Sixel data the pictures of a kind on this frame take for a full redraw.</summary>
+        public int SixelBytes(SixelUse use) {
+            return _sixelBytes[System.Numerics.BitOperations.Log2((uint)use)];
+        }
+
+        /// <summary>Counts the Sixel data of a picture of a kind.</summary>
+        internal void Spend(SixelUse use, int bytes) {
+            _sixelBytes[System.Numerics.BitOperations.Log2((uint)use)] += bytes;
+        }
+
+        /// <summary>The frame is drawn: makes the pictures that wait for their cells' final colors.</summary>
+        public void CompletePictures() {
+            MakeBigPictures();
+            MakeTabEnds();
+            MakeIconPictures();
+        }
+
+        /// <summary>Forgets the pictures of a frame that was not sent, before it is drawn again.</summary>
+        public void DropPictures() {
+            _graphics.Clear();
+            _big.Clear();
+            _icons.Clear();
+            _ends.Clear();
+            Array.Clear(_sixelBytes, 0, _sixelBytes.Length);
+        }
+
         /// <summary>A kind of Sixel picture is wanted here: by the control being drawn, else by the program's switch.</summary>
         public bool Uses(SixelUse use) {
-            return Sixel == SixelChoice.On || Sixel == SixelChoice.Setting && (SixelUses & use) != 0;
+            return Sixel == SixelChoice.On || Sixel == SixelChoice.Setting && (SixelUses & ~SixelDropped & use) != 0;
         }
 
         /// <summary>What big text that does not choose itself is drawn with here (never Default).</summary>
@@ -401,6 +431,7 @@ namespace NjTui {
                         }
                         _bigNow[name] = picture;
                     }
+                    Spend(SixelUse.BigText, picture.Data.Length);
                     AddGraphic(start, big.Y, end - start, 1, picture.Data, picture.Key);
                     start = end;
                 }
@@ -473,17 +504,17 @@ namespace NjTui {
                 || y >= Math.Min(Clip.Y + Clip.H, Height - 1)) {
                 return;
             }
-            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns), around < Width ? around : -1));
+            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns), around < Width ? around : -1, use));
         }
 
-        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around)>();
+        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use)>();
         // the pictures made so far, by look: one that stays is encoded once
         readonly Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)> _iconData = new Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)>();
 
         /// <summary>The frame is drawn: cells that still show the text form of a small picture become blank and get the picture.</summary>
         void MakeIconPictures() {
             for (int k = 0; k < _icons.Count; k++) {
-                (int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around) icon = _icons[k];
+                (int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use) icon = _icons[k];
                 if (icon.Y >= Height || icon.X + icon.Columns > Width) {
                     continue;
                 }
@@ -513,6 +544,7 @@ namespace NjTui {
                     made.Key = ++_bigKeys;
                     _iconData[look] = made;
                 }
+                Spend(icon.Use, made.Data.Length);
                 AddGraphic(icon.X, icon.Y, icon.Columns, 1, made.Data, made.Key);
             }
             _icons.Clear();
@@ -577,6 +609,7 @@ namespace NjTui {
                 }
                 _ch[i] = ' ';
                 _st[i] = 0;
+                Spend(SixelUse.TabEdges, made.Data.Length);
                 AddGraphic(end.X, end.Y, 1, 1, made.Data, made.Key);
             }
             _ends.Clear();
@@ -880,9 +913,7 @@ namespace NjTui {
         public string Diff() {
             StringBuilder sb = _sb;
             sb.Clear();
-            MakeBigPictures();
-            MakeTabEnds();
-            MakeIconPictures();
+            CompletePictures();
             ForgetGoneGraphics();
             bool idx = Color256 && Rgb != null && Rgb.Length >= 16;
             for (int k = 0; k < 16; k++) {
@@ -1423,6 +1454,7 @@ namespace NjTui {
             }
             _shown = new List<ScreenGraphic>(_graphics);
             _graphics.Clear();
+            Array.Clear(_sixelBytes, 0, _sixelBytes.Length);
             KeepBigPictures();
             return sent;
         }
