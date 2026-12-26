@@ -93,4 +93,12 @@ keys \r
 keys \e[1;5H\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[C\e[C\e[C\e[C\e[1;2B\e[1;2Bqq\x0a
 wait 300
 dump
+# freeze panes at B3 by the cell menu: rows 1 and 2 and column A stay while the rest scrolls
+keys \e[1;5H
+keys \e[<2;28;9M\e[<2;28;9m
+expect Freeze panes
+keys z
+keys \e[6~\e[6~\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C
+expect abc
+dump
 keys \x11

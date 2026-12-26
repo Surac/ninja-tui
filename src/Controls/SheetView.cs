@@ -71,6 +71,24 @@ namespace NjTui {
             remove { Box.ColumnResized -= value; }
         }
 
+        /// <inheritdoc cref="SheetBox.FrozenRows"/>
+        public int FrozenRows {
+            get { return Box.FrozenRows; }
+            set { Box.FrozenRows = value; }
+        }
+
+        /// <inheritdoc cref="SheetBox.FrozenColumns"/>
+        public int FrozenColumns {
+            get { return Box.FrozenColumns; }
+            set { Box.FrozenColumns = value; }
+        }
+
+        /// <inheritdoc cref="SheetBox.FreezeChanged"/>
+        public event Action FreezeChanged {
+            add { Box.FreezeChanged += value; }
+            remove { Box.FreezeChanged -= value; }
+        }
+
         /// <inheritdoc cref="SheetBox.ReferenceText"/>
         public Func<int, int, int, int, string> ReferenceText {
             get { return Box.ReferenceText; }

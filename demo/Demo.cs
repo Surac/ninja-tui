@@ -154,6 +154,11 @@ namespace TuiDemo {
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
                     empty.Run = sheet.ClearSelection;
                     cell.Add(empty);
+                    cell.Add("Free~z~e panes", "", null, "keep the rows above and the columns left of this cell in view")
+                        .Do(delegate() { sheet.FrozenRows = row; sheet.FrozenColumns = column; });
+                    cell.Add("U~n~freeze", "", null, "every row and column scrolls again")
+                        .Do(delegate() { sheet.FrozenRows = 0; sheet.FrozenColumns = 0; })
+                        .When(delegate() { return sheet.FrozenRows > 0 || sheet.FrozenColumns > 0; });
                     return cell;
                 };
                 app.AddWindow(sheet);
