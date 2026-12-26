@@ -195,7 +195,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>Gives the other views the file name after a save under a new name.</summary>
@@ -2112,8 +2112,8 @@ namespace NjTui {
             texts.Add(Lines);
             for (int i = 0; i < App.Windows.Count; i++) {
                 EditorWindow o = App.Windows[i] as EditorWindow;
-                if (o != null && o.Lines != Lines && !texts.Contains(o.Lines)) {
-                    texts.Add(o.Lines);
+                if (o != null && o.Current.Lines != Lines && !texts.Contains(o.Current.Lines)) {
+                    texts.Add(o.Current.Lines);
                 }
             }
             for (int ti = 0; ti < texts.Count; ti++) {

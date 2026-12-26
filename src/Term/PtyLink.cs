@@ -65,7 +65,7 @@ namespace NjTui {
         /// <summary>The WSL distributions of this computer (wsl.exe -l -q; UTF-16 output); empty elsewhere or without WSL.</summary>
         public static List<string> WslDistributions() {
             List<string> l = new List<string>();
-            if (!OperatingSystem.IsWindows() || TerminalView.NoProcesses) {
+            if (!OperatingSystem.IsWindows() || CommandWindow.NoProcesses) {
                 return l;
             }
             try {

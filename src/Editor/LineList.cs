@@ -1,14 +1,14 @@
 // A list of text lines produced by a function, as a control: the lines come from Source (again before each paint with
 // AutoRefresh), a list with a selection (ListNav: keys, type-ahead, mouse, Enter, Del) or, with Pick off, an output
 // pane that only scrolls (Follow keeps the end in view); MarkChanges marks lines that changed since the last fetch,
-// LineRgb colours a line, LineMenu opens a menu on a right click. TextView (TextView.cs) is a window around it.
+// LineRgb colours a line, LineMenu opens a menu on a right click. TextWindow (TextWindow.cs) is a window around it.
 using System;
 using System.Collections.Generic;
 
 namespace NjTui {
 
     /// <summary>Text lines with a selection, or scrolling output, for a dialog or a window.</summary>
-    public sealed class TextBox : Control {
+    public sealed class LineList : Control {
         /// <summary>Gives the lines; called by Refresh (null: Lines are set directly).</summary>
         public Func<List<string>> Source { get; set; }
         /// <summary>The lines shown.</summary>
@@ -36,7 +36,7 @@ namespace NjTui {
         HashSet<int> _changed = new HashSet<int>();
 
         /// <summary>A text box at a position with a size in cells.</summary>
-        public TextBox(int x, int y, int w, int h, Func<List<string>> source) {
+        public LineList(int x, int y, int w, int h, Func<List<string>> source) {
             Left = x;
             Top = y;
             Width = w;

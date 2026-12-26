@@ -5,12 +5,12 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>The terminal panel: a shell around a CommandBox.</summary>
-    public sealed class TerminalView : TextView {
+    public sealed class CommandWindow : TextWindow {
         /// <summary>The command panel the pane shows.</summary>
         public readonly CommandBox Commands;
 
         /// <summary>Terminal panel starting in the current folder.</summary>
-        public TerminalView(UiApp app) : base(app, "Terminal", null) {
+        public CommandWindow(UiApp app) : base(app, "Terminal", null) {
             Commands = new CommandBox(app, Box);
             Commands.Host = this;
             Site = DockSite.Bottom;

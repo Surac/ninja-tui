@@ -183,13 +183,13 @@ namespace NjTui {
 
         /// <summary>
         /// Opens the profile's link (throws on failure); folder is where programs start, cols and rows the size a pseudo
-        /// terminal starts with. TerminalView.NoProcesses (fuzzing) allows only the loopback.
+        /// terminal starts with. CommandWindow.NoProcesses (fuzzing) allows only the loopback.
         /// </summary>
         public ITermLink Open(string folder, int cols, int rows) {
             if (Kind == "loopback") {
                 return new LoopbackLink();
             }
-            if (TerminalView.NoProcesses) {
+            if (CommandWindow.NoProcesses) {
                 throw new IOException("no links while fuzzing");
             }
             if (Kind == "serial") {

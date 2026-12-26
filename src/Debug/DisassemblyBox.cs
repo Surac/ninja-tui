@@ -41,10 +41,13 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public void SyncView(Control first) {
+            DisassemblyBox f = (DisassemblyBox)first;
+            MaxBytes = f.MaxBytes;
+            ShowTrace = f.ShowTrace;
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

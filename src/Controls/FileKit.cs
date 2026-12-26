@@ -655,182 +655,9 @@ namespace NjTui {
             Files.SetRoot(root);
         }
 
-        /// <summary>The folder at the root of the tree.</summary>
-        public string Root {
-            get { return Files.Root; }
-        }
-
-        /// <summary>Folder and file names left out of the tree (case ignored), e.g. .git, bin, obj.</summary>
-        public List<string> HiddenNames {
-            get { return Files.HiddenNames; }
-        }
-
-        /// <summary>Show names that start with a dot.</summary>
-        public bool ShowDotFiles {
-            get { return Files.ShowDotFiles; }
-            set { Files.ShowDotFiles = value; }
-        }
-
-        /// <summary>Enter or a double click on a file.</summary>
-        public Action<string> OpenFile {
-            get { return Files.OpenFile; }
-            set { Files.OpenFile = value; }
-        }
-
-        /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
-        public Action<Menu, string, bool> MoreItems {
-            get { return Files.MoreItems; }
-            set { Files.MoreItems = value; }
-        }
-
-        /// <summary>After a rename: the old and the new path (open texts can follow).</summary>
-        public event Action<string, string> Renamed {
-            add { Files.Renamed += value; }
-            remove { Files.Renamed -= value; }
-        }
-
-        /// <summary>After a delete: the path.</summary>
-        public event Action<string> Deleted {
-            add { Files.Deleted += value; }
-            remove { Files.Deleted -= value; }
-        }
-
-        /// <summary>A file changed on disk (when Watch is on; on the UI thread).</summary>
-        public event Action<string> Changed {
-            add { Files.Changed += value; }
-            remove { Files.Changed -= value; }
-        }
-
-        /// <summary>An entry was created, deleted or renamed on disk (path, kind; when Watch is on; on the UI thread; the tree refreshes after the burst).</summary>
-        public event Action<string, WatcherChangeTypes> EntryChanged {
-            add { Files.EntryChanged += value; }
-            remove { Files.EntryChanged -= value; }
-        }
-
-        /// <summary>
-        /// Lines of the program above the root folder (a title, commands, a project view); null: none. Asked at every build.
-        /// A row may have children (set Open for its first state; the user's opening and closing is kept by the texts on the
-        /// way to it); a row whose Tag is a FileInfo (a file from anywhere) opens it. The rows have no path (PathOf gives null).
-        /// </summary>
-        public Func<List<TreeNode>> HeaderRows {
-            get { return Files.HeaderRows; }
-            set { Files.HeaderRows = value; }
-        }
-
-        /// <summary>The root folder and its files below the header rows; false: the header rows only (a project view). Call Refresh after a change.</summary>
-        public bool ShowRoot {
-            get { return Files.ShowRoot; }
-            set { Files.ShowRoot = value; }
-        }
-
-        /// <summary>Enter or a double click on a header row.</summary>
-        public event Action<TreeNode> HeaderActivated {
-            add { Files.HeaderActivated += value; }
-            remove { Files.HeaderActivated -= value; }
-        }
-
-        /// <summary>The right-click menu of a header row (null: the menu of the tree's empty space).</summary>
-        public Func<TreeNode, Menu> HeaderMenu {
-            get { return Files.HeaderMenu; }
-            set { Files.HeaderMenu = value; }
-        }
-
-        /// <summary>Del on a header row.</summary>
-        public Action<TreeNode> HeaderDelete {
-            get { return Files.HeaderDelete; }
-            set { Files.HeaderDelete = value; }
-        }
-
-        /// <summary>Colour, suffix and marker of a line: called with the full path and true for a folder (the root too); fill the FileLook.</summary>
-        public Action<string, bool, FileLook> Decorate {
-            get { return Files.Decorate; }
-            set { Files.Decorate = value; }
-        }
-
-        /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
-        public Func<string, bool, bool> Filter {
-            get { return Files.Filter; }
-            set { Files.Filter = value; }
-        }
-
-        /// <summary>Called once for every folder the tree sees for the first time: true opens it (a folder with a project file below it).</summary>
-        public Func<string, bool> OpenByDefault {
-            get { return Files.OpenByDefault; }
-            set { Files.OpenByDefault = value; }
-        }
-
-        /// <summary>SetRoot keeps which folders are open (and which ones OpenByDefault decided on) instead of closing all.</summary>
-        public bool KeepOpen {
-            get { return Files.KeepOpen; }
-            set { Files.KeepOpen = value; }
-        }
-
-        /// <summary>Asked before a rename asks for the new name: false refuses (the program may tell why).</summary>
-        public Func<string, bool> AllowRename {
-            get { return Files.AllowRename; }
-            set { Files.AllowRename = value; }
-        }
-
-        /// <summary>Asked before a delete asks for its confirmation: false refuses.</summary>
-        public Func<string, bool> AllowDelete {
-            get { return Files.AllowDelete; }
-            set { Files.AllowDelete = value; }
-        }
-
-        /// <summary>Watch the root folder for changes on disk (default on).</summary>
-        public bool Watch {
-            get { return Files.Watch; }
-            set { Files.Watch = value; }
-        }
-
-        /// <summary>Another root folder.</summary>
-        public void SetRoot(string dir) {
-            Files.SetRoot(dir);
-        }
-
-        /// <summary>Builds the tree again when the disk changed since the last build.</summary>
-        public void RefreshNow() {
-            Files.RefreshNow();
-        }
-
         /// <summary>Builds the tree again.</summary>
         public override void Refresh() {
             Files.Rebuild();
-        }
-
-        /// <summary>The path of line k (null: none, also for a header row).</summary>
-        public string PathOf(int k) {
-            return Files.PathOf(k);
-        }
-
-        /// <summary>The folder of line k (the root when none).</summary>
-        public string FolderOf(int k) {
-            return Files.FolderOf(k);
-        }
-
-        /// <summary>Opens the folders down to a path and selects its line; false when it is not below the root.</summary>
-        public bool Reveal(string path) {
-            return Files.Reveal(path);
-        }
-
-        /// <summary>Asks for a name; a new empty file in a folder.</summary>
-        public void NewFile(string dir) {
-            Files.NewFile(dir);
-        }
-
-        /// <summary>Asks for a name; a new folder in a folder.</summary>
-        public void NewFolder(string dir) {
-            Files.NewFolder(dir);
-        }
-
-        /// <summary>Asks for a new name of a file or folder and renames it.</summary>
-        public void Rename(string path) {
-            Files.Rename(path);
-        }
-
-        /// <summary>Asks, then deletes a file or folder.</summary>
-        public void Delete(string path) {
-            Files.Delete(path);
         }
     }
 
@@ -855,17 +682,17 @@ namespace NjTui {
             app.Command("view.tree", Toggle);
             app.Command("view.refresh", delegate() { Tree.Refresh(); });
             app.Command("files.reveal", RevealActive);
-            app.Command("files.newfile", delegate() { Tree.NewFile(Tree.FolderOf(Tree.Selected)); });
-            app.Command("files.newfolder", delegate() { Tree.NewFolder(Tree.FolderOf(Tree.Selected)); });
-            app.Command("files.rename", delegate() { Tree.Rename(Tree.PathOf(Tree.Selected)); });
-            app.Command("files.delete", delegate() { Tree.Delete(Tree.PathOf(Tree.Selected)); });
+            app.Command("files.newfile", delegate() { Tree.Files.NewFile(Tree.Files.FolderOf(Tree.Tree.Nav.Selected)); });
+            app.Command("files.newfolder", delegate() { Tree.Files.NewFolder(Tree.Files.FolderOf(Tree.Tree.Nav.Selected)); });
+            app.Command("files.rename", delegate() { Tree.Files.Rename(Tree.Files.PathOf(Tree.Tree.Nav.Selected)); });
+            app.Command("files.delete", delegate() { Tree.Files.Delete(Tree.Files.PathOf(Tree.Tree.Nav.Selected)); });
             app.Command("files.favorites", AskFavorite);
-            app.Command("files.addfavorite", delegate() { AddFavorite(Tree.Root); });
+            app.Command("files.addfavorite", delegate() { AddFavorite(Tree.Files.Root); });
         }
 
         /// <summary>The root folder of the tree.</summary>
         public string Root {
-            get { return Tree.Root; }
+            get { return Tree.Files.Root; }
         }
 
         /// <summary>Puts the tree into the left side bar and shows it.</summary>
@@ -891,15 +718,15 @@ namespace NjTui {
             if (dir == null || !Directory.Exists(dir)) {
                 return;
             }
-            Tree.SetRoot(dir);
+            Tree.Files.SetRoot(dir);
             if (RootChanged != null) {
-                RootChanged(Tree.Root);
+                RootChanged(Tree.Files.Root);
             }
         }
 
         /// <summary>File &gt; Open folder: asks for a folder, the tree's new root.</summary>
         public void AskFolder() {
-            SetRoot(FileDialog.AskFolder(_app, "Open Folder", Tree.Root));
+            SetRoot(FileDialog.AskFolder(_app, "Open Folder", Tree.Files.Root));
         }
 
         /// <summary>File &gt; Show in tree: the active text's file selected in the tree (shown).</summary>
@@ -910,8 +737,8 @@ namespace NjTui {
                 return;
             }
             Show();
-            if (!Tree.Reveal(f)) {
-                _app.Message = "Not below " + Tree.Root;
+            if (!Tree.Files.Reveal(f)) {
+                _app.Message = "Not below " + Tree.Files.Root;
             }
         }
 
@@ -950,7 +777,7 @@ namespace NjTui {
             d.Add(open);
             Button add = new Button(13, h - 3, "~A~dd root", -1);
             add.Click += delegate(object sender, System.EventArgs args) {
-                AddFavorite(Tree.Root);
+                AddFavorite(Tree.Files.Root);
                 fill();
             };
             d.Add(add);
@@ -994,8 +821,8 @@ namespace NjTui {
             for (int i = 0; i < Favorites.Count; i++) {
                 into.Add("favorite." + i + "=" + Favorites[i]);
             }
-            into.Add("files.hidden=" + string.Join(";", Tree.HiddenNames));
-            into.Add("files.dotfiles=" + (Tree.ShowDotFiles ? "on" : "off"));
+            into.Add("files.hidden=" + string.Join(";", Tree.Files.HiddenNames));
+            into.Add("files.dotfiles=" + (Tree.Files.ShowDotFiles ? "on" : "off"));
         }
 
         /// <summary>Takes one setting of the kit; false when the key is not the kit's.</summary>
@@ -1007,18 +834,18 @@ namespace NjTui {
                 return true;
             }
             if (key == "files.hidden") {
-                Tree.HiddenNames.Clear();
+                Tree.Files.HiddenNames.Clear();
                 string[] parts = value.Split(';');
                 for (int i = 0; i < parts.Length; i++) {
                     if (parts[i].Trim().Length > 0) {
-                        Tree.HiddenNames.Add(parts[i].Trim());
+                        Tree.Files.HiddenNames.Add(parts[i].Trim());
                     }
                 }
                 Tree.Refresh();
                 return true;
             }
             if (key == "files.dotfiles") {
-                Tree.ShowDotFiles = value == "on";
+                Tree.Files.ShowDotFiles = value == "on";
                 Tree.Refresh();
                 return true;
             }

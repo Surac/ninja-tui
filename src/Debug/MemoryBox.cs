@@ -44,7 +44,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

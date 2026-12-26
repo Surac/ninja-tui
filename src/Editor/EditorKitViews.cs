@@ -36,16 +36,16 @@ namespace NjTui {
             for (int i = 0; i < units.Length; i++) {
                 int u = units[i];
                 App.Command("hex.unit" + u, delegate() {
-                    HexView h = App.ActiveWindow as HexView;
+                    HexWindow h = App.ActiveWindow as HexWindow;
                     if (h != null) {
-                        h.SetUnit(u, h.BigEndian);
+                        h.Current.SetUnit(u, h.Current.BigEndian);
                     }
                 });
             }
             App.Command("hex.endian", delegate() {
-                HexView h = App.ActiveWindow as HexView;
+                HexWindow h = App.ActiveWindow as HexWindow;
                 if (h != null) {
-                    h.SetUnit(h.Unit, !h.BigEndian);
+                    h.Current.SetUnit(h.Current.Unit, !h.Current.BigEndian);
                 }
             });
         }
@@ -53,8 +53,8 @@ namespace NjTui {
         /// <summary>Adds the entries for hex view, inspector and Markdown preview to a menu (ViewItems does).</summary>
         void ViewModeItems(Menu m) {
             m.Add("He~x~ view", "", "view.hex", "The bytes of the active text in a hex view in its place; again goes back to the text")
-                .When(delegate() { return App.ActiveWindow is HexView || App.ActiveWindow is EditorWindow; }, "No file is open")
-                .Check(delegate() { return App.ActiveWindow is HexView; })
+                .When(delegate() { return App.ActiveWindow is HexWindow || App.ActiveWindow is EditorWindow; }, "No file is open")
+                .Check(delegate() { return App.ActiveWindow is HexWindow; })
                 .Add("Hex ins~p~ector", "", "view.hexinspector", "What the bytes at the hex cursor mean: numbers, times, text").Check(delegate() { return App.PanelShown(Inspector); })
                 .Add("Mar~k~down preview", "", "view.mdpreview", "The active Markdown text rendered beside it; it follows the typing")
                 .When(HasEditor, "No file is open")
@@ -64,23 +64,23 @@ namespace NjTui {
                 .Check(delegate() { return _mdOnly && PreviewOpen(); });
         }
 
-        /// <summary>Opens a file: a binary one (HexView.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
-        public HexView OpenBinary(string path) {
+        /// <summary>Opens a file: a binary one (HexWindow.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
+        public HexWindow OpenBinary(string path) {
             string full = Path.GetFullPath(path);
-            return File.Exists(full) && HexView.LooksBinary(full) ? OpenHex(full) : null;
+            return File.Exists(full) && HexBox.LooksBinary(full) ? OpenHex(full) : null;
         }
 
         /// <summary>Opens a file in a hex view tab (or brings its hex view to the front); null with a message box when it cannot be read.</summary>
-        public HexView OpenHex(string path) {
+        public HexWindow OpenHex(string path) {
             string full = Path.GetFullPath(path);
             for (int i = 0; i < App.Windows.Count; i++) {
-                HexView h = App.Windows[i] as HexView;
-                if (h != null && h.FileName != null && string.Equals(h.FileName, full, StringComparison.Ordinal)) {
+                HexWindow h = App.Windows[i] as HexWindow;
+                if (h != null && h.Box.FileName != null && string.Equals(h.Box.FileName, full, StringComparison.Ordinal)) {
                     App.Activate(h);
                     return h;
                 }
             }
-            HexView w = new HexView(App);
+            HexWindow w = new HexWindow(App);
             try {
                 w.Load(full);
             } catch (IOException ex) {
@@ -102,29 +102,29 @@ namespace NjTui {
         /// a hex view, so the program's Save does not save a text instead.
         /// </summary>
         public bool SaveHex(bool ask) {
-            HexView h = App.ActiveWindow as HexView;
+            HexWindow h = App.ActiveWindow as HexWindow;
             if (h == null) {
                 return false;
             }
-            if (ask || h.FileName == null) {
+            if (ask || h.Box.FileName == null) {
                 FileDialogOptions o = new FileDialogOptions();
                 o.Mask = "*";
                 o.Save = true;
-                o.Preset = h.FileName ?? "untitled.bin";
+                o.Preset = h.Box.FileName ?? "untitled.bin";
                 string f = FileDialog.Ask(App, "Save Bytes As", o);
                 if (f == null) {
                     return true;
                 }
-                h.FileName = Path.GetFullPath(f);
+                h.Box.FileName = Path.GetFullPath(f);
                 h.UpdateTitle();
-                h.TabTitle = Path.GetFileName(h.FileName);
+                h.TabTitle = Path.GetFileName(h.Box.FileName);
             }
-            if (h.Save()) {
-                App.Message = "Saved " + h.Data.Count + " bytes to " + h.FileName;
-                if (h.Source != null && App.Windows.Contains(h.Source) && h.FileName == h.Source.FileName) {
+            if (h.Current.Save()) {
+                App.Message = "Saved " + h.Box.Data.Count + " bytes to " + h.Box.FileName;
+                if (h.Source != null && App.Windows.Contains(h.Source) && h.Box.FileName == h.Source.Current.FileName) {
                     // the text under the view now has the file's bytes
-                    h.Source.SetText(h.Text());
-                    h.Source.Modified = false;
+                    h.Source.Current.SetText(h.Current.BytesText());
+                    h.Source.Current.Modified = false;
                 }
             }
             return true;
@@ -132,7 +132,7 @@ namespace NjTui {
 
         /// <summary>View &gt; Hex view: the active text as bytes in a hex view in its place; in a hex view back to the text.</summary>
         public void ToggleHex() {
-            HexView h = App.ActiveWindow as HexView;
+            HexWindow h = App.ActiveWindow as HexWindow;
             if (h != null) {
                 HexBack(h);
                 return;
@@ -142,7 +142,7 @@ namespace NjTui {
                 App.Message = "Hex view: activate an editor first";
                 return;
             }
-            HexView w = new HexView(App);
+            HexWindow w = new HexWindow(App);
             w.LoadText(e);
             w.TabTitle = e.TabTitle ?? e.Title;
             // the editor stays open as the tab behind the hex view
@@ -155,36 +155,36 @@ namespace NjTui {
         }
 
         /// <summary>From a hex view back to text: its editor again (with the changed bytes), or the file opened as text.</summary>
-        void HexBack(HexView h) {
+        void HexBack(HexWindow h) {
             EditorWindow e = h.Source;
             if (e != null && App.Windows.Contains(e)) {
-                if (h.Modified) {
-                    e.SetText(h.Text());
-                    e.Modified = true;
+                if (h.Box.Modified) {
+                    e.Current.SetText(h.Current.BytesText());
+                    e.Current.Modified = true;
                 }
-                h.Modified = false;
+                h.Box.Modified = false;
                 App.CloseWindow(h);
                 App.Activate(e);
                 return;
             }
-            if (h.FileName == null) {
+            if (h.Box.FileName == null) {
                 App.Message = "These bytes have no file: save them first (Save as)";
                 return;
             }
-            if (h.Modified) {
-                int r = App.MessageBox("Unsaved changes", "Save the changes to " + Path.GetFileName(h.FileName) + " before showing it as text?", "~S~ave", "~D~on't save", "Cancel");
-                if (r == 2 || r < 0 || r == 0 && !h.Save()) {
+            if (h.Box.Modified) {
+                int r = App.MessageBox("Unsaved changes", "Save the changes to " + Path.GetFileName(h.Box.FileName) + " before showing it as text?", "~S~ave", "~D~on't save", "Cancel");
+                if (r == 2 || r < 0 || r == 0 && !h.Current.Save()) {
                     return;
                 }
-                h.Modified = false;
+                h.Box.Modified = false;
             }
-            string f = h.FileName;
+            string f = h.Box.FileName;
             Rect b = h.Bounds;
             DockSite dock = h.Dock;
             int g = dock == DockSite.Editor ? App.EditorGroupOf(h) : 0;
             EditorWindow t = NewEditor != null ? NewEditor() : new EditorWindow(App, Options);
             try {
-                t.Load(f);
+                t.Current.Load(f);
             } catch (IOException ex) {
                 App.MessageBox("Open", "Cannot read " + f + ":\n" + ex.Message, "O~K~");
                 return;
@@ -194,7 +194,7 @@ namespace NjTui {
             }
             App.CloseWindow(h);
             t.TabTitle = Path.GetFileName(f);
-            t.Kind = Languages.Guess(f, t.Lines);
+            t.Current.Kind = Languages.Guess(f, t.Current.Lines);
             t.Bounds = b;
             App.AddWindow(t);
             if (dock == DockSite.Editor) {
@@ -209,7 +209,7 @@ namespace NjTui {
                 Inspector = new HexInspector(App);
             }
             Window front = App.ActiveWindow;
-            if (App.ToggleSidePanel(Inspector, Outline, Stacked) && front is HexView) {
+            if (App.ToggleSidePanel(Inspector, Outline, Stacked) && front is HexWindow) {
                 App.Activate(front);
             }
         }
@@ -274,26 +274,26 @@ namespace NjTui {
 
         /// <summary>Opens (or reuses) the preview window for an editor, in a new group to its right; it follows the editor's text.</summary>
         void ShowMarkdownPreview(EditorWindow e) {
-            string id = "preview:" + (e.FileName ?? "noname");
-            string title = e.FileName != null ? Path.GetFileName(e.FileName) : (e.TabTitle ?? "untitled.md");
-            HelpTopic topic = Help.AddText(id, title, e.GetText());
-            topic.BaseDir = e.FileName != null ? Path.GetDirectoryName(e.FileName) : Directory.GetCurrentDirectory();
-            topic.SourcePath = e.FileName;
+            string id = "preview:" + (e.Current.FileName ?? "noname");
+            string title = e.Current.FileName != null ? Path.GetFileName(e.Current.FileName) : (e.TabTitle ?? "untitled.md");
+            HelpTopic topic = Help.AddText(id, title, e.Current.GetText());
+            topic.BaseDir = e.Current.FileName != null ? Path.GetDirectoryName(e.Current.FileName) : Directory.GetCurrentDirectory();
+            topic.SourcePath = e.Current.FileName;
             bool fresh = !PreviewOpen();
             if (fresh) {
                 MarkdownWindow hw = new MarkdownWindow(App);
                 _preview = hw;
-                hw.External = delegate(string url) { App.Message = url; };
-                hw.OpenFile = delegate(string path, int line) {
+                hw.View.External = delegate(string url) { App.Message = url; };
+                hw.View.OpenFile = delegate(string path, int line) {
                     EditorWindow o = OpenPath != null ? OpenPath(path) : null;
                     if (o == null) {
                         App.Message = path;
                     } else if (line > 0) {
-                        o.MoveTo(line - 1, 0, false);
+                        o.Current.MoveTo(line - 1, 0, false);
                     }
                 };
                 hw.TitlePrefix = "Preview - ";
-                hw.EditSource = delegate(string path) {
+                hw.View.EditSource = delegate(string path) {
                     EditorWindow o = OpenPath != null ? OpenPath(path) : null;
                     if (o != null) {
                         ShowMarkdownPreview(o);
@@ -304,7 +304,7 @@ namespace NjTui {
             }
             EditorWindow src = e;
             _mdSource = e;
-            _preview.ShowLive(topic, delegate() { return App.Windows.Contains(src) ? src.GetText() : null; });
+            _preview.Current.ShowLive(topic, delegate() { return App.Windows.Contains(src) ? src.Current.GetText() : null; });
             _preview.Title = "Preview - " + title;
             _preview.TabTitle = "Preview " + title;
             _mdOnly = false;
@@ -322,17 +322,17 @@ namespace NjTui {
         public List<TitleButton> ViewButtons(Window w) {
             List<TitleButton> list = new List<TitleButton>();
             EditorWindow e = w as EditorWindow;
-            if (e != null && e.Language == Lang.Markdown) {
+            if (e != null && e.Current.Language == Lang.Markdown) {
                 list.Add(Button('▤', 'P', "Markdown preview on/off (View > Markdown preview)", "view.mdpreview", delegate() { return PreviewOf(e); }));
                 list.Add(Button('≣', 'V', "only the rendered page (View > Markdown page only)", "view.mdonly", null));
             }
-            HexView hx = w as HexView;
+            HexWindow hx = w as HexWindow;
             if (hx != null) {
-                list.Add(Button('1', '1', "8-bit bytes", "hex.unit1", delegate() { return hx.Unit == 1; }));
-                list.Add(Button('2', '2', "16-bit values", "hex.unit2", delegate() { return hx.Unit == 2; }));
-                list.Add(Button('4', '4', "32-bit values", "hex.unit4", delegate() { return hx.Unit == 4; }));
-                list.Add(Button('8', '8', "64-bit values", "hex.unit8", delegate() { return hx.Unit == 8; }));
-                list.Add(Button('⇅', 'E', "byte order of the values: big endian on, little endian off", "hex.endian", delegate() { return hx.BigEndian; }));
+                list.Add(Button('1', '1', "8-bit bytes", "hex.unit1", delegate() { return hx.Current.Unit == 1; }));
+                list.Add(Button('2', '2', "16-bit values", "hex.unit2", delegate() { return hx.Current.Unit == 2; }));
+                list.Add(Button('4', '4', "32-bit values", "hex.unit4", delegate() { return hx.Current.Unit == 4; }));
+                list.Add(Button('8', '8', "64-bit values", "hex.unit8", delegate() { return hx.Current.Unit == 8; }));
+                list.Add(Button('⇅', 'E', "byte order of the values: big endian on, little endian off", "hex.endian", delegate() { return hx.Current.BigEndian; }));
                 list.Add(Button('ⓘ', 'i', "the data inspector at the right (View > Hex inspector)", "view.hexinspector", delegate() { return App.PanelShown(Inspector); }));
                 list.Add(Button('⬡', 'X', "back to the text (View > Hex view)", "view.hex", delegate() { return true; }));
             }

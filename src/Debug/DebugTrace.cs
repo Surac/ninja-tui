@@ -12,7 +12,7 @@ namespace NjTui {
     /// cycle, address, bytes, label, instruction. Data trace: number, cycle, R or W, address, value, label, the
     /// instruction that made the access. Mixed trace: number, cycle, address, bytes, then the instruction, or below
     /// it, marked ↳, its data accesses and events. Records since the stop before are marked with •. Besides the keys of
-    /// ColumnView: Ctrl+G takes a record number, Enter shows the source, the code or the memory of the record.
+    /// ColumnWindow: Ctrl+G takes a record number, Enter shows the source, the code or the memory of the record.
     /// </summary>
     public sealed class TraceTable {
         readonly DebugKit _kit;
@@ -242,8 +242,8 @@ namespace NjTui {
         }
     }
 
-    /// <summary>A trace window: a shell around a TraceTable in a ColumnView.</summary>
-    public sealed class TraceWindow : ColumnView {
+    /// <summary>A trace window: a shell around a TraceTable in a ColumnWindow.</summary>
+    public sealed class TraceWindow : ColumnWindow {
         /// <summary>The trace the window shows.</summary>
         public readonly TraceTable Trace;
 

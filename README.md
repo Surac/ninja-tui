@@ -77,17 +77,24 @@ The same in every control, window and dialog:
 Every document window (editor, hex, memory, disassembly, sheet, rich text, Markdown, logic analyser) shows its
 content once or twice, side by side or one above the other; the mouse drags the divider. The commands are
 `view.panes.columns`, `view.panes.rows` and `view.panes.off` (also in the window menu). Keys and commands go to the view
-clicked last (`window.Splitter.Current`). A page of frames (`FrameBoard`) splits too. A program's own control implements
+clicked last (`window.Current`). A page of frames (`FrameBoard`) splits too. A program's own control implements
 `ISplittable` and is wrapped in a
 `SplitBox`; its window implements `ISplitView`.
+
+## Windows and their views
+
+A window class (`…Window`) is the shell around a control. It does not repeat the control's members: `window.Box`
+(`View` in `MarkdownWindow`, `Memo` in `RichTextWindow`, `Tree`, `List`, `Files`, `Picture`) is what the program sets up
+and listens to. Windows that split have `window.Current`, the view with the keys: cursor, selection and commands go
+there.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`, optional grey steps: per call, `SheetCell.Smooth`, `Screen.SmoothHeadings`), small pictures for buttons, check boxes, arrows, seals and tab edges on Sixel terminals (`IconPicture`, shown when `UiApp.CanShowIcons`), Sixel switches and cost measurement (`SixelUse`, `SixelProbe`), a sparing console for programs that write their own frames (`QuietTerminal`: unchanged frames are not sent again, each goes out as one synchronized update) |
-| `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetView`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench, a page of frames that are moved and resized (`FrameBoard`) |
-| `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, undo; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer, a document set into a chain of frames with text flowing around free parts (`RichFlow`) |
+| `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetWindow`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench, a page of frames that are moved and resized (`FrameBoard`) |
+| `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, undo; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextWindow`), help viewer, a document set into a chain of frames with text flowing around free parts (`RichFlow`) |
 | `src/Debug/` | debugger windows, waveforms, device views |
 | `src/Term/` | terminal emulator and windows, pty, serial links |
 | `src/Art/` | picture display (blocks, Sixel, kitty), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |

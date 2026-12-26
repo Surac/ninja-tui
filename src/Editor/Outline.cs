@@ -30,17 +30,17 @@ namespace NjTui {
                 roots.Add(new TreeNode("(no file)"));
                 return roots;
             }
-            if (e.Lines.Count > MaxLines) {
+            if (e.Current.Lines.Count > MaxLines) {
                 roots.Add(new TreeNode("(more than " + MaxLines + " lines: no outline)"));
                 return roots;
             }
             List<SourceSymbol> syms;
             try {
-                syms = LanguageServices.For(e.Kind).Symbols(e.Lines);
+                syms = LanguageServices.For(e.Current.Kind).Symbols(e.Current.Lines);
             } catch (Exception) {
                 syms = new List<SourceSymbol>();
             }
-            FindTests(e.Lines, syms);
+            FindTests(e.Current.Lines, syms);
             syms.Sort(delegate(SourceSymbol a, SourceSymbol b) { return a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Col.CompareTo(b.Col); });
             List<TreeNode> stack = new List<TreeNode>();
             List<int> ends = new List<int>();
@@ -67,9 +67,9 @@ namespace NjTui {
                 if (watch.ElapsedMilliseconds > BudgetMs) {
                     continue;                           // out of time: the rest stays at this level
                 }
-                int end = e.BlockEnd(s.Line);
-                if (end < 0 && s.Line + 1 < e.Lines.Count && e.Lines[s.Line + 1].Trim().StartsWith("{")) {
-                    end = e.BlockEnd(s.Line + 1);       // the brace on the next line (C, C#, Java style)
+                int end = e.Current.BlockEnd(s.Line);
+                if (end < 0 && s.Line + 1 < e.Current.Lines.Count && e.Current.Lines[s.Line + 1].Trim().StartsWith("{")) {
+                    end = e.Current.BlockEnd(s.Line + 1);       // the brace on the next line (C, C#, Java style)
                 }
                 if (end > s.Line) {
                     stack.Add(n);
@@ -77,7 +77,7 @@ namespace NjTui {
                 }
             }
             if (roots.Count == 0) {
-                roots.Add(new TreeNode(!e.Service.HasSymbols ? "(no outline for " + SourceKinds.DisplayName(e.Kind) + ")" : "(nothing found)"));
+                roots.Add(new TreeNode(!e.Current.Service.HasSymbols ? "(no outline for " + SourceKinds.DisplayName(e.Current.Kind) + ")" : "(nothing found)"));
             }
             return roots;
         }
@@ -198,7 +198,7 @@ namespace NjTui {
                     return;
                 }
                 App.Activate(_of);
-                _of.GotoLine(s.Line, s.Col);
+                _of.Current.GotoLine(s.Line, s.Col);
             };
         }
 
@@ -219,10 +219,10 @@ namespace NjTui {
             if (!(App.ActiveWindow is EditorWindow) && _of != null && App.Windows.Contains(_of)) {
                 e = _of;                    // the outline itself has the focus: keep showing its text
             }
-            long sig = e == null ? 0 : e.Lines.Count * 31L + e.Kind.GetHashCode();
+            long sig = e == null ? 0 : e.Current.Lines.Count * 31L + e.Current.Kind.GetHashCode();
             if (e != null) {
-                for (int i = 0; i < e.Lines.Count; i++) {
-                    sig = sig * 17 + e.Lines[i].Length;
+                for (int i = 0; i < e.Current.Lines.Count; i++) {
+                    sig = sig * 17 + e.Current.Lines[i].Length;
                 }
             }
             _at = DateTime.UtcNow;
@@ -290,7 +290,7 @@ namespace NjTui {
                     return;
                 }
                 App.Activate(r.View);
-                r.View.GotoLine(r.Line, 0);
+                r.View.Current.GotoLine(r.Line, 0);
             };
             tree.Nav.Delete = delegate(int k) {
                 TreeNode n = Node(k);
@@ -300,7 +300,7 @@ namespace NjTui {
                 }
                 List<EditorWindow> views = r.View.Views();
                 for (int i = 0; i < views.Count; i++) {
-                    views[i].Bookmarks.Remove(r.Line);
+                    views[i].Current.Bookmarks.Remove(r.Line);
                 }
                 Follow();
             };
@@ -315,8 +315,8 @@ namespace NjTui {
                     continue;
                 }
                 sig = sig * 31 + e.GetHashCode();
-                foreach (int b in e.Bookmarks) {
-                    sig = sig * 31 + b * 7 + (b >= 0 && b < e.Lines.Count ? e.Lines[b].GetHashCode() : 0);
+                foreach (int b in e.Current.Bookmarks) {
+                    sig = sig * 31 + b * 7 + (b >= 0 && b < e.Current.Lines.Count ? e.Current.Lines[b].GetHashCode() : 0);
                 }
             }
             if (sig == _sig) {
@@ -336,8 +336,8 @@ namespace NjTui {
             List<EditorWindow> views = e.Views();
             List<int> l = new List<int>();
             for (int i = 0; i < views.Count; i++) {
-                foreach (int b in views[i].Bookmarks) {
-                    if (b >= 0 && b < e.Lines.Count && l.IndexOf(b) < 0) {
+                foreach (int b in views[i].Current.Bookmarks) {
+                    if (b >= 0 && b < e.Current.Lines.Count && l.IndexOf(b) < 0) {
                         l.Add(b);
                     }
                 }
@@ -352,21 +352,21 @@ namespace NjTui {
             List<List<string>> seen = new List<List<string>>();
             for (int i = 0; i < App.Windows.Count; i++) {
                 EditorWindow e = App.Windows[i] as EditorWindow;
-                if (e == null || seen.Contains(e.Lines)) {
+                if (e == null || seen.Contains(e.Current.Lines)) {
                     continue;
                 }
-                seen.Add(e.Lines);
+                seen.Add(e.Current.Lines);
                 List<int> marks = MarksOf(e);
                 if (marks.Count == 0) {
                     continue;
                 }
-                TreeNode file = new TreeNode(e.FileName != null ? Path.GetFileName(e.FileName) : !string.IsNullOrEmpty(e.TabTitle) ? e.TabTitle : e.Title);
+                TreeNode file = new TreeNode(e.Current.FileName != null ? Path.GetFileName(e.Current.FileName) : !string.IsNullOrEmpty(e.TabTitle) ? e.TabTitle : e.Title);
                 file.Open = true;
                 for (int k = 0; k < marks.Count; k++) {
                     BookmarkRef r = new BookmarkRef();
                     r.View = e;
                     r.Line = marks[k];
-                    TreeNode n = new TreeNode((marks[k] + 1).ToString(CultureInfo.InvariantCulture).PadLeft(4) + "  " + e.Lines[marks[k]].Trim());
+                    TreeNode n = new TreeNode((marks[k] + 1).ToString(CultureInfo.InvariantCulture).PadLeft(4) + "  " + e.Current.Lines[marks[k]].Trim());
                     n.Tag = r;
                     file.Add(n);
                 }

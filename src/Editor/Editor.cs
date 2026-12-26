@@ -168,13 +168,14 @@ namespace NjTui {
         }
 
         /// <summary>The editor with the keys, laid out to the window's size.</summary>
+        /// <summary>The first view, laid into the window: where the program sets up what it shows and listens.</summary>
         public EditorBox Box {
-            get { return (EditorBox)Splitter.Current; }
+            get { return (EditorBox)Splitter.First; }
         }
 
-        /// <summary>The box of a window, for calls that take an EditorBox.</summary>
-        public static implicit operator EditorBox(EditorWindow w) {
-            return w == null ? null : w.Box;
+        /// <summary>The view with the keys, laid into the window: what the commands act on.</summary>
+        public EditorBox Current {
+            get { return (EditorBox)Splitter.Current; }
         }
 
         /// <summary>Empty editor.</summary>
@@ -204,7 +205,7 @@ namespace NjTui {
             if (App != null) {
                 for (int i = 0; i < App.Windows.Count; i++) {
                     EditorWindow v = App.Windows[i] as EditorWindow;
-                    if (v != null && v.Lines == Lines) {
+                    if (v != null && v.Current.Lines == Current.Lines) {
                         l.Add(v);
                     }
                 }
@@ -220,34 +221,34 @@ namespace NjTui {
         /// own cursor and scroll position.
         /// </summary>
         public void ShareWith(EditorWindow other) {
-            Box.ShareWith(other.Box);
+            Current.ShareWith(other.Current);
             other.Title = Title;
             other.TabTitle = TabTitle;
         }
 
         /// <summary>Asks to save a modified file before closing (not while another view of it stays open).</summary>
         public override bool CanClose() {
-            if (!Modified || ReadOnly || Views().Count > 1) {
+            if (!Current.Modified || Current.ReadOnly || Views().Count > 1) {
                 return true;
             }
-            int r = App.MessageBox("Unsaved changes", "Save the changes to " + (FileName != null ? System.IO.Path.GetFileName(FileName) : Title) + "?", "~S~ave", "~D~on't save", "Cancel");
+            int r = App.MessageBox("Unsaved changes", "Save the changes to " + (Current.FileName != null ? System.IO.Path.GetFileName(Current.FileName) : Title) + "?", "~S~ave", "~D~on't save", "Cancel");
             if (r == 0) {
-                if (FileName == null) {
+                if (Current.FileName == null) {
                     string f = FileDialog.Ask(App, "Save File As", "", true);
                     if (f == null) {
                         return false;
                     }
-                    FileName = f;
+                    Current.FileName = f;
                     Title = f;
                 }
-                return Save();
+                return Current.Save();
             }
             return r == 1;
         }
 
         /// <inheritdoc/>
         public override void Resized() {
-            Box.Laid();
+            Current.Laid();
         }
 
         /// <inheritdoc/>
@@ -271,500 +272,40 @@ namespace NjTui {
         /// <summary>Line:column and the modified mark on the bottom frame.</summary>
         public override void DrawFrameExtras(Screen s) {
             byte fa = Active ? FrameAttr : FrameIdleAttr;
-            string pos = " " + (CurL + 1) + ":" + (ColOf(Lines[CurL], CurC) + 1) + " ";
+            string pos = " " + (Current.CurL + 1) + ":" + (Current.ColOf(Current.Lines[Current.CurL], Current.CurC) + 1) + " ";
             int y = Bounds.Y + Bounds.H - 1;
-            if (Modified) {
+            if (Current.Modified) {
                 s.Put(Bounds.X + 2, y, '*', fa);
             }
             s.Text(Bounds.X + 4, y, pos, fa);
-            if (ReadOnly) {
+            if (Current.ReadOnly) {
                 s.Text(Bounds.X + 6 + pos.Length, y, " read-only ", fa);
             }
         }
 
-        /// <summary>The text lines (shared by all views of the text).</summary>
-        public List<string> Lines {
-            get { return Box.Lines; }
-            set { Box.Lines = value; }
-        }
-
-        /// <summary>Null: unnamed</summary>
-        public string FileName {
-            get { return Box.FileName; }
-            set { Box.FileName = value; }
-        }
-
-        /// <summary>Shared by all views of the text</summary>
-        public FileFormat Format {
-            get { return Box.Format; }
-            set { Box.Format = value; }
-        }
-
-        /// <summary>The text cannot be changed.</summary>
-        public bool ReadOnly {
-            get { return Box.ReadOnly; }
-            set { Box.ReadOnly = value; }
-        }
-
-        /// <summary>Shown in an empty editor (the application's first steps); null: nothing</summary>
-        public static ref string[] EmptyHint {
-            get { return ref EditorBox.EmptyHint; }
-        }
-
-        /// <summary>The language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
-        public SourceKind Kind {
-            get { return Box.Kind; }
-            set { Box.Kind = value; }
-        }
-
-        /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
-        public Lang Language {
-            get { return Box.Language; }
-            set { Box.Language = value; }
-        }
-
-        /// <summary>Cursor line (0-based).</summary>
-        public int CurL {
-            get { return Box.CurL; }
-            set { Box.CurL = value; }
-        }
-
-        /// <summary>Cursor column (0-based, in characters).</summary>
-        public int CurC {
-            get { return Box.CurC; }
-            set { Box.CurC = value; }
-        }
-
-        /// <summary>First visible line.</summary>
-        public int TopL {
-            get { return Box.TopL; }
-            set { Box.TopL = value; }
-        }
-
-        /// <summary>With word wrap: first visible row of line TopL</summary>
-        public int TopSub {
-            get { return Box.TopSub; }
-            set { Box.TopSub = value; }
-        }
-
-        /// <summary>First visible column (horizontal scroll).</summary>
-        public int LeftCol {
-            get { return Box.LeftCol; }
-            set { Box.LeftCol = value; }
-        }
-
-        /// <summary>Selection anchor (-1: no selection)</summary>
-        public int AnchorL {
-            get { return Box.AnchorL; }
-            set { Box.AnchorL = value; }
-        }
-
-        /// <summary>Selection anchor column.</summary>
-        public int AnchorC {
-            get { return Box.AnchorC; }
-            set { Box.AnchorC = value; }
-        }
-
-        /// <summary>Overwrite mode instead of insert mode.</summary>
-        public bool Overwrite {
-            get { return Box.Overwrite; }
-            set { Box.Overwrite = value; }
-        }
-
-        /// <summary>The editor settings (shared by all editor windows of the program).</summary>
-        public EditorOptions Options {
-            get { return Box.Options; }
-            set { Box.Options = value; }
-        }
-
-        /// <summary>Line (0-based) has a breakpoint</summary>
-        public Func<int, bool> IsBreakLine {
-            get { return Box.IsBreakLine; }
-            set { Box.IsBreakLine = value; }
-        }
-
-        /// <summary>Click into the breakpoint margin of a line (0-based); null: no margin</summary>
-        public Action<int> BreakClick {
-            get { return Box.BreakClick; }
-            set { Box.BreakClick = value; }
-        }
-
-        /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
-        public event Action<int> LineEnter {
-            add { ((EditorBox)_split.First).LineEnter += value; }
-            remove { ((EditorBox)_split.First).LineEnter -= value; }
-        }
-
-        /// <summary>Execution point</summary>
-        public int ExecLine {
-            get { return Box.ExecLine; }
-            set { Box.ExecLine = value; }
-        }
-
-        /// <summary>Last compiler error</summary>
-        public int ErrorLine {
-            get { return Box.ErrorLine; }
-            set { Box.ErrorLine = value; }
-        }
-
-        /// <summary>Its message, shown after the end of the line</summary>
-        public string ErrorText {
-            get { return Box.ErrorText; }
-            set { Box.ErrorText = value; }
-        }
-
-        /// <summary>True when the text has changes that are not saved (all views of a text share it).</summary>
-        public bool Modified {
-            get { return Box.Modified; }
-            set { Box.Modified = value; }
-        }
-
-        /// <summary>Colors and folds the text (in all its views) as another language; the folds of the old one open.</summary>
-        public void SetLanguage(SourceKind k) {
-            Box.SetLanguage(k);
-        }
-
         /// <summary>Vertical scroll bar: lines of the file.</summary>
         public override void VScroll(out int total, out int top, out int visible) {
-            Box.VScroll(out total, out top, out visible);
+            Current.VScroll(out total, out top, out visible);
         }
 
         /// <summary>Scrolls by the vertical bar (the cursor stays where it is).</summary>
         public override void SetVTop(int top) {
-            Box.SetVTop(top);
+            Current.SetVTop(top);
         }
 
         /// <summary>Horizontal scroll bar: the longest line (with word wrap everything is in view).</summary>
         public override void HScroll(out int total, out int left, out int visible) {
-            Box.HScroll(out total, out left, out visible);
+            Current.HScroll(out total, out left, out visible);
         }
 
         /// <summary>Scrolls by the horizontal bar.</summary>
         public override void SetHLeft(int left) {
-            Box.SetHLeft(left);
-        }
-
-        /// <summary>Loads a file (a missing file gives an empty buffer with that name).</summary>
-        public void Load(string path) {
-            Box.Load(path);
-        }
-
-        /// <summary>Reads the file again with a chosen encoding (the bytes on the disk are not changed); false without a file.</summary>
-        public bool ReloadAs(string enc) {
-            return Box.ReloadAs(enc);
-        }
-
-        /// <summary>True when the file was changed on disk since it was loaded or saved.</summary>
-        public bool ChangedOnDisk {
-            get { return Box.ChangedOnDisk; }
-        }
-
-        /// <summary>Reads the file again, the cursor stays where it was as far as the new text allows.</summary>
-        public void Reload() {
-            Box.Reload();
-        }
-
-        /// <summary>The bytes Save writes: trailing blanks and the final line end as configured, line ends and encoding of the file.</summary>
-        public byte[] FileBytes() {
-            return Box.FileBytes();
-        }
-
-        /// <summary>Replaces the whole text (no undo: the old undo steps, which fit only the old text, are dropped).</summary>
-        public void SetText(string text) {
-            Box.SetText(text);
-        }
-
-        /// <summary>The whole text with LF line ends.</summary>
-        public string GetText() {
-            return Box.GetText();
-        }
-
-        /// <summary>Writes the file; false with a message on failure.</summary>
-        public bool Save() {
-            return Box.Save();
-        }
-
-        /// <summary>Screen column of a character index in a line (tabs expanded).</summary>
-        public int ColOf(string s, int idx) {
-            return Box.ColOf(s, idx);
-        }
-
-        /// <summary>Character index at a screen column.</summary>
-        public int IdxOf(string s, int col) {
-            return Box.IdxOf(s, col);
-        }
-
-        /// <summary>True when a selection exists.</summary>
-        public bool HasSelection {
-            get { return Box.HasSelection; }
-        }
-
-        /// <summary>Start and end of the selection, ordered.</summary>
-        public void SelRange(out int l1, out int c1, out int l2, out int c2) {
-            Box.SelRange(out l1, out c1, out l2, out c2);
-        }
-
-        /// <summary>
-        /// Text position under a screen cell (line, column); margin: the cell is in the breakpoint margin. False when
-        /// the cell is outside the text area.
-        /// </summary>
-        public bool PosAt(int x, int y, out int line, out int col, out bool margin) {
-            return Box.PosAt(x, y, out line, out col, out margin);
-        }
-
-        /// <summary>True when a text position lies inside the selection.</summary>
-        public bool InSelection(int line, int col) {
-            return Box.InSelection(line, col);
-        }
-
-        /// <summary>Selected text ("" without selection).</summary>
-        public string SelectedText() {
-            return Box.SelectedText();
-        }
-
-        /// <summary>Word under the cursor (for Ctrl+F1 and Find).</summary>
-        public string WordAtCursor() {
-            return Box.WordAtCursor();
-        }
-
-        /// <summary>Inserts text with undo; the cursor moves behind it.</summary>
-        public void Insert(string text, string kind) {
-            Box.Insert(text, kind);
-        }
-
-        /// <summary>Deletes a range with undo; the cursor goes to its start.</summary>
-        public void Delete(int l1, int c1, int l2, int c2, string kind) {
-            Box.Delete(l1, c1, l2, c2, kind);
-        }
-
-        /// <summary>Reverses the last group of changes.</summary>
-        public void Undo() {
-            Box.Undo();
-        }
-
-        /// <summary>Repeats the last undone group.</summary>
-        public void Redo() {
-            Box.Redo();
-        }
-
-        /// <summary>Deletes the selection (if any); true when something was deleted.</summary>
-        public bool DeleteSelection() {
-            return Box.DeleteSelection();
-        }
-
-        /// <summary>Copies the selection.</summary>
-        public void Copy() {
-            Box.Copy();
-        }
-
-        /// <summary>Copies and deletes the selection.</summary>
-        public void Cut() {
-            Box.Cut();
-        }
-
-        /// <summary>Inserts the clipboard (replacing the selection).</summary>
-        public void Paste(string text) {
-            Box.Paste(text);
-        }
-
-        /// <summary>Selects the whole text (Ctrl+A).</summary>
-        public void SelectAll() {
-            Box.SelectAll();
-        }
-
-        /// <summary>Moves the cursor; with select the selection grows, otherwise it ends.</summary>
-        public void MoveTo(int l, int c, bool select) {
-            Box.MoveTo(l, c, select);
-        }
-
-        /// <summary>True when the editor shows a breakpoint margin (source languages with a click handler).</summary>
-        public bool HasBreakMargin {
-            get { return Box.HasBreakMargin; }
-        }
-
-        /// <summary>Columns of the gutter: breakpoint margin and line numbers (0 when both are off).</summary>
-        public int GutterWidth {
-            get { return Box.GutterWidth; }
-        }
-
-        /// <summary>
-        /// Character indices where the screen rows of a line start: several with word wrap (breaking after blanks
-        /// where possible), else only 0.
-        /// </summary>
-        public List<int> RowStarts(string s, int width) {
-            return Box.RowStarts(s, width);
-        }
-
-        /// <summary>The part of the interior that shows text (right of the gutter).</summary>
-        public Rect TextArea {
-            get { return Box.TextArea; }
-        }
-
-        /// <summary>Keeps the cursor inside the window (not before the window has its size: Resized does it then).</summary>
-        public void ScrollToCursor() {
-            Box.ScrollToCursor();
-        }
-
-        /// <summary>Shows a line near the middle of the window (jumps from messages and the debugger).</summary>
-        public void GotoLine(int l, int c) {
-            Box.GotoLine(l, c);
-        }
-
-        /// <summary>A column selection is active.</summary>
-        public bool ColSel {
-            get { return Box.ColSel; }
-            set { Box.ColSel = value; }
-        }
-
-        /// <summary>Marked lines (Alt+K), they move with the text</summary>
-        public HashSet<int> Bookmarks {
-            get { return Box.Bookmarks; }
-        }
-
-        /// <summary>Alt+K: sets or removes the bookmark of the cursor line.</summary>
-        public void ToggleBookmark() {
-            Box.ToggleBookmark();
-        }
-
-        /// <summary>Alt+. and Alt+,: the cursor goes to the next (or previous) bookmark, round the end.</summary>
-        public void GotoBookmark(int dir) {
-            Box.GotoBookmark(dir);
-        }
-
-        /// <summary>True while any fold exists.</summary>
-        public bool HasFolds {
-            get { return Box.HasFolds; }
-        }
-
-        /// <summary>True when a fold hides the line.</summary>
-        public bool Hidden(int l) {
-            return Box.Hidden(l);
-        }
-
-        /// <summary>
-        /// The last line of the foldable block that line l opens; -1 when it opens none. The language service decides
-        /// (LanguageService.BlockEnd).
-        /// </summary>
-        public int BlockEnd(int l) {
-            return Box.BlockEnd(l);
-        }
-
-        /// <summary>The language service of the text's kind (LanguageServices.For).</summary>
-        public LanguageService Service {
-            get { return Box.Service; }
-        }
-
-        /// <summary>The fold at the cursor line or the nearest block around it: folds it, or opens it when it is folded.</summary>
-        public void ToggleFold() {
-            Box.ToggleFold();
-        }
-
-        /// <summary>Folds every block that is not inside another one.</summary>
-        public void FoldAll() {
-            Box.FoldAll();
-        }
-
-        /// <summary>Opens every fold.</summary>
-        public void UnfoldAll() {
-            Box.UnfoldAll();
-        }
-
-        /// <summary>
-        /// Edit &gt; Select next occurrence (Alt+;): with no selection the word under the cursor is selected; with one the next
-        /// place (wrapping around) where the same text stands is selected, so typing replaces it.
-        /// </summary>
-        public void SelectNextOccurrence() {
-            Box.SelectNextOccurrence();
-        }
-
-        /// <summary>True for a character of a word (letters, digits, _ and $).</summary>
-        public static bool IsWordChar(char c) {
-            return EditorBox.IsWordChar(c);
-        }
-
-        /// <summary>
-        /// Alt+/: completes the word before the cursor with a word that starts the same way in this text or in another open
-        /// one (the nearest first); each further press takes the next candidate, then the typed word again.
-        /// </summary>
-        public void CompleteWord() {
-            Box.CompleteWord();
-        }
-
-        /// <summary>
-        /// Ctrl+Space: a list of what completes the word before the cursor (snippets, keywords, symbols and words, from the
-        /// language service) below the cursor; the chosen one replaces the typed part, a snippet is expanded.
-        /// </summary>
-        public void CompleteList() {
-            Box.CompleteList();
-        }
-
-        /// <summary>The word part left of the cursor and the column it starts at ("" when the cursor is not after a word character).</summary>
-        public string PrefixAtCursor(out int start) {
-            return Box.PrefixAtCursor(out start);
-        }
-
-        /// <summary>The identifier (letters, digits, _ and $) under or left of the cursor ("" when there is none), for Go to definition and Find references.</summary>
-        public string NameAtCursor() {
-            return Box.NameAtCursor();
-        }
-
-        /// <summary>Replaces the word part from column st to the cursor with an item (a snippet is expanded).</summary>
-        public void TakeCompletion(CompletionItem item, int st) {
-            Box.TakeCompletion(item, st);
-        }
-
-        /// <summary>
-        /// The words that complete prefix (typed in the cursor line from column st): this text from the cursor line
-        /// outwards, then the other open texts.
-        /// </summary>
-        public List<string> CompletionWords(string prefix, int st) {
-            return Box.CompletionWords(prefix, st);
-        }
-
-        /// <summary>Replaces the text from column st to the cursor with a snippet body and puts the cursor on its first place.</summary>
-        public void ExpandSnippet(int st, string body) {
-            Box.ExpandSnippet(st, body);
-        }
-
-        /// <summary>
-        /// Indents (dir 1) or unindents (-1) the selected lines (or the current line).
-        /// Edit → Indent/Outdent lines: the cursor line or the selected lines one indentation step right or left.
-        /// </summary>
-        public void ShiftLines(int dir) {
-            Box.ShiftLines(dir);
-        }
-
-        /// <summary>The line comment of the file's language ("" when it has none).</summary>
-        public string LineComment() {
-            return Box.LineComment();
-        }
-
-        /// <summary>
-        /// Edit → Toggle line comment: when every non-empty line of the cursor line or the selection starts with the
-        /// language's comment, the comments go; else every non-empty line gets one in front of its text.
-        /// </summary>
-        public void ToggleComment() {
-            Box.ToggleComment();
-        }
-
-        /// <summary>Finds the next match from the cursor; selects it and returns true.</summary>
-        public bool Find(SearchOptions o, bool fromStart) {
-            return Box.Find(o, fromStart);
-        }
-
-        /// <summary>Regular expression for the search settings (null with a message when invalid).</summary>
-        public Regex MakeRegex(SearchOptions o) {
-            return Box.MakeRegex(o);
-        }
-
-        /// <summary>Replaces the selected match (which Find selected) with the replacement text.</summary>
-        public void ReplaceSelection(SearchOptions o) {
-            Box.ReplaceSelection(o);
+            Current.SetHLeft(left);
         }
 
         /// <summary>Cursor position, changed mark and read-only mark for the status bar.</summary>
         public override string StatusInfo() {
-            return Box.StatusInfo();
+            return Current.StatusInfo();
         }
 
         /// <summary>
@@ -773,18 +314,7 @@ namespace NjTui {
         /// changes it (go to line, line ends, encoding, language, editor options).
         /// </summary>
         public override void StatusSegments(List<StatusSegment> into, Theme t) {
-            Box.StatusSegments(into, t);
+            Current.StatusSegments(into, t);
         }
-
-        /// <summary>The status bar name of an encoding.</summary>
-        public static string EncodingLabel(string enc) {
-            return EditorBox.EncodingLabel(enc);
-        }
-
-        /// <summary>Above this many lines the editor works in large-file mode</summary>
-        public const int LargeLines = EditorBox.LargeLines;
-
-        /// <summary>Large-file mode: lines above the view scanned for the highlight state</summary>
-        public const int LargeScanWindow = EditorBox.LargeScanWindow;
     }
 }

@@ -9,11 +9,6 @@ namespace NjTui {
     public class PictureWindow : DockingPane {
         /// <summary>The picture box that fills the pane.</summary>
         public readonly PictureBox Picture = new PictureBox(1, 1, 1, 1);
-        /// <summary>Shown while there is no picture</summary>
-        public string EmptyText {
-            get { return Picture.EmptyText; }
-            set { Picture.EmptyText = value; }
-        }
 
         /// <summary>Pane with a title.</summary>
         public PictureWindow(UiApp app, string title) : base(app, title, 1, 1) {

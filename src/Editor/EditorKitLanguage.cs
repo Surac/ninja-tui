@@ -10,8 +10,8 @@ namespace NjTui {
 
         /// <summary>Registers edit.complete, edit.completelist, edit.snippets, search.definition and search.references (AddCommands calls it).</summary>
         void AddLanguageCommands() {
-            App.Command("edit.complete", delegate() { With(delegate(EditorWindow e) { e.CompleteWord(); }); });
-            App.Command("edit.completelist", delegate() { With(delegate(EditorWindow e) { e.CompleteList(); }); });
+            App.Command("edit.complete", delegate() { With(delegate(EditorWindow e) { e.Current.CompleteWord(); }); });
+            App.Command("edit.completelist", delegate() { With(delegate(EditorWindow e) { e.Current.CompleteList(); }); });
             App.Command("edit.snippets", delegate() { With(ListSnippets); });
             App.Command("search.definition", delegate() { With(GotoDefinition); });
             App.Command("search.references", delegate() { With(FindReferences); });
@@ -19,25 +19,25 @@ namespace NjTui {
 
         /// <summary>Edit > Insert snippet: a list of the snippets of the text's language; the chosen one is expanded at the cursor.</summary>
         public void ListSnippets(EditorWindow e) {
-            if (e.ReadOnly) {
+            if (e.Current.ReadOnly) {
                 return;
             }
-            LanguageService svc = e.Service;
+            LanguageService svc = e.Current.Service;
             List<string> names = svc.SnippetNames();
             if (names.Count == 0) {
-                App.Message = "No snippets for " + SourceKinds.DisplayName(e.Kind);
+                App.Message = "No snippets for " + SourceKinds.DisplayName(e.Current.Kind);
                 return;
             }
             Menu m = new Menu("Snippets");
-            int l = e.CurL;
-            int c = e.CurC;
+            int l = e.Current.CurL;
+            int c = e.Current.CurC;
             for (int i = 0; i < names.Count && i < 20; i++) {
                 string body = svc.Snippet(names[i]);
                 string about = svc.SnippetAbout(names[i]);
                 MenuItem it = new MenuItem(names[i].Replace("~", "~~"), "", null, about ?? "Insert the snippet " + names[i]);
                 it.Run = delegate() {
-                    if (e.CurL == l && e.CurC == c && !e.ReadOnly) {
-                        e.ExpandSnippet(e.CurC, body);
+                    if (e.Current.CurL == l && e.Current.CurC == c && !e.Current.ReadOnly) {
+                        e.Current.ExpandSnippet(e.Current.CurC, body);
                     }
                 };
                 m.Add(it);
@@ -48,12 +48,12 @@ namespace NjTui {
 
         /// <summary>F12: jumps to the definition of the word at the cursor in the open texts of its language (a list when there are more).</summary>
         public void GotoDefinition(EditorWindow e) {
-            string name = e.NameAtCursor();
+            string name = e.Current.NameAtCursor();
             if (name.Length == 0) {
                 App.Message = "Put the cursor on a name";
                 return;
             }
-            List<SourceLocation> l = e.Service.Definitions(e, name);
+            List<SourceLocation> l = e.Current.Service.Definitions(e.Current, name);
             if (l.Count == 0) {
                 App.Message = "No definition of " + name + " in the open texts";
                 return;
@@ -67,12 +67,12 @@ namespace NjTui {
 
         /// <summary>Shift+F12: lists every use of the word at the cursor in the open texts of its language (not in comments or strings).</summary>
         public void FindReferences(EditorWindow e) {
-            string name = e.NameAtCursor();
+            string name = e.Current.NameAtCursor();
             if (name.Length == 0) {
                 App.Message = "Put the cursor on a name";
                 return;
             }
-            List<SourceLocation> l = e.Service.References(e, name);
+            List<SourceLocation> l = e.Current.Service.References(e.Current, name);
             if (l.Count == 0) {
                 App.Message = "No use of " + name + " in the open texts";
                 return;

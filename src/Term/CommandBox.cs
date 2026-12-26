@@ -28,7 +28,7 @@ namespace NjTui {
         /// <summary>Lines the terminal keeps (setting terminallines)</summary>
         public static int MaxLines = 5000;
         /// <summary>The text box that shows the output.</summary>
-        public readonly TextBox Output;
+        public readonly LineList Output;
         readonly List<string> _out = new List<string>();
         readonly List<string> _history = new List<string>();
         readonly List<TerminalJob> _jobs = new List<TerminalJob>();
@@ -36,7 +36,7 @@ namespace NjTui {
         static readonly Regex Escapes = new Regex("\u001b\\[[0-9;?]*[ -/]*[@-~]|\u001b\\][^\u0007\u001b]*(\u0007|\u001b\\\\)|\u001b[()][0-9A-B]");
 
         /// <summary>A command panel whose output goes into a text box; it starts in the current folder.</summary>
-        public CommandBox(UiApp app, TextBox output) {
+        public CommandBox(UiApp app, LineList output) {
             App = app;
             Output = output;
             Output.Pick = false;

@@ -58,7 +58,7 @@ namespace NjTui {
         /// <summary>The breakpoints window (made on first use).</summary>
         public BreakpointsWindow BreakpointList { get; set; }
         /// <summary>The debug console: a line is evaluated in the selected frame (made on first use).</summary>
-        public ReplView Console { get; set; }
+        public ReplWindow Console { get; set; }
         /// <summary>The instruction trace (made on first use)</summary>
         public TraceWindow InstructionTrace { get; set; }
         /// <summary>The data trace: reads and writes (made on first use)</summary>
@@ -188,7 +188,7 @@ namespace NjTui {
             _shownFrame = s.Frame;
             if (f == null || f.File == null || f.Line <= 0) {
                 if (moved && s.HasPc && Disassembly != null && App.Windows.Contains(Disassembly)) {
-                    Disassembly.GoTo(f != null && f.HasAddress ? f.Address : s.Pc);
+                    Disassembly.Current.GoTo(f != null && f.HasAddress ? f.Address : s.Pc);
                 }
                 return;
             }
@@ -197,16 +197,16 @@ namespace NjTui {
                 return;
             }
             _execEditor = e;
-            e.ExecLine = f.Line - 1;
+            e.Current.ExecLine = f.Line - 1;
             if (moved) {
-                e.GotoLine(f.Line - 1, 0);
+                e.Current.GotoLine(f.Line - 1, 0);
             }
         }
 
         /// <summary>Takes the execution line out of the editor that has it.</summary>
         void ClearExec() {
             if (_execEditor != null) {
-                _execEditor.ExecLine = -1;
+                _execEditor.Current.ExecLine = -1;
                 _execEditor = null;
             }
         }
@@ -229,7 +229,7 @@ namespace NjTui {
 
         /// <summary>The name breakpoints use for an editor's text: its file, else its title.</summary>
         public static string FileOf(EditorWindow e) {
-            return e.FileName ?? e.Title;
+            return e.Current.FileName ?? e.Title;
         }
 
         /// <summary>The open editor of a file; open: else the program opens it (OpenSource). Null when there is none.</summary>
@@ -250,13 +250,13 @@ namespace NjTui {
             }
             for (int i = 0; i < App.Windows.Count; i++) {
                 EditorWindow e = App.Windows[i] as EditorWindow;
-                if (e == null || _hooked.Contains(e) || e.BreakClick != null) {
+                if (e == null || _hooked.Contains(e) || e.Current.BreakClick != null) {
                     continue;
                 }
                 _hooked.Add(e);
                 EditorWindow ed = e;
-                e.IsBreakLine = delegate(int l) { return LineBreakpoint(FileOf(ed), l + 1) != null; };
-                e.BreakClick = delegate(int l) { ToggleLine(ed, l); };
+                e.Current.IsBreakLine = delegate(int l) { return LineBreakpoint(FileOf(ed), l + 1) != null; };
+                e.Current.BreakClick = delegate(int l) { ToggleLine(ed, l); };
             }
         }
 
@@ -371,7 +371,7 @@ namespace NjTui {
                 return;
             }
             App.Activate(e);
-            e.GotoLine(line - 1, 0);
+            e.Current.GotoLine(line - 1, 0);
         }
 
         /// <summary>Shows where a breakpoint is: its source line or its address in the disassembly.</summary>
@@ -394,7 +394,7 @@ namespace NjTui {
                 Memory = new MemoryWindow(this);
             }
             Show(Memory, DockSite.Bottom, 0, true);
-            Memory.GoTo(address);
+            Memory.Current.GoTo(address);
         }
 
         /// <summary>Shows the disassembly window at an address.</summary>
@@ -403,7 +403,7 @@ namespace NjTui {
                 Disassembly = new DisassemblyWindow(this);
             }
             Show(Disassembly, DockSite.Editor, 0, true);
-            Disassembly.GoTo(address);
+            Disassembly.Current.GoTo(address);
         }
 
         /// <summary>Asks for an address (number, register or symbol) and shows it in the disassembly.</summary>
@@ -493,12 +493,12 @@ namespace NjTui {
             App.Activate(Memory);
             DebugSession s = _session;
             if (s != null && s.HasPc) {
-                Memory.GoTo(s.Pc);
+                Memory.Current.GoTo(s.Pc);
                 List<DebugFrame> frames = s.Frames();
                 bool source = frames != null && frames.Count > 0 && frames[0].File != null && frames[0].Line > 0;
                 if (!source && s.Disassemble(s.Pc, 0, 0) != null) {
                     Show(Disassembly, DockSite.Editor, 0, false);
-                    Disassembly.GoTo(s.Pc);
+                    Disassembly.Current.GoTo(s.Pc);
                 }
             }
             if (keep != null && App.Windows.Contains(keep)) {
@@ -545,7 +545,7 @@ namespace NjTui {
                 MixedTrace = new TraceWindow(this, DebugTraceKinds.All, "Mixed trace");
             }
             if (Console == null) {
-                Console = new ReplView(App, "Debug console");
+                Console = new ReplWindow(App, "Debug console");
                 Console.OnLine = Evaluate;
             }
         }
@@ -624,7 +624,7 @@ namespace NjTui {
                 bool fresh = !App.Windows.Contains(Disassembly);
                 Toggle(Disassembly, DockSite.Editor, 0);
                 if (fresh && _session != null && _session.HasPc) {
-                    Disassembly.GoTo(_session.Pc);
+                    Disassembly.Current.GoTo(_session.Pc);
                 }
             });
             App.Command("debug.disasm.goto", AskDisassemblyAddress);
@@ -634,7 +634,7 @@ namespace NjTui {
                 }
             });
             App.Command("debug.disasm.source", delegate() {
-                DebugInstruction i = Disassembly != null ? Disassembly.Selected : null;
+                DebugInstruction i = Disassembly != null ? Disassembly.Current.Selected : null;
                 if (i != null) {
                     ShowSource(i.File, i.Line);
                 }
@@ -646,16 +646,16 @@ namespace NjTui {
             App.Command("debug.trace.show", delegate() { ActiveTrace().ShowRecord(); });
             App.Command("debug.trace.code", delegate() { ActiveTrace().ShowCode(); });
             App.Command("debug.trace.memory", delegate() { ActiveTrace().ShowData(); });
-            App.Command("debug.trace.goto", delegate() { ActiveTrace().AskGoTo(); });
-            App.Command("debug.trace.find", delegate() { ActiveTrace().AskFind(); });
-            App.Command("debug.trace.next", delegate() { ActiveTrace().FindNext(false); });
-            App.Command("debug.trace.copy", delegate() { ActiveTrace().CopyRow(); });
+            App.Command("debug.trace.goto", delegate() { ActiveTrace().Box.AskGoTo(); });
+            App.Command("debug.trace.find", delegate() { ActiveTrace().Box.AskFind(); });
+            App.Command("debug.trace.next", delegate() { ActiveTrace().Box.FindNext(false); });
+            App.Command("debug.trace.copy", delegate() { ActiveTrace().Box.CopyRow(); });
             App.Command("debug.trace.follow", delegate() {
                 TraceWindow w = ActiveTrace();
-                if (w.Follow) {
-                    w.Follow = false;
+                if (w.Box.Follow) {
+                    w.Box.Follow = false;
                 } else {
-                    w.FollowEnd();
+                    w.Box.FollowEnd();
                 }
             });
             App.Command("debug.trace.record", delegate() {
@@ -670,8 +670,8 @@ namespace NjTui {
             });
             App.Command("debug.trace.weave", delegate() {
                 Make();
-                Disassembly.ShowTrace = !Disassembly.ShowTrace;
-                if (Disassembly.ShowTrace && !App.PanelShown(Disassembly)) {
+                Disassembly.Current.ShowTrace = !Disassembly.Current.ShowTrace;
+                if (Disassembly.Current.ShowTrace && !App.PanelShown(Disassembly)) {
                     App.Execute("debug.disassembly");
                 }
                 Touch();
@@ -721,13 +721,13 @@ namespace NjTui {
                 return;
             }
             DisassemblyWindow d = App.ActiveWindow as DisassemblyWindow;
-            if (d != null && d.Selected != null) {
-                _session.RunToAddress(d.Selected.Address);
+            if (d != null && d.Current.Selected != null) {
+                _session.RunToAddress(d.Current.Selected.Address);
                 return;
             }
             EditorWindow e = App.ActiveEditor();
             if (e != null) {
-                _session.RunToLine(FileOf(e), e.CurL + 1);
+                _session.RunToLine(FileOf(e), e.Current.CurL + 1);
             }
         }
 
@@ -735,14 +735,14 @@ namespace NjTui {
         void ToggleHere() {
             DisassemblyWindow d = App.ActiveWindow as DisassemblyWindow;
             if (d != null) {
-                if (d.Selected != null) {
-                    ToggleAddress(d.Selected.Address);
+                if (d.Current.Selected != null) {
+                    ToggleAddress(d.Current.Selected.Address);
                 }
                 return;
             }
             EditorWindow e = App.ActiveEditor();
             if (e != null) {
-                ToggleLine(e, e.CurL);
+                ToggleLine(e, e.Current.CurL);
             }
         }
 
@@ -802,7 +802,7 @@ namespace NjTui {
                 .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
                 .Add("Remove ~a~ll breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
                 .Add("R~e~cord trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
-                .Add("Wea~v~e trace into disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.ShowTrace; })
+                .Add("Wea~v~e trace into disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.Current.ShowTrace; })
                 .Separator()
                 .Add("Debug ~w~indows...", "", "debug.windows", "Open or close one of the debugger windows")
                 .Add("Debug ~l~ayout", "", "debug.panes", "Open all debugger windows in their places");

@@ -350,12 +350,12 @@ namespace NjTui {
 
         /// <summary>Current topic id.</summary>
         public string TopicId {
-            get { return Topic != null ? Topic.Id : ""; }
+            get { return Current.Topic != null ? Current.Topic.Id : ""; }
         }
 
         /// <summary>Shows a topic of the help system; false when it does not exist.</summary>
         public bool Show(string id) {
-            return Fit().Show(id);
+            return Current.Show(id);
         }
     }
 }

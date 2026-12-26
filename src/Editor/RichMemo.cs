@@ -399,7 +399,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The number of paragraphs.</summary>

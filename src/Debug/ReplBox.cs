@@ -25,13 +25,13 @@ namespace NjTui {
         /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         /// <summary>The text box that shows the output.</summary>
-        public readonly TextBox Output;
+        public readonly LineList Output;
         readonly List<string> _out = new List<string>();
         readonly List<string> _history = new List<string>();
         readonly StringBuilder _partial = new StringBuilder();
 
         /// <summary>A panel whose output goes into a text box (made by the host, or a new one).</summary>
-        public ReplBox(UiApp app, TextBox output) {
+        public ReplBox(UiApp app, LineList output) {
             App = app;
             Output = output;
             Output.Pick = false;

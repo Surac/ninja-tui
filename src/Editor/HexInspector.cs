@@ -8,13 +8,13 @@ namespace NjTui {
     public sealed class HexInspector : Window {
         /// <summary>The inspector that fills the window.</summary>
         public readonly HexInspectorBox Box;
-        HexView _view;                  // the hex view shown, or null
+        HexWindow _view;                  // the hex view shown, or null
 
         /// <summary>An inspector on an app; it shows the last active hex view.</summary>
         public HexInspector(UiApp app) {
             App = app;
             Box = new HexInspectorBox(0, 0, 1, 1, delegate() {
-                HexView h = View;
+                HexWindow h = View;
                 return h != null ? h.Box : null;
             });
             Box.App = app;
@@ -27,15 +27,15 @@ namespace NjTui {
         }
 
         /// <summary>The hex view the inspector reads: the active window if it is one, else the hex view active last.</summary>
-        public HexView View {
+        public HexWindow View {
             get {
-                HexView h = App.ActiveWindow as HexView;
+                HexWindow h = App.ActiveWindow as HexWindow;
                 if (h != null) {
                     _view = h;
                 } else if (_view == null || !App.Windows.Contains(_view)) {
                     _view = null;
                     for (int i = App.Windows.Count - 1; i >= 0 && _view == null; i--) {
-                        _view = App.Windows[i] as HexView;
+                        _view = App.Windows[i] as HexWindow;
                     }
                 }
                 return _view;

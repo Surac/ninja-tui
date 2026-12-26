@@ -27,7 +27,7 @@ namespace NjTui {
         void SyncView(Control first);
 
         /// <summary>The keys go to the other view now.</summary>
-        void Leave();
+        void LeaveView();
     }
 
     /// <summary>A window whose document view can be split; the workbench offers the commands for it.</summary>
@@ -115,7 +115,7 @@ namespace NjTui {
         /// <summary>Gives the keys to a view.</summary>
         void Use(int view) {
             if (view != _current) {
-                ((ISplittable)Current).Leave();
+                ((ISplittable)Current).LeaveView();
                 _current = view;
                 if (CurrentChanged != null) {
                     CurrentChanged();

@@ -82,10 +82,10 @@ namespace NjTui {
         /// <summary>Flips a display switch of the active editor's options: 0 line numbers, 1 word wrap, 2 whitespace, 3 ruler.</summary>
         void ToggleEditorOption(int which) {
             EditorWindow e = this.ActiveEditor();
-            if (e == null || e.Options == null) {
+            if (e == null || e.Current.Options == null) {
                 return;
             }
-            EditorOptions o = e.Options;
+            EditorOptions o = e.Current.Options;
             if (which == 0) {
                 o.LineNumbers = !o.LineNumbers;
             } else if (which == 1) {
@@ -98,7 +98,7 @@ namespace NjTui {
             for (int i = 0; i < Windows.Count; i++) {
                 EditorWindow v = Windows[i] as EditorWindow;
                 if (v != null) {
-                    v.ScrollToCursor();
+                    v.Current.ScrollToCursor();
                 }
             }
         }
@@ -106,10 +106,10 @@ namespace NjTui {
         /// <summary>View &gt; Wrap guide: the column of the guide line (empty: none) and whether word wrap breaks there.</summary>
         public void WrapGuideDialog() {
             EditorWindow e = this.ActiveEditor();
-            if (e == null || e.Options == null) {
+            if (e == null || e.Current.Options == null) {
                 return;
             }
-            EditorOptions o = e.Options;
+            EditorOptions o = e.Current.Options;
             Dialog d = new Dialog("Wrap Guide", 0, 0);
             d.Center(52, 10, this);
             InputLine col = new InputLine(3, 3, 8, o.WrapGuide > 0 ? o.WrapGuide.ToString() : "");
@@ -131,7 +131,7 @@ namespace NjTui {
             int n;
             o.WrapGuide = int.TryParse(col.Text.Trim(), out n) && n > 0 ? n : 0;
             o.WrapAtGuide = g.Checked[0];
-            e.ScrollToCursor();
+            e.Current.ScrollToCursor();
             Message = o.WrapGuide > 0 ? "Wrap guide at column " + o.WrapGuide : "No wrap guide";
         }
 
@@ -169,10 +169,10 @@ namespace NjTui {
                     return;
                 }
             }
-            EditorWindow view = new EditorWindow(this, e.Options);
+            EditorWindow view = new EditorWindow(this, e.Current.Options);
             view.BarsAlways = e.BarsAlways;
             e.ShareWith(view);
-            view.MoveTo(e.CurL, e.CurC, false);
+            view.Current.MoveTo(e.Current.CurL, e.Current.CurC, false);
             AddWindow(view);
             DockWindow(view, DockSite.Editor, g);
         }
@@ -308,8 +308,8 @@ namespace NjTui {
         public List<TitleButton> StandardWindowButtons(Window w) {
             List<TitleButton> list = new List<TitleButton>();
             EditorWindow e = w as EditorWindow;
-            if (e != null && e.Options != null) {
-                EditorOptions o = e.Options;
+            if (e != null && e.Current.Options != null) {
+                EditorOptions o = e.Current.Options;
                 list.Add(CommandButton('#', '#', "line numbers on/off", "view.linenumbers", delegate() { return o.LineNumbers; }));
                 list.Add(CommandButton('⏎', 'w', "word wrap on/off", "view.wordwrap", delegate() { return o.WordWrap; }));
                 list.Add(CommandButton('¶', '.', "visible spaces and tabs on/off", "view.whitespace", delegate() { return o.ShowWhitespace; }));
@@ -364,8 +364,8 @@ namespace NjTui {
                 Entry(m, "One view", "view.panes.off", "join the split view", delegate() { return box.Split == ViewSplit.None; });
                 m.Separator();
             }
-            if (e != null && e.Options != null) {
-                EditorOptions o = e.Options;
+            if (e != null && e.Current.Options != null) {
+                EditorOptions o = e.Current.Options;
                 Entry(m, "Line numbers", "view.linenumbers", "line numbers at the left", delegate() { return o.LineNumbers; });
                 Entry(m, "Word wrap", "view.wordwrap", "long lines continue on the next rows", delegate() { return o.WordWrap; });
                 Entry(m, "Visible spaces and tabs", "view.whitespace", "spaces as ·, tabs as →", delegate() { return o.ShowWhitespace; });
@@ -418,21 +418,21 @@ namespace NjTui {
         /// has those commands), for a docked window the "…" menu of its area.
         /// </summary>
         public Menu StandardContextMenu(Window w, int x, int y) {
-            HexView hx = w as HexView;
+            HexWindow hx = w as HexWindow;
             if (hx != null && hx.Inner.Contains(x, y)) {
-                return hx.OptionsMenu();
+                return hx.Current.OptionsMenu();
             }
             EditorWindow e = w as EditorWindow;
             if (e != null) {
                 int l, c;
                 bool margin;
-                if (!e.PosAt(x, y, out l, out c, out margin) || margin) {
+                if (!e.Current.PosAt(x, y, out l, out c, out margin) || margin) {
                     return null;
                 }
-                if (!e.InSelection(l, c)) {
-                    e.MoveTo(l, c, false);
+                if (!e.Current.InSelection(l, c)) {
+                    e.Current.MoveTo(l, c, false);
                 }
-                Menu m = e.Box.MenuAt(x, y) ?? new Menu("Edit");     // the same menu as in a dialog
+                Menu m = e.Current.MenuAt(x, y) ?? new Menu("Edit");     // the same menu as in a dialog
                 if (HasCommand("search.find")) {
                     m.Separator();
                     Entry(m, "~F~ind...", "search.find", "Search for text", null);

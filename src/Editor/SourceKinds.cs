@@ -121,7 +121,7 @@ namespace NjTui {
 
         /// <summary>True for a character of a word of this language.</summary>
         public bool IsWordChar(char c) {
-            return EditorWindow.IsWordChar(c) || WordChars.IndexOf(c) >= 0;
+            return EditorBox.IsWordChar(c) || WordChars.IndexOf(c) >= 0;
         }
 
         /// <summary>The word at a column (also one that ends there) and where it starts; null when there is none.</summary>

@@ -6,12 +6,12 @@ using System.IO;
 namespace NjTui {
 
     /// <summary>A read-eval-print pane: a shell around a ReplBox.</summary>
-    public sealed class ReplView : TextView {
+    public sealed class ReplWindow : TextWindow {
         /// <summary>The panel the pane shows.</summary>
         public readonly ReplBox Repl;
 
         /// <summary>An empty panel with a title, docked at the bottom.</summary>
-        public ReplView(UiApp app, string title) : base(app, title, null) {
+        public ReplWindow(UiApp app, string title) : base(app, title, null) {
             Repl = new ReplBox(app, Box);
             Repl.Host = this;
             Site = DockSite.Bottom;

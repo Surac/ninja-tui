@@ -548,9 +548,9 @@ namespace NjTui {
             seen.Add(e.Lines);
             for (int i = 0; i < e.App.Windows.Count; i++) {
                 EditorWindow o = e.App.Windows[i] as EditorWindow;
-                if (o != null && o.Kind == Kind && !seen.Contains(o.Lines)) {
-                    seen.Add(o.Lines);
-                    l.Add(o.Box);
+                if (o != null && o.Current.Kind == Kind && !seen.Contains(o.Current.Lines)) {
+                    seen.Add(o.Current.Lines);
+                    l.Add(o.Current);
                 }
             }
             return l;

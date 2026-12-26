@@ -79,7 +79,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The topic shown, or null.</summary>

@@ -5,7 +5,7 @@
 // (hex digits in the value column, characters in the character column), Ins inserts a zero byte, Del removes the byte,
 // Tab changes the column, Ctrl+G goes to an offset, Ctrl+F finds bytes or "text" (F3 again), Ctrl+Z/Ctrl+Y undo and
 // redo, Shift+keys and dragging select, Ctrl+A selects all, Ctrl+C copies the bytes as hex (in the character column as
-// text). OptionsMenu gives all display switches and the copy formats. HexView (HexView.cs) is a window around it.
+// text). OptionsMenu gives all display switches and the copy formats. HexWindow (HexWindow.cs) is a window around it.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -117,7 +117,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

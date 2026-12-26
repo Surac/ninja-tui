@@ -76,7 +76,7 @@ namespace TuiDemo {
             Menu menu = new Menu("~H~elp");
             Add(menu, "~G~estures", delegate() {
                 MarkdownWindow page = new MarkdownWindow(app);
-                page.ShowLive(new HelpSystem().AddText("gestures", "Gestures", ""), delegate() { return Gestures; });
+                page.Current.ShowLive(new HelpSystem().AddText("gestures", "Gestures", ""), delegate() { return Gestures; });
                 app.AddWindow(page);
                 app.DockWindow(page, DockSite.Editor, 0);
             });

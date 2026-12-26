@@ -60,36 +60,36 @@ namespace NjTui {
         /// edit.encoding, edit.language.
         /// </summary>
         public void AddCommands() {
-            App.Command("edit.undo", delegate() { With(delegate(EditorWindow e) { e.Undo(); }); });
-            App.Command("edit.redo", delegate() { With(delegate(EditorWindow e) { e.Redo(); }); });
-            App.Command("edit.cut", delegate() { With(delegate(EditorWindow e) { e.Cut(); }); });
-            App.Command("edit.copy", delegate() { With(delegate(EditorWindow e) { e.Copy(); }); });
-            App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Paste(TextClipboard.Get()); }); });
-            App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.SelectAll(); }); });
+            App.Command("edit.undo", delegate() { With(delegate(EditorWindow e) { e.Current.Undo(); }); });
+            App.Command("edit.redo", delegate() { With(delegate(EditorWindow e) { e.Current.Redo(); }); });
+            App.Command("edit.cut", delegate() { With(delegate(EditorWindow e) { e.Current.Cut(); }); });
+            App.Command("edit.copy", delegate() { With(delegate(EditorWindow e) { e.Current.Copy(); }); });
+            App.Command("edit.paste", delegate() { With(delegate(EditorWindow e) { e.Current.Paste(TextClipboard.Get()); }); });
+            App.Command("edit.selectall", delegate() { With(delegate(EditorWindow e) { e.Current.SelectAll(); }); });
             App.Command("edit.insertchar", delegate() {
                 With(delegate(EditorWindow e) {
-                    string s = CharMapDialog.Ask(App, e.Format.Encoding);
+                    string s = CharMapDialog.Ask(App, e.Current.Format.Encoding);
                     if (s != null) {
-                        e.Paste(s);
+                        e.Current.Paste(s);
                     }
                 });
             });
-            App.Command("edit.comment", delegate() { With(delegate(EditorWindow e) { e.ToggleComment(); }); });
-            App.Command("edit.fold", delegate() { With(delegate(EditorWindow e) { e.ToggleFold(); }); });
-            App.Command("edit.foldall", delegate() { With(delegate(EditorWindow e) { e.FoldAll(); }); });
-            App.Command("edit.unfoldall", delegate() { With(delegate(EditorWindow e) { e.UnfoldAll(); }); });
-            App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(1); }); });
-            App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.ShiftLines(-1); }); });
+            App.Command("edit.comment", delegate() { With(delegate(EditorWindow e) { e.Current.ToggleComment(); }); });
+            App.Command("edit.fold", delegate() { With(delegate(EditorWindow e) { e.Current.ToggleFold(); }); });
+            App.Command("edit.foldall", delegate() { With(delegate(EditorWindow e) { e.Current.FoldAll(); }); });
+            App.Command("edit.unfoldall", delegate() { With(delegate(EditorWindow e) { e.Current.UnfoldAll(); }); });
+            App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(1); }); });
+            App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(-1); }); });
             AddLanguageCommands();
             App.Command("search.find", delegate() { Find(false); });
             App.Command("search.replace", delegate() { Find(true); });
             App.Command("search.next", delegate() { FindAgain(false); });
             App.Command("search.prev", delegate() { FindAgain(true); });
             App.Command("search.goto", GotoLine);
-            App.Command("search.bookmark", delegate() { With(delegate(EditorWindow e) { e.ToggleBookmark(); }); });
-            App.Command("search.nextmark", delegate() { With(delegate(EditorWindow e) { e.GotoBookmark(1); }); });
-            App.Command("search.prevmark", delegate() { With(delegate(EditorWindow e) { e.GotoBookmark(-1); }); });
-            App.Command("search.clearmarks", delegate() { With(delegate(EditorWindow e) { e.Bookmarks.Clear(); }); });
+            App.Command("search.bookmark", delegate() { With(delegate(EditorWindow e) { e.Current.ToggleBookmark(); }); });
+            App.Command("search.nextmark", delegate() { With(delegate(EditorWindow e) { e.Current.GotoBookmark(1); }); });
+            App.Command("search.prevmark", delegate() { With(delegate(EditorWindow e) { e.Current.GotoBookmark(-1); }); });
+            App.Command("search.clearmarks", delegate() { With(delegate(EditorWindow e) { e.Current.Bookmarks.Clear(); }); });
             App.Command("view.outline", ToggleOutline);
             App.Command("view.bookmarks", ToggleBookmarks);
             App.Command("view.stacked", delegate() {
@@ -110,9 +110,9 @@ namespace NjTui {
                 string end = ends[i];
                 App.Command("format.eol." + i, delegate() {
                     With(delegate(EditorWindow e) {
-                        if (e.Format.LineEnd != end) {
-                            e.Format.LineEnd = end;
-                            e.Modified = true;
+                        if (e.Current.Format.LineEnd != end) {
+                            e.Current.Format.LineEnd = end;
+                            e.Current.Modified = true;
                         }
                     });
                 });
@@ -121,9 +121,9 @@ namespace NjTui {
                 string enc = TextEncoding.Names[i];
                 App.Command("format.enc." + enc, delegate() {
                     With(delegate(EditorWindow e) {
-                        if (e.Format.Encoding != enc) {
-                            e.Format.Encoding = enc;
-                            e.Modified = true;
+                        if (e.Current.Format.Encoding != enc) {
+                            e.Current.Format.Encoding = enc;
+                            e.Current.Modified = true;
                         }
                     });
                 });
@@ -133,7 +133,7 @@ namespace NjTui {
             App.Command("format.reload", delegate() {
                 EditorWindow e = App.ActiveEditor();
                 if (e != null && HasFile()) {
-                    string enc = EncodingDialog.Ask(App, "Reopen with Encoding", e.Format.Encoding);
+                    string enc = EncodingDialog.Ask(App, "Reopen with Encoding", e.Current.Format.Encoding);
                     if (enc != null) {
                         Reopen(enc);
                     }
@@ -260,7 +260,7 @@ namespace NjTui {
                 string end = ends[i];
                 m.Add("Line ends " + endNames[i], "", "format.eol." + i, "Save the text with these line ends")
                     .When(HasEditor, "No file is open")
-                    .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Format.LineEnd == end; });
+                    .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Current.Format.LineEnd == end; });
             }
             m.Separator();
             m.Add("~E~ncoding...", "", "format.encoding", "Save the text in another encoding (the list has a filter)")
@@ -286,7 +286,7 @@ namespace NjTui {
         /// <summary>True while the active editor has a file on the disk.</summary>
         bool HasFile() {
             EditorWindow e = App.ActiveEditor();
-            return e != null && e.FileName != null && System.IO.File.Exists(e.FileName);
+            return e != null && e.Current.FileName != null && System.IO.File.Exists(e.Current.FileName);
         }
 
         /// <summary>Format &gt; Encoding: the picker; the active text is saved in the chosen encoding from now on.</summary>
@@ -295,7 +295,7 @@ namespace NjTui {
             if (e == null) {
                 return;
             }
-            string enc = EncodingDialog.Ask(App, "Encoding", e.Format.Encoding);
+            string enc = EncodingDialog.Ask(App, "Encoding", e.Current.Format.Encoding);
             if (enc != null) {
                 App.Execute("format.enc." + enc);
             }
@@ -307,11 +307,11 @@ namespace NjTui {
             if (e == null || !HasFile()) {
                 return;
             }
-            if (e.Modified && App.MessageBox("Unsaved changes", "Reading the file again drops the changes. Go on?", "Reopen", "Cancel") != 0) {
+            if (e.Current.Modified && App.MessageBox("Unsaved changes", "Reading the file again drops the changes. Go on?", "Reopen", "Cancel") != 0) {
                 return;
             }
-            e.ReloadAs(enc);
-            App.Message = "Read " + System.IO.Path.GetFileName(e.FileName) + " as " + TextEncoding.DisplayName(enc);
+            e.Current.ReloadAs(enc);
+            App.Message = "Read " + System.IO.Path.GetFileName(e.Current.FileName) + " as " + TextEncoding.DisplayName(enc);
         }
 
         /// <summary>Format &gt; Language: the picker; the chosen language stays (no more guessing for that text).</summary>
@@ -320,10 +320,10 @@ namespace NjTui {
             if (e == null) {
                 return;
             }
-            SourceKind k = LanguageDialog.Ask(App, e.Kind);
+            SourceKind k = LanguageDialog.Ask(App, e.Current.Kind);
             if (k != null) {
                 _chosen.Add(e);
-                e.SetLanguage(k);
+                e.Current.SetLanguage(k);
                 App.Message = "Language: " + SourceKinds.DisplayName(k);
             }
         }
@@ -333,15 +333,15 @@ namespace NjTui {
             EditorWindow e = App.ActiveEditor();
             if (e != null) {
                 _chosen.Remove(e);
-                e.SetLanguage(Languages.Guess(e.FileName, e.Lines));
-                App.Message = "Language: " + SourceKinds.DisplayName(e.Kind);
+                e.Current.SetLanguage(Languages.Guess(e.Current.FileName, e.Current.Lines));
+                App.Message = "Language: " + SourceKinds.DisplayName(e.Current.Kind);
             }
         }
 
         /// <summary>After a text got a (new) file name: guesses its language again unless the user picked one.</summary>
         public void Renamed(EditorWindow e) {
             if (e != null && !_chosen.Contains(e)) {
-                e.SetLanguage(Languages.Guess(e.FileName, e.Lines));
+                e.Current.SetLanguage(Languages.Guess(e.Current.FileName, e.Current.Lines));
             }
         }
 
@@ -391,10 +391,10 @@ namespace NjTui {
         /// <summary>Idle time: guesses the language of a new text while it has none, keeps outline and bookmark list current.</summary>
         void Idle() {
             EditorWindow e = App.ActiveEditor();
-            if (e != null && e.FileName == null && e.Kind == SourceKinds.Plain && !_chosen.Contains(e)) {
-                SourceKind k = Languages.Guess(null, e.Lines);
+            if (e != null && e.Current.FileName == null && e.Current.Kind == SourceKinds.Plain && !_chosen.Contains(e)) {
+                SourceKind k = Languages.Guess(null, e.Current.Lines);
                 if (k != SourceKinds.Plain) {
-                    e.SetLanguage(k);
+                    e.Current.SetLanguage(k);
                 }
             }
             if (App.PanelShown(Outline)) {
@@ -411,13 +411,13 @@ namespace NjTui {
             if (e == null) {
                 return;
             }
-            string word = e.HasSelection && e.SelectedText().IndexOf('\n') < 0 ? e.SelectedText() : e.WordAtCursor();
+            string word = e.Current.HasSelection && e.Current.SelectedText().IndexOf('\n') < 0 ? e.Current.SelectedText() : e.Current.WordAtCursor();
             int r = FindDialog.Ask(App, Search, replace, word, SearchHistory, true, null);
             if (r == 0) {
                 return;
             }
             if (!replace) {
-                if (!e.Find(Search, !Search.FromCursor)) {
+                if (!e.Current.Find(Search, !Search.FromCursor)) {
                     App.Message = "\"" + Search.Find + "\" not found";
                 }
                 return;
@@ -429,7 +429,7 @@ namespace NjTui {
         void Replace(EditorWindow e, bool all) {
             int count = 0;
             bool fromStart = !Search.FromCursor;
-            while (e.Find(Search, fromStart)) {
+            while (e.Current.Find(Search, fromStart)) {
                 fromStart = false;
                 if (!all && Search.PromptOnReplace) {
                     int a = App.MessageBox("Replace", "Replace this match?", "~Y~es", "~N~o", "~A~ll", "Cancel");
@@ -444,12 +444,12 @@ namespace NjTui {
                     }
                 }
                 int l1, c1, l2, c2;
-                e.SelRange(out l1, out c1, out l2, out c2);
-                e.ReplaceSelection(Search);
+                e.Current.SelRange(out l1, out c1, out l2, out c2);
+                e.Current.ReplaceSelection(Search);
                 if (Search.Backward) {
-                    e.CurL = l1;                // backward: go on before the replacement, or it is found again
-                    e.CurC = c1;
-                    e.AnchorL = -1;
+                    e.Current.CurL = l1;                // backward: go on before the replacement, or it is found again
+                    e.Current.CurC = c1;
+                    e.Current.AnchorL = -1;
                 }
                 count++;
                 if (!all && !Search.PromptOnReplace) {
@@ -474,7 +474,7 @@ namespace NjTui {
             }
             bool old = Search.Backward;
             Search.Backward = backward;
-            if (!e.Find(Search, false)) {
+            if (!e.Current.Find(Search, false)) {
                 App.Message = "\"" + Search.Find + "\" not found";
             }
             Search.Backward = old;
@@ -486,13 +486,13 @@ namespace NjTui {
             if (e == null) {
                 return;
             }
-            string s = App.InputBox("Go to Line", "~L~ine (1-" + e.Lines.Count + ")", (e.CurL + 1).ToString(CultureInfo.InvariantCulture));
+            string s = App.InputBox("Go to Line", "~L~ine (1-" + e.Current.Lines.Count + ")", (e.Current.CurL + 1).ToString(CultureInfo.InvariantCulture));
             int n;
             if (s == null || !int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) {
                 return;
             }
-            n = Math.Max(1, Math.Min(n, e.Lines.Count));
-            e.GotoLine(n - 1, 0);
+            n = Math.Max(1, Math.Min(n, e.Current.Lines.Count));
+            e.Current.GotoLine(n - 1, 0);
         }
     }
 

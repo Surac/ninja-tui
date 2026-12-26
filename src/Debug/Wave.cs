@@ -1,4 +1,4 @@
-// Signal data for the logic analyser view (WaveView): channels of one or more bits, each a time-ordered list of value
+// Signal data for the logic analyser view (WaveWindow): channels of one or more bits, each a time-ordered list of value
 // changes, and a reader for value change dumps (VCD, IEEE 1364 §18), the text format simulators and logic analysers
 // write. Times are kept in the dump's own time unit (Timescale femtoseconds per unit).
 using System;

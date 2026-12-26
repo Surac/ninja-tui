@@ -1,5 +1,5 @@
 // A multi-column text viewer for long tables that live elsewhere (a trace, a log, a list of symbols), as a control: it
-// asks a function for the rows it shows, so it holds millions of rows without copying them. ColumnView (ColumnView.cs)
+// asks a function for the rows it shows, so it holds millions of rows without copying them. ColumnWindow (ColumnWindow.cs)
 // is a window around it.
 using System;
 using System.Collections.Generic;
@@ -8,7 +8,7 @@ using System.Text;
 
 namespace NjTui {
 
-    /// <summary>A column of a ColumnView.</summary>
+    /// <summary>A column of a ColumnWindow.</summary>
     public sealed class TextColumn {
         /// <summary>The head text</summary>
         public string Title { get; set; } = "";
@@ -27,7 +27,7 @@ namespace NjTui {
         }
     }
 
-    /// <summary>One row of a ColumnView.</summary>
+    /// <summary>One row of a ColumnWindow.</summary>
     public sealed class ColumnRow {
         /// <summary>The texts of the cells, one per column (missing ones are blank)</summary>
         public string[] Cells { get; set; }

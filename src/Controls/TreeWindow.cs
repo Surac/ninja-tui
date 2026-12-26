@@ -12,27 +12,12 @@ namespace NjTui {
     public class TreeWindow : DockingPane {
         /// <summary>The tree view that fills the pane.</summary>
         public readonly TreeView Tree = new TreeView(1, 1, 1, 1);
-        /// <summary>The root nodes, built again by Refresh</summary>
-        public Func<List<TreeNode>> Build {
-            get { return Tree.Build; }
-            set { Tree.Build = value; }
-        }
         /// <summary>A node opens (true) or closes; null: only the node's Open flips</summary>
         public Action<TreeNode, bool> Fold { get; set; }
-        /// <summary>Enter or a double click on a line</summary>
-        public Action<int> Activate {
-            get { return Tree.Activate; }
-            set { Tree.Activate = value; }
-        }
-        /// <summary>Right click on a line (the line is selected first)</summary>
-        public Func<int, Menu> LineMenu {
-            get { return Tree.LineMenu; }
-            set { Tree.LineMenu = value; }
-        }
 
         /// <summary>Tree pane with a title and a function that builds the roots.</summary>
         public TreeWindow(UiApp app, string title, Func<List<TreeNode>> build) : base(app, title, 1, 1) {
-            Build = build;
+            Tree.Build = build;
             Tree.Anchor = Anchor.All;
             Tree.Fold = delegate(TreeNode n, bool open) {
                 if (Fold != null) {
@@ -45,40 +30,11 @@ namespace NjTui {
                 Tree.Nav.Selected = Math.Min(k, Math.Max(0, Tree.Rows.Count - 1));
             };
             Tree.Nav.Activate = delegate(int k) {
-                if (Activate != null) {
-                    Activate(k);
+                if (Tree.Activate != null) {
+                    Tree.Activate(k);
                 }
             };
             Add(Tree);
-        }
-
-        /// <summary>The visible nodes, one per line.</summary>
-        public List<TreeNode> Rows {
-            get { return Tree.Rows; }
-        }
-
-        /// <summary>The highlighted line (-1: none).</summary>
-        public int Selected {
-            get { return Tree.Nav.Selected; }
-            set { Tree.Nav.Selected = value; }
-        }
-
-        /// <summary>The first visible line.</summary>
-        public int Top {
-            get { return Tree.Nav.Top; }
-            set { Tree.Nav.Top = value; }
-        }
-
-        /// <summary>Del on a line.</summary>
-        public Action<int> DeleteLine {
-            get { return Tree.Nav.Delete; }
-            set { Tree.Nav.Delete = value; }
-        }
-
-        /// <summary>RGB text color of line k (-1: the pane's).</summary>
-        public Func<int, int> LineRgb {
-            get { return Tree.RowRgb; }
-            set { Tree.RowRgb = value; }
         }
 
         /// <summary>Selects a line and scrolls it into view (without taking the focus).</summary>

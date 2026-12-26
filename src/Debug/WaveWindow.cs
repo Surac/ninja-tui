@@ -1,6 +1,6 @@
 // The logic analyser view: channels of a WaveData as traces in text cells. WaveRender turns a time window into one
 // string per channel (single bits as ▁ ▔ with ╱ ╲ edges, buses as ═ runs with their value and ╳ where it changes)
-// and a time ruler; a command line tool can print these strings, WaveView shows them in a window with a time
+// and a time ruler; a command line tool can print these strings, WaveWindow shows them in a window with a time
 // cursor, two measuring cursors A and B (Δt and 1/Δt in the status bar), zoom, pan and a search for the next edge.
 using System;
 using System.Collections.Generic;
@@ -243,16 +243,19 @@ namespace NjTui {
     }
 
     /// <summary>The logic analyser window: a WaveBox with a frame, scroll bars and status.</summary>
-    public sealed class WaveView : Window, ISplitView {
-        /// <summary>The analyser that fills the window.</summary>
-        public readonly WaveBox Box;
+    public sealed class WaveWindow : Window, ISplitView {
+        /// <summary>The first view, laid into the window: where the program sets up what it shows and listens.</summary>
+        public WaveBox Box {
+            get { return (WaveBox)Splitter.First; }
+        }
+        readonly WaveBox _first;
 
         /// <summary>A wave window on an app for a dump.</summary>
-        public WaveView(UiApp app, WaveData data) {
+        public WaveWindow(UiApp app, WaveData data) {
             App = app;
-            Box = new WaveBox(0, 0, 1, 1, data);
-            Box.App = app;
-            Box.Host = this;
+            _first = new WaveBox(0, 0, 1, 1, data);
+            _first.App = app;
+            _first.Host = this;
             Title = "Wave - " + (data.Source.Length > 0 ? System.IO.Path.GetFileName(data.Source) : "capture");
             ColorRole = "edit";
             UseTheme(app.Theme);
@@ -265,11 +268,11 @@ namespace NjTui {
         public SplitBox Splitter {
             get {
                 if (_split == null) {
-                    _split = new SplitBox(Box);
+                    _split = new SplitBox(_first);
                 }
                 _split.App = App;
                 _split.Host = this;
-                Box.App = App;
+                _first.App = App;
                 _split.Bounds = Inner;
                 _split.Arrange();
                 return _split;
@@ -278,8 +281,8 @@ namespace NjTui {
         SplitBox _split;
 
         /// <summary>The view with the keys, laid into the window as it is now.</summary>
-        WaveBox Fit() {
-            return (WaveBox)Splitter.Current;
+        public WaveBox Current {
+            get { return (WaveBox)Splitter.Current; }
         }
 
         /// <inheritdoc/>
@@ -289,32 +292,32 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override string StatusInfo() {
-            return Fit().StatusText();
+            return Current.StatusText();
         }
 
         /// <inheritdoc/>
         public override List<StatusItem> FooterKeys() {
-            return Fit().FooterItems();
+            return Current.FooterItems();
         }
 
         /// <inheritdoc/>
         public override void VScroll(out int total, out int top, out int visible) {
-            Fit().VScroll(out total, out top, out visible);
+            Current.VScroll(out total, out top, out visible);
         }
 
         /// <inheritdoc/>
         public override void SetVTop(int top) {
-            Fit().SetVTop(top);
+            Current.SetVTop(top);
         }
 
         /// <inheritdoc/>
         public override void HScroll(out int total, out int left, out int visible) {
-            Fit().HScroll(out total, out left, out visible);
+            Current.HScroll(out total, out left, out visible);
         }
 
         /// <inheritdoc/>
         public override void SetHLeft(int left) {
-            Fit().SetHLeft(left);
+            Current.SetHLeft(left);
         }
 
         /// <inheritdoc/>

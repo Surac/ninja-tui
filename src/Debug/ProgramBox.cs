@@ -21,7 +21,7 @@ namespace NjTui {
         /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;
         /// <summary>The text box that shows the lines.</summary>
-        public readonly TextBox Output;
+        public readonly LineList Output;
         readonly List<string> _lines = new List<string>();
         readonly StringBuilder _cur = new StringBuilder();
         int _col;
@@ -31,7 +31,7 @@ namespace NjTui {
         readonly char[] _chars = new char[8192];
 
         /// <summary>The console in a text box (made by the host, or a new one).</summary>
-        public ProgramBox(UiApp app, TextBox output) {
+        public ProgramBox(UiApp app, LineList output) {
             App = app;
             Output = output;
             Output.Pick = false;

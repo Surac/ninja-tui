@@ -1,5 +1,5 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
-// of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetView,
+// of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
 // "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
@@ -150,7 +150,7 @@ namespace TuiDemo {
                 return;
             }
             if (what == "hex:") {
-                HexView hex = new HexView(app);
+                HexWindow hex = new HexWindow(app);
                 hex.Load(Sample("notes.md"));
                 app.AddWindow(hex);
                 app.DockWindow(hex, DockSite.Editor, 0);
@@ -164,23 +164,23 @@ namespace TuiDemo {
                 return;
             }
             if (what == "sheet:") {
-                SheetView sheet = new SheetView(app, "Sheet");
-                sheet.Model = new DemoSheet();
-                sheet.ReferenceText = delegate(int row, int column, int lastRow, int lastColumn) {   // "=" then click or arrows
+                SheetWindow sheet = new SheetWindow(app, "Sheet");
+                sheet.Box.Model = new DemoSheet();
+                sheet.Box.ReferenceText = delegate(int row, int column, int lastRow, int lastColumn) {   // "=" then click or arrows
                     string first = SheetBox.ColumnName(column) + (row + 1).ToString(CultureInfo.InvariantCulture);
                     bool one = row == lastRow && column == lastColumn;
                     return one ? first : first + ":" + SheetBox.ColumnName(lastColumn) + (lastRow + 1).ToString(CultureInfo.InvariantCulture);
                 };
-                sheet.CellMenu = delegate(int row, int column) {
+                sheet.Box.CellMenu = delegate(int row, int column) {
                     Menu cell = new Menu("");
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
-                    empty.Run = sheet.ClearSelection;
+                    empty.Run = sheet.Current.ClearSelection;
                     cell.Add(empty);
                     cell.Add("Free~z~e panes", "", null, "keep the rows above and the columns left of this cell in view")
-                        .Do(delegate() { sheet.FrozenRows = row; sheet.FrozenColumns = column; });
+                        .Do(delegate() { sheet.Current.FrozenRows = row; sheet.Current.FrozenColumns = column; });
                     cell.Add("U~n~freeze", "", null, "every row and column scrolls again")
-                        .Do(delegate() { sheet.FrozenRows = 0; sheet.FrozenColumns = 0; })
-                        .When(delegate() { return sheet.FrozenRows > 0 || sheet.FrozenColumns > 0; });
+                        .Do(delegate() { sheet.Current.FrozenRows = 0; sheet.Current.FrozenColumns = 0; })
+                        .When(delegate() { return sheet.Current.FrozenRows > 0 || sheet.Current.FrozenColumns > 0; });
                     return cell;
                 };
                 app.AddWindow(sheet);
@@ -189,17 +189,17 @@ namespace TuiDemo {
             }
             if (what.StartsWith("list:", StringComparison.Ordinal)) {
                 string[] rows = File.ReadAllLines(what.Substring(5));
-                TextView list = new TextView(app, "List", delegate() { return new List<string>(rows); });
-                list.LineSeal = delegate(int line) {        // lines that name an effect carry a seal
+                TextWindow list = new TextWindow(app, "List", delegate() { return new List<string>(rows); });
+                list.Box.LineSeal = delegate(int line) {        // lines that name an effect carry a seal
                     return rows[line].Contains("fx") ? new Seal('*', Color.Attr(Color.Yellow, Color.Magenta), false) : new Seal();
                 };
-                list.Refresh();
+                list.Box.Refresh();
                 app.AddWindow(list);
                 app.DockWindow(list, DockSite.Editor, 0);
                 return;
             }
             if (what.StartsWith("wave:", StringComparison.Ordinal)) {
-                WaveView wave = new WaveView(app, VcdReader.Parse(File.ReadAllText(what.Substring(5))));
+                WaveWindow wave = new WaveWindow(app, VcdReader.Parse(File.ReadAllText(what.Substring(5))));
                 app.AddWindow(wave);
                 app.DockWindow(wave, DockSite.Editor, 0);
                 return;
@@ -247,7 +247,7 @@ namespace TuiDemo {
             }
             if (what.StartsWith("write:", StringComparison.Ordinal)) {
                 RichTextWindow write = new RichTextWindow(app, "Write", RichFeatures.Lists | RichFeatures.Layout);
-                write.Load(what.Substring(6));
+                write.Memo.Load(what.Substring(6));
                 write.Memo.Bar = RichBar.Top;
                 write.Memo.SetParagraph(0, 4, RichAlign.Center, true);
                 if (write.Memo.ParagraphCount > 2) {
@@ -259,7 +259,7 @@ namespace TuiDemo {
             }
             if (what.StartsWith("rich:", StringComparison.Ordinal)) {
                 RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
-                rich.Load(what.Substring(5));
+                rich.Memo.Load(what.Substring(5));
                 rich.Memo.LineSeal = delegate(int line) {
                     List<RichRun> runs = rich.Memo.Runs(line);
                     bool todo = runs.Count > 0 && runs[0].Text.StartsWith("TODO", StringComparison.Ordinal);
@@ -271,17 +271,17 @@ namespace TuiDemo {
             }
             bool preview = what.StartsWith("md:", StringComparison.Ordinal);
             EditorWindow w = new EditorWindow(app, new EditorOptions());
-            w.Load(preview ? what.Substring(3) : what);
+            w.Current.Load(preview ? what.Substring(3) : what);
             app.AddWindow(w);
             app.DockWindow(w, DockSite.Editor, 0);
             if (preview) {
-                HelpTopic topic = new HelpSystem().AddText("preview", "Preview", w.GetText());
-                topic.BaseDir = Path.GetDirectoryName(w.FileName);
+                HelpTopic topic = new HelpSystem().AddText("preview", "Preview", w.Current.GetText());
+                topic.BaseDir = Path.GetDirectoryName(w.Current.FileName);
                 MarkdownWindow page = new MarkdownWindow(app);
-                page.ShowLive(topic, w.GetText);
+                page.Current.ShowLive(topic, w.Current.GetText);
                 page.View.SealsRight = true;
                 page.View.LineSeal = delegate(int line) {
-                    string[] source = w.GetText().Split('\n');
+                    string[] source = w.Current.GetText().Split('\n');
                     bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
                     return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();
                 };
@@ -299,7 +299,7 @@ namespace TuiDemo {
         // The page a start without arguments shows.
         static void Welcome(WorkbenchApp app) {
             MarkdownWindow page = new MarkdownWindow(app);
-            page.ShowLive(new HelpSystem().AddText("welcome", "Welcome", ""), delegate() { return Gallery.WelcomeText; });
+            page.Current.ShowLive(new HelpSystem().AddText("welcome", "Welcome", ""), delegate() { return Gallery.WelcomeText; });
             app.AddWindow(page);
             app.DockWindow(page, DockSite.Editor, 0);
         }

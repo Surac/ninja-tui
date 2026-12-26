@@ -1,7 +1,7 @@
 // A grid of cells for a spreadsheet or any table that is edited in place, as a control: column letters and row numbers
 // that stay, a cursor and a rectangular selection by keys and mouse, editing in the cell and columns sized by dragging.
 // The box knows nothing about what a cell means: an ISheetModel gives the cells in view and takes what was typed.
-// SheetView (SheetView.cs) is a window around it.
+// SheetWindow (SheetWindow.cs) is a window around it.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -47,7 +47,7 @@ namespace NjTui {
         public BigPixels Pixels;
     }
 
-    /// <summary>The data behind a SheetView. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
+    /// <summary>The data behind a SheetWindow. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
     public interface ISheetModel {
         /// <summary>One past the last row that holds something (0: the sheet is empty).</summary>
         int UsedRows { get; }
@@ -212,7 +212,7 @@ namespace NjTui {
         }
 
         /// <summary>The view that loses the keys takes its edited cell over.</summary>
-        public void Leave() {
+        public void LeaveView() {
             if (_editing) {
                 CommitEdit();
             }

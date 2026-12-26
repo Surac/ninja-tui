@@ -1,5 +1,5 @@
 // The logic analyser as a control: a name column (name and value at the cursor), a time ruler and one trace row per
-// channel of a WaveData, with a time cursor, two measuring cursors, zoom and protocol decoders. WaveView (WaveView.cs)
+// channel of a WaveData, with a time cursor, two measuring cursors, zoom and protocol decoders. WaveWindow (WaveWindow.cs)
 // is a window around it.
 using System;
 using System.Collections.Generic;
@@ -59,7 +59,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
         }
 
         /// <summary>The control's rectangle: where it was drawn, else its size.</summary>

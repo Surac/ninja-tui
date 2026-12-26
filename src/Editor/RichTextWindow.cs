@@ -13,7 +13,7 @@ namespace NjTui {
         public SplitBox Splitter { get; private set; }
 
         /// <summary>The view with the keys.</summary>
-        RichMemo Current {
+        public RichMemo Current {
             get { return (RichMemo)Splitter.Current; }
         }
 
@@ -33,38 +33,6 @@ namespace NjTui {
             Splitter.Height = Memo.Height;
             Splitter.Anchor = Anchor.All;
             Add(Splitter);
-        }
-
-        /// <summary>The file the text was loaded from or saved to (null: none yet).</summary>
-        public string FileName {
-            get { return Memo.FileName; }
-            set { Memo.FileName = value; }
-        }
-
-        /// <summary>The text changed since it was loaded or saved.</summary>
-        public bool Modified {
-            get { return Memo.Modified; }
-            set { Memo.Modified = value; }
-        }
-
-        /// <summary>Loads a Markdown file (UTF-8).</summary>
-        public void Load(string path) {
-            Memo.Load(path);
-        }
-
-        /// <summary>Saves the text as a Markdown file; false when the write failed.</summary>
-        public bool Save(string path) {
-            return Current.Save(path);
-        }
-
-        /// <summary>Saves under the current name, or asks for one; false when cancelled or failed.</summary>
-        public bool SaveOrAsk(bool asName) {
-            return Current.SaveOrAsk(asName);
-        }
-
-        /// <summary>The formatting commands as a menu.</summary>
-        public Menu FormatMenu() {
-            return Current.FormatMenu();
         }
 
         /// <summary>Asks to save a changed text before the window closes.</summary>

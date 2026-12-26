@@ -110,7 +110,7 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
-        public void Leave() {
+        public void LeaveView() {
             _drag = null;
         }
 

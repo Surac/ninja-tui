@@ -119,8 +119,13 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The view with the keys.</summary>
+        /// <summary>The first view, laid into the window: where the program sets up what it shows and listens.</summary>
         public DisassemblyBox Box {
+            get { return (DisassemblyBox)Splitter.First; }
+        }
+
+        /// <summary>The view with the keys.</summary>
+        public DisassemblyBox Current {
             get { return (DisassemblyBox)Splitter.Current; }
         }
 
@@ -137,28 +142,6 @@ namespace NjTui {
             HelpContext = "window:disassembly";
         }
 
-        /// <summary>Bytes shown per instruction before they are cut</summary>
-        public int MaxBytes {
-            get { return Box.MaxBytes; }
-            set { Box.MaxBytes = value; }
-        }
-
-        /// <summary>The recorded trace is woven in</summary>
-        public bool ShowTrace {
-            get { return Box.ShowTrace; }
-            set { Box.ShowTrace = value; }
-        }
-
-        /// <summary>The instruction of the selected row (null: none).</summary>
-        public DebugInstruction Selected {
-            get { return Box.Selected; }
-        }
-
-        /// <summary>Shows the code at an address.</summary>
-        public void GoTo(ulong address) {
-            Box.GoTo(address);
-        }
-
         /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
             return Splitter.MenuAt(x, y);
@@ -171,7 +154,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
-            return Box.OnKeyFirst(e);
+            return Current.OnKeyFirst(e);
         }
 
         /// <inheritdoc/>
@@ -189,7 +172,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override string StatusInfo() {
-            return Box.StatusText();
+            return Current.StatusText();
         }
     }
 
@@ -197,15 +180,18 @@ namespace NjTui {
     public sealed class MemoryWindow : Window, ISplitView {
         SplitBox _split;
 
-        /// <summary>The control that fills the window.</summary>
-        public readonly MemoryBox Box;
+        /// <summary>The first view, laid into the window: where the program sets up what it shows and listens.</summary>
+        public MemoryBox Box {
+            get { return (MemoryBox)Splitter.First; }
+        }
+        readonly MemoryBox _first;
 
         /// <summary>The memory window of a kit.</summary>
         public MemoryWindow(DebugKit kit) {
             App = kit.App;
-            Box = new MemoryBox(kit, 0, 0, 1, 1);
-            Box.Host = this;
-            _split = new SplitBox(Box);
+            _first = new MemoryBox(kit, 0, 0, 1, 1);
+            _first.Host = this;
+            _split = new SplitBox(_first);
             _split.Host = this;
             Title = "Memory";
             ColorRole = "tool";
@@ -224,30 +210,8 @@ namespace NjTui {
         }
 
         /// <summary>The view with the keys.</summary>
-        MemoryBox Laid() {
-            return (MemoryBox)Splitter.Current;
-        }
-
-        /// <summary>The address of the first byte shown</summary>
-        public ulong Address {
-            get { return Laid().Address; }
-            set { Laid().Address = value; }
-        }
-
-        /// <summary>The address of the byte cursor</summary>
-        public ulong Cursor {
-            get { return Laid().Cursor; }
-            set { Laid().Cursor = value; }
-        }
-
-        /// <summary>Bytes per row in the window as it is now.</summary>
-        public int PerRow {
-            get { return Laid().PerRow; }
-        }
-
-        /// <summary>Shows an address in the first row with the cursor on it.</summary>
-        public void GoTo(ulong address) {
-            Laid().GoTo(address);
+        public MemoryBox Current {
+            get { return (MemoryBox)Splitter.Current; }
         }
 
         /// <inheritdoc/>
@@ -257,7 +221,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
-            return Laid().OnKeyFirst(e);
+            return Current.OnKeyFirst(e);
         }
 
         /// <inheritdoc/>
@@ -275,7 +239,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override string StatusInfo() {
-            return Laid().StatusText();
+            return Current.StatusText();
         }
     }
 }
