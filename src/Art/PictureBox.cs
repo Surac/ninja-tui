@@ -150,6 +150,8 @@ namespace NjTui {
     public sealed class PictureBox : Control {
         /// <summary>How the picture is drawn.</summary>
         public PictureMode Mode = PictureMode.Auto;
+        /// <summary>shown while there is no picture</summary>
+        public string EmptyText = "";
         /// <summary>The block characters in block mode.</summary>
         public PictureCells Cells = PictureCells.Half;
         /// <summary>fill the control, aspect ignored</summary>
@@ -276,6 +278,30 @@ namespace NjTui {
             return new Rect(b.X + (b.W - cw) / 2, b.Y + (b.H - ch) / 2, cw, ch);
         }
 
+        /// <summary>The menu of a right click on the picture (null outside it): the modes, scaling and block kinds.</summary>
+        public Menu MenuAt(int x, int y) {
+            if (!Bounds.Contains(x, y)) {
+                return null;
+            }
+            Menu m = new Menu("Picture");
+            Entry(m, "~A~uto (half blocks)", delegate() { Mode = PictureMode.Auto; }, delegate() { return Mode == PictureMode.Auto; });
+            Entry(m, "~B~lock graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
+            Entry(m, "~S~ixel", delegate() { Mode = PictureMode.Sixel; }, delegate() { return Mode == PictureMode.Sixel; });
+            Entry(m, "~K~itty graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
+            Entry(m, "~W~hole-number scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
+            Entry(m, "~H~alf blocks", delegate() { Cells = PictureCells.Half; }, delegate() { return Cells == PictureCells.Half; });
+            Entry(m, "~Q~uadrants", delegate() { Cells = PictureCells.Quadrant; }, delegate() { return Cells == PictureCells.Quadrant; });
+            return m;
+        }
+
+        /// <summary>Adds a switch to the menu: its text, what it does, when it is on.</summary>
+        static void Entry(Menu m, string text, Action run, Func<bool> on) {
+            m.Add(text, "", null, "");
+            MenuItem it = m.All[m.All.Count - 1];
+            it.Run = run;
+            it.Checked = on;
+        }
+
         /// <summary>Draws the picture.</summary>
         public override void Draw(Screen s) {
             int[] px;
@@ -295,6 +321,10 @@ namespace NjTui {
                     s.Put(b.X + x, b.Y + y, ' ', App.Theme.Dialog);
                     s.SetBgRgb(b.X + x, b.Y + y, Background);
                 }
+            }
+            if (!HasPicture && EmptyText.Length > 0) {
+                string text = EmptyText.Length > b.W - 2 ? Hot.Shorten(EmptyText, Math.Max(0, b.W - 2)) : EmptyText;
+                s.Text(b.X + 1, b.Y + Math.Max(0, b.H / 2 - 1), text, App.Theme.List);
             }
             Rect r = Fit(w, h, aspect);
             _drawn = r;
