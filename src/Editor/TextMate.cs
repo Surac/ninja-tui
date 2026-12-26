@@ -23,22 +23,21 @@ namespace NjTui {
         public TmRx Pat;
         /// <summary>Pat with \G made to fail: used where the scan is not at the anchor (Pat itself when it has no \G)</summary>
         public TmRx PatNoG;
-        /// <summary>
-        /// grammar key "ninjaFirst": the characters a match of the pattern can start with (a character of 0x80 or above
-        /// stands for all non-ASCII ones); the scan runs the pattern only from the next such character. null: any.
-        /// </summary>
-        public string First;
-        /// <summary>Grammar key "ninjaBol": the pattern matches only at the start of a line</summary>
-        public bool Bol;
         public bool Compiled;
         public bool ApplyEndLast;
         /// <summary>The grammar the rule comes from: its "#name" includes look in that repository (null: not known yet)</summary>
         public TmGrammar Owner;
         public string Include;
-        public Dictionary<int, TmCap> Captures = new Dictionary<int, TmCap>();
-        public Dictionary<int, TmCap> BeginCaptures = new Dictionary<int, TmCap>();
-        public Dictionary<int, TmCap> EndCaptures = new Dictionary<int, TmCap>();
-        public List<TmRule> Patterns = new List<TmRule>();
+        /// <summary>No captures, shared by all rules without (never written)</summary>
+        public static readonly TmCaps NoCaptures = new TmCaps();
+        /// <summary>No patterns, shared by all rules without (never written)</summary>
+        public static readonly List<TmRule> NoPatterns = new List<TmRule>();
+        public TmCaps Captures = NoCaptures;
+        public TmCaps BeginCaptures = NoCaptures;
+        public TmCaps EndCaptures = NoCaptures;
+        public List<TmRule> Patterns = NoPatterns;
+        /// <summary>Number of the rule's identity in the stack keys (0: not numbered yet)</summary>
+        public int Key;
         /// <summary>Patterns with every include resolved</summary>
         public List<TmRule> Flat;
         public bool IsRegion { get { return BeginSrc != null; } }
@@ -50,6 +49,8 @@ namespace NjTui {
         /// <summary>Characters a match can start with (FirstExcept: the ASCII ones it cannot); null: any</summary>
         public SearchValues<char> First;
         public bool FirstExcept;
+        /// <summary>Every match has one of these at or after its start; null: no such characters</summary>
+        public SearchValues<char> Need;
         /// <summary>Matches only at the start of the text</summary>
         public bool Bol;
         /// <summary>Uses \G: its result depends on where the search starts, so it is never taken from an earlier search</summary>
@@ -67,9 +68,13 @@ namespace NjTui {
     /// <summary>A capture group of a rule: its scope and, optionally, patterns that colour the captured text.</summary>
     sealed class TmCap {
         public string Name;
-        public List<TmRule> Patterns = new List<TmRule>();
+        public List<TmRule> Patterns = TmRule.NoPatterns;
         /// <summary>A rule that holds Patterns, to scan the captured text with</summary>
         public TmRule Pseudo;
+    }
+
+    /// <summary>The captures of a rule in the order of their group numbers.</summary>
+    sealed class TmCaps : List<KeyValuePair<int, TmCap>> {
     }
 
     /// <summary>An open begin/end region on the stack of a line.</summary>
@@ -267,7 +272,7 @@ namespace NjTui {
         }
 
         /// <summary>True when one of the captures has a keyword scope (a short pattern then holds the keyword: "\b(if)\b\s*(?=\()").</summary>
-        static bool KeywordCapture(Dictionary<int, TmCap> caps) {
+        static bool KeywordCapture(TmCaps caps) {
             foreach (KeyValuePair<int, TmCap> c in caps) {
                 if (KeywordScope(c.Value.Name)) {
                     return true;
@@ -368,6 +373,9 @@ namespace NjTui {
                     continue;
                 }
                 Prepare(r);
+                if (r.Pat != null) {
+                    Ready(r.Pat);
+                }
                 todo.AddRange(r.Patterns);
             }
             return Failures.Count - before;
@@ -383,11 +391,12 @@ namespace NjTui {
         }
 
         /// <summary>Reads a captures object: group number to scope name and patterns.</summary>
-        static void ReadCaptures(JsonElement e, string key, Dictionary<int, TmCap> into) {
+        static TmCaps ReadCaptures(JsonElement e, string key) {
             JsonElement c;
             if (!e.TryGetProperty(key, out c) || c.ValueKind != JsonValueKind.Object) {
-                return;
+                return TmRule.NoCaptures;
             }
+            TmCaps into = new TmCaps();
             foreach (JsonProperty p in c.EnumerateObject()) {
                 int idx;
                 if (int.TryParse(p.Name, out idx)) {
@@ -395,6 +404,7 @@ namespace NjTui {
                     cap.Name = Str(p.Value, "name");
                     JsonElement pats;
                     if (p.Value.TryGetProperty("patterns", out pats) && pats.ValueKind == JsonValueKind.Array) {
+                        cap.Patterns = new List<TmRule>();
                         foreach (JsonElement pe in pats.EnumerateArray()) {
                             cap.Patterns.Add(Rule(pe));
                         }
@@ -402,10 +412,16 @@ namespace NjTui {
                         cap.Pseudo.Patterns = cap.Patterns;
                     }
                     if (cap.Name != null || cap.Patterns.Count > 0) {
-                        into[idx] = cap;
+                        into.Add(new KeyValuePair<int, TmCap>(idx, cap));
                     }
                 }
             }
+            if (into.Count == 0) {
+                return TmRule.NoCaptures;
+            }
+            into.Sort(delegate(KeyValuePair<int, TmCap> a, KeyValuePair<int, TmCap> b) { return a.Key.CompareTo(b.Key); });
+            into.TrimExcess();
+            return into;
         }
 
         /// <summary>Builds a rule from its JSON object.</summary>
@@ -418,15 +434,13 @@ namespace NjTui {
             r.EndSrc = Str(e, "end");
             r.WhileSrc = Str(e, "while");
             r.Include = Str(e, "include");
-            r.First = Str(e, "ninjaFirst");
             JsonElement v;
-            r.Bol = e.TryGetProperty("ninjaBol", out v) && v.ValueKind == JsonValueKind.True;
             if (e.TryGetProperty("applyEndPatternLast", out v) && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.Number && v.GetInt32() == 1))) {
                 r.ApplyEndLast = true;
             }
-            ReadCaptures(e, "captures", r.Captures);
-            ReadCaptures(e, "beginCaptures", r.BeginCaptures);
-            ReadCaptures(e, "endCaptures", r.EndCaptures);
+            r.Captures = ReadCaptures(e, "captures");
+            r.BeginCaptures = ReadCaptures(e, "beginCaptures");
+            r.EndCaptures = ReadCaptures(e, "endCaptures");
             if (r.BeginSrc != null) {
                 if (r.BeginCaptures.Count == 0) {
                     r.BeginCaptures = r.Captures;
@@ -436,6 +450,7 @@ namespace NjTui {
                 }
             }
             if (e.TryGetProperty("patterns", out v) && v.ValueKind == JsonValueKind.Array) {
+                r.Patterns = new List<TmRule>(v.GetArrayLength());
                 foreach (JsonElement p in v.EnumerateArray()) {
                     r.Patterns.Add(Rule(p));
                 }
@@ -853,8 +868,8 @@ namespace NjTui {
                         }
                     }
                 }
-                if (c == '+' && i > 0 && (p[i - 1] == '+' || p[i - 1] == '*' || p[i - 1] == '?' || p[i - 1] == '}') && !(i > 1 && p[i - 2] == '\\')) {
-                    continue;       // a possessive quantifier becomes a greedy one
+                if (c == '+' && i > 0 && p[i - 1] == '}' && !(i > 1 && p[i - 2] == '\\')) {
+                    continue;       // {n,m}+ is a greedy repeat
                 }
                 b.Append(c);
             }
@@ -890,7 +905,7 @@ namespace NjTui {
             int index = -1;
             length = 0;
             int from = pos;
-            if (x.Bol && pos > 0) {
+            if (x.Bol && pos > 0 || x.Need != null && text.AsSpan(pos).IndexOfAny(x.Need) < 0) {
                 from = -1;
             } else if (x.First != null && pos < text.Length) {
                 ReadOnlySpan<char> rest = text.AsSpan(pos);
@@ -898,6 +913,7 @@ namespace NjTui {
                 from = k < 0 ? -1 : (x.WithG ? pos : pos + k);     // with \G the search must start at pos
             }
             if (from >= 0) {
+                Ready(x);
                 if (x.Runs < HotRuns && ++x.Runs == HotRuns) {
                     x.Rx = Hot(x);
                 }
@@ -937,64 +953,127 @@ namespace NjTui {
         /// <summary>The Match object (with groups) of a pattern's last search, made only when groups are needed.</summary>
         static Match Groups(TmRx x, string text) {
             try {
-                return x.Rx.Match(text, x.From);
+                return x.Rx.Match(text, x.WithG || x.Index < 0 ? x.From : x.Index);      // from the match itself: no second search
             } catch (RegexMatchTimeoutException) {
                 return Match.Empty;
             }
         }
 
-        /// <summary>Compiles a pattern; null when .NET cannot read it.</summary>
-        static Regex Compile(string src) {
-            if (src == null) {
-                return null;
+        static readonly Regex Never = new Regex("(?!)", RegexOptions.CultureInvariant, MatchTime);
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Compiled = new System.Collections.Concurrent.ConcurrentDictionary<string, Regex>(StringComparer.Ordinal);
+
+        /// <summary>Makes a pattern's Regex when it first has to run; rules with the same pattern share it.</summary>
+        static void Ready(TmRx x) {
+            if (x.Rx != null) {
+                return;
             }
-            try {
-                return new Regex(Convert(src), RegexOptions.CultureInvariant, MatchTime);
-            } catch (ArgumentException ex) {
-                lock (Failures) {
-                    Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
+            Regex rx;
+            if (!Compiled.TryGetValue(x.Source, out rx)) {
+                try {
+                    rx = new Regex(x.Source, RegexOptions.CultureInvariant, MatchTime);
+                } catch (ArgumentException ex) {
+                    lock (Failures) {
+                        Failures.Add(ex.Message.Replace("\n", " ").Substring(0, Math.Min(ex.Message.Length, 400)));
+                    }
+                    rx = Never;
                 }
-                return null;
+                rx = Compiled.GetOrAdd(x.Source, rx);
             }
+            x.Rx = rx;
         }
 
-        /// <summary>A compiled pattern with its start characters and line-start flag; null when it does not compile.</summary>
-        static TmRx MakeRx(string src, bool withG, string first, bool bol) {
-            Regex rx = Compile(src);
-            if (rx == null) {
-                return null;
-            }
+        /// <summary>A pattern with its start characters, needed characters and line-start flag, not yet compiled.</summary>
+        static TmRx MakeRx(string src, bool withG) {
             TmRx x = new TmRx();
-            x.Rx = rx;
-            x.Source = rx.ToString();
+            x.Source = Possessive(Convert(src));
             x.WithG = withG;
-            x.Bol = bol;
             x.Stamp = -1;
-            if (first != null) {
-                bool wide = false;
-                StringBuilder chars = new StringBuilder();
-                for (int i = 0; i < first.Length; i++) {
-                    if (first[i] >= 0x80) {
-                        wide = true;
+            RegexFacts.Of(x.Source, out x.First, out x.FirstExcept, out x.Need, out x.Bol);
+            return x;
+        }
+
+        /// <summary>
+        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones, except where one repeats
+        /// a group that holds another, as in (?:\w++|::)++. Those become atomic groups, or the pattern tries every way to
+        /// split a word and takes exponential time.
+        /// </summary>
+        static string Possessive(string p) {
+            List<int[]> found = new List<int[]>();          // atom start, the '+' of the quantifier, 1 when atomic
+            List<int> open = new List<int>();               // index into found at each open group
+            List<int> starts = new List<int>();             // where each open group starts
+            int atom = -1;                                  // where the last atom starts
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\' && i + 1 < p.Length) {
+                    atom = i;
+                    if ((p[i + 1] == 'p' || p[i + 1] == 'P') && i + 2 < p.Length && p[i + 2] == '{' && p.IndexOf('}', i) > 0) {
+                        i = p.IndexOf('}', i);
                     } else {
-                        chars.Append(first[i]);
+                        i += p[i + 1] == 'u' ? 5 : p[i + 1] == 'x' ? 3 : 1;
+                    }
+                } else if (c == '[') {
+                    int end = ClassEnd(p, i);
+                    if (end < 0) {
+                        break;
+                    }
+                    atom = i;
+                    i = end;
+                } else if (c == '(') {
+                    open.Add(found.Count);
+                    starts.Add(i);
+                    atom = -1;
+                } else if (c == ')' && open.Count > 0) {
+                    int first = open[open.Count - 1];
+                    atom = starts[starts.Count - 1];
+                    open.RemoveAt(open.Count - 1);
+                    starts.RemoveAt(starts.Count - 1);
+                    if (found.Count > first && i + 2 < p.Length && (p[i + 1] == '*' || p[i + 1] == '+') && p[i + 2] == '+') {
+                        for (int k = first; k < found.Count; k++) {
+                            found[k][2] = 1;
+                        }
+                        found.Add(new int[] { atom, i + 2, 1 });
+                        i += 2;
+                        atom = -1;
+                    }
+                } else if ((c == '*' || c == '+' || c == '?') && atom >= 0) {
+                    if (i + 1 < p.Length && p[i + 1] == '+') {
+                        found.Add(new int[] { atom, i + 1, 0 });
+                        i++;
+                    } else if (i + 1 < p.Length && p[i + 1] == '?') {
+                        i++;
+                    }
+                    atom = -1;
+                } else {
+                    atom = i;
+                }
+            }
+            if (found.Count == 0) {
+                return p;
+            }
+            StringBuilder b = new StringBuilder(p.Length);
+            for (int i = 0; i <= p.Length; i++) {
+                for (int k = found.Count - 1; k >= 0; k--) {        // outer groups were found last: they open first
+                    if (found[k][0] == i && found[k][2] == 1) {
+                        b.Append("(?>");
                     }
                 }
-                if (wide) {
-                    // any non-ASCII character may start a match: look for one that is not among the ASCII ones that cannot
-                    StringBuilder not = new StringBuilder();
-                    for (char c = (char)0; c < 0x80; c++) {
-                        if (chars.ToString().IndexOf(c) < 0) {
-                            not.Append(c);
+                if (i == p.Length) {
+                    break;
+                }
+                bool dropped = false;
+                for (int k = 0; k < found.Count; k++) {
+                    if (found[k][1] == i) {
+                        dropped = true;
+                        if (found[k][2] == 1) {
+                            b.Append(')');
                         }
                     }
-                    x.First = SearchValues.Create(not.ToString());
-                    x.FirstExcept = true;
-                } else {
-                    x.First = SearchValues.Create(chars.ToString());
+                }
+                if (!dropped) {
+                    b.Append(p[i]);
                 }
             }
-            return x;
+            return b.ToString();
         }
 
         /// <summary>Compiles the patterns of a rule once.</summary>
@@ -1008,8 +1087,8 @@ namespace NjTui {
                 return;
             }
             bool g = HasG(src);
-            r.Pat = MakeRx(src, g, r.First, r.Bol);
-            r.PatNoG = g ? MakeRx(NoG(src), false, r.First, r.Bol) : r.Pat;
+            r.Pat = MakeRx(src, g);
+            r.PatNoG = g ? MakeRx(NoG(src), false) : r.Pat;
         }
 
         /// <summary>The compiled end (or while) pattern of a region and its \G-less form, shared by all regions with the same text.</summary>
@@ -1022,8 +1101,8 @@ namespace NjTui {
                 g.Ends.Clear();         // ends with many different captured texts (heredoc names ...)
             }
             bool withG = HasG(filled);
-            TmRx end = MakeRx(filled, withG, null, false);
-            e = new TmRx[] { end, withG ? MakeRx(NoG(filled), false, null, false) : end };
+            TmRx end = MakeRx(filled, withG);
+            e = new TmRx[] { end, withG ? MakeRx(NoG(filled), false) : end };
             g.Ends[filled] = e;
             return e;
         }
@@ -1382,7 +1461,7 @@ namespace NjTui {
                     f.CapturedEol = me >= text.Length;
                     f.Anchor = anchor;
                     anchor = me;
-                    f.Key = RuleKey(g, bestRule) + "|" + (bestRule.EndSrc ?? bestRule.WhileSrc ?? "") + "|" + filled + (f.CapturedEol ? "|eol" : "");
+                    f.Key = RuleKey(bestRule) + "|" + (filled == endSrc ? "" : filled) + (f.CapturedEol ? "|eol" : "");
                     Paint(attrs, ms, Math.Min(me, len), f.NameAttr >= 0 ? f.NameAttr : parentAttr, len);
                     if (bestRule.BeginCaptures.Count > 0) {
                         PaintCaptures(bestRule.Owner ?? g, text, attrs, bm, bestRule.BeginCaptures, t, len, depth);
@@ -1409,14 +1488,12 @@ namespace NjTui {
         }
 
         /// <summary>Paints the captured groups of a match with their scopes, and scans them with their own patterns.</summary>
-        static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, Dictionary<int, TmCap> caps, Theme t, int len, int depth) {
+        static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, TmCaps caps, Theme t, int len, int depth) {
             if (caps.Count == 0) {
                 return;
             }
-            List<int> keys = new List<int>(caps.Keys);
-            keys.Sort();
-            for (int i = 0; i < keys.Count; i++) {
-                int gi = keys[i];
+            for (int i = 0; i < caps.Count; i++) {
+                int gi = caps[i].Key;
                 if (gi >= m.Groups.Count) {
                     continue;
                 }
@@ -1424,7 +1501,7 @@ namespace NjTui {
                 if (!gr.Success || gr.Length == 0) {
                     continue;
                 }
-                TmCap cap = caps[gi];
+                TmCap cap = caps[i].Value;
                 int a = AttrOf(cap.Name, t);
                 Paint(attrs, gr.Index, gr.Index + gr.Length, a, len);
                 NoteSymbol(cap.Name, text, gr.Index, Math.Min(gr.Index + gr.Length, len));
@@ -1444,9 +1521,16 @@ namespace NjTui {
             }
         }
 
-        /// <summary>A short identity of a rule for the interned stack key (its position in the grammar's flat lists is not stable).</summary>
-        static string RuleKey(TmGrammar g, TmRule r) {
-            return (r.Name ?? "") + "/" + (r.ContentName ?? "") + "/" + (r.BeginSrc ?? "");
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> RuleKeys = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        static int _ruleKeys;
+
+        /// <summary>A short identity of a rule for the interned stack key: rules with the same scopes and patterns share it.</summary>
+        static int RuleKey(TmRule r) {
+            if (r.Key == 0) {
+                string what = (r.Name ?? "") + "/" + (r.ContentName ?? "") + "/" + (r.BeginSrc ?? "") + "|" + (r.EndSrc ?? r.WhileSrc ?? "");
+                r.Key = RuleKeys.GetOrAdd(what, delegate(string w) { return System.Threading.Interlocked.Increment(ref _ruleKeys); });
+            }
+            return r.Key;
         }
     }
 }
