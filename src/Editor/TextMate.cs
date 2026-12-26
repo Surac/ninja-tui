@@ -1359,6 +1359,22 @@ namespace NjTui {
             }
         }
 
+        [ThreadStatic]
+        static List<TmFrame> _lineStack;    // the open regions of the line at work, reused from line to line
+
+        /// <summary>True when two stacks hold the same frames.</summary>
+        static bool Same(List<TmFrame> a, List<TmFrame> b) {
+            if (a.Count != b.Count) {
+                return false;
+            }
+            for (int i = 0; i < a.Count; i++) {
+                if (a[i] != b[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>The work of Line.</summary>
         static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             int len = s.Length;
@@ -1366,9 +1382,16 @@ namespace NjTui {
             for (int i = 0; i < len && i < attrs.Length; i++) {
                 attrs[i] = t.EditText;          // text no rule matches keeps the editor's text colour
             }
-            List<TmFrame> st = new List<TmFrame>();
+            List<TmFrame> st = _lineStack;
+            if (st == null) {
+                st = new List<TmFrame>();
+                _lineStack = st;
+            }
+            st.Clear();
+            List<TmFrame> before = null;
             if (state > 0 && state < g.Stacks.Count) {
-                st.AddRange(g.Stacks[state]);
+                before = g.Stacks[state];
+                st.AddRange(before);
             }
             int stamp = System.Threading.Interlocked.Increment(ref _stamp);
             _deadline = Environment.TickCount64 + LineTime;
@@ -1390,7 +1413,9 @@ namespace NjTui {
                 }
             }
             Tokenize(g, text, pos, len, st, attrs, t, 0, anchor, stamp);
-            state = st.Count == 0 ? 0 : StackId(g, st);
+            if (before == null || !Same(before, st)) {
+                state = st.Count == 0 ? 0 : StackId(g, st);      // most lines leave the open regions as they were
+            }
         }
 
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
