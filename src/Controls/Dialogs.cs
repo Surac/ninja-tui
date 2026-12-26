@@ -231,6 +231,30 @@ namespace NjTui {
             return true;
         }
 
+        /// <summary>The menu of the control under the pointer (the last drawn first); that control gets the focus.</summary>
+        public override Menu ContextMenu(int x, int y) {
+            if (y <= Bounds.Y || y >= Bounds.Y + Bounds.H - 1) {
+                return null;
+            }
+            for (int i = Controls.Count - 1; i >= 0; i--) {
+                Control c = Controls[i];
+                if (c.Visible && c.Bounds.Contains(x, y)) {
+                    if (!c.Enabled) {
+                        return null;
+                    }
+                    Menu m = c.MenuAt(x, y);
+                    if (m != null && c.Focusable) {
+                        Focus = c;
+                        if (!SyncFocus()) {
+                            return null;
+                        }
+                    }
+                    return m;
+                }
+            }
+            return null;
+        }
+
         /// <summary>Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.</summary>
         public override bool OnKey(KeyEvent e) {
             bool used = SurfaceKey(e);
@@ -772,6 +796,13 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && e.Y == Bounds.Y && e.X >= cx && e.X <= cx + 1) {
                 Close(-1);
                 return true;
+            }
+            if (e.Mouse == MouseKind.Press && e.Button == 2) {
+                Menu m = ContextMenu(e.X, e.Y);
+                if (m != null && m.Items.Count > 0) {
+                    App.OpenPopup(m, e.X, e.Y, true);
+                    return true;
+                }
             }
             return RouteMouse(e);
         }

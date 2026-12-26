@@ -876,6 +876,11 @@ namespace NjTui {
         }
 
         /// <summary>Mouse: a click puts the cursor on a byte (hex or character column), the wheel scrolls.</summary>
+        public override Menu MenuAt(int x, int y) {
+            return Bounds.Contains(x, y) ? OptionsMenu() : null;
+        }
+
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Area;
             if (e.Mouse == MouseKind.WheelUp) {

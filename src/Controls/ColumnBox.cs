@@ -522,8 +522,8 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>Right click: on the head the columns to show, on a row RowMenu.</summary>
-        public Menu MenuAt(int x, int y) {
+        /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
             Rect r = Rectangle;
             if (!r.Contains(x, y)) {
                 return null;

@@ -10,7 +10,7 @@ Markdown views, debugger windows, a terminal emulator and picture display. It ne
 ```
 ./build.sh          # Linux/macOS: output/ with ninja-tui.dll, XML documentation and data/
 .\build.ps1         # Windows
-tests/run.sh        # builds and drives demo/ on a virtual terminal
+tests/run.sh        # builds and drives demo/ on a virtual terminal, at 80x25 and at 160x45
 ```
 
 ## Use

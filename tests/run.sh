@@ -5,23 +5,21 @@ art=$(mktemp -d)
 trap 'rm -rf "$art"' EXIT
 dotnet build ninja-tui.slnx -c Release -nologo -v quiet --artifacts-path "$art" || exit 1
 fail=0
-# script NAME FILE: runs demo/NAME.txt against the demo opened with FILE
+# script NAME [FILE]: runs demo/NAME.txt against the demo (opened with FILE), at 80x25 and at 160x45
 script() {
-    if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script "demo/$1.txt" "$2"; then
-        echo "ok   $1"
-    else
-        echo "FAIL $1"
-        fail=1
-    fi
+    for size in "80 25" "160 45"; do
+        { echo "resize $size"; cat "demo/$1.txt"; } > "$art/script.txt"
+        if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script "$art/script.txt" $2; then
+            echo "ok   $1 ${size% *}x${size#* }"
+        else
+            echo "FAIL $1 ${size% *}x${size#* }"
+            fail=1
+        fi
+    done
 }
 script smoke demo/Demo.cs
 # the gallery: no file argument
-if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script demo/gallery.txt; then
-    echo "ok   gallery"
-else
-    echo "FAIL gallery"
-    fail=1
-fi
+script gallery
 script sheet sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md

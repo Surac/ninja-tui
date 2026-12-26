@@ -3369,6 +3369,23 @@ namespace NjTui {
         }
 
         /// <summary>Mouse: click sets the cursor, drag selects, double click selects a word, the wheel scrolls.</summary>
+        public override Menu MenuAt(int x, int y) {
+            if (!Bounds.Contains(x, y)) {
+                return null;
+            }
+            Menu m = new Menu("Edit");
+            m.Add("~U~ndo", "Ctrl+Z", null, "take the last change back").Do(Undo).When(delegate() { return !ReadOnly; });
+            m.Add("~R~edo", "Ctrl+Y", null, "do the undone change again").Do(Redo).When(delegate() { return !ReadOnly; });
+            m.Separator();
+            m.Add("Cu~t~", "Ctrl+X", null, "the selection to the clipboard and away").Do(Cut).When(delegate() { return !ReadOnly && HasSelection; });
+            m.Add("~C~opy", "Ctrl+C", null, "the selection to the clipboard").Do(Copy).When(delegate() { return HasSelection; });
+            m.Add("~P~aste", "Ctrl+V", null, "the clipboard at the cursor").Do(delegate() { Paste(TextClipboard.Get()); }).When(delegate() { return !ReadOnly; });
+            m.Separator();
+            m.Add("Select ~a~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
+            return m;
+        }
+
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Inner;
             if (e.Mouse == MouseKind.WheelUp) {

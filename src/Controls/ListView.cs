@@ -149,8 +149,8 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The menu of a right click: the item under the pointer gets selected, its menu opens (ItemMenu).</summary>
-        public Menu MenuAt(int x, int y) {
+        /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
             if (ItemMenu == null || !Bounds.Contains(x, y)) {
                 return null;
             }

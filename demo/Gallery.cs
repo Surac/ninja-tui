@@ -48,6 +48,11 @@ namespace TuiDemo {
             root.Add("src").Add("main.cs");
             root.Add("data");
             root.Open = true;
+            tree.LineMenu = delegate(int line) {
+                Menu m = new Menu("Tree");
+                m.Add("Copy ~n~ame", "", null, "the name of the entry to the clipboard").Do(delegate() { TextClipboard.Set(tree.SelectedNode.Text); });
+                return m;
+            };
             d.Add(tree);
             Button ok = new Button(0, 17, "O~K~", 1);
             ok.Default = true;

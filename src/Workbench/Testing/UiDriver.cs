@@ -294,9 +294,22 @@ namespace NjTui.Testing {
             _thread.Join(2000);
         }
 
+        /// <summary>Clicks the first cell of a text on the screen with a mouse button (0 left, 2 right); false when it is not there.</summary>
+        public bool Click(string text, int button) {
+            string[] rows = Text().Split('\n');
+            for (int y = 0; y < rows.Length; y++) {
+                int x = rows[y].IndexOf(text, StringComparison.Ordinal);
+                if (x >= 0) {
+                    string at = "\u001b[<" + button + ";" + (x + 1) + ";" + (y + 1);
+                    return Send(Keys(at + "M" + at + "m"));
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// Runs a test script against the program on a 100 x 30 terminal and writes each failed step to log; returns the number
-        /// of failures. Lines: keys TEXT, press TEXT, wait MS, resize W H, expect TEXT, absent TEXT, row N TEXT, bg ROW COL SGR,
+        /// of failures. Lines: keys TEXT, press TEXT, click TEXT, rclick TEXT, wait MS, resize W H, expect TEXT, absent TEXT, row N TEXT, bg ROW COL SGR,
         /// fg TEXT SGR, seen TEXT, dump (bgrow too), file NAME and remove NAME (a file written or deleted
         /// behind the program's back, in the current folder); '#' starts a comment line. "early" and "late" need a real terminal and are refused.
         /// </summary>
@@ -315,6 +328,8 @@ namespace NjTui.Testing {
                         continue;
                     } else if (op == "keys" || op == "press") {
                         ok = d.Send(Keys(arg));
+                    } else if (op == "click" || op == "rclick") {
+                        ok = d.Click(arg, op == "click" ? 0 : 2);
                     } else if (op == "wait" && int.TryParse(arg, out a)) {
                         Thread.Sleep(a);
                         ok = d.Terminal.WaitIdle(d.TimeoutMs);

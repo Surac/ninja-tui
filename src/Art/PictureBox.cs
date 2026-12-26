@@ -278,8 +278,8 @@ namespace NjTui {
             return new Rect(b.X + (b.W - cw) / 2, b.Y + (b.H - ch) / 2, cw, ch);
         }
 
-        /// <summary>The menu of a right click on the picture (null outside it): the modes, scaling and block kinds.</summary>
-        public Menu MenuAt(int x, int y) {
+        /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
             if (!Bounds.Contains(x, y)) {
                 return null;
             }

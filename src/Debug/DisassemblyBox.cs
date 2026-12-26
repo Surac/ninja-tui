@@ -253,8 +253,8 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>Right click: breakpoint, run to here, go to an address or the program counter, the source line.</summary>
-        public Menu MenuAt(int x, int y) {
+        /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
             if (!Rectangle.Contains(x, y)) {
                 return null;
             }

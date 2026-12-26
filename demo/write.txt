@@ -1,5 +1,7 @@
 # RichMemo: a big centred heading and a justified paragraph; typing works in them
 expect █
+# the second paragraph lies below a small screen: to the end of the text
+keys \e[1;5F
 expect Danach normaler Text
 keys X
 dump

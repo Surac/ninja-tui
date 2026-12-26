@@ -72,6 +72,11 @@ namespace NjTui {
         /// <summary>Visible is another one.</summary>
         public event EventHandler VisibleChanged;
 
+        /// <summary>The menu for a right click at a screen cell; null when the control has none there.</summary>
+        public virtual Menu MenuAt(int x, int y) {
+            return null;
+        }
+
         /// <summary>True for controls that raise Click themselves when they are used.</summary>
         internal virtual bool ClicksItself {
             get { return false; }

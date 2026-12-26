@@ -28,11 +28,11 @@ expect A1
 keys \rabc\t
 expect abc
 expect B1
-resize 80 24
+resize 80 25
 expect abc
 # mouse: a click moves, a drag selects, a double click edits, the line after head A drags the width, the head selects
 keys \e[<0;12;4M\e[<0;12;4m
-row 24 A1
+row 25 A1
 wait 600
 keys \e[<0;12;4M\e[<32;22;5M\e[<0;22;5m
 expect A1:B2

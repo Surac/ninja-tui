@@ -1,5 +1,4 @@
-# Without arguments: the welcome page; the Show menu opens the dialogs and windows, all at 80x24.
-resize 80 24
+# Without arguments: the welcome page; the Show menu opens the dialogs and windows, all at both test sizes.
 expect A text user interface library
 expect Show
 keys \esc
@@ -7,6 +6,13 @@ expect Check boxes
 dump
 expect Radio buttons
 expect [ OK ]
+# a right click opens the control's menu inside the dialog; Esc closes the menu, not the dialog
+rclick Project
+expect Copy name
+keys \e
+wait 300
+absent Copy name
+expect Radio buttons
 keys \e
 wait 300
 keys \esa

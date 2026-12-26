@@ -1347,6 +1347,11 @@ namespace NjTui {
         }
 
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
+        public override Menu MenuAt(int x, int y) {
+            return Bounds.Contains(x, y) ? FormatMenu() : null;
+        }
+
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {

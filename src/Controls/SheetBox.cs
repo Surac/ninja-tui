@@ -864,8 +864,8 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>Right click on a cell: the program's CellMenu; a cell outside the selection gets the cursor first.</summary>
-        public Menu MenuAt(int x, int y) {
+        /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
             Rect r = Rectangle;
             int c = r.Contains(x, y) && y > r.Y ? ColumnAt(x) : -1;
             if (c < 0 || CellMenu == null || !CommitEdit()) {

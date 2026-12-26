@@ -842,6 +842,11 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
+        public override Menu MenuAt(int x, int y) {
+            return Bounds.Contains(x, y) && !OwnsMouse() ? OptionsMenu() : null;
+        }
+
+        /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Area;
             if (Emu.MouseMode != 0 && !e.Shift && !HexDisplay && _back == 0 && _link != null && e.Y >= r.Y && e.Y < r.Y + ScreenRows && e.X >= r.X && e.X < r.X + r.W) {
