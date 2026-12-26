@@ -1,5 +1,5 @@
 expect Headline
-expect Text frame
+expect Text Frame
 press {Tab}
 keys \e[1;2C
 keys \e[B

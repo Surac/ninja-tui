@@ -445,16 +445,16 @@ namespace NjTui {
             switch (name) {
                 case "dark": return "Dark";
                 case "light": return "Light";
-                case "classic": return "Classic (blue)";
+                case "classic": return "Classic (Blue)";
                 case "solarized-dark": return "Solarized Dark";
                 case "solarized-light": return "Solarized Light";
                 case "nord": return "Nord";
                 case "gruvbox": return "Gruvbox";
                 case "dracula": return "Dracula";
-                case "high-contrast": return "High contrast";
-                case "amber": return "Amber monitor";
-                case "green": return "Green monitor";
-                case "retro-blue": return "Retro blue (C64)";
+                case "high-contrast": return "High Contrast";
+                case "amber": return "Amber Monitor";
+                case "green": return "Green Monitor";
+                case "retro-blue": return "Retro Blue (C64)";
             }
             return name;
         }

@@ -63,7 +63,7 @@ namespace NjTui {
             return QuadChars[bits & 15];
         }
 
-        static readonly string[] Texts = { "~A~utomatic", "~H~alf blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
+        static readonly string[] Texts = { "~A~utomatic", "~H~alf Blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
 
         /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 Sixel.</summary>
         public static int Kind(PictureMode mode, PictureCells cells) {
@@ -289,11 +289,11 @@ namespace NjTui {
             }
             Menu m = new Menu("Picture");
             Entry(m, "~A~utomatic", delegate() { Mode = PictureMode.Auto; }, delegate() { return Mode == PictureMode.Auto; });
-            Entry(m, "~B~lock graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
+            Entry(m, "~B~lock Graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
             Entry(m, "~S~ixel", delegate() { Mode = PictureMode.Sixel; }, delegate() { return Mode == PictureMode.Sixel; });
-            Entry(m, "~K~itty graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
-            Entry(m, "~W~hole-number scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
-            Entry(m, "~H~alf blocks", delegate() { Cells = PictureCells.Half; }, delegate() { return Cells == PictureCells.Half; });
+            Entry(m, "~K~itty Graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
+            Entry(m, "~W~hole-Number Scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
+            Entry(m, "~H~alf Blocks", delegate() { Cells = PictureCells.Half; }, delegate() { return Cells == PictureCells.Half; });
             Entry(m, "~Q~uadrants", delegate() { Cells = PictureCells.Quadrant; }, delegate() { return Cells == PictureCells.Quadrant; });
             return m;
         }

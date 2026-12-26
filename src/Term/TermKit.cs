@@ -32,7 +32,7 @@ namespace NjTui {
             int fw = Math.Max(12, w - 34);              // the right column's field width
 
             // Connection
-            string[] kinds = { "~L~oopback", "~S~erial port", "Raw TC~P~", "T~e~lnet", "Pseudo ter~m~inal", "Pro~g~ram (pipes)", "Linu~x~ shell (WSL)" };
+            string[] kinds = { "~L~oopback", "~S~erial Port", "Raw TC~P~", "T~e~lnet", "Pseudo Ter~m~inal", "Pro~g~ram (Pipes)", "Linu~x~ Shell (WSL)" };
             CheckGroup kind = new CheckGroup(3, 4, 24, kinds, true);
             Label lKind = new Label(2, 3, "Connection", null);
             InputLine addr = new InputLine(30, 4, fw, "");
@@ -41,7 +41,7 @@ namespace NjTui {
             hint.Width = fw;
             hint.Height = 2;
             InputLine name = new InputLine(30, 9, fw, "");
-            Label lName = new Label(29, 8, "Sess~i~on name", name);
+            Label lName = new Label(29, 8, "Sess~i~on Name", name);
             tabs.AddPage("Co~n~nection", lKind, kind, lAddr, addr, hint, lName, name);
 
             // Serial line
@@ -61,13 +61,13 @@ namespace NjTui {
             stop.Items.AddRange(new string[] { "1", "1.5", "2" });
             ComboBox flow = new ComboBox(50, 6, 12);
             flow.Items.AddRange(new string[] { "none", "rtscts", "xonxoff" });
-            CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR on", "RT~S~ on (not with rtscts)" }, false);
+            CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR On", "RT~S~ on (Not with rtscts)" }, false);
             Label serialHint = new Label(3, 12, "Takes effect on Connect; DTR, RTS and break also from the right-click menu.", null);
             serialHint.Width = w - 6;
-            tabs.AddPage("Se~r~ial line",
+            tabs.AddPage("Se~r~ial Line",
                 new Label(2, 4, "~P~ort", port), port, new Label(2, 6, "~B~aud", baud), baud,
-                new Label(2, 8, "Data b~i~ts", bits), bits, new Label(2, 10, "P~a~rity", parity), parity,
-                new Label(39, 4, "St~o~p bits", stop), stop, new Label(39, 6, "~F~low", flow), flow, lines, serialHint);
+                new Label(2, 8, "Data B~i~ts", bits), bits, new Label(2, 10, "P~a~rity", parity), parity,
+                new Label(39, 4, "St~o~p Bits", stop), stop, new Label(39, 6, "~F~low", flow), flow, lines, serialHint);
 
             // Terminal
             ComboBox emu = new ComboBox(15, 3, 30);
@@ -91,20 +91,20 @@ namespace NjTui {
                 g0.Items.Add(TermEmulator.SetNames[i]);
                 g1.Items.Add(TermEmulator.SetNames[i]);
             }
-            CheckGroup modes = new CheckGroup(3, 9, 34, new string[] { "~L~ine mode", "Lo~c~al echo", "He~x~ display", "LF also ret~u~rns", "~H~ost may switch sets" }, false);
+            CheckGroup modes = new CheckGroup(3, 9, 34, new string[] { "~L~ine Mode", "Lo~c~al Echo", "He~x~ Display", "LF Also Ret~u~rns", "~H~ost May Switch Sets" }, false);
             InputLine answer = new InputLine(40, 10, Math.Max(8, w - 44), "");
             tabs.AddPage("~T~erminal",
                 new Label(2, 3, "~E~mulation", emu), emu, new Label(2, 5, "Enco~d~ing", encButton), encName, encButton,
-                new Label(2, 7, "G~0~ set", g0), g0, new Label(39, 7, "G~1~ set", g1), g1, modes,
+                new Label(2, 7, "G~0~ Set", g0), g0, new Label(39, 7, "G~1~ Set", g1), g1, modes,
                 new Label(39, 9, "~A~nswerback (ENQ)", answer), answer);
 
             // Keyboard
             CheckGroup ret = new CheckGroup(3, 4, 24, new string[] { "~C~R", "~L~F", "CR L~F~" }, true);
             CheckGroup bs = new CheckGroup(32, 4, 24, new string[] { "~D~EL (0x7F)", "~B~S (0x08)" }, true);
-            CheckGroup fkeys = new CheckGroup(3, 9, w - 6, new string[] { "F1-F12 go to the ~h~ost (else they stay with this program)" }, false);
+            CheckGroup fkeys = new CheckGroup(3, 9, w - 6, new string[] { "F1-F12 Go to the ~H~ost (Else They Stay with This Program)" }, false);
             Label keyHint = new Label(3, 11, "Shift+Ins pastes, Ctrl+Ins copies, Shift+PgUp/PgDn scroll back.", null);
             keyHint.Width = w - 6;
-            tabs.AddPage("~K~eyboard", new Label(2, 3, "Return sends", ret), ret, new Label(31, 3, "Backspace sends", bs), bs, fkeys, keyHint);
+            tabs.AddPage("~K~eyboard", new Label(2, 3, "Return Sends", ret), ret, new Label(31, 3, "Backspace Sends", bs), bs, fkeys, keyHint);
 
             // Saved sessions
             ListBox saved = null;
@@ -113,7 +113,7 @@ namespace NjTui {
                 Button load = new Button(w - 16, 4, "~L~oad", DialogResult.Cancelled);
                 Button save = new Button(w - 16, 6, "~S~ave", DialogResult.Cancelled);
                 Button del = new Button(w - 16, 8, "~D~elete", DialogResult.Cancelled);
-                tabs.AddPage("Sa~v~ed", new Label(2, 3, "Saved sessions (.term)", saved), saved, load, save, del);
+                tabs.AddPage("Sa~v~ed", new Label(2, 3, "Saved Sessions (.term)", saved), saved, load, save, del);
                 ListBox list = saved;
                 Action reload = delegate() {
                     list.Items.Clear();
@@ -383,7 +383,7 @@ namespace NjTui {
                 }
             }
             if (names.Count == 0) {
-                _app.MessageBox("Sessions", "No saved sessions yet: Terminal > Save session.", "O~K~");
+                _app.MessageBox("Sessions", "No saved sessions yet: Terminal > Save Session.", "O~K~");
                 return;
             }
             Dialog d = new Dialog("Sessions", 0, 0);
@@ -483,26 +483,26 @@ namespace NjTui {
             Func<bool> linked = delegate() { TermWindow t = Active; return t != null && t.Box.Link != null; };
             Func<bool> serial = delegate() { TermWindow t = Active; return t != null && t.Box.Link is SerialLink; };
             Menu m = new Menu("~T~erminal")
-                .Add("~N~ew terminal...", "", "term.new", "A new terminal window and the Connect dialog")
+                .Add("~N~ew Terminal...", "", "term.new", "A new terminal window and the Connect dialog")
                 .Add("~C~onnect...", "", "term.connect", "Loopback, a serial port, TCP, Telnet, a shell in a pseudo terminal or a program")
                 .Add("~D~isconnect", "", "term.disconnect", "Close the link of the active terminal").When(linked, "Not connected")
                 .Separator()
                 .Add("~S~ettings...", "", "term.settings", "Connection, serial line, terminal, keyboard and saved sessions on tabs")
-                .Add("Character s~e~ts...", "", "term.charsets", "G0 and G1: ASCII, DEC Special Graphics or a national set").When(has, "No terminal")
+                .Add("Character S~e~ts...", "", "term.charsets", "G0 and G1: ASCII, DEC Special Graphics or a national set").When(has, "No terminal")
                 .Add("Enc~o~ding...", "", "term.encoding", "The encoding of the bytes").When(has, "No terminal");
             if (SessionFolder != null) {
                 m.Separator()
                     .Add("Sess~i~ons...", "", "term.sessions", "The saved sessions: open one")
-                    .Add("Save session ~a~s...", "", "term.savesession", "Save the link and the settings under a name").When(has, "No terminal");
+                    .Add("Save Session ~A~s...", "", "term.savesession", "Save the link and the settings under a name").When(has, "No terminal");
             }
             m.Separator()
                 .Add("Co~p~y", "Ctrl+Ins", "term.copy", "The selection, or the screen without one").When(has, "No terminal")
                 .Add("Paste", "Shift+Ins", "term.paste", "The clipboard to the host").When(linked, "Not connected")
-                .Add("Send ~t~ext...", "", "term.sendtext", "A text with \\e \\r \\n \\t \\xNN escapes").When(linked, "Not connected")
-                .Add("Send b~y~tes (hex)...", "", "term.sendhex", "Bytes written in hex, such as 1B 5B 41").When(linked, "Not connected")
-                .Add("Send ~f~ile...", "", "term.sendfile", "The bytes of a file").When(linked, "Not connected")
-                .Add("Send brea~k~", "", "term.break", "Hold the serial line at space for a quarter second").When(serial, "Not a serial port")
-                .Add("Capt~u~re to file...", "", "term.capture", "Write every received byte to a file (again: stop)").When(has, "No terminal")
+                .Add("Send ~T~ext...", "", "term.sendtext", "A text with \\e \\r \\n \\t \\xNN escapes").When(linked, "Not connected")
+                .Add("Send B~y~tes (Hex)...", "", "term.sendhex", "Bytes written in hex, such as 1B 5B 41").When(linked, "Not connected")
+                .Add("Send ~F~ile...", "", "term.sendfile", "The bytes of a file").When(linked, "Not connected")
+                .Add("Send Brea~k~", "", "term.break", "Hold the serial line at space for a quarter second").When(serial, "Not a serial port")
+                .Add("Capt~u~re to File...", "", "term.capture", "Write every received byte to a file (again: stop)").When(has, "No terminal")
                 .Separator()
                 .Add("C~l~ear", "", "term.clear", "Empty the screen, the scrollback and the hex rows").When(has, "No terminal")
                 .Add("~R~eset", "", "term.reset", "The emulator as after power on").When(has, "No terminal");

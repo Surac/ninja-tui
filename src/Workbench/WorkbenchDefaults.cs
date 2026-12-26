@@ -114,9 +114,9 @@ namespace NjTui {
             d.Center(52, 10, this);
             InputLine col = new InputLine(3, 3, 8, o.WrapGuide > 0 ? o.WrapGuide.ToString() : "");
             col.Placeholder = "off";
-            d.Add(new Label(2, 2, "~C~olumn (for example 80; empty: no guide)", col));
+            d.Add(new Label(2, 2, "~C~olumn (for Example 80; Empty: No Guide)", col));
             d.Add(col);
-            CheckGroup g = new CheckGroup(3, 5, 46, new string[] { "~W~ord wrap breaks at the guide" }, false);
+            CheckGroup g = new CheckGroup(3, 5, 46, new string[] { "~W~ord Wrap Breaks at the Guide" }, false);
             g.Checked[0] = o.WrapAtGuide;
             d.Add(g);
             Button ok = new Button(12, 7, "O~K~", DialogResult.Ok);
@@ -359,33 +359,33 @@ namespace NjTui {
             ISplitView panes = front as ISplitView;
             if (panes != null) {
                 SplitBox box = panes.Splitter;
-                Entry(m, "Split view side by side", "view.panes.columns", "two views of this document, left and right", delegate() { return box.Split == ViewSplit.Columns; });
-                Entry(m, "Split view top and bottom", "view.panes.rows", "two views of this document, one above the other", delegate() { return box.Split == ViewSplit.Rows; });
-                Entry(m, "One view", "view.panes.off", "join the split view", delegate() { return box.Split == ViewSplit.None; });
+                Entry(m, "Split View Side by Side", "view.panes.columns", "two views of this document, left and right", delegate() { return box.Split == ViewSplit.Columns; });
+                Entry(m, "Split View Top and Bottom", "view.panes.rows", "two views of this document, one above the other", delegate() { return box.Split == ViewSplit.Rows; });
+                Entry(m, "One View", "view.panes.off", "join the split view", delegate() { return box.Split == ViewSplit.None; });
                 m.Separator();
             }
             if (e != null && e.Current.Options != null) {
                 EditorOptions o = e.Current.Options;
-                Entry(m, "Line numbers", "view.linenumbers", "line numbers at the left", delegate() { return o.LineNumbers; });
-                Entry(m, "Word wrap", "view.wordwrap", "long lines continue on the next rows", delegate() { return o.WordWrap; });
-                Entry(m, "Visible spaces and tabs", "view.whitespace", "spaces as ·, tabs as →", delegate() { return o.ShowWhitespace; });
+                Entry(m, "Line Numbers", "view.linenumbers", "line numbers at the left", delegate() { return o.LineNumbers; });
+                Entry(m, "Word Wrap", "view.wordwrap", "long lines continue on the next rows", delegate() { return o.WordWrap; });
+                Entry(m, "Visible Spaces and Tabs", "view.whitespace", "spaces as ·, tabs as →", delegate() { return o.ShowWhitespace; });
                 Entry(m, "Ruler", "view.ruler", "a column ruler above the text", delegate() { return o.Ruler; });
-                Entry(m, "Wrap guide...", "view.wrapguide", "a line at the column where lines should end", delegate() { return o.WrapGuide > 0; });
+                Entry(m, "Wrap Guide...", "view.wrapguide", "a line at the column where lines should end", delegate() { return o.WrapGuide > 0; });
                 m.Separator();
             }
             if (site == DockSite.Editor) {
-                Entry(m, "Split editor", "view.split", "the file once more in a new editor group at the right", null);
-                Entry(m, "Split editor down", "view.splitdown", "the file once more in a new editor group below", null);
-                Entry(m, "Maximize editors", "window.zoom", "editors use the whole screen (Alt+Z)", delegate() { return Maximized; });
+                Entry(m, "Split Editor", "view.split", "the file once more in a new editor group at the right", null);
+                Entry(m, "Split Editor Down", "view.splitdown", "the file once more in a new editor group below", null);
+                Entry(m, "Maximize Editors", "window.zoom", "editors use the whole screen (Alt+Z)", delegate() { return Maximized; });
             } else if (site == DockSite.Bottom) {
-                Entry(m, "Maximize panel", "view.panelmax", "the panel uses the whole height", delegate() { return PanelMaximized; });
+                Entry(m, "Maximize Panel", "view.panelmax", "the panel uses the whole height", delegate() { return PanelMaximized; });
             }
             if (site != DockSite.Editor) {
                 string pin = site == DockSite.Left ? "view.pinleft" : site == DockSite.Right ? "view.pinright" : "view.pinpanel";
                 string col = site == DockSite.Left ? "view.collapseleft" : site == DockSite.Right ? "view.collapseright" : "view.collapsepanel";
                 string hide = site == DockSite.Left ? "view.sidebar" : site == DockSite.Right ? "view.secondary" : "view.panel";
-                Entry(m, "Keep open (pin)", pin, "without the pin the area collapses when you work elsewhere", delegate() { return IsPinned(site); });
-                Entry(m, "Collapse to a strip", col, "a narrow strip with the titles; click a title to open it again", null);
+                Entry(m, "Keep Open (Pin)", pin, "without the pin the area collapses when you work elsewhere", delegate() { return IsPinned(site); });
+                Entry(m, "Collapse to a Strip", col, "a narrow strip with the titles; click a title to open it again", null);
                 Entry(m, "Hide", hide, "the area disappears; the View menu shows it again", null);
             }
             if (front != null && front.Dockable) {
@@ -393,16 +393,16 @@ namespace NjTui {
                     m.Separator();
                 }
                 if (site != DockSite.Left) {
-                    Entry(m, "Move to the left side bar", "view.dockleft", front.Title + " docked left", null);
+                    Entry(m, "Move to the Left Side Bar", "view.dockleft", front.Title + " docked left", null);
                 }
                 if (site != DockSite.Editor) {
-                    Entry(m, "Move to the editor area", "view.dockeditor", front.Title + " docked among the editors", null);
+                    Entry(m, "Move to the Editor Area", "view.dockeditor", front.Title + " docked among the editors", null);
                 }
                 if (site != DockSite.Right) {
-                    Entry(m, "Move to the right side bar", "view.dockright", front.Title + " docked right", null);
+                    Entry(m, "Move to the Right Side Bar", "view.dockright", front.Title + " docked right", null);
                 }
                 if (site != DockSite.Bottom) {
-                    Entry(m, "Move to the panel", "view.dockbottom", front.Title + " docked at the bottom", null);
+                    Entry(m, "Move to the Panel", "view.dockbottom", front.Title + " docked at the bottom", null);
                 }
                 Entry(m, "Float", "view.float", front.Title + " as a free window", null);
             }
@@ -469,24 +469,24 @@ namespace NjTui {
                         m.Separator();
                     }
                 }
-                Entry(m, "~S~ide bar", "view.sidebar", "the left side bar (Ctrl+B)", delegate() { return Shows(DockSite.Left) && !LeftHidden; });
-                Entry(m, "Secondary side ~b~ar", "view.secondary", "the right side bar", delegate() { return Shows(DockSite.Right) && !RightHidden; });
+                Entry(m, "~S~ide Bar", "view.sidebar", "the left side bar (Ctrl+B)", delegate() { return Shows(DockSite.Left) && !LeftHidden; });
+                Entry(m, "Secondary Side ~B~ar", "view.secondary", "the right side bar", delegate() { return Shows(DockSite.Right) && !RightHidden; });
                 Entry(m, "~P~anel", "view.panel", "the panel below the editors (Alt+J)", delegate() { return Shows(DockSite.Bottom) && !BottomHidden; });
             } else if (kind == "splitter") {
                 int code;
                 int.TryParse(arg, out code);
                 if (code == 1) {
-                    m.Add("~H~ide side bar", "Ctrl+B", "view.sidebar", "the left side bar goes away (Ctrl+B brings it back)");
-                    m.Add("~C~ollapse side bar", "", "view.collapseleft", "the left side bar shrinks to a strip");
+                    m.Add("~H~ide Side Bar", "Ctrl+B", "view.sidebar", "the left side bar goes away (Ctrl+B brings it back)");
+                    m.Add("~C~ollapse Side Bar", "", "view.collapseleft", "the left side bar shrinks to a strip");
                 } else if (code == 2) {
-                    m.Add("~H~ide secondary side bar", "", "view.secondary", "the right side bar goes away");
-                    m.Add("~C~ollapse secondary side bar", "", "view.collapseright", "the right side bar shrinks to a strip");
+                    m.Add("~H~ide Secondary Side Bar", "", "view.secondary", "the right side bar goes away");
+                    m.Add("~C~ollapse Secondary Side Bar", "", "view.collapseright", "the right side bar shrinks to a strip");
                 } else if (code == 3) {
-                    m.Add("~H~ide panel", "Alt+J", "view.panel", "the panel goes away (Alt+J brings it back)");
-                    m.Add("~M~aximize panel", "", "view.panelmax", "the panel takes the height of the editors");
+                    m.Add("~H~ide Panel", "Alt+J", "view.panel", "the panel goes away (Alt+J brings it back)");
+                    m.Add("~M~aximize Panel", "", "view.panelmax", "the panel takes the height of the editors");
                 } else {
                     int c = code;
-                    MenuItem it = new MenuItem(c >= 1000 ? "~E~ven heights" : "~E~ven widths", "", null, "forget the dragged sizes of these groups");
+                    MenuItem it = new MenuItem(c >= 1000 ? "~E~ven Heights" : "~E~ven Widths", "", null, "forget the dragged sizes of these groups");
                     it.Run = delegate() { EvenSizes(c); };
                     m.Add(it);
                 }
@@ -495,7 +495,7 @@ namespace NjTui {
                 m.Add("~E~xpand", "", cmd, "open the area again");
             } else if (kind == "empty") {
                 if (arg == "Editor" && HasCommand("file.new")) {
-                    m.Add("~N~ew file", "", "file.new", "an empty editor");
+                    m.Add("~N~ew File", "", "file.new", "an empty editor");
                 }
                 if (arg == "Editor" && HasCommand("file.open")) {
                     m.Add("~O~pen...", "", "file.open", "open a file");

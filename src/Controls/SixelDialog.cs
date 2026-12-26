@@ -9,11 +9,11 @@ namespace NjTui {
         /// <summary>Shows the dialog; true when the user accepted (UiApp.SixelUses and SixelBudgetMs are set then).</summary>
         public static bool Show(UiApp app) {
             int w = 58, h = 17;
-            Dialog d = new Dialog("Sixel pictures", w, h);
+            Dialog d = new Dialog("Sixel Pictures", w, h);
             d.Center(w, h, app);
             d.HelpContext = "menu:Sixel";
             SixelUse[] order = SixelProbe.Order;
-            CheckGroup on = new CheckGroup(3, 2, 34, new string[] { "Small s~y~mbols", "~S~eals", "~T~ab edges", "~B~ig text", "~P~ictures" }, false);
+            CheckGroup on = new CheckGroup(3, 2, 34, new string[] { "Small S~y~mbols", "~S~eals", "~T~ab Edges", "~B~ig Text", "~P~ictures" }, false);
             Label[] cost = new Label[order.Length];
             for (int i = 0; i < order.Length; i++) {
                 on.Checked[i] = (app.SixelUses & order[i]) != 0;
@@ -21,7 +21,7 @@ namespace NjTui {
                 cost[i].Width = 14;
             }
             InputLine budget = new InputLine(20, 8, 6, app.SixelBudgetMs.ToString());
-            CheckGroup auto = new CheckGroup(3, 9, 50, new string[] { "Swit~c~h kinds off and on to keep the budget" }, false);
+            CheckGroup auto = new CheckGroup(3, 9, 50, new string[] { "Swit~c~h Kinds Off and On to Keep the Budget" }, false);
             auto.Checked[0] = app.SixelAutomatic;
             double measured = app.SixelMsPerKB;
             string start = !app.HasSixel ? "This terminal shows no Sixel pictures." : !app.CanShowIcons ? "No cell size: no small pictures here." : "Auto detect measures this terminal.";
@@ -30,7 +30,7 @@ namespace NjTui {
             string off = app.SixelAutomatic && app.SixelDropped != SixelUse.None ? "Off now for the budget: " + app.SixelDropped : "";
             Label now = new Label(3, 12, off, null);
             now.Width = w - 6;
-            Button detect = new Button(3, h - 3, "~A~uto detect", DialogResult.Cancelled);
+            Button detect = new Button(3, h - 3, "~A~uto Detect", DialogResult.Cancelled);
             detect.Enabled = app.HasSixel;
             detect.Click += delegate(object sender, EventArgs args) {
                 double cost1k;
@@ -56,7 +56,7 @@ namespace NjTui {
             for (int i = 0; i < order.Length; i++) {
                 d.Add(cost[i]);
             }
-            d.Add(new Label(3, 8, "~R~edraw budget", budget));
+            d.Add(new Label(3, 8, "~R~edraw Budget", budget));
             d.Add(budget);
             d.Add(new Label(27, 8, "ms", null));
             d.Add(auto);

@@ -194,59 +194,59 @@ namespace NjTui {
                 .Add("Cu~t~", "Ctrl+X", "edit.cut", "Move the selection to the clipboard").When(HasEditor, "No file is open")
                 .Add("~C~opy", "Ctrl+C", "edit.copy", "Copy the selection to the clipboard").When(HasEditor, "No file is open")
                 .Add("~P~aste", "Ctrl+V", "edit.paste", "Insert the clipboard").When(HasEditor, "No file is open")
-                .Add("Select ~a~ll", "Ctrl+A", "edit.selectall", "Select the whole text").When(HasEditor, "No file is open")
-                .Add("Insert c~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
+                .Add("Select ~A~ll", "Ctrl+A", "edit.selectall", "Select the whole text").When(HasEditor, "No file is open")
+                .Add("Insert C~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("~F~old or unfold", "F7", "edit.fold", "Fold the block at the cursor, or open it").When(HasEditor, "No file is open")
-                .Add("Fold a~l~l", "Shift+F7", "edit.foldall", "Fold every outer block").When(HasEditor, "No file is open")
-                .Add("U~n~fold all", "Ctrl+F7", "edit.unfoldall", "Open every fold").When(HasEditor, "No file is open")
+                .Add("~F~old or Unfold", "F7", "edit.fold", "Fold the block at the cursor, or open it").When(HasEditor, "No file is open")
+                .Add("Fold A~l~l", "Shift+F7", "edit.foldall", "Fold every outer block").When(HasEditor, "No file is open")
+                .Add("U~n~fold All", "Ctrl+F7", "edit.unfoldall", "Open every fold").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("~I~ndent lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
-                .Add("~O~utdent lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
-                .Add("Toggle co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
+                .Add("~I~ndent Lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
+                .Add("~O~utdent Lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
+                .Add("Toggle Co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("Complete ~w~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
-                .Add("Completion li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
-                .Add("Insert snipp~e~t...", "", "edit.snippets", "The snippets of the text's language; Tab after a prefix expands one too").When(HasEditor, "No file is open");
+                .Add("Complete ~W~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
+                .Add("Completion Li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
+                .Add("Insert Snipp~e~t...", "", "edit.snippets", "The snippets of the text's language; Tab after a prefix expands one too").When(HasEditor, "No file is open");
         }
 
         /// <summary>The Search menu: find, find next and previous, replace, go to line, bookmarks.</summary>
         public Menu SearchMenu() {
             return new Menu("~S~earch")
                 .Add("~F~ind...", "Ctrl+F", "search.find", "Find a text").When(HasEditor, "No file is open")
-                .Add("Find ~n~ext", "F3", "search.next", "Find the next match").When(HasEditor, "No file is open")
-                .Add("Find ~p~revious", "Shift+F3", "search.prev", "Find the previous match").When(HasEditor, "No file is open")
+                .Add("Find ~N~ext", "F3", "search.next", "Find the next match").When(HasEditor, "No file is open")
+                .Add("Find ~P~revious", "Shift+F3", "search.prev", "Find the previous match").When(HasEditor, "No file is open")
                 .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("~G~o to line...", "Ctrl+G", "search.goto", "Jump to a line number").When(HasEditor, "No file is open")
-                .Add("Go to ~d~efinition", "F12", "search.definition", "Jump to the definition of the name at the cursor in the open texts").When(HasEditor, "No file is open")
-                .Add("Find re~f~erences", "Shift+F12", "search.references", "List every use of the name at the cursor in the open texts").When(HasEditor, "No file is open")
+                .Add("~G~o to Line...", "Ctrl+G", "search.goto", "Jump to a line number").When(HasEditor, "No file is open")
+                .Add("Go to ~D~efinition", "F12", "search.definition", "Jump to the definition of the name at the cursor in the open texts").When(HasEditor, "No file is open")
+                .Add("Find Re~f~erences", "Shift+F12", "search.references", "List every use of the name at the cursor in the open texts").When(HasEditor, "No file is open")
                 .Separator()
-                .Add("Toggle ~b~ookmark", "Ctrl+F2", "search.bookmark", "Set or remove a bookmark on the cursor line").When(HasEditor, "No file is open")
-                .Add("Next bookmar~k~", "F2", "search.nextmark", "Go to the next bookmark of the text").When(HasEditor, "No file is open")
-                .Add("Previous bookm~a~rk", "Shift+F2", "search.prevmark", "Go to the previous bookmark of the text").When(HasEditor, "No file is open")
-                .Add("~C~lear bookmarks", "", "search.clearmarks", "Remove all bookmarks of the text").When(HasEditor, "No file is open");
+                .Add("Toggle ~B~ookmark", "Ctrl+F2", "search.bookmark", "Set or remove a bookmark on the cursor line").When(HasEditor, "No file is open")
+                .Add("Next Bookmar~k~", "F2", "search.nextmark", "Go to the next bookmark of the text").When(HasEditor, "No file is open")
+                .Add("Previous Bookm~a~rk", "Shift+F2", "search.prevmark", "Go to the previous bookmark of the text").When(HasEditor, "No file is open")
+                .Add("~C~lear Bookmarks", "", "search.clearmarks", "Remove all bookmarks of the text").When(HasEditor, "No file is open");
         }
 
         /// <summary>Adds the view entries to a menu: outline, bookmarks, stacked, split, hex view and inspector, Markdown preview, the view switches, wrap guides, Settings.</summary>
         public void ViewItems(Menu m) {
             m.Add("Outli~n~e", "F8", "view.outline", "The structure of the text as a tree at the right").Check(delegate() { return App.PanelShown(Outline); })
                 .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
-                .Add("Side panels ~s~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
+                .Add("Side Panels ~S~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
                 .Separator()
-                .Add("Split ~v~ertically", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
-                .Add("Split ~h~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
+                .Add("Split ~V~ertically", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
+                .Add("Split ~H~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
                 .Separator();
             ViewModeItems(m);
             m.Separator()
-                .Add("~L~ine numbers", "", "view.linenumbers", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
-                .Add("~W~ord wrap", "", "view.wordwrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
+                .Add("~L~ine Numbers", "", "view.linenumbers", "Show or hide the line numbers").Check(delegate() { return Options.LineNumbers; })
+                .Add("~W~ord Wrap", "", "view.wordwrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
                 .Add("White~s~pace", "", "view.whitespace", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
                 .Add("R~u~ler", "", "view.ruler", "A column ruler above the text").Check(delegate() { return Options.Ruler; })
-                .Add("Indent ~g~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
-                .Add("Wrap guide ~o~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
-                .Add("Wrap guide at ~8~0", "", "view.guide80", "A line after column 80; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 80; })
-                .Add("Wrap guide at ~1~32", "", "view.guide132", "A line after column 132; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 132; })
+                .Add("Indent ~G~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
+                .Add("Wrap Guide ~O~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
+                .Add("Wrap Guide at ~8~0", "", "view.guide80", "A line after column 80; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 80; })
+                .Add("Wrap Guide at ~1~32", "", "view.guide132", "A line after column 132; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 132; })
                 .Separator()
                 .Add("S~e~ttings...", "", "options.editor", "Tab size, indent size, tabs or spaces, view switches");
         }
@@ -255,21 +255,21 @@ namespace NjTui {
         public Menu FormatMenu() {
             Menu m = new Menu("F~o~rmat");
             string[] ends = { "\n", "\r\n", "\r" };
-            string[] endNames = { "LF (Unix)", "CRLF (Windows)", "CR (old Mac)" };
+            string[] endNames = { "LF (Unix)", "CRLF (Windows)", "CR (Old Mac)" };
             for (int i = 0; i < ends.Length; i++) {
                 string end = ends[i];
-                m.Add("Line ends " + endNames[i], "", "format.eol." + i, "Save the text with these line ends")
+                m.Add("Line Ends " + endNames[i], "", "format.eol." + i, "Save the text with these line ends")
                     .When(HasEditor, "No file is open")
                     .Check(delegate() { EditorWindow e = App.ActiveEditor(); return e != null && e.Current.Format.LineEnd == end; });
             }
             m.Separator();
             m.Add("~E~ncoding...", "", "format.encoding", "Save the text in another encoding (the list has a filter)")
                 .When(HasEditor, "No file is open");
-            m.Add("~R~eopen with encoding...", "", "format.reload", "Read the file again from the disk in another encoding")
+            m.Add("~R~eopen with Encoding...", "", "format.reload", "Read the file again from the disk in another encoding")
                 .When(HasFile, "The text has no file on the disk");
             m.Separator();
             m.Add("~L~anguage...", "", "format.language", "Color and fold the text as another language").When(HasEditor, "No file is open");
-            m.Add("~G~uess language", "", "format.guess", "Pick the language from the file name and the first lines again").When(HasEditor, "No file is open");
+            m.Add("~G~uess Language", "", "format.guess", "Pick the language from the file name and the first lines again").When(HasEditor, "No file is open");
             return m;
         }
 
@@ -307,7 +307,7 @@ namespace NjTui {
             if (e == null || !HasFile()) {
                 return;
             }
-            if (e.Current.Modified && App.MessageBox("Unsaved changes", "Reading the file again drops the changes. Go on?", "Reopen", "Cancel") != 0) {
+            if (e.Current.Modified && App.MessageBox("Unsaved Changes", "Reading the file again drops the changes. Go on?", "Reopen", "Cancel") != 0) {
                 return;
             }
             e.Current.ReloadAs(enc);
@@ -623,20 +623,20 @@ namespace NjTui {
             int h = 19;
             d.Center(60, h, app);
             InputLine tab = new InputLine(18, 2, 6, o.TabSize.ToString(CultureInfo.InvariantCulture));
-            d.Add(new Label(2, 2, "~T~ab size", tab));
+            d.Add(new Label(2, 2, "~T~ab Size", tab));
             d.Add(tab);
             InputLine ind = new InputLine(18, 4, 6, o.IndentSize.ToString(CultureInfo.InvariantCulture));
-            d.Add(new Label(2, 4, "~I~ndent size", ind));
+            d.Add(new Label(2, 4, "~I~ndent Size", ind));
             d.Add(ind);
             CheckGroup with = new CheckGroup(3, 7, 22, new string[] { "~S~paces", "Ta~b~s" }, true);
             with.Value = o.UseTabs ? 1 : 0;
-            d.Add(new GroupBox("Indent with", with));
+            d.Add(new GroupBox("Indent With", with));
             d.Add(with);
             CheckGroup guide = new CheckGroup(3, 12, 22, new string[] { "~O~ff", "At ~8~0", "At ~1~32" }, true);
             guide.Value = o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
-            d.Add(new GroupBox("Wrap guide", guide));
+            d.Add(new GroupBox("Wrap Guide", guide));
             d.Add(guide);
-            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine numbers", "~W~ord wrap", "W~h~itespace", "~R~uler", "Indent ~g~uides", "~A~uto indent", "Auto ~p~airs", "Tab ~c~ompletes" }, false);
+            CheckGroup view = new CheckGroup(33, 3, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes" }, false);
             view.Checked[0] = o.LineNumbers;
             view.Checked[1] = o.WordWrap;
             view.Checked[2] = o.ShowWhitespace;

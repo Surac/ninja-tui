@@ -240,7 +240,7 @@ namespace NjTui {
             if (Running) {
                 k.Add(new StatusItem("~Ctrl+C~ Break", "program.interrupt"));
             }
-            k.Add(new StatusItem("~PgUp~ Scroll back", "key:PgUp"));
+            k.Add(new StatusItem("~PgUp~ Scroll Back", "key:PgUp"));
             return k;
         }
     

@@ -280,7 +280,7 @@ namespace NjTui {
 
         /// <summary>Asks for the colour of the selection or of the next typed text.</summary>
         void AskColor() {
-            int rgb = ColorDialog.Ask(App, "Text color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
+            int rgb = ColorDialog.Ask(App, "Text Color", _pendColor >= 0 ? _pendColor : 0xFFFFFF);
             if (rgb >= 0) {
                 SetColor(rgb);
             }
@@ -293,7 +293,7 @@ namespace NjTui {
                 SetBackColor(-1);
                 return;
             }
-            int rgb = ColorDialog.Ask(App, "Background color", 0x000080);
+            int rgb = ColorDialog.Ask(App, "Background Color", 0x000080);
             if (rgb >= 0) {
                 SetBackColor(rgb);
             }
@@ -301,7 +301,7 @@ namespace NjTui {
 
         /// <summary>Asks for the address of the selection's link.</summary>
         void AskLink() {
-            string url = App.InputBox("Link", "~A~ddress (empty: no link)", LinkAtCaret() ?? "");
+            string url = App.InputBox("Link", "~A~ddress (Empty: No Link)", LinkAtCaret() ?? "");
             if (url != null) {
                 SetLink(url.Trim());
             }
@@ -709,7 +709,7 @@ namespace NjTui {
             if (!Modified) {
                 return true;
             }
-            int r = App.MessageBox("Rich text", title + " has changes that are not saved.", "~S~ave", "~D~iscard", "Cancel");
+            int r = App.MessageBox("Rich Text", title + " has changes that are not saved.", "~S~ave", "~D~iscard", "Cancel");
             if (r == 0) {
                 return SaveOrAsk(false);
             }
@@ -725,10 +725,10 @@ namespace NjTui {
             Entry(m, "~C~olor...", "Alt+R", delegate() { AskColor(); });
             Entry(m, "~L~ink...", "Ctrl+K", delegate() { AskLink(); });
             m.Separator();
-            Entry(m, "~B~ullet list", "Alt+N", delegate() { ToggleBullet(); });
-            Entry(m, "~N~umbered list", "Alt+L", delegate() { ToggleNumbered(); });
-            Entry(m, "Insert ~t~able", "Alt+T", delegate() { InsertTable(2, 2); });
-            Entry(m, "~A~lign table", "Alt+A", delegate() { AlignTable(); });
+            Entry(m, "~B~ullet List", "Alt+N", delegate() { ToggleBullet(); });
+            Entry(m, "~N~umbered List", "Alt+L", delegate() { ToggleNumbered(); });
+            Entry(m, "Insert ~T~able", "Alt+T", delegate() { InsertTable(2, 2); });
+            Entry(m, "~A~lign Table", "Alt+A", delegate() { AlignTable(); });
             if (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
                 m.Separator();
             }
@@ -739,16 +739,16 @@ namespace NjTui {
                 Entry(m, "Numbering ~1~.1...", "", delegate() { AskNumbering(); });
             }
             if (Has(RichFeatures.Contents)) {
-                Entry(m, "Contents o~v~erview...", "", delegate() { AskContents(); });
+                Entry(m, "Contents O~v~erview...", "", delegate() { AskContents(); });
             }
             if (Has(RichFeatures.Ruler)) {
                 m.Separator();
-                Entry(m, ShowRuler ? "Hide r~u~ler" : "Show r~u~ler", "", delegate() { ShowRuler = !ShowRuler; });
+                Entry(m, ShowRuler ? "Hide R~u~ler" : "Show R~u~ler", "", delegate() { ShowRuler = !ShowRuler; });
             }
             if (Has(RichFeatures.Breaks)) {
                 m.Separator();
-                Entry(m, "Line b~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
-                Entry(m, "~P~age break", "Ctrl+Enter", delegate() { InsertPageBreak(); });
+                Entry(m, "Line B~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
+                Entry(m, "~P~age Break", "Ctrl+Enter", delegate() { InsertPageBreak(); });
             }
             return m;
         }
@@ -869,7 +869,7 @@ namespace NjTui {
             int now = _doc.ContentsDepthOf(_row);
             List<FormField> fields = new List<FormField>();
             fields.Add(FormField.Number("depth", "~L~evels", now > 0 ? now : 3, 1, 6, 1));
-            if (FormDialog.Ask(App, "Table of contents", fields, null)) {
+            if (FormDialog.Ask(App, "Table of Contents", fields, null)) {
                 InsertContents(fields[0].Value);
             }
         }
@@ -959,9 +959,9 @@ namespace NjTui {
             string stops = RichDocument.TabText(_doc.TabsOf(_row));
             List<FormField> fields = new List<FormField>();
             if (Has(RichFeatures.Indent)) {
-                fields.Add(FormField.Number("left", "~L~eft indent", left, 0, 60, 1));
-                fields.Add(FormField.Number("right", "~R~ight indent", right, 0, 60, 1));
-                fields.Add(FormField.Number("first", "~F~irst line", first, -60, 60, 1));
+                fields.Add(FormField.Number("left", "~L~eft Indent", left, 0, 60, 1));
+                fields.Add(FormField.Number("right", "~R~ight Indent", right, 0, 60, 1));
+                fields.Add(FormField.Number("first", "~F~irst Line", first, -60, 60, 1));
             }
             if (Has(RichFeatures.TabStops)) {
                 FormField f = FormField.TextLine("tabs", "~T~abs (8l 20d)", stops);
@@ -989,12 +989,12 @@ namespace NjTui {
             List<FormField> fields = new List<FormField>();
             FormField scheme = null, word = null, without = null, style = null, start = null, goOn = null;
             if (Has(RichFeatures.HeadingNumbers)) {
-                scheme = FormField.Choice("scheme", "~H~eadings", (int)_doc.HeadingScheme, "No numbers", "1, 1.1, 1.1.1", "I., A., 1., a)", "Chapter 1, 1.1");
-                word = FormField.TextLine("word", "Chapter ~w~ord", _doc.ChapterWord);
+                scheme = FormField.Choice("scheme", "~H~eadings", (int)_doc.HeadingScheme, "No Numbers", "1, 1.1, 1.1.1", "I., A., 1., a)", "Chapter 1, 1.1");
+                word = FormField.TextLine("word", "Chapter ~W~ord", _doc.ChapterWord);
                 fields.Add(scheme);
                 fields.Add(word);
                 if (_pars[_row].Kind >= 1 && _pars[_row].Kind <= 6) {
-                    without = new FormField(FormKind.Check, "without", "~T~his one without", _doc.IsUnnumbered(_row) ? 1 : 0);
+                    without = new FormField(FormKind.Check, "without", "~T~his One Without", _doc.IsUnnumbered(_row) ? 1 : 0);
                     fields.Add(without);
                 }
             }
@@ -1004,8 +1004,8 @@ namespace NjTui {
             if (Has(RichFeatures.ListStyles) && _pars[_row].Number) {
                 _doc.ListOf(_row, out was, out number, out more);
                 style = FormField.Choice("style", "~L~ist", styles.IndexOf(was), "1, 2, 3", "a, b, c", "A, B, C", "i, ii, iii", "I, II, III");
-                start = FormField.Number("start", "~S~tart at (0: next)", number, 0, 9999, 1);
-                goOn = new FormField(FormKind.Check, "continue", "~C~ontinue the list", more ? 1 : 0);
+                start = FormField.Number("start", "~S~tart at (0: Next)", number, 0, 9999, 1);
+                goOn = new FormField(FormKind.Check, "continue", "~C~ontinue the List", more ? 1 : 0);
                 fields.Add(style);
                 fields.Add(start);
                 fields.Add(goOn);
@@ -2093,7 +2093,7 @@ namespace NjTui {
             m.Add("~C~opy", "Ctrl+C", null, "the selection to the clipboard").Do(Copy).When(delegate() { return HasSelection; });
             m.Add("~P~aste", "Ctrl+V", null, "the clipboard at the cursor").Do(delegate() { Paste(TextClipboard.Get()); });
             m.Separator();
-            m.Add("Select ~a~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
+            m.Add("Select ~A~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
             m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
             m.Separator();
             Menu format = FormatMenu();

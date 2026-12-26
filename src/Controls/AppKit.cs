@@ -246,7 +246,7 @@ namespace NjTui {
             Button ok = new Button(w - 39, h - 3, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);
-            Button copy = new Button(w - 30, h - 3, "~S~ave copy...", DialogResult.Cancelled);
+            Button copy = new Button(w - 30, h - 3, "~S~ave Copy...", DialogResult.Cancelled);
             copy.Click += delegate(object sender, System.EventArgs args) {
                 string name = SaveThemeCopy();
                 if (name != null && names.IndexOf(name) < 0) {
@@ -291,8 +291,8 @@ namespace NjTui {
 
         /// <summary>Menu entries for the theme: the dialog and the next theme.</summary>
         public void ThemeItems(Menu m) {
-            m.Add("Color ~t~heme...", "", "view.themes", "Choose a color scheme with a preview")
-                .Add("Next theme", "", "view.theme", "Switch to the next color scheme");
+            m.Add("Color ~T~heme...", "", "view.themes", "Choose a color scheme with a preview")
+                .Add("Next Theme", "", "view.theme", "Switch to the next color scheme");
         }
 
         // ---- keys and about ----
@@ -437,7 +437,7 @@ namespace NjTui {
             }
             string other = _app.CommandOfKey(key);
             if (other != null && other != command && _app.HasCommand(other)) {
-                if (_app.MessageBox("Change Key", key + " runs \"" + Describe(other) + "\" now.\nGive it to \"" + what + "\"?", "~G~ive it", "Cancel") != 0) {
+                if (_app.MessageBox("Change Key", key + " runs \"" + Describe(other) + "\" now.\nGive it to \"" + what + "\"?", "~G~ive It", "Cancel") != 0) {
                     return false;
                 }
             }

@@ -40,8 +40,8 @@ namespace NjTui {
             Add("utf-8-bom", "UTF-8 with BOM", "UTF-8 BOM", 65001, new byte[] { 0xEF, 0xBB, 0xBF });
             Add("utf-16le", "UTF-16 LE", "UTF-16 LE", 1200, new byte[] { 0xFF, 0xFE });
             Add("utf-16be", "UTF-16 BE", "UTF-16 BE", 1201, new byte[] { 0xFE, 0xFF });
-            Add("utf-16le-nobom", "UTF-16 LE without BOM", "UTF-16 LE", 1200, none);
-            Add("utf-16be-nobom", "UTF-16 BE without BOM", "UTF-16 BE", 1201, none);
+            Add("utf-16le-nobom", "UTF-16 LE Without BOM", "UTF-16 LE", 1200, none);
+            Add("utf-16be-nobom", "UTF-16 BE Without BOM", "UTF-16 BE", 1201, none);
             Add("utf-32le", "UTF-32 LE", "UTF-32 LE", 12000, new byte[] { 0xFF, 0xFE, 0x00, 0x00 });
             Add("utf-32be", "UTF-32 BE", "UTF-32 BE", 12001, new byte[] { 0x00, 0x00, 0xFE, 0xFF });
             Add("ascii", "US-ASCII", "ASCII", 20127, none);

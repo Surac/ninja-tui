@@ -1877,7 +1877,7 @@ namespace NjTui {
             if (d.HelpContext.Length > 0 && ShowHelp != null) {
                 k.Add(new StatusItem("~F1~ Help", "key:F1"));
             }
-            k.Add(new StatusItem("~Tab~ Next field", "key:Tab"));
+            k.Add(new StatusItem("~Tab~ Next Field", "key:Tab"));
             CheckGroup g = d.Focus as CheckGroup;
             if (g != null) {
                 k.Add(new StatusItem(g.Radio ? "~Space~ Choose" : "~Space~ Toggle", "key:Space"));  // only where Space does something

@@ -1,12 +1,12 @@
 keys \ef
 keys s
-expect Sixel pictures
-expect [ ] Tab edges
+expect Sixel Pictures
+expect [ ] Tab Edges
 keys \et
-expect [X] Tab edges
+expect [X] Tab Edges
 click OK
 keys \ef
 keys s
-expect [X] Tab edges
+expect [X] Tab Edges
 press {Esc}
-absent Redraw budget
+absent Redraw Budget

@@ -301,7 +301,7 @@ namespace NjTui {
             d.Add(chans);
             InputLine param = new InputLine(30, 6, 27, "9600");
             param.Placeholder = "UART: baud[:8N1]  SPI: mode 0-3";
-            d.Add(new Label(29, 5, "~B~aud or mode", param));
+            d.Add(new Label(29, 5, "~B~aud or Mode", param));
             d.Add(param);
             d.Add(new Label(2, 8, "UART: one channel; SPI: clock, data and an optional chip select; I2C: SCL and SDA.", null));
             Button ok = new Button(0, 12, "O~K~", DialogResult.Ok);

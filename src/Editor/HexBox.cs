@@ -413,12 +413,12 @@ namespace NjTui {
         public Menu OptionsMenu() {
             Menu m = new Menu("Hex");
             int[] units = { 1, 2, 4, 8 };
-            string[] unitNames = { "~1~ byte values", "~2~ 16-bit values", "~4~ 32-bit values", "~8~ 64-bit values" };
+            string[] unitNames = { "~1~ Byte Values", "~2~ 16-Bit Values", "~4~ 32-Bit Values", "~8~ 64-Bit Values" };
             for (int i = 0; i < units.Length; i++) {
                 int u = units[i];
                 Opt(m, unitNames[i], "values of " + (u * 8) + " bits", delegate() { return Unit == u; }, delegate() { SetUnit(u, BigEndian); });
             }
-            Opt(m, "~B~ig endian", "most significant byte first in values of 2 and more bytes", delegate() { return BigEndian; }, delegate() { SetUnit(Unit, !BigEndian); });
+            Opt(m, "~B~ig Endian", "most significant byte first in values of 2 and more bytes", delegate() { return BigEndian; }, delegate() { SetUnit(Unit, !BigEndian); });
             m.Separator();
             string[] formats = { "hex", "dec", "oct", "bin" };
             string[] formatNames = { "~H~ex", "~D~ecimal", "~O~ctal", "Bi~n~ary" };
@@ -430,23 +430,23 @@ namespace NjTui {
             int[] rows = { 0, 8, 16, 32, 64 };
             for (int i = 0; i < rows.Length; i++) {
                 int n = rows[i];
-                Opt(m, n == 0 ? "Row ~f~its the window" : n + " bytes per row", n == 0 ? "16, 8 or 4 bytes per row, as many as fit" : n + " bytes in every row", delegate() { return RowBytes == n; }, delegate() { RowBytes = n; ScrollToCursor(); });
+                Opt(m, n == 0 ? "Row ~F~its the Window" : n + " bytes per row", n == 0 ? "16, 8 or 4 bytes per row, as many as fit" : n + " bytes in every row", delegate() { return RowBytes == n; }, delegate() { RowBytes = n; ScrollToCursor(); });
             }
-            Opt(m, "~G~ap every 8 bytes", "a wider gap after every 8 bytes", delegate() { return GroupGap; }, delegate() { GroupGap = !GroupGap; });
-            Opt(m, "Dec~i~mal offsets", "offsets in decimal instead of hex", delegate() { return DecimalOffsets; }, delegate() { DecimalOffsets = !DecimalOffsets; });
-            Opt(m, "~C~olors by kind", "zero, printable, blank, control and high bytes in their own colors", delegate() { return ClassColors; }, delegate() { ClassColors = !ClassColors; });
+            Opt(m, "~G~ap Every 8 Bytes", "a wider gap after every 8 bytes", delegate() { return GroupGap; }, delegate() { GroupGap = !GroupGap; });
+            Opt(m, "Dec~i~mal Offsets", "offsets in decimal instead of hex", delegate() { return DecimalOffsets; }, delegate() { DecimalOffsets = !DecimalOffsets; });
+            Opt(m, "~C~olors by Kind", "zero, printable, blank, control and high bytes in their own colors", delegate() { return ClassColors; }, delegate() { ClassColors = !ClassColors; });
             m.Separator();
             string[] sets = { "ascii", "latin1", "cp437", "ebcdic" };
-            string[] setNames = { "~A~SCII", "~L~atin-1", "Code page 4~3~7", "~E~BCDIC (037)" };
+            string[] setNames = { "~A~SCII", "~L~atin-1", "Code Page 4~3~7", "~E~BCDIC (037)" };
             for (int i = 0; i < sets.Length; i++) {
                 string c = sets[i];
                 Opt(m, "Characters " + setNames[i], "the character column in " + setNames[i].Replace("~", ""), delegate() { return Charset == c; }, delegate() { Charset = c; });
             }
             m.Separator();
-            Opt(m, "Copy as he~x~", "the selected bytes (or the cursor byte) as \"4E 49 4E\"", null, delegate() { Copy("hex"); });
-            Opt(m, "Copy as C a~r~ray", "the selected bytes as { 0x4E, 0x49 }", null, delegate() { Copy("c"); });
+            Opt(m, "Copy as He~x~", "the selected bytes (or the cursor byte) as \"4E 49 4E\"", null, delegate() { Copy("hex"); });
+            Opt(m, "Copy as C A~r~ray", "the selected bytes as { 0x4E, 0x49 }", null, delegate() { Copy("c"); });
             Opt(m, "Copy as Base~6~4", "the selected bytes in Base64", null, delegate() { Copy("base64"); });
-            Opt(m, "Copy as ~t~ext", "the selected bytes as characters of the code page", null, delegate() { Copy("text"); });
+            Opt(m, "Copy as ~T~ext", "the selected bytes as characters of the code page", null, delegate() { Copy("text"); });
             return m;
         }
 
@@ -604,7 +604,7 @@ namespace NjTui {
         /// <summary>Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.</summary>
         public void Find() {
             string word = HasSelection ? HexOf(Math.Min(SelAnchor, Pos), Math.Abs(Pos - SelAnchor) + 1) : "";
-            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (hex: 4E 49 4E) or \"text\"") == DialogResult.Cancelled) {
+            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (Hex: 4E 49 4E) or \"text\"") == DialogResult.Cancelled) {
                 return;
             }
             FindNext(!HexSearch.FromCursor);

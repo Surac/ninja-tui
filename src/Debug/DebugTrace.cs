@@ -31,7 +31,7 @@ namespace NjTui {
         public void Bind(ColumnBox box) {
             _box = box;
             box.Follow = true;
-            box.GoToLabel = "~R~ecord number";
+            box.GoToLabel = "~R~ecord Number";
             List<TextColumn> Columns = box.Columns;
             Columns.Add(new TextColumn("#", 4, true));
             Columns.Add(new TextColumn("Cycle", 6, true));
@@ -47,7 +47,7 @@ namespace NjTui {
                 if ((Kinds & DebugTraceKinds.Data) == 0) {
                     Columns.Add(new TextColumn("Label", 10, false));
                 }
-                Columns.Add(new TextColumn((Kinds & DebugTraceKinds.Data) != 0 ? "Instruction / access" : "Instruction", 20, false));
+                Columns.Add(new TextColumn((Kinds & DebugTraceKinds.Data) != 0 ? "Instruction / Access" : "Instruction", 20, false));
             }
             box.Count = TraceCount;
             box.Rows = TraceRows;
@@ -165,7 +165,7 @@ namespace NjTui {
             } else if (s.TraceRecording()) {
                 why.Add("(no records yet)");
             } else {
-                why.Add("(not recording: Debug > Record trace)");
+                why.Add("(not recording: Debug > Record Trace)");
             }
             return why;
         }
@@ -228,17 +228,17 @@ namespace NjTui {
             DebugSession s = _kit.Session;
             return new Menu("")
                 .Add("~S~how", "Enter", "debug.trace.show", "The source line of an instruction, the memory of a data access")
-                .Add("Show ~c~ode", "", "debug.trace.code", "The instruction in the disassembly")
-                .Add("Show in ~m~emory", "", "debug.trace.memory", "The address of the record in the memory window")
+                .Add("Show ~C~ode", "", "debug.trace.code", "The instruction in the disassembly")
+                .Add("Show in ~M~emory", "", "debug.trace.memory", "The address of the record in the memory window")
                 .Separator()
-                .Add("~G~o to record...", "Ctrl+G", "debug.trace.goto", "Select a record by its number")
+                .Add("~G~o to Record...", "Ctrl+G", "debug.trace.goto", "Select a record by its number")
                 .Add("~F~ind...", "Ctrl+F", "debug.trace.find", "Find an address, an instruction or an event")
-                .Add("Find ~n~ext", "F3", "debug.trace.next", "Find the text again")
-                .Add("Follow n~e~west", "End", "debug.trace.follow", "Keep the newest record in view").Check(delegate() { return _box.Follow; })
-                .Add("Cop~y~ row", "Ctrl+C", "debug.trace.copy", "The cells of the record, with tabs between them")
+                .Add("Find ~N~ext", "F3", "debug.trace.next", "Find the text again")
+                .Add("Follow N~e~west", "End", "debug.trace.follow", "Keep the newest record in view").Check(delegate() { return _box.Follow; })
+                .Add("Cop~y~ Row", "Ctrl+C", "debug.trace.copy", "The cells of the record, with tabs between them")
                 .Separator()
-                .Add("~R~ecord trace", "", "debug.trace.record", "Record the trace while the program runs").Check(delegate() { return s != null && s.TraceRecording(); })
-                .Add("C~l~ear trace", "", "debug.trace.clear", "Forget the recorded trace");
+                .Add("~R~ecord Trace", "", "debug.trace.record", "Record the trace while the program runs").Check(delegate() { return s != null && s.TraceRecording(); })
+                .Add("C~l~ear Trace", "", "debug.trace.clear", "Forget the recorded trace");
         }
     }
 

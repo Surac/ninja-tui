@@ -3436,7 +3436,7 @@ namespace NjTui {
             m.Add("~C~opy", "Ctrl+C", null, "the selection to the clipboard").Do(Copy).When(delegate() { return HasSelection; });
             m.Add("~P~aste", "Ctrl+V", null, "the clipboard at the cursor").Do(delegate() { Paste(TextClipboard.Get()); }).When(delegate() { return !ReadOnly; });
             m.Separator();
-            m.Add("Select ~a~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
+            m.Add("Select ~A~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
             return m;
         }
 

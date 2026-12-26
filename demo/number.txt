@@ -14,6 +14,6 @@ dump
 # the numbering dialog from the context menu
 keys \e[<2;10;8M\e[<2;10;8m
 keys 1
-expect Chapter word
+expect Chapter Word
 keys \e
 keys \x11

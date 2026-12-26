@@ -69,7 +69,7 @@ namespace NjTui {
         /// <summary>Ctrl+G: the place of a typed number (null: the number is the row, counted from 1)</summary>
         public Func<long, long> PlaceOf { get; set; }
         /// <summary>Ctrl+G: the label of the input box</summary>
-        public string GoToLabel { get; set; } = "~R~ow number";
+        public string GoToLabel { get; set; } = "~R~ow Number";
         /// <summary>The number Ctrl+G suggests for the selected row (null: its row number)</summary>
         public Func<ColumnRow, long> NumberOf { get; set; }
         /// <summary>The newest (last) row stays in view; End turns it on, moving up turns it off</summary>
@@ -171,7 +171,7 @@ namespace NjTui {
             Fetch();
             ColumnRow r = Selected;
             long now = r != null && NumberOf != null ? NumberOf(r) : _sel + 1;
-            string x = App.InputBox("Go to", GoToLabel, now.ToString(CultureInfo.InvariantCulture));
+            string x = App.InputBox("Go To", GoToLabel, now.ToString(CultureInfo.InvariantCulture));
             long n;
             if (x == null) {
                 return;

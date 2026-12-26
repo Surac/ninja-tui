@@ -52,14 +52,14 @@ namespace NjTui {
 
         /// <summary>Adds the entries for hex view, inspector and Markdown preview to a menu (ViewItems does).</summary>
         void ViewModeItems(Menu m) {
-            m.Add("He~x~ view", "", "view.hex", "The bytes of the active text in a hex view in its place; again goes back to the text")
+            m.Add("He~x~ View", "", "view.hex", "The bytes of the active text in a hex view in its place; again goes back to the text")
                 .When(delegate() { return App.ActiveWindow is HexWindow || App.ActiveWindow is EditorWindow; }, "No file is open")
                 .Check(delegate() { return App.ActiveWindow is HexWindow; })
-                .Add("Hex ins~p~ector", "", "view.hexinspector", "What the bytes at the hex cursor mean: numbers, times, text").Check(delegate() { return App.PanelShown(Inspector); })
-                .Add("Mar~k~down preview", "", "view.mdpreview", "The active Markdown text rendered beside it; it follows the typing")
+                .Add("Hex Ins~p~ector", "", "view.hexinspector", "What the bytes at the hex cursor mean: numbers, times, text").Check(delegate() { return App.PanelShown(Inspector); })
+                .Add("Mar~k~down Preview", "", "view.mdpreview", "The active Markdown text rendered beside it; it follows the typing")
                 .When(HasEditor, "No file is open")
                 .Check(delegate() { return PreviewOpen(); })
-                .Add("Markdown page onl~y~", "", "view.mdonly", "Only the rendered page in place of the Markdown text; again for the text")
+                .Add("Markdown Page Onl~y~", "", "view.mdonly", "Only the rendered page in place of the Markdown text; again for the text")
                 .When(HasEditor, "No file is open")
                 .Check(delegate() { return _mdOnly && PreviewOpen(); });
         }
@@ -84,10 +84,10 @@ namespace NjTui {
             try {
                 w.Load(full);
             } catch (IOException ex) {
-                App.MessageBox("Hex view", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
+                App.MessageBox("Hex View", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
                 return null;
             } catch (UnauthorizedAccessException ex) {
-                App.MessageBox("Hex view", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
+                App.MessageBox("Hex View", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
                 return null;
             }
             w.TabTitle = Path.GetFileName(full);
@@ -172,7 +172,7 @@ namespace NjTui {
                 return;
             }
             if (h.Box.Modified) {
-                int r = App.MessageBox("Unsaved changes", "Save the changes to " + Path.GetFileName(h.Box.FileName) + " before showing it as text?", "~S~ave", "~D~on't save", "Cancel");
+                int r = App.MessageBox("Unsaved Changes", "Save the changes to " + Path.GetFileName(h.Box.FileName) + " before showing it as text?", "~S~ave", "~D~on't Save", "Cancel");
                 if (r == 2 || r < 0 || r == 0 && !h.Current.Save()) {
                     return;
                 }
@@ -323,8 +323,8 @@ namespace NjTui {
             List<TitleButton> list = new List<TitleButton>();
             EditorWindow e = w as EditorWindow;
             if (e != null && e.Current.Language == Lang.Markdown) {
-                list.Add(Button('▤', 'P', "Markdown preview on/off (View > Markdown preview)", "view.mdpreview", delegate() { return PreviewOf(e); }));
-                list.Add(Button('≣', 'V', "only the rendered page (View > Markdown page only)", "view.mdonly", null));
+                list.Add(Button('▤', 'P', "Markdown preview on/off (View > Markdown Preview)", "view.mdpreview", delegate() { return PreviewOf(e); }));
+                list.Add(Button('≣', 'V', "only the rendered page (View > Markdown Page Only)", "view.mdonly", null));
             }
             HexWindow hx = w as HexWindow;
             if (hx != null) {
@@ -333,11 +333,11 @@ namespace NjTui {
                 list.Add(Button('4', '4', "32-bit values", "hex.unit4", delegate() { return hx.Current.Unit == 4; }));
                 list.Add(Button('8', '8', "64-bit values", "hex.unit8", delegate() { return hx.Current.Unit == 8; }));
                 list.Add(Button('⇅', 'E', "byte order of the values: big endian on, little endian off", "hex.endian", delegate() { return hx.Current.BigEndian; }));
-                list.Add(Button('ⓘ', 'i', "the data inspector at the right (View > Hex inspector)", "view.hexinspector", delegate() { return App.PanelShown(Inspector); }));
-                list.Add(Button('⬡', 'X', "back to the text (View > Hex view)", "view.hex", delegate() { return true; }));
+                list.Add(Button('ⓘ', 'i', "the data inspector at the right (View > Hex Inspector)", "view.hexinspector", delegate() { return App.PanelShown(Inspector); }));
+                list.Add(Button('⬡', 'X', "back to the text (View > Hex View)", "view.hex", delegate() { return true; }));
             }
             if (w == _preview && PreviewOpen()) {
-                list.Add(Button('≣', 'V', _mdOnly ? "back to the Markdown text with the preview beside it" : "only the rendered page (View > Markdown page only)", "view.mdonly", delegate() { return _mdOnly; }));
+                list.Add(Button('≣', 'V', _mdOnly ? "back to the Markdown text with the preview beside it" : "only the rendered page (View > Markdown Page Only)", "view.mdonly", delegate() { return _mdOnly; }));
             }
             return list;
         }

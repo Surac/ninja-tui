@@ -280,13 +280,13 @@ namespace NjTui {
             }
             _sel = Math.Min(y - Rectangle.Y, _rows.Count - 1);
             return new Menu("")
-                .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on this address")
-                .Add("~R~un to here", "F4", "debug.cursor", "Run until the program reaches this address")
-                .Add("~T~race in disassembly", "", "debug.trace.weave", "How often each instruction ran and its last trace record").Check(delegate() { return ShowTrace; })
+                .Add("Toggle ~B~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on this address")
+                .Add("~R~un to Here", "F4", "debug.cursor", "Run until the program reaches this address")
+                .Add("~T~race in Disassembly", "", "debug.trace.weave", "How often each instruction ran and its last trace record").Check(delegate() { return ShowTrace; })
                 .Separator()
-                .Add("~G~o to address...", "Ctrl+G", "debug.disasm.goto", "Show the code at an address")
-                .Add("Go to ~p~rogram counter", "Home", "debug.disasm.pc", "Show the code where the program stands")
-                .Add("Show ~s~ource", "Enter", "debug.disasm.source", "The source line of this instruction");
+                .Add("~G~o to Address...", "Ctrl+G", "debug.disasm.goto", "Show the code at an address")
+                .Add("Go to ~P~rogram Counter", "Home", "debug.disasm.pc", "Show the code where the program stands")
+                .Add("Show ~S~ource", "Enter", "debug.disasm.source", "The source line of this instruction");
         }
 
         /// <summary>The address and source line of the selected instruction.</summary>

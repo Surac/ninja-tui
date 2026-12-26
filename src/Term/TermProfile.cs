@@ -240,7 +240,7 @@ namespace NjTui {
             int w = 68;                         // the design width: on a narrower screen the dialog scales its controls (Dialog.Fit) and returns to this width when the screen grows
             int h = Math.Min(19, app.Screen.Height);
             d.Center(w, h, app);
-            string[] names = { "~L~oopback", "~S~erial port", "~T~CP (raw)", "Tel~n~et", "~P~seudo terminal", "P~r~ogram (pipes)", "Linu~x~ shell (WSL)" };
+            string[] names = { "~L~oopback", "~S~erial Port", "~T~CP (Raw)", "Tel~n~et", "~P~seudo Terminal", "P~r~ogram (Pipes)", "Linu~x~ Shell (WSL)" };
             CheckGroup kind = new CheckGroup(2, 3, 24, names, true);
             kind.Value = Math.Max(0, Array.IndexOf(TermProfile.Kinds, p.Kind));
             d.Add(new Label(2, 2, "Connection", null));

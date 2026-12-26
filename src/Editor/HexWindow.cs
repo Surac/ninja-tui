@@ -72,7 +72,7 @@ namespace NjTui {
             if (!_first.Modified || Source != null) {
                 return true;
             }
-            int r = App.MessageBox("Unsaved changes", "Save the changes to " + (_first.FileName != null ? System.IO.Path.GetFileName(_first.FileName) : Title) + "?", "~S~ave", "~D~on't save", "Cancel");
+            int r = App.MessageBox("Unsaved Changes", "Save the changes to " + (_first.FileName != null ? System.IO.Path.GetFileName(_first.FileName) : Title) + "?", "~S~ave", "~D~on't Save", "Cancel");
             if (r == 0) {
                 return _first.FileName != null && Current.Save();
             }

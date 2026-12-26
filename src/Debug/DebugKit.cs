@@ -429,7 +429,7 @@ namespace NjTui {
                 App.Message = "No debug session";
                 return false;
             }
-            string s = App.InputBox("Go to address", "~A~ddress, register or symbol", "");
+            string s = App.InputBox("Go to Address", "~A~ddress, Register or Symbol", "");
             if (s == null) {
                 return false;
             }
@@ -536,16 +536,16 @@ namespace NjTui {
                 BreakpointList = new BreakpointsWindow(this);
             }
             if (InstructionTrace == null) {
-                InstructionTrace = new TraceWindow(this, DebugTraceKinds.Instructions | DebugTraceKinds.Events, "Instruction trace");
+                InstructionTrace = new TraceWindow(this, DebugTraceKinds.Instructions | DebugTraceKinds.Events, "Instruction Trace");
             }
             if (DataTrace == null) {
-                DataTrace = new TraceWindow(this, DebugTraceKinds.Data, "Data trace");
+                DataTrace = new TraceWindow(this, DebugTraceKinds.Data, "Data Trace");
             }
             if (MixedTrace == null) {
-                MixedTrace = new TraceWindow(this, DebugTraceKinds.All, "Mixed trace");
+                MixedTrace = new TraceWindow(this, DebugTraceKinds.All, "Mixed Trace");
             }
             if (Console == null) {
-                Console = new ReplWindow(App, "Debug console");
+                Console = new ReplWindow(App, "Debug Console");
                 Console.OnLine = Evaluate;
             }
         }
@@ -789,56 +789,56 @@ namespace NjTui {
         /// <summary>The Debug menu: run control, steps, breakpoints and the windows.</summary>
         public Menu DebugMenu() {
             Menu m = new Menu("~D~ebug")
-                .Add("~S~tart or continue", "F5", "debug.continue", "Run the program to the next stop")
+                .Add("~S~tart or Continue", "F5", "debug.continue", "Run the program to the next stop")
                 .Add("~P~ause", "Alt+F5", "debug.pause", "Stop the running program where it is").When(Running, "The program does not run")
                 .Add("S~t~op", "Shift+F5", "debug.stop", "End the debugged program").When(delegate() { return _session != null; }, "No debug session")
                 .Add("~R~estart", "Ctrl+Shift+F5", "debug.restart", "Start the debugged program again").When(delegate() { return _session != null; }, "No debug session")
                 .Separator()
-                .Add("Step ~i~nto", "F7", "debug.into", "One line (or instruction in the disassembly), into calls").When(Paused, "The program does not stand at a stop")
-                .Add("Step ~o~ver", "F8", "debug.over", "One line (or instruction in the disassembly), over calls").When(Paused, "The program does not stand at a stop")
-                .Add("Step o~u~t", "Shift+F8", "debug.out", "Run until the current function returns").When(Paused, "The program does not stand at a stop")
-                .Add("Run to ~c~ursor", "F4", "debug.cursor", "Run until the cursor line or the selected instruction").When(Paused, "The program does not stand at a stop")
+                .Add("Step ~I~nto", "F7", "debug.into", "One line (or instruction in the disassembly), into calls").When(Paused, "The program does not stand at a stop")
+                .Add("Step ~O~ver", "F8", "debug.over", "One line (or instruction in the disassembly), over calls").When(Paused, "The program does not stand at a stop")
+                .Add("Step O~u~t", "Shift+F8", "debug.out", "Run until the current function returns").When(Paused, "The program does not stand at a stop")
+                .Add("Run to ~C~ursor", "F4", "debug.cursor", "Run until the cursor line or the selected instruction").When(Paused, "The program does not stand at a stop")
                 .Separator()
-                .Add("Toggle ~b~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
-                .Add("Remove ~a~ll breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
-                .Add("R~e~cord trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
-                .Add("Wea~v~e trace into disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.Current.ShowTrace; })
+                .Add("Toggle ~B~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
+                .Add("Remove ~A~ll Breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
+                .Add("R~e~cord Trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
+                .Add("Wea~v~e Trace into Disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.Current.ShowTrace; })
                 .Separator()
-                .Add("Debug ~w~indows...", "", "debug.windows", "Open or close one of the debugger windows")
-                .Add("Debug ~l~ayout", "", "debug.panes", "Open all debugger windows in their places");
+                .Add("Debug ~W~indows...", "", "debug.windows", "Open or close one of the debugger windows")
+                .Add("Debug ~L~ayout", "", "debug.panes", "Open all debugger windows in their places");
             return m;
         }
 
         /// <summary>The menu of the debugger windows (Debug &gt; Debug windows opens it): a check marks the open ones.</summary>
         public Menu WindowsMenu() {
-            return new Menu("Debug windows").Add("Re~g~isters", "", "debug.registers", "The registers of the CPU").Check(delegate() { return App.PanelShown(Registers); })
+            return new Menu("Debug Windows").Add("Re~g~isters", "", "debug.registers", "The registers of the CPU").Check(delegate() { return App.PanelShown(Registers); })
                 .Add("~D~isassembly", "", "debug.disassembly", "The code around the program counter").Check(delegate() { return App.PanelShown(Disassembly); })
                 .Add("~M~emory", "", "debug.memory", "Memory as bytes and characters").Check(delegate() { return App.PanelShown(Memory); })
-                .Add("Call stac~k~", "", "debug.calls", "The calls that led to the stop").Check(delegate() { return App.PanelShown(CallStack); })
+                .Add("Call Stac~k~", "", "debug.calls", "The calls that led to the stop").Check(delegate() { return App.PanelShown(CallStack); })
                 .Add("Peri~p~herals", "", "debug.peripherals", "The registers of the board's devices").Check(delegate() { return App.PanelShown(Peripherals); })
                 .Add("T~h~reads", "", "debug.threads", "The threads of the program").Check(delegate() { return App.PanelShown(Threads); })
                 .Add("~V~ariables", "", "debug.variables", "The variables of the selected frame").Check(delegate() { return App.PanelShown(Variables); })
                 .Add("~W~atch", "", "debug.watch", "Expressions and their values").Check(delegate() { return App.PanelShown(Watch); })
                 .Add("~B~reakpoints", "", "debug.breakpoints", "All breakpoints").Check(delegate() { return App.PanelShown(BreakpointList); })
-                .Add("Debug co~n~sole", "", "debug.console", "Evaluate expressions at the stop").Check(delegate() { return App.PanelShown(Console); })
+                .Add("Debug Co~n~sole", "", "debug.console", "Evaluate expressions at the stop").Check(delegate() { return App.PanelShown(Console); })
                 .Separator()
-                .Add("~I~nstruction trace", "", "debug.itrace", "The executed instructions").Check(delegate() { return App.PanelShown(InstructionTrace); })
-                .Add("Da~t~a trace", "", "debug.dtrace", "The data reads and writes").Check(delegate() { return App.PanelShown(DataTrace); })
-                .Add("Mi~x~ed trace", "", "debug.mtrace", "Instructions with their data accesses and events").Check(delegate() { return App.PanelShown(MixedTrace); });
+                .Add("~I~nstruction Trace", "", "debug.itrace", "The executed instructions").Check(delegate() { return App.PanelShown(InstructionTrace); })
+                .Add("Da~t~a Trace", "", "debug.dtrace", "The data reads and writes").Check(delegate() { return App.PanelShown(DataTrace); })
+                .Add("Mi~x~ed Trace", "", "debug.mtrace", "Instructions with their data accesses and events").Check(delegate() { return App.PanelShown(MixedTrace); });
         }
 
         /// <summary>Adds tool buttons to the program's tool bar: continue, pause, stop, step into, over and out.</summary>
         public void AddToolButtons() {
-            ToolButton go = new ToolButton("▶", "debug.continue", "Start or continue", "F5", true);
+            ToolButton go = new ToolButton("▶", "debug.continue", "Start or Continue", "F5", true);
             ToolButton pause = new ToolButton("‖", "debug.pause", "Pause", "Alt+F5", false);
             pause.Enabled = Running;
             ToolButton stop = new ToolButton("■", "debug.stop", "Stop", "Shift+F5", false);
             stop.Enabled = delegate() { return _session != null; };
-            ToolButton into = new ToolButton("↓", "debug.into", "Step into", "F7", false);
+            ToolButton into = new ToolButton("↓", "debug.into", "Step Into", "F7", false);
             into.Enabled = Paused;
-            ToolButton over = new ToolButton("⤼", "debug.over", "Step over", "F8", false);
+            ToolButton over = new ToolButton("⤼", "debug.over", "Step Over", "F8", false);
             over.Enabled = Paused;
-            ToolButton outb = new ToolButton("↑", "debug.out", "Step out", "Shift+F8", false);
+            ToolButton outb = new ToolButton("↑", "debug.out", "Step Out", "Shift+F8", false);
             outb.Enabled = Paused;
             App.ToolBar.Add(go);
             App.ToolBar.Add(pause);

@@ -163,7 +163,7 @@ namespace NjTui {
                 k.Add(new StatusItem("~Ctrl+C~ Stop job", "key:Ctrl+C"));
             }
             k.Add(new StatusItem("~Ctrl+L~ Clear", "key:Ctrl+L"));
-            k.Add(new StatusItem("~PgUp~ Scroll back", "key:PgUp"));
+            k.Add(new StatusItem("~PgUp~ Scroll Back", "key:PgUp"));
             return k;
         }
 

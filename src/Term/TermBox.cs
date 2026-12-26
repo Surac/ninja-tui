@@ -909,8 +909,8 @@ namespace NjTui {
             if (LineMode || !Emu.FunctionKeys) {
                 k.Add(new StatusItem("~F1~ Help", "help.context"));
             }
-            k.Add(new StatusItem(LineMode ? "~Enter~ Send line" : "Keys go to the host", LineMode ? "key:Enter" : ""));
-            k.Add(new StatusItem(LineMode ? "~PgUp~ Scroll back" : "~Shift+PgUp~ Scroll back", ""));
+            k.Add(new StatusItem(LineMode ? "~Enter~ Send Line" : "Keys go to the host", LineMode ? "key:Enter" : ""));
+            k.Add(new StatusItem(LineMode ? "~PgUp~ Scroll Back" : "~Shift+PgUp~ Scroll back", ""));
             k.Add(new StatusItem("Right click: options", ""));
             return k;
         }
@@ -945,20 +945,20 @@ namespace NjTui {
                 m.Separator();
                 Opt(m, "DTR", "the Data Terminal Ready line", delegate() { return serial.Settings.Dtr; }, delegate() { serial.SetDtr(!serial.Settings.Dtr); });
                 Opt(m, "RTS", "the Request To Send line (not with rtscts flow control)", delegate() { return serial.Settings.Rts; }, delegate() { serial.SetRts(!serial.Settings.Rts); });
-                Opt(m, "Send brea~k~", "hold the line at space for a quarter second", null, serial.SendBreak);
+                Opt(m, "Send Brea~k~", "hold the line at space for a quarter second", null, serial.SendBreak);
             }
             m.Separator();
-            Opt(m, "~L~ine mode", "edit a line at the bottom, Return sends it (else every key is sent at once)", delegate() { return LineMode; }, delegate() { LineMode = !LineMode; });
-            Opt(m, "Local ~e~cho", "show what is sent (the host does not echo)", delegate() { return LocalEcho; }, delegate() { LocalEcho = !LocalEcho; });
-            Opt(m, "He~x~ display", "the bytes received (RX) and sent (TX) in hex", delegate() { return HexDisplay; }, delegate() { HexDisplay = !HexDisplay; _hexTop = -1; });
+            Opt(m, "~L~ine Mode", "edit a line at the bottom, Return sends it (else every key is sent at once)", delegate() { return LineMode; }, delegate() { LineMode = !LineMode; });
+            Opt(m, "Local ~E~cho", "show what is sent (the host does not echo)", delegate() { return LocalEcho; }, delegate() { LocalEcho = !LocalEcho; });
+            Opt(m, "He~x~ Display", "the bytes received (RX) and sent (TX) in hex", delegate() { return HexDisplay; }, delegate() { HexDisplay = !HexDisplay; _hexTop = -1; });
             m.Separator();
-            Opt(m, "Send ~t~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
-            Opt(m, "Send b~y~tes (hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
-            Opt(m, "Send ~f~ile...", "the bytes of a file", null, AskSendFile);
-            Opt(m, _capture == null ? "Capt~u~re to file..." : "Stop capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
+            Opt(m, "Send ~T~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
+            Opt(m, "Send B~y~tes (Hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
+            Opt(m, "Send ~F~ile...", "the bytes of a file", null, AskSendFile);
+            Opt(m, _capture == null ? "Capt~u~re to File..." : "Stop Capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
             m.Separator();
             Opt(m, "Cle~a~r", "empty the screen, the scrollback and the hex rows", null, Clear);
-            Opt(m, "Reset (p~o~wer on)", "the emulator's modes, tabs and screen as after power on", null, delegate() { Emu.Reset(); });
+            Opt(m, "Reset (P~o~wer On)", "the emulator's modes, tabs and screen as after power on", null, delegate() { Emu.Reset(); });
             return m;
         }
 
@@ -1069,11 +1069,11 @@ namespace NjTui {
             }
             g0.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G0));
             g1.SelectedIndex = Math.Max(0, TermEmulator.SetIndex(Emu.G1));
-            d.Add(new Label(2, 2, "G~0~ (normal)", g0));
-            d.Add(new Label(4 + lw, 2, "G~1~ (after SO)", g1));
+            d.Add(new Label(2, 2, "G~0~ (Normal)", g0));
+            d.Add(new Label(4 + lw, 2, "G~1~ (After SO)", g1));
             d.Add(g0);
             d.Add(g1);
-            CheckGroup host = new CheckGroup(2, 4 + lh, w - 6, new string[] { "The ~h~ost may switch sets (ESC ( F, ESC ) F)" }, false);
+            CheckGroup host = new CheckGroup(2, 4 + lh, w - 6, new string[] { "The ~H~ost May Switch Sets (ESC ( F, ESC ) F)" }, false);
             host.Checked[0] = Emu.HostSets;
             d.Add(host);
             Button ok = new Button(w / 2 - 12, h - 3, "O~K~", DialogResult.Ok);

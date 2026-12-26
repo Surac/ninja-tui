@@ -382,7 +382,7 @@ namespace NjTui {
                 }
                 if (recent && f.Length == 0) {
                     shown.Add(-1);
-                    blocks.Items.Add("Recently used");
+                    blocks.Items.Add("Recently Used");
                 }
                 for (int i = 0; i < Blocks.Length / 3; i++) {
                     bool some = rep == null;

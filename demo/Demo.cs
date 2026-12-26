@@ -118,7 +118,7 @@ namespace TuiDemo {
         // Takes the colors of a tool window.
         public BigSample(UiApp app) {
             App = app;
-            Title = "Big fonts";
+            Title = "Big Fonts";
             ColorRole = "tool";
             UseTheme(app.Theme);
         }
@@ -176,7 +176,7 @@ namespace TuiDemo {
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
                     empty.Run = sheet.Current.ClearSelection;
                     cell.Add(empty);
-                    cell.Add("Free~z~e panes", "", null, "keep the rows above and the columns left of this cell in view")
+                    cell.Add("Free~z~e Panes", "", null, "keep the rows above and the columns left of this cell in view")
                         .Do(delegate() { sheet.Current.FrozenRows = row; sheet.Current.FrozenColumns = column; });
                     cell.Add("U~n~freeze", "", null, "every row and column scrolls again")
                         .Do(delegate() { sheet.Current.FrozenRows = 0; sheet.Current.FrozenColumns = 0; })
@@ -213,7 +213,7 @@ namespace TuiDemo {
                 board.Frames.Add(new FrameBox(2, 1, 30, 4));
                 board.Frames.Add(new FrameBox(8, 7, 24, 6));
                 board.Frames[0].Tag = "Headline";
-                board.Frames[1].Tag = "Text frame";
+                board.Frames[1].Tag = "Text Frame";
                 board.DrawContent = delegate(Screen s, FrameBox frame, Rect r) {
                     s.Fill(r, ' ', app.Theme.List);
                     s.Text(r.X, r.Y, (string)frame.Tag, app.Theme.List);
@@ -310,16 +310,16 @@ namespace TuiDemo {
             string[][] entries = new string[][] {
                 new string[] { "~C~ontrols", "controls:" },
                 new string[] { "Ch~a~rt", "chart:" },
-                new string[] { "~E~ditor with Markdown preview", "md:" + Sample("page.md") },
-                new string[] { "~W~rite (rich text)", "write:" + Sample("write.md") },
-                new string[] { "~S~heet (table)", "sheet:" },
-                new string[] { "~L~ist with seals", "list:" + Sample("layers.md") },
-                new string[] { "~B~ig fonts", "big:gray" },
-                new string[] { "Wa~v~e (logic analyser)", "wave:" + Sample("wave.vcd") },
-                new string[] { "~T~erminal (loopback)", "term:" },
+                new string[] { "~E~ditor with Markdown Preview", "md:" + Sample("page.md") },
+                new string[] { "~W~rite (Rich Text)", "write:" + Sample("write.md") },
+                new string[] { "~S~heet (Table)", "sheet:" },
+                new string[] { "~L~ist with Seals", "list:" + Sample("layers.md") },
+                new string[] { "~B~ig Fonts", "big:gray" },
+                new string[] { "Wa~v~e (Logic Analyser)", "wave:" + Sample("wave.vcd") },
+                new string[] { "~T~erminal (Loopback)", "term:" },
                 new string[] { "~D~ots (Sixel)", "dots:" },
-                new string[] { "~H~ex view", "hex:" },
-                new string[] { "~F~rames (page layout)", "frames:" },
+                new string[] { "~H~ex View", "hex:" },
+                new string[] { "~F~rames (Page Layout)", "frames:" },
             };
             for (int i = 0; i < entries.Length; i++) {
                 string what = entries[i][1];
@@ -332,9 +332,9 @@ namespace TuiDemo {
 
         // The menu that chooses what big text is drawn with where it follows the default.
         static Menu PixelMenu(WorkbenchApp app) {
-            Menu menu = new Menu("~B~ig text");
+            Menu menu = new Menu("~B~ig Text");
             BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
-            string[] texts = new string[] { "~H~alf blocks", "~Q~uadrant blocks", "~S~ixel" };
+            string[] texts = new string[] { "~H~alf Blocks", "~Q~uadrant Blocks", "~S~ixel" };
             for (int i = 0; i < kinds.Length; i++) {
                 BigPixels kind = kinds[i];
                 MenuItem item = new MenuItem(texts[i], "", null, "");
@@ -350,7 +350,7 @@ namespace TuiDemo {
             Languages.RegisterBuiltIn();
             using WorkbenchApp app = new WorkbenchApp();
             Menu file = new Menu("~F~ile");
-            file.Add("~S~ixel pictures...", "", null, "What is drawn with Sixel; measure the terminal")
+            file.Add("~S~ixel Pictures...", "", null, "What is drawn with Sixel; measure the terminal")
                 .Do(delegate() { SixelDialog.Show(app); });
             file.Separator();
             file.Add("E~x~it", "Ctrl+Q", "demo.exit", "Leave the program");
@@ -365,9 +365,9 @@ namespace TuiDemo {
             });
             app.Bind("Ctrl+Q", "demo.exit");
             Menu view = new Menu("~V~iew");
-            view.Add("Split ~s~ide by side", "", "view.panes.columns", "Two views of the document, left and right");
-            view.Add("Split ~t~op and bottom", "", "view.panes.rows", "Two views of the document, one above the other");
-            view.Add("~O~ne view", "", "view.panes.off", "Join the split view");
+            view.Add("Split ~S~ide by Side", "", "view.panes.columns", "Two views of the document, left and right");
+            view.Add("Split ~T~op and Bottom", "", "view.panes.rows", "Two views of the document, one above the other");
+            view.Add("~O~ne View", "", "view.panes.off", "Join the split view");
             app.Menus.Add(view);
             app.Menus.Add(ShowMenu(app));
             app.Menus.Add(PixelMenu(app));

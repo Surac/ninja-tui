@@ -231,7 +231,7 @@ namespace NjTui {
             if (!Current.Modified || Current.ReadOnly || Views().Count > 1) {
                 return true;
             }
-            int r = App.MessageBox("Unsaved changes", "Save the changes to " + (Current.FileName != null ? System.IO.Path.GetFileName(Current.FileName) : Title) + "?", "~S~ave", "~D~on't save", "Cancel");
+            int r = App.MessageBox("Unsaved Changes", "Save the changes to " + (Current.FileName != null ? System.IO.Path.GetFileName(Current.FileName) : Title) + "?", "~S~ave", "~D~on't Save", "Cancel");
             if (r == 0) {
                 if (Current.FileName == null) {
                     string f = FileDialog.Ask(App, "Save File As", "", true);

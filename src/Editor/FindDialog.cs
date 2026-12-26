@@ -21,24 +21,24 @@ namespace NjTui {
             d.HelpContext = replace ? "menu:Replace" : "menu:Find";
             InputLine find = new InputLine(3, 3, 54, word != null && word.Length > 0 ? word : o.Find);
             find.History = history;
-            d.Add(new Label(2, 2, label ?? "~T~ext to find", find));
+            d.Add(new Label(2, 2, label ?? "~T~ext to Find", find));
             d.Add(find);
             InputLine rep = null;
             int y = 5;
             if (replace) {
                 rep = new InputLine(3, 6, 54, o.Replace);
-                d.Add(new Label(2, 5, "~N~ew text", rep));
+                d.Add(new Label(2, 5, "~N~ew Text", rep));
                 d.Add(rep);
                 y = 8;
             }
             List<string> names = new List<string>();
-            names.Add("~C~ase sensitive");
+            names.Add("~C~ase Sensitive");
             if (words) {
-                names.Add("~W~hole words only");
-                names.Add("Regular e~x~pression");
+                names.Add("~W~hole Words Only");
+                names.Add("Regular E~x~pression");
             }
             if (replace) {
-                names.Add("~P~rompt on replace");
+                names.Add("~P~rompt on Replace");
             }
             CheckGroup opts = new CheckGroup(3, y + 1, 24, names.ToArray(), false);
             opts.Checked[0] = o.CaseSensitive;
@@ -55,7 +55,7 @@ namespace NjTui {
             dir.Value = o.Backward ? 1 : 0;
             d.Add(new GroupBox("Direction", dir));
             d.Add(dir);
-            CheckGroup origin = new CheckGroup(33, y + 6, 22, new string[] { "~F~rom cursor", "~E~ntire scope" }, true);
+            CheckGroup origin = new CheckGroup(33, y + 6, 22, new string[] { "~F~rom Cursor", "~E~ntire Scope" }, true);
             origin.Value = o.FromCursor ? 0 : 1;
             d.Add(new GroupBox("Origin", origin));
             d.Add(origin);
@@ -63,7 +63,7 @@ namespace NjTui {
             ok.Default = true;
             d.Add(ok);
             if (replace) {
-                d.Add(new Button(18, h - 3, "Replace ~a~ll", DialogResult.Extra));
+                d.Add(new Button(18, h - 3, "Replace ~A~ll", DialogResult.Extra));
             }
             d.Add(new Button(replace ? 38 : 32, h - 3, "Cancel", 0));
             d.FocusOn(find);

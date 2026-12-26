@@ -2,21 +2,21 @@
 expect A text user interface library
 expect Show
 keys \esc
-expect Check boxes
+expect Check Boxes
 dump
-expect Radio buttons
+expect Radio Buttons
 expect [ OK ]
 # a right click opens the control's menu inside the dialog; Esc closes the menu, not the dialog
 rclick Project
-expect Copy name
+expect Copy Name
 keys \e
 wait 300
-absent Copy name
-expect Radio buttons
+absent Copy Name
+expect Radio Buttons
 keys \e
 wait 300
 keys \esa
-expect Builds per day
+expect Builds per Day
 keys \e
 wait 300
 keys \ese
@@ -28,7 +28,7 @@ expect Sheet
 keys \esl
 expect List
 keys \esb
-expect Big fonts
+expect Big Fonts
 keys \esv
 expect Wave
 keys \est
@@ -38,7 +38,7 @@ expect Dots
 keys \esh
 expect Hex
 keys \eb
-expect Quadrant blocks
+expect Quadrant Blocks
 keys \e
 wait 300
 keys \x11

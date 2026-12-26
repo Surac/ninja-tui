@@ -497,12 +497,12 @@ namespace NjTui {
             if (m.Items.Count > 0) {
                 m.Separator();
             }
-            m.Add("New ~f~ile...", "", null, "A new empty file in this folder").Do(delegate() { NewFile(FolderOf(k)); })
-                .Add("New fol~d~er...", "", null, "A new folder in this folder").Do(delegate() { NewFolder(FolderOf(k)); })
+            m.Add("New ~F~ile...", "", null, "A new empty file in this folder").Do(delegate() { NewFile(FolderOf(k)); })
+                .Add("New Fol~d~er...", "", null, "A new folder in this folder").Do(delegate() { NewFolder(FolderOf(k)); })
                 .Add("Re~n~ame...", "", null, "Give the file or folder another name").Do(delegate() { Rename(p); })
                 .Add("De~l~ete...", "Del", null, "Delete the file or folder (asks first)").Do(delegate() { Delete(p); })
                 .Separator()
-                .Add("Copy ~p~ath", "", null, "The full path to the clipboard").Do(delegate() {
+                .Add("Copy ~P~ath", "", null, "The full path to the clipboard").Do(delegate() {
                     TextClipboard.Set(p);
                     App.Message = "Copied: " + p;
                 })
@@ -520,8 +520,8 @@ namespace NjTui {
                 if (m.Items.Count > 0) {
                     m.Separator();
                 }
-                m.Add("New ~f~ile...", "", null, "A new empty file in the root folder").Do(delegate() { NewFile(Root); })
-                    .Add("New fol~d~er...", "", null, "A new folder in the root folder").Do(delegate() { NewFolder(Root); })
+                m.Add("New ~F~ile...", "", null, "A new empty file in the root folder").Do(delegate() { NewFile(Root); })
+                    .Add("New Fol~d~er...", "", null, "A new folder in the root folder").Do(delegate() { NewFolder(Root); })
                     .Add("~R~efresh", "", null, "Read the folders again").Do(Refresh);
             }
             return m.Items.Count > 0 ? m : null;
@@ -573,7 +573,7 @@ namespace NjTui {
             if (path == null || string.Equals(path, Root, StringComparison.OrdinalIgnoreCase) || AllowRename != null && !AllowRename(path)) {
                 return;
             }
-            string name = App.InputBox("Rename", "~N~ew name", Path.GetFileName(path));
+            string name = App.InputBox("Rename", "~N~ew Name", Path.GetFileName(path));
             string p = Target(Path.GetDirectoryName(path), name);
             if (p == null || p == path) {
                 return;
@@ -775,7 +775,7 @@ namespace NjTui {
             Button open = new Button(2, h - 3, "~O~pen", DialogResult.Ok);
             open.Default = true;
             d.Add(open);
-            Button add = new Button(13, h - 3, "~A~dd root", DialogResult.Cancelled);
+            Button add = new Button(13, h - 3, "~A~dd Root", DialogResult.Cancelled);
             add.Click += delegate(object sender, System.EventArgs args) {
                 AddFavorite(Tree.Files.Root);
                 fill();
@@ -799,15 +799,15 @@ namespace NjTui {
 
         /// <summary>The kit's entries for a File menu: open folder, favorite folders.</summary>
         public void FileItems(Menu m) {
-            m.Add("Open fol~d~er...", "", "file.folder", "Another folder for the file tree")
-                .Add("Fa~v~orite folders...", "", "files.favorites", "Folders you go to often");
+            m.Add("Open Fol~d~er...", "", "file.folder", "Another folder for the file tree")
+                .Add("Fa~v~orite Folders...", "", "files.favorites", "Folders you go to often");
         }
 
         /// <summary>The kit's entries for a View menu: file tree, refresh, show the active file.</summary>
         public void ViewItems(Menu m) {
-            m.Add("~F~ile tree", "Ctrl+B", "view.tree", "Show or hide the file tree").Check(delegate() { return !_app.LeftHidden && _app.Windows.Contains(Tree); })
-                .Add("~R~efresh file tree", "F5", "view.refresh", "Read the folders again")
-                .Add("Show file in tree", "", "files.reveal", "Select the active text's file in the tree");
+            m.Add("~F~ile Tree", "Ctrl+B", "view.tree", "Show or hide the file tree").Check(delegate() { return !_app.LeftHidden && _app.Windows.Contains(Tree); })
+                .Add("~R~efresh File Tree", "F5", "view.refresh", "Read the folders again")
+                .Add("Show File in Tree", "", "files.reveal", "Select the active text's file in the tree");
         }
 
         /// <summary>The kit's keys: Ctrl+B file tree, F5 refresh.</summary>

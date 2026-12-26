@@ -111,7 +111,7 @@ namespace NjTui {
             if (r == null || s == null || !r.Editable) {
                 return;
             }
-            string v = App.InputBox("Set register", "~V~alue of " + r.Name + " (hex; 10. decimal)", Hex(r));
+            string v = App.InputBox("Set Register", "~V~alue of " + r.Name + " (hex; 10. decimal)", Hex(r));
             ulong n;
             if (v == null) {
                 return;
@@ -133,9 +133,9 @@ namespace NjTui {
             App.Command("debug.reg.memory", delegate() { _kit.ShowMemory(r.Value); });
             App.Command("debug.reg.disasm", delegate() { _kit.ShowDisassembly(r.Value); });
             return new Menu("")
-                .Add("~S~et value...", "Enter", "debug.reg.edit", "Give the register a new value")
-                .Add("Show in ~m~emory", "", "debug.reg.memory", "The memory at the address the register holds")
-                .Add("Show in ~d~isassembly", "", "debug.reg.disasm", "The code at the address the register holds");
+                .Add("~S~et Value...", "Enter", "debug.reg.edit", "Give the register a new value")
+                .Add("Show in ~M~emory", "", "debug.reg.memory", "The memory at the address the register holds")
+                .Add("Show in ~D~isassembly", "", "debug.reg.disasm", "The code at the address the register holds");
         }
     }
 
@@ -259,7 +259,7 @@ namespace NjTui {
                 return;
             }
             string x = _kit.Watches[k];
-            string v = App.InputBox("Set value", "~V~alue of " + x, "");
+            string v = App.InputBox("Set Value", "~V~alue of " + x, "");
             if (v == null || v.Trim().Length == 0) {
                 return;
             }
@@ -277,8 +277,8 @@ namespace NjTui {
             App.Command("debug.watch.set", delegate() { SetValue(k); });
             App.Command("debug.watch.edit", delegate() { Edit(k); });
             return new Menu("")
-                .Add("~S~et value...", "=", "debug.watch.set", "Give what the expression names a new value")
-                .Add("~E~dit expression...", "Enter", "debug.watch.edit", "Change the expression");
+                .Add("~S~et Value...", "=", "debug.watch.set", "Give what the expression names a new value")
+                .Add("~E~dit Expression...", "Enter", "debug.watch.edit", "Change the expression");
         }
 
         /// <summary>One row per expression; a value that differs from the stop before is marked.</summary>
@@ -302,7 +302,7 @@ namespace NjTui {
 
         /// <summary>Asks for an expression: a new one (k &lt; 0) or a change of watch k (empty removes it).</summary>
         void Edit(int k) {
-            string x = App.InputBox(k < 0 ? "Add watch" : "Edit watch", "~E~xpression", k < 0 ? "" : _kit.Watches[k]);
+            string x = App.InputBox(k < 0 ? "Add Watch" : "Edit Watch", "~E~xpression", k < 0 ? "" : _kit.Watches[k]);
             if (x == null) {
                 return;
             }
@@ -402,7 +402,7 @@ namespace NjTui {
                 if (b == null) {
                     return;
                 }
-                string c = App.InputBox("Breakpoint condition", "~S~top only when (empty: always)", b.Condition ?? "");
+                string c = App.InputBox("Breakpoint Condition", "~S~top Only When (Empty: Always)", b.Condition ?? "");
                 if (c != null) {
                     b.Condition = c.Trim().Length > 0 ? c.Trim() : null;
                     b.ConditionPlace = null;
@@ -413,7 +413,7 @@ namespace NjTui {
                 if (b == null) {
                     return;
                 }
-                string c = App.InputBox("Hit count", "~S~top from hit number (empty: every hit)", b.FromHit > 1 ? b.FromHit.ToString() : "");
+                string c = App.InputBox("Hit Count", "~S~top from Hit Number (Empty: Every Hit)", b.FromHit > 1 ? b.FromHit.ToString() : "");
                 int n;
                 if (c != null) {
                     b.FromHit = int.TryParse(c.Trim(), out n) && n > 1 ? n : 0;
@@ -430,11 +430,11 @@ namespace NjTui {
             if (b != null) {
                 m.Add(b.Enabled ? "~D~isable" : "~E~nable", "Space", "debug.bp.flip", "Keep the breakpoint but let it stop or not")
                     .Add("~C~ondition...", "", "debug.bp.condition", "Stop only when an expression is true")
-                    .Add("~H~it count...", "", "debug.bp.hits", "Stop only from the N-th hit on")
+                    .Add("~H~it Count...", "", "debug.bp.hits", "Stop only from the N-th hit on")
                     .Add("~R~emove", "Del", "debug.bp.remove", "Remove the breakpoint")
                     .Separator();
             }
-            m.Add("Remove ~a~ll", "", "debug.clearbreaks", "Remove every breakpoint");
+            m.Add("Remove ~A~ll", "", "debug.clearbreaks", "Remove every breakpoint");
             return m;
         }
     }

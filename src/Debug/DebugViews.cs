@@ -42,7 +42,7 @@ namespace NjTui {
     /// <summary>The call stack of the selected thread; Enter selects a frame (variables, watches and the editor follow).</summary>
     public sealed class CallStackWindow : DebugListWindow {
         /// <summary>The call stack pane of a kit.</summary>
-        public CallStackWindow(DebugKit kit) : base(kit, "Call stack", new FrameRows(kit)) {
+        public CallStackWindow(DebugKit kit) : base(kit, "Call Stack", new FrameRows(kit)) {
         }
     }
 

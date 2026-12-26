@@ -239,10 +239,10 @@ namespace NjTui {
             get { return _all; }
         }
 
-        /// <summary>The name of a module for menus and the status line: its Title, else its name with a capital ("Plain text" for Plain).</summary>
+        /// <summary>The name of a module for menus and the status line: its Title, else its name with a capital ("Plain Text" for Plain).</summary>
         public static string DisplayName(SourceKind k) {
             if (k == null || k == Plain || string.IsNullOrEmpty(k.Name)) {
-                return "Plain text";
+                return "Plain Text";
             }
             if (k.Title != null) {
                 return k.Title;

@@ -180,7 +180,7 @@ namespace NjTui {
             if (s == null || !v.Editable) {
                 return;
             }
-            string x = App.InputBox("Set variable", "~V~alue of " + v.Name, v.Value);
+            string x = App.InputBox("Set Variable", "~V~alue of " + v.Name, v.Value);
             if (x == null) {
                 return;
             }
@@ -359,7 +359,7 @@ namespace NjTui {
             if (s == null || !r.Writable || s.State != DebugState.Paused) {
                 return;
             }
-            string x = App.InputBox("Write register", "~V~alue for " + r.Name + " (hex; 10. decimal)", "");
+            string x = App.InputBox("Write Register", "~V~alue for " + r.Name + " (hex; 10. decimal)", "");
             ulong v;
             if (x == null) {
                 return;
@@ -415,9 +415,9 @@ namespace NjTui {
             App.Command("debug.io.write", delegate() { Write(r); });
             App.Command("debug.io.info", delegate() { App.Message = r.Name + ": " + r.Text; });
             return new Menu("")
-                .Add("~C~heck / uncheck", "Space", "debug.io.watch", "Read this register at each stop")
-                .Add("Read ~o~nce", "Enter", "debug.io.read", "Read it now, side effects included")
-                .Add("~W~rite value...", "=", "debug.io.write", "Write a value to the register")
+                .Add("~C~heck / Uncheck", "Space", "debug.io.watch", "Read this register at each stop")
+                .Add("Read ~O~nce", "Enter", "debug.io.read", "Read it now, side effects included")
+                .Add("~W~rite Value...", "=", "debug.io.write", "Write a value to the register")
                 .Add("~M~eaning", "", "debug.io.info", "What the register is for");
         }
     }

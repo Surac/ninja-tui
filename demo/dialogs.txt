@@ -14,7 +14,7 @@ expect Kept
 keys \ed
 wait 200
 keys i
-expect New name
+expect New Name
 keys \r
 expect Name: draft
 keys \ed

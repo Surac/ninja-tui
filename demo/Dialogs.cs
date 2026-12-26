@@ -23,7 +23,7 @@ namespace TuiDemo {
         // The menu with one entry per dialog.
         public static Menu DialogMenu(WorkbenchApp app) {
             Menu menu = new Menu("~D~ialogs");
-            Add(menu, "~M~essage box", delegate() {
+            Add(menu, "~M~essage Box", delegate() {
                 int i = app.MessageBox("Message", "Which way?", "~L~eft", "~R~ight", "Cancel");
                 app.Message = i == 0 ? "Left" : i == 1 ? "Right" : "Nothing chosen";
             });
@@ -31,16 +31,16 @@ namespace TuiDemo {
                 app.Message = app.Confirm("Delete", "Delete the draft?", "~D~elete") ? "Deleted" : "Kept";
             });
             Add(menu, "~I~nput", delegate() {
-                string name = app.InputBox("Rename", "~N~ew name", "draft");
+                string name = app.InputBox("Rename", "~N~ew Name", "draft");
                 app.Message = name == null ? "Cancelled" : "Name: " + name;
             });
-            Add(menu, "~O~pen file...", delegate() {
+            Add(menu, "~O~pen File...", delegate() {
                 FileDialogOptions o = new FileDialogOptions();
                 o.Mask = "*.md";
                 string path = FileDialog.Ask(app, "Open", o);
                 app.Message = path == null ? "Cancelled" : "Open " + path;
             });
-            Add(menu, "~S~ave file as...", delegate() {
+            Add(menu, "~S~ave File As...", delegate() {
                 string path = FileDialog.Ask(app, "Save As", "*.md", true);
                 app.Message = path == null ? "Cancelled" : "Save to " + path;
             });
@@ -55,11 +55,11 @@ namespace TuiDemo {
                 int rgb = ColorDialog.Ask(app, "Colour", 0x3060c0);
                 app.Message = rgb < 0 ? "Cancelled" : "Colour #" + rgb.ToString("x6");
             });
-            Add(menu, "C~h~aracter map", delegate() {
+            Add(menu, "C~h~aracter Map", delegate() {
                 string ch = CharMapDialog.Ask(app);
                 app.Message = ch == null ? "Cancelled" : "Character " + ch;
             });
-            Add(menu, "~W~ork with progress", delegate() {
+            Add(menu, "~W~ork with Progress", delegate() {
                 bool done = BusyDialog.Run(app, "Counting", delegate(BusyDialog job) {
                     for (int i = 0; i <= 50 && !job.CancelRequested; i++) {
                         job.Report("counting", i, 50);

@@ -372,8 +372,8 @@ namespace NjTui {
             }
             Selected = hit;
             Menu m = new Menu("Frame");
-            Entry(m, "Bring to ~f~ront", "+", delegate() { ToFront(hit); });
-            Entry(m, "Send to ~b~ack", "-", delegate() { ToBack(hit); });
+            Entry(m, "Bring to ~F~ront", "+", delegate() { ToFront(hit); });
+            Entry(m, "Send to ~B~ack", "-", delegate() { ToBack(hit); });
             if (DeleteRequested != null) {
                 Entry(m, "~D~elete", "Del", delegate() { DeleteRequested(hit); });
             }

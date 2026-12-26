@@ -1,5 +1,5 @@
 # the big fonts are drawn: half blocks are on the screen
-expect Big fonts
+expect Big Fonts
 expect ▀▄
 expect █
 dump

@@ -315,11 +315,11 @@ namespace NjTui {
             basic.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
             pal.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
             gray.ItemActivate += delegate(object sender, System.EventArgs args) { done(); };
-            d.Add(new Label(2, 2, "~B~asic colors", basic));
+            d.Add(new Label(2, 2, "~B~asic Colors", basic));
             d.Add(basic);
             d.Add(new Label(41, 2, "Preview", null));
             d.Add(preview);
-            d.Add(new Label(2, 6, "~P~alette (256 colors)", pal));
+            d.Add(new Label(2, 6, "~P~alette (256 Colors)", pal));
             d.Add(pal);
             d.Add(new Label(2, 13, "~G~rays", gray));
             d.Add(gray);
