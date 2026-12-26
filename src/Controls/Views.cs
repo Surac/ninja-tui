@@ -116,9 +116,9 @@ namespace NjTui {
         /// <summary>Big Markdown heading "###" (3 rows).</summary>
         public byte Heading3 { get; set; } = Color.Attr(Color.Black, Color.Cyan);
         /// <summary>Big Markdown heading "####" (3 rows).</summary>
-        public byte Heading4 { get; set; } = Color.Attr(Color.Blue, Color.Cyan);
+        public byte Heading4 { get; set; } = Color.Attr(Color.Black, Color.Cyan);
         /// <summary>Markdown heading "#####" (bold).</summary>
-        public byte Heading5 { get; set; } = Color.Attr(Color.Yellow, Color.Cyan);
+        public byte Heading5 { get; set; } = Color.Attr(Color.White, Color.Cyan);
         /// <summary>Markdown heading "######" (bold).</summary>
         public byte Heading6 { get; set; } = Color.Attr(Color.White, Color.Cyan);
         /// <summary>Code in the help.</summary>

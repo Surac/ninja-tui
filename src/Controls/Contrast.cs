@@ -24,6 +24,8 @@ namespace NjTui {
         public const double Text = 4.5;
         /// <summary>Minimum contrast ratio for non-text parts such as frames and bars (WCAG 2.1 AA).</summary>
         public const double Graphics = 3.0;
+        /// <summary>Minimum contrast ratio for large text, such as the 3 to 5 row headings (WCAG 2 AA, SC 1.4.3).</summary>
+        public const double LargeText = 3.0;
 
         /// <summary>Relative luminance of an sRGB color (WCAG 2 definition).</summary>
         public static double Luminance(int rgb) {
@@ -141,10 +143,10 @@ namespace NjTui {
             Add(l, "HelpLink", t.HelpLink, Text);
             Add(l, "HelpLinkSel", t.HelpLinkSel, Text);
             Add(l, "HelpHeading", t.HelpHeading, Text);
-            Add(l, "Heading1", t.Heading1, Text);
-            Add(l, "Heading2", t.Heading2, Text);
-            Add(l, "Heading3", t.Heading3, Text);
-            Add(l, "Heading4", t.Heading4, Text);
+            Add(l, "Heading1", t.Heading1, LargeText);
+            Add(l, "Heading2", t.Heading2, LargeText);
+            Add(l, "Heading3", t.Heading3, LargeText);
+            Add(l, "Heading4", t.Heading4, LargeText);
             Add(l, "Heading5", t.Heading5, Text);
             Add(l, "Heading6", t.Heading6, Text);
             Add(l, "HelpCode", t.HelpCode, Text);
