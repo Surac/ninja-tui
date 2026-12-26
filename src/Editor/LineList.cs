@@ -139,6 +139,7 @@ namespace NjTui {
             }
             Menu m = new Menu("Lines");
             m.Add("~C~opy", "Ctrl+C", null, "the selected line to the clipboard").Do(Copy).When(delegate() { return Selected >= 0; });
+            m.Separator();
             m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
             return m;
         }

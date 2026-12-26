@@ -955,6 +955,7 @@ namespace NjTui {
             Opt(m, "Send ~T~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
             Opt(m, "Send B~y~tes (Hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
             Opt(m, "Send ~F~ile...", "the bytes of a file", null, AskSendFile);
+            m.Separator();
             Opt(m, _capture == null ? "Capt~u~re to File..." : "Stop Capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
             m.Separator();
             Opt(m, "Cle~a~r", "empty the screen, the scrollback and the hex rows", null, Clear);

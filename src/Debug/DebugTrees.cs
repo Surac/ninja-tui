@@ -418,6 +418,7 @@ namespace NjTui {
                 .Add("~C~heck / Uncheck", "Space", "debug.io.watch", "Read this register at each stop")
                 .Add("Read ~O~nce", "Enter", "debug.io.read", "Read it now, side effects included")
                 .Add("~W~rite Value...", "=", "debug.io.write", "Write a value to the register")
+                .Separator()
                 .Add("~M~eaning", "", "debug.io.info", "What the register is for");
         }
     }

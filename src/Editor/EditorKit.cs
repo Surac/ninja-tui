@@ -195,7 +195,6 @@ namespace NjTui {
                 .Add("~C~opy", "Ctrl+C", "edit.copy", "Copy the selection to the clipboard").When(HasEditor, "No file is open")
                 .Add("~P~aste", "Ctrl+V", "edit.paste", "Insert the clipboard").When(HasEditor, "No file is open")
                 .Add("Select ~A~ll", "Ctrl+A", "edit.selectall", "Select the whole text").When(HasEditor, "No file is open")
-                .Add("Insert C~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("~F~old or Unfold", "F7", "edit.fold", "Fold the block at the cursor, or open it").When(HasEditor, "No file is open")
                 .Add("Fold A~l~l", "Shift+F7", "edit.foldall", "Fold every outer block").When(HasEditor, "No file is open")
@@ -207,6 +206,7 @@ namespace NjTui {
                 .Separator()
                 .Add("Complete ~W~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
                 .Add("Completion Li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
+                .Add("Insert C~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
                 .Add("Insert Snipp~e~t...", "", "edit.snippets", "The snippets of the text's language; Tab after a prefix expands one too").When(HasEditor, "No file is open");
         }
 
@@ -244,6 +244,7 @@ namespace NjTui {
                 .Add("White~s~pace", "", "view.whitespace", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
                 .Add("R~u~ler", "", "view.ruler", "A column ruler above the text").Check(delegate() { return Options.Ruler; })
                 .Add("Indent ~G~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
+                .Separator()
                 .Add("Wrap Guide ~O~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
                 .Add("Wrap Guide at ~8~0", "", "view.guide80", "A line after column 80; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 80; })
                 .Add("Wrap Guide at ~1~32", "", "view.guide132", "A line after column 132; word wrap breaks there").Check(delegate() { return Options.WrapGuide == 132; })

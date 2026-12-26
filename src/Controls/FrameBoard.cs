@@ -375,6 +375,7 @@ namespace NjTui {
             Entry(m, "Bring to ~F~ront", "+", delegate() { ToFront(hit); });
             Entry(m, "Send to ~B~ack", "-", delegate() { ToBack(hit); });
             if (DeleteRequested != null) {
+                m.Separator();
                 Entry(m, "~D~elete", "Del", delegate() { DeleteRequested(hit); });
             }
             if (FrameMenu != null) {

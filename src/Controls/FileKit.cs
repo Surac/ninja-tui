@@ -499,6 +499,7 @@ namespace NjTui {
             }
             m.Add("New ~F~ile...", "", null, "A new empty file in this folder").Do(delegate() { NewFile(FolderOf(k)); })
                 .Add("New Fol~d~er...", "", null, "A new folder in this folder").Do(delegate() { NewFolder(FolderOf(k)); })
+                .Separator()
                 .Add("Re~n~ame...", "", null, "Give the file or folder another name").Do(delegate() { Rename(p); })
                 .Add("De~l~ete...", "Del", null, "Delete the file or folder (asks first)").Do(delegate() { Delete(p); })
                 .Separator()
@@ -506,6 +507,7 @@ namespace NjTui {
                     TextClipboard.Set(p);
                     App.Message = "Copied: " + p;
                 })
+                .Separator()
                 .Add("~R~efresh", "", null, "Read the folders again").Do(Refresh);
             return m;
         }
@@ -522,6 +524,7 @@ namespace NjTui {
                 }
                 m.Add("New ~F~ile...", "", null, "A new empty file in the root folder").Do(delegate() { NewFile(Root); })
                     .Add("New Fol~d~er...", "", null, "A new folder in the root folder").Do(delegate() { NewFolder(Root); })
+                    .Separator()
                     .Add("~R~efresh", "", null, "Read the folders again").Do(Refresh);
             }
             return m.Items.Count > 0 ? m : null;

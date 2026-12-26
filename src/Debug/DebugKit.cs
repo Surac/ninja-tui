@@ -801,6 +801,7 @@ namespace NjTui {
                 .Separator()
                 .Add("Toggle ~B~reakpoint", "F9", "debug.toggle", "Set or remove a breakpoint on the cursor line or the selected instruction")
                 .Add("Remove ~A~ll Breakpoints", "", "debug.clearbreaks", "Remove every breakpoint")
+                .Separator()
                 .Add("R~e~cord Trace", "", "debug.trace.record", "Record executed instructions and data accesses while the program runs").Check(delegate() { return _session != null && _session.TraceRecording(); })
                 .Add("Wea~v~e Trace into Disassembly", "", "debug.trace.weave", "Weave the recorded trace into the disassembly").Check(delegate() { Make(); return Disassembly.Current.ShowTrace; })
                 .Separator()

@@ -234,9 +234,10 @@ namespace NjTui {
                 .Add("~G~o to Record...", "Ctrl+G", "debug.trace.goto", "Select a record by its number")
                 .Add("~F~ind...", "Ctrl+F", "debug.trace.find", "Find an address, an instruction or an event")
                 .Add("Find ~N~ext", "F3", "debug.trace.next", "Find the text again")
-                .Add("Follow N~e~west", "End", "debug.trace.follow", "Keep the newest record in view").Check(delegate() { return _box.Follow; })
+                .Separator()
                 .Add("Cop~y~ Row", "Ctrl+C", "debug.trace.copy", "The cells of the record, with tabs between them")
                 .Separator()
+                .Add("Follow N~e~west", "End", "debug.trace.follow", "Keep the newest record in view").Check(delegate() { return _box.Follow; })
                 .Add("~R~ecord Trace", "", "debug.trace.record", "Record the trace while the program runs").Check(delegate() { return s != null && s.TraceRecording(); })
                 .Add("C~l~ear Trace", "", "debug.trace.clear", "Forget the recorded trace");
         }

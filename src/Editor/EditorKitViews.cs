@@ -56,6 +56,7 @@ namespace NjTui {
                 .When(delegate() { return App.ActiveWindow is HexWindow || App.ActiveWindow is EditorWindow; }, "No file is open")
                 .Check(delegate() { return App.ActiveWindow is HexWindow; })
                 .Add("Hex Ins~p~ector", "", "view.hexinspector", "What the bytes at the hex cursor mean: numbers, times, text").Check(delegate() { return App.PanelShown(Inspector); })
+                .Separator()
                 .Add("Mar~k~down Preview", "", "view.mdpreview", "The active Markdown text rendered beside it; it follows the typing")
                 .When(HasEditor, "No file is open")
                 .Check(delegate() { return PreviewOpen(); })

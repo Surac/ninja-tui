@@ -1508,6 +1508,7 @@ namespace NjTui {
             Entry(m, "~P~aste", "Ctrl+V", Paste);
             m.Separator();
             m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
+            m.Separator();
             m.Add("Free~z~e Panes", "", null, "keep the rows above and the columns left of this cell in view").Do(delegate() {
                 Freeze(_row, _col);
                 _top = _frozenRows;

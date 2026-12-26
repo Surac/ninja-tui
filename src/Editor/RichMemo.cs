@@ -723,32 +723,29 @@ namespace NjTui {
             Entry(m, "~I~talic", "Alt+I", delegate() { ToggleItalic(); });
             Entry(m, "~U~nderline", "Alt+U", delegate() { ToggleUnderline(); });
             Entry(m, "~C~olor...", "Alt+R", delegate() { AskColor(); });
-            Entry(m, "~L~ink...", "Ctrl+K", delegate() { AskLink(); });
             m.Separator();
             Entry(m, "~B~ullet List", "Alt+N", delegate() { ToggleBullet(); });
             Entry(m, "~N~umbered List", "Alt+L", delegate() { ToggleNumbered(); });
-            Entry(m, "Insert ~T~able", "Alt+T", delegate() { InsertTable(2, 2); });
-            Entry(m, "~A~lign Table", "Alt+A", delegate() { AlignTable(); });
-            if (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
-                m.Separator();
+            if (Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
+                Entry(m, "Numbering ~1~.1...", "", delegate() { AskNumbering(); });
             }
             if (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops)) {
                 Entry(m, "Paragrap~h~...", "", delegate() { AskParagraph(); });
             }
-            if (Has(RichFeatures.HeadingNumbers) || Has(RichFeatures.ListStyles)) {
-                Entry(m, "Numbering ~1~.1...", "", delegate() { AskNumbering(); });
-            }
+            m.Separator();
+            Entry(m, "~L~ink...", "Ctrl+K", delegate() { AskLink(); });
+            Entry(m, "Insert ~T~able", "Alt+T", delegate() { InsertTable(2, 2); });
+            Entry(m, "~A~lign Table", "Alt+A", delegate() { AlignTable(); });
             if (Has(RichFeatures.Contents)) {
                 Entry(m, "Contents O~v~erview...", "", delegate() { AskContents(); });
+            }
+            if (Has(RichFeatures.Breaks)) {
+                Entry(m, "Line B~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
+                Entry(m, "~P~age Break", "Ctrl+Enter", delegate() { InsertPageBreak(); });
             }
             if (Has(RichFeatures.Ruler)) {
                 m.Separator();
                 Entry(m, ShowRuler ? "Hide R~u~ler" : "Show R~u~ler", "", delegate() { ShowRuler = !ShowRuler; });
-            }
-            if (Has(RichFeatures.Breaks)) {
-                m.Separator();
-                Entry(m, "Line B~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
-                Entry(m, "~P~age Break", "Ctrl+Enter", delegate() { InsertPageBreak(); });
             }
             return m;
         }
@@ -2094,6 +2091,7 @@ namespace NjTui {
             m.Add("~P~aste", "Ctrl+V", null, "the clipboard at the cursor").Do(delegate() { Paste(TextClipboard.Get()); });
             m.Separator();
             m.Add("Select ~A~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
+            m.Separator();
             m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
             m.Separator();
             Menu format = FormatMenu();

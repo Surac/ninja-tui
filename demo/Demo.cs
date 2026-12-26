@@ -176,6 +176,7 @@ namespace TuiDemo {
                     MenuItem empty = new MenuItem("~E~mpty", "Del", null, "Empty the selected cells");
                     empty.Run = sheet.Current.ClearSelection;
                     cell.Add(empty);
+                    cell.Separator();
                     cell.Add("Free~z~e Panes", "", null, "keep the rows above and the columns left of this cell in view")
                         .Do(delegate() { sheet.Current.FrozenRows = row; sheet.Current.FrozenColumns = column; });
                     cell.Add("U~n~freeze", "", null, "every row and column scrolls again")
@@ -310,18 +311,24 @@ namespace TuiDemo {
             string[][] entries = new string[][] {
                 new string[] { "~C~ontrols", "controls:" },
                 new string[] { "Ch~a~rt", "chart:" },
-                new string[] { "~E~ditor with Markdown Preview", "md:" + Sample("page.md") },
-                new string[] { "~W~rite (Rich Text)", "write:" + Sample("write.md") },
                 new string[] { "~S~heet (Table)", "sheet:" },
                 new string[] { "~L~ist with Seals", "list:" + Sample("layers.md") },
-                new string[] { "~B~ig Fonts", "big:gray" },
-                new string[] { "Wa~v~e (Logic Analyser)", "wave:" + Sample("wave.vcd") },
-                new string[] { "~T~erminal (Loopback)", "term:" },
-                new string[] { "~D~ots (Sixel)", "dots:" },
-                new string[] { "~H~ex View", "hex:" },
                 new string[] { "~F~rames (Page Layout)", "frames:" },
+                null,
+                new string[] { "~E~ditor with Markdown Preview", "md:" + Sample("page.md") },
+                new string[] { "~W~rite (Rich Text)", "write:" + Sample("write.md") },
+                new string[] { "~B~ig Fonts", "big:gray" },
+                new string[] { "~H~ex View", "hex:" },
+                null,
+                new string[] { "~T~erminal (Loopback)", "term:" },
+                new string[] { "Wa~v~e (Logic Analyser)", "wave:" + Sample("wave.vcd") },
+                new string[] { "~D~ots (Sixel)", "dots:" },
             };
             for (int i = 0; i < entries.Length; i++) {
+                if (entries[i] == null) {
+                    menu.Separator();
+                    continue;
+                }
                 string what = entries[i][1];
                 MenuItem item = new MenuItem(entries[i][0], "", null, "");
                 item.Run = delegate() { Show(app, what); };

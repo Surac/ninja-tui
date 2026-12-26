@@ -134,6 +134,7 @@ namespace NjTui {
             App.Command("debug.reg.disasm", delegate() { _kit.ShowDisassembly(r.Value); });
             return new Menu("")
                 .Add("~S~et Value...", "Enter", "debug.reg.edit", "Give the register a new value")
+                .Separator()
                 .Add("Show in ~M~emory", "", "debug.reg.memory", "The memory at the address the register holds")
                 .Add("Show in ~D~isassembly", "", "debug.reg.disasm", "The code at the address the register holds");
         }
@@ -431,8 +432,8 @@ namespace NjTui {
                 m.Add(b.Enabled ? "~D~isable" : "~E~nable", "Space", "debug.bp.flip", "Keep the breakpoint but let it stop or not")
                     .Add("~C~ondition...", "", "debug.bp.condition", "Stop only when an expression is true")
                     .Add("~H~it Count...", "", "debug.bp.hits", "Stop only from the N-th hit on")
-                    .Add("~R~emove", "Del", "debug.bp.remove", "Remove the breakpoint")
-                    .Separator();
+                    .Separator()
+                    .Add("~R~emove", "Del", "debug.bp.remove", "Remove the breakpoint");
             }
             m.Add("Remove ~A~ll", "", "debug.clearbreaks", "Remove every breakpoint");
             return m;

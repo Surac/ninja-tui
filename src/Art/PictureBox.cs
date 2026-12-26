@@ -292,9 +292,11 @@ namespace NjTui {
             Entry(m, "~B~lock Graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
             Entry(m, "~S~ixel", delegate() { Mode = PictureMode.Sixel; }, delegate() { return Mode == PictureMode.Sixel; });
             Entry(m, "~K~itty Graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
-            Entry(m, "~W~hole-Number Scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
+            m.Separator();
             Entry(m, "~H~alf Blocks", delegate() { Cells = PictureCells.Half; }, delegate() { return Cells == PictureCells.Half; });
             Entry(m, "~Q~uadrants", delegate() { Cells = PictureCells.Quadrant; }, delegate() { return Cells == PictureCells.Quadrant; });
+            m.Separator();
+            Entry(m, "~W~hole-Number Scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
             return m;
         }
 
