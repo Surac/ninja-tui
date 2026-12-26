@@ -60,19 +60,7 @@ namespace NjTui {
                 RichPar p = _doc.Pars[i];
                 int w = Math.Max(1, width - 2 - Indent(p)), n = p.Text.Length, at = 0;
                 do {
-                    int end = at, used = 0;
-                    while (end < n && (end == at || used + CharWidth(p, end) <= w)) {
-                        used += CharWidth(p, end);
-                        end++;
-                    }
-                    if (end < n && p.Text[end] != ' ') {
-                        for (int k = end; k > at; k--) {
-                            if (p.Text[k - 1] == ' ') {
-                                end = k;
-                                break;
-                            }
-                        }
-                    }
+                    int end = Break(p, at, w);
                     Lines.Add(MakeLine(i, at, end - at, w));
                     at = end;
                 } while (at < n);
@@ -105,13 +93,31 @@ namespace NjTui {
         }
 
         /// <summary>The columns character c of a paragraph takes.</summary>
-        static int CharWidth(RichPar p, int c) {
+        internal static int CharWidth(RichPar p, int c) {
             BigFont f = FontOf(p, c);
             return f == null ? 1 : f.WidthOf(p.Text[c]);
         }
 
+        /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where
+        /// there is one, after one character at least.</summary>
+        internal static int Break(RichPar p, int at, int w) {
+            int n = p.Text.Length, end = at, used = 0;
+            while (end < n && (end == at || used + CharWidth(p, end) <= w)) {
+                used += CharWidth(p, end);
+                end++;
+            }
+            if (end < n && p.Text[end] != ' ') {
+                for (int k = end; k > at; k--) {
+                    if (p.Text[k - 1] == ' ') {
+                        return k;
+                    }
+                }
+            }
+            return end;
+        }
+
         /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
-        RichLine MakeLine(int par, int at, int length, int width) {
+        internal RichLine MakeLine(int par, int at, int length, int width) {
             RichPar p = _doc.Pars[par];
             RichLine l = new RichLine();
             l.Par = par;
