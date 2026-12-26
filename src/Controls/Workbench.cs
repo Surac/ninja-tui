@@ -17,6 +17,9 @@ namespace NjTui {
         /// <summary>highlighted when true</summary>
         public Func<bool> IsCurrent;
 
+        /// <summary>the small picture of the button (null: the library's picture of Icon, if it has one)</summary>
+        public IconPicture Picture;
+
         /// <summary>Button with icon, status line hint and command.</summary>
         public ActivityItem(char icon, string hint, string command, Func<bool> isCurrent) {
             Icon = icon;
@@ -601,6 +604,7 @@ namespace NjTui {
                     s.Put(0, 1 + 2 * i, s.Ascii ? '>' : '▌', Theme.ActivitySel);   // the current view: an accent stroke
                 }
                 s.Put(1, 1 + 2 * i, it.Icon, a);
+                s.Picture(1, 1 + 2 * i, ActivityWidth > 2 ? 2 : 1, it.Picture ?? IconPicture.Of(it.Icon));
             }
             _tabHits.Clear();
             List<DockArea> areas = Areas();
@@ -1133,6 +1137,7 @@ namespace NjTui {
             }
             s.Put(x, ar.Tabs.Y, s.Ascii ? b.Ascii : b.Icon, b.IsOn && !hover ? Theme.BarButtonOn : a);
             s.Put(x + 1, ar.Tabs.Y, ' ', a);
+            s.Picture(x, ar.Tabs.Y, ButtonWidth, b.Picture ?? IconPicture.Of(b.Icon));
             TabHit h = new TabHit();
             h.R = new Rect(x, ar.Tabs.Y, ButtonWidth, 1);
             h.W = front;

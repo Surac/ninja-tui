@@ -270,6 +270,9 @@ namespace NjTui {
                 if (thin && t.ScrollLaneRgb >= 0) {
                     s.SetBgRgb(x, y + i, th && block ? t.ScrollThumbRgb : t.ScrollLaneRgb);
                 }
+                if (arrow) {
+                    s.Picture(x, y + i, 1, IconPicture.Of(c));
+                }
             }
         }
 
@@ -310,6 +313,9 @@ namespace NjTui {
                 s.Put(x + i, y, c, th || arrow ? a : tr);
                 if (thin && t.ScrollLaneRgb >= 0) {
                     s.SetBgRgb(x + i, y, th && block ? t.ScrollThumbRgb : t.ScrollLaneRgb);
+                }
+                if (arrow) {
+                    s.Picture(x + i, y, 1, IconPicture.Of(c));
                 }
             }
         }

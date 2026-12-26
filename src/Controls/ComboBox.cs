@@ -71,6 +71,7 @@ namespace NjTui {
             s.Text(Bounds.X + 1, Bounds.Y, text, a);
             if (Width >= 3) {
                 s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', a);
+                s.Picture(Bounds.X + Width - 2, Bounds.Y, 1, IconPicture.Of('▾'));
             }
             if (Focused) {
                 s.CursorX = -1;

@@ -656,6 +656,7 @@ namespace NjTui {
             s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
             s.Text(Bounds.X + 2, Bounds.Y, Hot.Shorten(Title, Math.Max(0, Bounds.W - 6)), bar);
             s.Put(Bounds.X + Bounds.W - 3, Bounds.Y, s.Ascii ? 'x' : '×', bar);
+            s.Picture(Bounds.X + Bounds.W - 3, Bounds.Y, 1, IconPicture.Of('×'));
             ArrangeButtons();
             ScrollToFocus();
             // controls draw inside the frame only: a text longer than its room is cut at the border
@@ -1497,6 +1498,8 @@ namespace NjTui {
                 int y = Bounds.Y + _top[i];
                 s.Fill(new Rect(Bounds.X, y, Width, _rows[i].Count), ' ', t.List);
                 s.Text(Bounds.X + 1, y, box, a);
+                IconPicture mark = box == "[-]" ? IconPicture.BoxSome : Radio ? (on ? IconPicture.RadioOn : IconPicture.RadioOff) : (on ? IconPicture.BoxOn : IconPicture.BoxOff);
+                s.Picture(Bounds.X + 1, y, 3, mark);
                 for (int r = 0; r < _rows[i].Count; r++) {
                     s.HotText(Bounds.X + 5, y + r, _rows[i][r], t.List, t.ClusterHot);
                 }
@@ -1854,6 +1857,7 @@ namespace NjTui {
                     if (Multi && !heading) {
                         byte ba = k == SelectedIndex ? a : (marked ? t.ListIdleSel : a);
                         s.Text(Bounds.X + 1, Bounds.Y + i, marked ? "[X]" : "[ ]", ba);
+                        s.Picture(Bounds.X + 1, Bounds.Y + i, 3, marked ? IconPicture.BoxOn : IconPicture.BoxOff);
                     }
                     s.Text(Bounds.X + 1 + (heading ? 0 : box), Bounds.Y + i, Row(Items[k], tw - 2 - (heading ? 0 : box)), a);
                     if (marked) {

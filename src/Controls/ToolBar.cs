@@ -84,6 +84,9 @@ namespace NjTui {
                 b.X = x;
                 b.W = b.Text.Length + 1;
                 s.Text(x, Bounds.Y, " " + b.Text, a);
+                if (b.Text.Length == 1) {
+                    s.Picture(x, Bounds.Y, b.W, b.Picture ?? IconPicture.Of(b.Text[0]));
+                }
                 if (!on) {
                     for (int k = 0; k < b.W; k++) {
                         s.SetFgRgb(x + k, Bounds.Y, t.DisabledRgb >= 0 ? t.DisabledRgb : 0x808080);

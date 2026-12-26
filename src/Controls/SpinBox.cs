@@ -60,6 +60,8 @@ namespace NjTui {
             byte arrow = Focused ? t.ListFocusSel : Color.Attr(t.ScrollThumb & 15, (t.List >> 4) & 15);
             s.Put(Bounds.X + fw, Bounds.Y, s.Ascii ? '^' : '▴', arrow);
             s.Put(Bounds.X + fw + 1, Bounds.Y, s.Ascii ? 'v' : '▾', arrow);
+            s.Picture(Bounds.X + fw, Bounds.Y, 1, IconPicture.Of('▴'));
+            s.Picture(Bounds.X + fw + 1, Bounds.Y, 1, IconPicture.Of('▾'));
             if (Focused) {
                 s.CursorX = Bounds.X + fw - 1;
                 s.CursorY = Bounds.Y;

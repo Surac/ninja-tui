@@ -66,8 +66,14 @@ namespace NjTui {
                 }
                 if (Vertical) {
                     s.Put(Bounds.X, Bounds.Y + i, c, a);
+                    if (i == 0 || i == n - 1) {
+                        s.Picture(Bounds.X, Bounds.Y + i, 1, IconPicture.Of(c));
+                    }
                 } else {
                     s.Put(Bounds.X + i, Bounds.Y, c, a);
+                    if (i == 0 || i == n - 1) {
+                        s.Picture(Bounds.X + i, Bounds.Y, 1, IconPicture.Of(c));
+                    }
                 }
             }
             if (Focused) {

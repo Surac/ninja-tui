@@ -399,7 +399,8 @@ namespace NjTui {
                 Screen.Margins = t.HasMargins();
             }
             int cellW, cellH;
-            if (Term.CellPixels(out cellW, out cellH)) {
+            _cellReported = Term.CellPixels(out cellW, out cellH);
+            if (_cellReported) {
                 CellPixelW = cellW;
                 CellPixelH = cellH;
             }
@@ -433,6 +434,17 @@ namespace NjTui {
                 return _sixel == 1;
             }
             set { _sixel = value ? 1 : 0; }
+        }
+
+        /// <summary>Show window buttons, tool bar, check boxes, arrows and seals as small Sixel pictures where the terminal
+        /// has Sixel (a setting of the program; off by default).</summary>
+        public bool IconPictures;
+        bool _cellReported;
+
+        /// <summary>The terminal can show small pictures: it has Sixel and tells the pixel size of its cells (a picture of
+        /// a guessed size would spill over its neighbors).</summary>
+        public bool CanShowIcons {
+            get { return HasSixel && _cellReported; }
         }
 
         /// <summary>One step of the main loop (draw, wait for one event, dispatch it): for a host that waits on other work.</summary>
@@ -662,6 +674,7 @@ namespace NjTui {
                 s.Rgb = Theme.Rgb;
                 s.Invalidate();
             }
+            s.IconPictures = IconPictures && CanShowIcons;
             s.HasSixel = HasSixel;
             s.CellPixelW = CellPixelW;
             s.CellPixelH = CellPixelH;
@@ -1610,6 +1623,7 @@ namespace NjTui {
                 s.HotText(r.X + 2, y, it.Text, a, h);
                 if (it.Checked != null && it.Checked()) {
                     s.Put(r.X + 1, y, s.Ascii ? '*' : '✓', a);
+                    s.Picture(r.X + 1, y, 1, IconPicture.Of('✓'));
                 }
                 if (it.KeyText.Length > 0) {
                     s.Text(r.X + r.W - 2 - it.KeyText.Length, y, it.KeyText, a);
@@ -1622,9 +1636,11 @@ namespace NjTui {
             }
             if (top > 0) {
                 s.Put(r.X + r.W - 1, r.Y + 1, s.Ascii ? '^' : '▲', Theme.Menu);
+                s.Picture(r.X + r.W - 1, r.Y + 1, 1, IconPicture.Of('▲'));
             }
             if (top + r.H - 2 < m.Items.Count) {
                 s.Put(r.X + r.W - 1, r.Y + r.H - 2, s.Ascii ? 'v' : '▼', Theme.Menu);
+                s.Picture(r.X + r.W - 1, r.Y + r.H - 2, 1, IconPicture.Of('▼'));
             }
         }
 

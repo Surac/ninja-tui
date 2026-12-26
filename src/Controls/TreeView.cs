@@ -308,6 +308,10 @@ namespace NjTui {
                         text = text.Substring(0, Math.Max(0, tw - 2)) + "…";
                     }
                     s.Text(Bounds.X + 1, Bounds.Y + i, text, a);
+                    int mark = _rows[k].Depth * 2;
+                    if (_rows[k].Branch && mark < text.Length && mark + 1 < tw) {
+                        s.Picture(Bounds.X + 1 + mark, Bounds.Y + i, 1, IconPicture.Of(text[mark]));
+                    }
                     int rgb = RowRgb != null && !(k == Nav.Selected && Focused) ? RowRgb(k) : -1;
                     for (int c = 0; rgb >= 0 && c < text.Length && c + 1 < tw; c++) {
                         s.SetFgRgb(Bounds.X + 1 + c, Bounds.Y + i, rgb);

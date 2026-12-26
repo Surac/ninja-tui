@@ -59,11 +59,16 @@ namespace NjTui {
         /// <summary>The seal blinks.</summary>
         public bool Blinks;
 
+        /// <summary>A picture in place of the mark where small pictures are on (null: the library's picture of the mark,
+        /// if it has one). A blinking seal stays a character.</summary>
+        public IconPicture Picture;
+
         /// <summary>A seal of a character and colors.</summary>
         public Seal(char mark, byte attr, bool blinks) {
             Mark = mark;
             Attr = attr;
             Blinks = blinks;
+            Picture = null;
         }
     }
 
@@ -426,7 +431,93 @@ namespace NjTui {
             Put(x, y, seal.Mark, seal.Attr);
             if (seal.Blinks) {
                 SetStyle(x, y, StyleBlink);
+            } else {
+                Picture(x, y, 1, seal.Picture ?? IconPicture.Of(seal.Mark));
             }
+        }
+
+        /// <summary>The program switched small pictures on (UiApp.IconPictures).</summary>
+        public bool IconPictures;
+
+        /// <summary>
+        /// Puts a small picture over columns cells that were just drawn in their text form: the text stays where no
+        /// picture can be shown (switched off, no Sixel, no 256 colors, cells outside the clip, the last row), and where
+        /// something is drawn over these cells later.
+        /// </summary>
+        public void Picture(int x, int y, int columns, IconPicture picture) {
+            if (picture == null || !IconPictures || !HasSixel || !Color256 || Rgb == null || Rgb.Length < 16 || columns < 1
+                || x < Math.Max(Clip.X, 0) || y < Math.Max(Clip.Y, 0) || x + columns > Math.Min(Clip.X + Clip.W, Width)
+                || y >= Math.Min(Clip.Y + Clip.H, Height - 1)) {
+                return;
+            }
+            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns)));
+        }
+
+        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn)>();
+        // the pictures made so far, by look: one that stays is encoded once
+        readonly Dictionary<(IconPicture, int, int, int, int), (string Data, long Key)> _iconData = new Dictionary<(IconPicture, int, int, int, int), (string Data, long Key)>();
+
+        /// <summary>The frame is drawn: cells that still show the text form of a small picture become blank and get the picture.</summary>
+        void MakeIconPictures() {
+            for (int k = 0; k < _icons.Count; k++) {
+                (int X, int Y, int Columns, IconPicture Picture, string Drawn) icon = _icons[k];
+                if (icon.Y >= Height || icon.X + icon.Columns > Width) {
+                    continue;
+                }
+                int start = icon.Y * Width + icon.X;
+                if (!_ch.AsSpan(start, icon.Columns).SequenceEqual(icon.Drawn)) {
+                    continue;                                   // drawn over, or listed twice
+                }
+                int ink = start;
+                while (ink < start + icon.Columns - 1 && _ch[ink] == ' ') {
+                    ink++;
+                }
+                int fore = Rgb256(Index256(_rgb[ink] >= 0 ? _rgb[ink] : Rgb[_at[ink] & 15]));
+                int back = Rgb256(Index256(_rgbB[ink] >= 0 ? _rgbB[ink] : Rgb[(_at[ink] >> 4) & 15]));
+                for (int i = start; i < start + icon.Columns; i++) {
+                    _ch[i] = ' ';
+                    _at[i] = _at[ink];
+                    _st[i] = 0;
+                    _rgb[i] = _rgb[ink];
+                    _rgbB[i] = _rgbB[ink];
+                }
+                (IconPicture, int, int, int, int) look = (icon.Picture, fore, back, icon.Columns, CellPixelW * 4096 + CellPixelH);
+                (string Data, long Key) made;
+                if (!_iconData.TryGetValue(look, out made)) {
+                    int w = icon.Columns * CellPixelW;
+                    made.Data = SixelCodec.Encode(icon.Picture.Render(w, CellPixelH, fore, back), w, CellPixelH, true);
+                    made.Key = ++_bigKeys;
+                    _iconData[look] = made;
+                }
+                AddGraphic(icon.X, icon.Y, icon.Columns, 1, made.Data, made.Key);
+            }
+            _icons.Clear();
+        }
+
+        /// <summary>True when cell (x, y) lies under a picture of this frame.</summary>
+        bool UnderPicture(int x, int y) {
+            for (int i = 0; i < _graphics.Count; i++) {
+                ScreenGraphic g = _graphics[i];
+                if (x >= g.X && x < g.X + g.Cols && y >= g.Y && y < g.Y + g.Rows) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True when a picture, shown or to be shown, touches screen row y.</summary>
+        bool PictureRow(int y) {
+            for (int i = 0; i < _graphics.Count; i++) {
+                if (y >= _graphics[i].Y && y < _graphics[i].Y + _graphics[i].Rows) {
+                    return true;
+                }
+            }
+            for (int i = 0; i < _shown.Count; i++) {
+                if (y >= _shown[i].Y && y < _shown[i].Y + _shown[i].Rows) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Gives a cell drawn before a text style (StyleBold | StyleItalic ...; clipped).</summary>
@@ -657,6 +748,7 @@ namespace NjTui {
             StringBuilder sb = _sb;
             sb.Clear();
             MakeBigPictures();
+            MakeIconPictures();
             ForgetGoneGraphics();
             bool idx = Color256 && Rgb != null && Rgb.Length >= 16;
             for (int k = 0; k < 16; k++) {
@@ -720,7 +812,8 @@ namespace NjTui {
                         int b = BgKey(i);
                         int end = x;
                         int changed = 0;
-                        while (end < Width && Blank(y * Width + end) && BgKey(y * Width + end) == b) {
+                        while (end < Width && Blank(y * Width + end) && BgKey(y * Width + end) == b
+                            && !(Same(y * Width + end) && UnderPicture(end, y))) {
                             if (!Same(y * Width + end)) {
                                 changed++;
                             }
@@ -756,7 +849,8 @@ namespace NjTui {
                     x++;
                 }
             }
-            if (AppendGraphics(sb, full)) {
+            bool pictures = AppendGraphics(sb, full);
+            if (pictures) {
                 _curX = -1;                     // a picture was sent: the cursor is somewhere below it, SGR 0 was set
                 _curF = -1;
             }
@@ -776,6 +870,10 @@ namespace NjTui {
                 _lastX = CursorX;
                 _lastY = CursorY;
             }
+            if (pictures) {
+                // DEC mode 2026: a terminal that knows it shows cells and pictures at once, others ignore it
+                sb.Insert(0, "\u001b[?2026h").Append("\u001b[?2026l");
+            }
             return sb.ToString();
         }
 
@@ -786,8 +884,8 @@ namespace NjTui {
         /// the shift is used only when it saves clearly more than that.
         /// </summary>
         void ScrollRows(StringBuilder sb) {
-            if (_shown.Count > 0 || _graphics.Count > 0 || Height < 4) {
-                return;                         // pictures would move with the rows
+            if (Height < 4) {
+                return;
             }
             int changed = 0;
             int minX = Width;
@@ -867,7 +965,7 @@ namespace NjTui {
                 for (int y = 0; y < H; y++) {
                     int src = y + k;
                     int g = 0;
-                    if (src >= 0 && src < H) {
+                    if (src >= 0 && src < H && !PictureRow(y) && !PictureRow(src)) {   // pictures would move with the rows
                         for (int x = x1; x <= x2; x++) {
                             int i = y * Width + x;
                             bool moved = SameAs(i, src * Width + x);
@@ -889,6 +987,13 @@ namespace NjTui {
                     for (int e = t; e < H; e++) {
                         int lo = k > 0 ? e + 1 : t - m;
                         if (lo < 0 || lo + m > H) {
+                            continue;
+                        }
+                        bool picture = false;
+                        for (int y = lo; y < lo + m; y++) {
+                            picture = picture || PictureRow(y);
+                        }
+                        if (picture) {
                             continue;
                         }
                         int total = gain[e + 1] - gain[t] - (same[lo + m] - same[lo]);
@@ -1014,7 +1119,7 @@ namespace NjTui {
                         int i = y * Width + k;
                         char c = _ch[i];
                         bool blank = Blank(i) && (_curS & Lines) == 0;
-                        if (c >= 0x80 || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || _st[i] != _curS))) {
+                        if (c >= 0x80 || UnderPicture(k, y) || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || _st[i] != _curS))) {
                             plain = false;
                         }
                     }

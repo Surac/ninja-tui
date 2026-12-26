@@ -188,9 +188,11 @@ namespace NjTui {
                 }
                 if (first > 0) {
                     s.Put(Bounds.X + 1, Bounds.Y, s.Ascii ? '<' : '◄', t.DialogHot);
+                    s.Picture(Bounds.X + 1, Bounds.Y, 1, IconPicture.Of('◄'));
                 }
                 if (last < Titles.Count - 1) {
                     s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? '>' : '►', t.DialogHot);
+                    s.Picture(Bounds.X + Width - 2, Bounds.Y, 1, IconPicture.Of('►'));
                 }
                 x = 3;
             }

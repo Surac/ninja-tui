@@ -345,9 +345,11 @@ namespace NjTui {
             }
             if (_left > 0) {
                 s.Put(r.X, r.Y, s.Ascii ? '<' : '◄', head);
+                s.Picture(r.X, r.Y, 1, IconPicture.Of('◄'));
             }
             if (More()) {
                 s.Put(r.X + w - 1, r.Y, s.Ascii ? '>' : '►', head);
+                s.Picture(r.X + w - 1, r.Y, 1, IconPicture.Of('►'));
             }
             if (_rows.Count == 0) {
                 List<string> why = EmptyText != null ? EmptyText() : null;

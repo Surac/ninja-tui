@@ -602,6 +602,8 @@ namespace NjTui {
         public Action Click;
         /// <summary>null: a plain button</summary>
         public Func<bool> On;
+        /// <summary>the small picture of the button (null: the library's picture of Icon, if it has one)</summary>
+        public IconPicture Picture;
 
         /// <summary>Button with icons, hint, action and optional switch state.</summary>
         public TitleButton(char icon, char ascii, string hint, Action click, Func<bool> on) {
@@ -922,10 +924,12 @@ namespace NjTui {
             int right = Bounds.X + Bounds.W - 1;
             if (Closable) {
                 s.Put(FloatCloseX, Bounds.Y, s.Ascii ? 'x' : '×', bar);
+                s.Picture(FloatCloseX, Bounds.Y, 1, IconPicture.Of('×'));
                 right = FloatCloseX - 1;
             }
             if (Resizable) {
                 s.Put(FloatZoomX, Bounds.Y, Zoomed ? (s.Ascii ? 'o' : '▣') : (s.Ascii ? 'O' : '□'), bar);
+                s.Picture(FloatZoomX, Bounds.Y, 1, IconPicture.Of(Zoomed ? '▣' : '□'));
                 right = FloatZoomX - 1;
             }
             _frameButtons.Clear();
@@ -937,6 +941,7 @@ namespace NjTui {
                 for (int i = 0; i < list.Count; i++) {
                     TitleButton b = list[i];
                     s.Put(bx + i * bw, Bounds.Y, s.Ascii ? b.Ascii : b.Icon, b.IsOn ? t.BarButtonOn : bar);
+                    s.Picture(bx + i * bw, Bounds.Y, bw, b.Picture ?? IconPicture.Of(b.Icon));
                     _frameButtons.Add(b);
                 }
                 right = bx - 1;
@@ -1174,6 +1179,8 @@ namespace NjTui {
         public Func<bool> Enabled;
         /// <summary>runs instead of the command (a tool bar in a dialog or window)</summary>
         public Action Action;
+        /// <summary>the small picture of a one-symbol button (null: the library's picture of the symbol, if it has one)</summary>
+        public IconPicture Picture;
         /// <summary>drawn as chosen while true (the current tool of a palette)</summary>
         public Func<bool> Checked;
         /// <summary>where it was drawn last (-1: not shown)</summary>
