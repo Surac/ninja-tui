@@ -240,6 +240,7 @@ namespace NjTui {
         public string Text { get; set; }
     }
 
+    /// <summary>A program under a debugger: what the debug windows show and steer.</summary>
     public abstract class DebugSession {
         /// <summary>Gives what a watch expression names a new value; false when that cannot be done.</summary>
         public virtual bool SetExpression(string expression, string value) {

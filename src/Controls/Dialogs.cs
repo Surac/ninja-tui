@@ -57,8 +57,6 @@ namespace NjTui {
                 s.Dim(Bounds, App.Theme.DisabledRgb);
             }
         }
-        /// <summary>Sixel for what this control draws, whatever the program's switches say (Setting: follow them).</summary>
-        public SixelChoice Sixel { get; set; }
         /// <summary>The dialog or pane that holds the control</summary>
         public ControlSurface Parent { get; set; }
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>

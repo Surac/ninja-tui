@@ -407,6 +407,9 @@ namespace TuiDemo {
             if (args.Length >= 1 && args[0] == "--fuzz-readers") {
                 return FuzzReaders.Run(args);
             }
+            if (args.Length >= 1 && args[0] == "--fuzz-model") {
+                return FuzzModel.Run(args);
+            }
             if (args.Length >= 1 && args[0] == "--fuzz") {
                 return Fuzz.Run(new Demo(), args);
             }
