@@ -10,8 +10,19 @@ using System.Text.RegularExpressions;
 
 namespace NjTui {
 
+    /// <summary>What a program marks on a text; all views of the text share it.</summary>
+    sealed class TextMarks {
+        public bool ReadOnly;
+        public int ExecLine = -1;
+        public int ErrorLine = -1;
+        public string ErrorText = "";
+        public Func<int, bool> IsBreakLine;
+        public Action<int> BreakClick;
+    }
+
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
-    public sealed class EditorBox : Control {
+    public sealed class EditorBox : Control, ISplittable {
+        TextMarks _marks = new TextMarks();
         /// <summary>Called when the box took a file name (load, save under a new name): a host can show it.</summary>
         public event Action Named;
         /// <summary>The text lines (shared by all views of the text).</summary>
@@ -23,7 +34,10 @@ namespace NjTui {
         public FileFormat Format { get; set; } = new FileFormat();
         List<EditorBox> _views;      // the views of this text (split editor); null: only this one
         /// <summary>The text cannot be changed.</summary>
-        public bool ReadOnly { get; set; }
+        public bool ReadOnly {
+            get { return _marks.ReadOnly; }
+            set { _marks.ReadOnly = value; }
+        }
         /// <summary>Shown in an empty editor (the application's first steps); null: nothing</summary>
         public static string[] EmptyHint;
         /// <summary>The language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
@@ -53,17 +67,32 @@ namespace NjTui {
         /// <summary>The editor settings (shared by all editor windows of the program).</summary>
         public EditorOptions Options { get; set; }
         /// <summary>Line (0-based) has a breakpoint</summary>
-        public Func<int, bool> IsBreakLine { get; set; }
+        public Func<int, bool> IsBreakLine {
+            get { return _marks.IsBreakLine; }
+            set { _marks.IsBreakLine = value; }
+        }
         /// <summary>Click into the breakpoint margin of a line (0-based); null: no margin</summary>
-        public Action<int> BreakClick { get; set; }
+        public Action<int> BreakClick {
+            get { return _marks.BreakClick; }
+            set { _marks.BreakClick = value; }
+        }
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
         public event Action<int> LineEnter;
         /// <summary>Execution point</summary>
-        public int ExecLine { get; set; } = -1;
+        public int ExecLine {
+            get { return _marks.ExecLine; }
+            set { _marks.ExecLine = value; }
+        }
         /// <summary>Last compiler error</summary>
-        public int ErrorLine { get; set; } = -1;
+        public int ErrorLine {
+            get { return _marks.ErrorLine; }
+            set { _marks.ErrorLine = value; }
+        }
         /// <summary>Its message, shown after the end of the line</summary>
-        public string ErrorText { get; set; } = "";
+        public string ErrorText {
+            get { return _marks.ErrorText; }
+            set { _marks.ErrorText = value; }
+        }
         List<UndoStep> _undo = new List<UndoStep>();   // shared by all views of the text
         List<UndoStep> _redo = new List<UndoStep>();
         int _group;
@@ -131,15 +160,42 @@ namespace NjTui {
             other._undo = _undo;
             other._redo = _redo;
             other._modified = _modified;
+            other._marks = _marks;
             other.Format = Format;
             other._views = _views;
             _views.Add(other);
             other.FileName = FileName;
             other.Kind = Kind;
-            other.ReadOnly = ReadOnly;
             other.CurL = CurL;
             other.CurC = CurC;
             other.TopL = TopL;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            EditorBox second = new EditorBox(App, Options);
+            second.Host = Host;
+            ShareWith(second);
+            second.MoveTo(CurL, CurC, false);
+            second.LineEnter += delegate(int line) {
+                if (LineEnter != null) {
+                    LineEnter(line);
+                }
+            };
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));
+            CurC = Math.Max(0, Math.Min(CurC, Lines[CurL].Length));
+            if (AnchorL >= Lines.Count) {
+                AnchorL = -1;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>Gives the other views the file name after a save under a new name.</summary>

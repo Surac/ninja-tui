@@ -72,6 +72,14 @@ The same in every control, window and dialog:
 | Enter | the default button; `Confirm` preselects Cancel |
 | Wheel | scrolls the view under the pointer and leaves the cursor where it is |
 
+## Split views
+
+Every document window (editor, hex, memory, disassembly, sheet, rich text, Markdown, logic analyser) shows its
+content once or twice, side by side or one above the other; the mouse drags the divider. The commands are
+`view.panes.columns`, `view.panes.rows` and `view.panes.off` (also in the window menu). Keys and commands go to the view
+clicked last (`window.Splitter.Current`). A program's own control implements `ISplittable` and is wrapped in a
+`SplitBox`; its window implements `ISplitView`.
+
 ## Layout
 
 | Path | What |

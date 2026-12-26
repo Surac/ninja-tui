@@ -8,7 +8,7 @@ using System.Text;
 namespace NjTui {
 
     /// <summary>The logic analyser: a name column, a time ruler and the traces, with a cursor.</summary>
-    public sealed class WaveBox : Control {
+    public sealed class WaveBox : Control, ISplittable {
         /// <summary>Draws the traces.</summary>
         public WaveRender Render { get; set; }
         /// <summary>The selected channel (row)</summary>
@@ -34,6 +34,32 @@ namespace NjTui {
             Height = h;
             Render = new WaveRender(data);
             Cursor = data.Start;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            WaveBox second = new WaveBox(0, 0, 1, 1, Render.Data);
+            second.App = App;
+            second.Host = Host;
+            second.Cursor = Cursor;
+            second.Info += delegate(string text) {
+                if (Info != null) {
+                    Info(text);
+                }
+            };
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            WaveBox f = (WaveBox)first;
+            if (Render.Data != f.Render.Data) {
+                Render = new WaveRender(f.Render.Data);
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The control's rectangle: where it was drawn, else its size.</summary>

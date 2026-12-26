@@ -5,21 +5,34 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>A pane with a RichMemo as a document editor; the file is Markdown at the memo's level.</summary>
-    public class RichTextWindow : DockingPane {
+    public class RichTextWindow : DockingPane, ISplitView {
         /// <summary>The editing control that fills the pane.</summary>
         public readonly RichMemo Memo = new RichMemo(1, 1, 1, 1);
+
+        /// <summary>The box that holds the memo or, split, two views of the text.</summary>
+        public SplitBox Splitter { get; private set; }
+
+        /// <summary>The view with the keys.</summary>
+        RichMemo Current {
+            get { return (RichMemo)Splitter.Current; }
+        }
 
         /// <summary>A rich text editor with a title; features says what it knows.</summary>
         public RichTextWindow(UiApp app, string title, RichFeatures features) : base(app, title, 1, 1) {
             Site = DockSite.Editor;
             Memo.Features = features;
             Memo.Bar = RichBar.Bottom;
-            Memo.Anchor = Anchor.All;
             Memo.Saved += delegate(string path) {
                 Title = System.IO.Path.GetFileName(path);
                 TabTitle = Title;
             };
-            Add(Memo);
+            Splitter = new SplitBox(Memo);
+            Splitter.Left = Memo.Left;
+            Splitter.Top = Memo.Top;
+            Splitter.Width = Memo.Width;
+            Splitter.Height = Memo.Height;
+            Splitter.Anchor = Anchor.All;
+            Add(Splitter);
         }
 
         /// <summary>The file the text was loaded from or saved to (null: none yet).</summary>
@@ -41,17 +54,17 @@ namespace NjTui {
 
         /// <summary>Saves the text as a Markdown file; false when the write failed.</summary>
         public bool Save(string path) {
-            return Memo.Save(path);
+            return Current.Save(path);
         }
 
         /// <summary>Saves under the current name, or asks for one; false when cancelled or failed.</summary>
         public bool SaveOrAsk(bool asName) {
-            return Memo.SaveOrAsk(asName);
+            return Current.SaveOrAsk(asName);
         }
 
         /// <summary>The formatting commands as a menu.</summary>
         public Menu FormatMenu() {
-            return Memo.FormatMenu();
+            return Current.FormatMenu();
         }
 
         /// <summary>Asks to save a changed text before the window closes.</summary>
@@ -69,7 +82,8 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
-            return Inner.Contains(x, y) ? Memo.MenuAt(x, y) : null;     // the control's menu, as in a dialog
+            Arrange();
+            return Inner.Contains(x, y) ? Splitter.MenuAt(x, y) : null;     // the control's menu, as in a dialog
         }
     }
 }

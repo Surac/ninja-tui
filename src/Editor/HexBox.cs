@@ -28,13 +28,17 @@ namespace NjTui {
     }
 
     /// <summary>The hex editor: bytes as offset, values and characters, for a dialog or a window.</summary>
-    public sealed class HexBox : Control {
+    public sealed class HexBox : Control, ISplittable {
         /// <summary>The bytes shown and edited.</summary>
         public List<byte> Data { get; set; } = new List<byte>();
         /// <summary>The file the bytes came from (null: none).</summary>
         public string FileName { get; set; }
         /// <summary>The bytes changed since loading or saving.</summary>
-        public bool Modified { get; set; }
+        public bool Modified {
+            get { return _modified[0]; }
+            set { _modified[0] = value; }
+        }
+        bool[] _modified = new bool[1];       // shared by the views of the bytes
         /// <summary>Encoding of the text the bytes stand for (a TextEncoding name): "text" searches and the way back to an edit window use it.</summary>
         public string SourceEncoding { get; set; } = "utf-8";
         /// <summary>Cursor byte</summary>
@@ -67,8 +71,8 @@ namespace NjTui {
         public string Charset { get; set; } = "ascii";
         /// <summary>Bytes colored by kind: zero, printable, blank, other control, high (0x80 and above)</summary>
         public bool ClassColors { get; set; } = true;
-        readonly List<HexEdit> _undo = new List<HexEdit>();
-        readonly List<HexEdit> _redo = new List<HexEdit>();
+        List<HexEdit> _undo = new List<HexEdit>();
+        List<HexEdit> _redo = new List<HexEdit>();
 
         /// <summary>A hex editor at a position with a size in cells.</summary>
         public HexBox(int x, int y, int w, int h) {
@@ -76,6 +80,44 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            HexBox second = new HexBox(0, 0, 1, 1);
+            second.App = App;
+            second.Host = Host;
+            second._modified = _modified;
+            second._undo = _undo;
+            second._redo = _redo;
+            second.Unit = Unit;
+            second.BigEndian = BigEndian;
+            second.RowBytes = RowBytes;
+            second.GroupGap = GroupGap;
+            second.DecimalOffsets = DecimalOffsets;
+            second.Format = Format;
+            second.Charset = Charset;
+            second.ClassColors = ClassColors;
+            second.Data = Data;
+            second.Pos = Pos;
+            second.FirstRow = FirstRow;
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            HexBox f = (HexBox)first;
+            Data = f.Data;
+            FileName = f.FileName;
+            SourceEncoding = f.SourceEncoding;
+            Pos = Math.Max(0, Math.Min(Pos, Data.Count));
+            if (SelAnchor >= Data.Count) {
+                SelAnchor = -1;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

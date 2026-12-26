@@ -84,7 +84,7 @@ namespace NjTui {
     /// (a double click fits it to the texts), the mark at the selection's lower right corner drags to fill the cells
     /// beside it, the wheel scrolls.
     /// </summary>
-    public sealed class SheetBox : Control {
+    public sealed class SheetBox : Control, ISplittable {
         const int MinColumnWidth = 3;
 
         /// <summary>The data; without it the sheet is empty and cannot be edited.</summary>
@@ -132,7 +132,7 @@ namespace NjTui {
         int _fillBottom;
         int _fillRight;
 
-        readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
+        Dictionary<int, int> _widths = new Dictionary<int, int>();
         int _top;                       // first row in view
         int _left;                      // first scrolling column in view
         int _frozenRows;                // the rows and columns that stay in view
@@ -158,6 +158,64 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            SheetBox second = new SheetBox(0, 0, 1, 1);
+            second.App = App;
+            second.Host = Host;
+            second._widths = _widths;
+            second.Model = Model;
+            second.CursorChanged += delegate() {
+                if (CursorChanged != null) {
+                    CursorChanged();
+                }
+            };
+            second.EditChanged += delegate() {
+                if (EditChanged != null) {
+                    EditChanged();
+                }
+            };
+            second.CellsChanged += delegate(int r0, int c0, int r1, int c1) {
+                if (CellsChanged != null) {
+                    CellsChanged(r0, c0, r1, c1);
+                }
+            };
+            second.ColumnResized += delegate(int column, int width) {
+                if (ColumnResized != null) {
+                    ColumnResized(column, width);
+                }
+            };
+            second.FreezeChanged += delegate() {
+                if (FreezeChanged != null) {
+                    FreezeChanged();
+                }
+            };
+            second.SyncView(this);
+            second._row = second._anchorRow = _row;
+            second._col = second._anchorCol = _col;
+            second._top = _top;
+            second._left = _left;
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            SheetBox f = (SheetBox)first;
+            Model = f.Model;
+            DefaultColumnWidth = f.DefaultColumnWidth;
+            ReadOnly = f.ReadOnly;
+            CellMenu = f.CellMenu;
+            PasteText = f.PasteText;
+            ReferenceText = f.ReferenceText;
+        }
+
+        /// <summary>The view that loses the keys takes its edited cell over.</summary>
+        public void Leave() {
+            if (_editing) {
+                CommitEdit();
+            }
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

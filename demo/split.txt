@@ -1,0 +1,37 @@
+# split view: two views of one document side by side or one above the other, typed text shows in both, and one view again
+keys \ev
+wait 200
+keys s
+expect │  1 Notes
+keys X
+wait 200
+expect XNotes
+expect │  1 XNotes
+keys \ev
+wait 200
+keys t
+expect ║─────
+absent │  1 X
+keys \ev
+wait 200
+keys o
+absent ║─────
+expect XNotes
+# the divider follows the mouse
+keys \ev
+wait 200
+keys s
+resize 80 25
+keys \e[<0;40;10M\e[<32;24;10M\e[<0;24;10m
+wait 200
+expect ║  1 XNotes            │  1 XNotes
+resize 160 45
+keys \ev
+wait 200
+keys o
+keys \ev
+wait 200
+keys s
+keys \e[<0;47;10M\e[<32;24;10M\e[<0;24;10m
+wait 200
+expect ║  1 XNotes            │  1 XNotes

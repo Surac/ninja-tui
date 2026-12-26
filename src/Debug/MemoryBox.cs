@@ -11,7 +11,7 @@ namespace NjTui {
     /// stops, unreadable ones show "??". Hex digits overwrite the byte at the cursor, Ctrl+G goes to
     /// an address (or a register, a symbol).
     /// </summary>
-    public sealed class MemoryBox : Control {
+    public sealed class MemoryBox : Control, ISplittable {
         readonly DebugKit _kit;
         /// <summary>The address of the first byte shown</summary>
         public ulong Address { get; set; }
@@ -28,6 +28,23 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            MemoryBox second = new MemoryBox(_kit, 0, 0, 1, 1);
+            second.Host = Host;
+            second.Address = Address;
+            second.Cursor = Cursor;
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

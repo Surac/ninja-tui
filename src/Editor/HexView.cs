@@ -7,7 +7,7 @@ using System.IO;
 namespace NjTui {
 
     /// <summary>The hex editor window: a shell around a HexBox.</summary>
-    public sealed class HexView : Window {
+    public sealed class HexView : Window, ISplitView {
         /// <summary>The hex editor that fills the window.</summary>
         public readonly HexBox Box = new HexBox(0, 0, 1, 1);
         /// <summary>The edit window this view stands for (its text as the bytes of its file), or null</summary>
@@ -25,11 +25,25 @@ namespace NjTui {
             VBar = true;
         }
 
-        /// <summary>The box, laid into the window as it is now.</summary>
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                if (_split == null) {
+                    _split = new SplitBox(Box);
+                }
+                _split.App = App;
+                _split.Host = this;
+                Box.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+        SplitBox _split;
+
+        /// <summary>The view with the keys, laid into the window as it is now.</summary>
         HexBox Fit() {
-            Box.App = App;
-            Box.Bounds = Inner;
-            return Box;
+            return (HexBox)Splitter.Current;
         }
 
         /// <summary>The bytes shown and edited.</summary>
@@ -58,80 +72,80 @@ namespace NjTui {
 
         /// <summary>Cursor byte</summary>
         public int Pos {
-            get { return Box.Pos; }
-            set { Box.Pos = value; }
+            get { return Fit().Pos; }
+            set { Fit().Pos = value; }
         }
 
         /// <summary>Cursor on the low nibble</summary>
         public bool Low {
-            get { return Box.Low; }
-            set { Box.Low = value; }
+            get { return Fit().Low; }
+            set { Fit().Low = value; }
         }
 
         /// <summary>Cursor in the character column</summary>
         public bool InText {
-            get { return Box.InText; }
-            set { Box.InText = value; }
+            get { return Fit().InText; }
+            set { Fit().InText = value; }
         }
 
         /// <summary>The other end of the selection, -1: none</summary>
         public int Anchor {
-            get { return Box.SelAnchor; }
-            set { Box.SelAnchor = value; }
+            get { return Fit().SelAnchor; }
+            set { Fit().SelAnchor = value; }
         }
 
         /// <summary>Bytes shown as one value: 1, 2, 4 or 8</summary>
         public int Unit {
-            get { return Box.Unit; }
-            set { Box.Unit = value; }
+            get { return Fit().Unit; }
+            set { Fit().Unit = value; }
         }
 
         /// <summary>Values of 2+ bytes: most significant byte first</summary>
         public bool BigEndian {
-            get { return Box.BigEndian; }
-            set { Box.BigEndian = value; }
+            get { return Fit().BigEndian; }
+            set { Fit().BigEndian = value; }
         }
 
         /// <summary>Bytes per row: 0 picks by the width</summary>
         public int RowBytes {
-            get { return Box.RowBytes; }
-            set { Box.RowBytes = value; }
+            get { return Fit().RowBytes; }
+            set { Fit().RowBytes = value; }
         }
 
         /// <summary>A wider gap after every 8 bytes of a row</summary>
         public bool GroupGap {
-            get { return Box.GroupGap; }
-            set { Box.GroupGap = value; }
+            get { return Fit().GroupGap; }
+            set { Fit().GroupGap = value; }
         }
 
         /// <summary>Offsets in decimal instead of hex</summary>
         public bool DecimalOffsets {
-            get { return Box.DecimalOffsets; }
-            set { Box.DecimalOffsets = value; }
+            get { return Fit().DecimalOffsets; }
+            set { Fit().DecimalOffsets = value; }
         }
 
         /// <summary>How the value column writes a value: "hex", "dec", "oct" or "bin"</summary>
         public string Format {
-            get { return Box.Format; }
-            set { Box.Format = value; }
+            get { return Fit().Format; }
+            set { Fit().Format = value; }
         }
 
         /// <summary>Code page of the character column</summary>
         public string Charset {
-            get { return Box.Charset; }
-            set { Box.Charset = value; }
+            get { return Fit().Charset; }
+            set { Fit().Charset = value; }
         }
 
         /// <summary>Bytes colored by kind</summary>
         public bool ClassColors {
-            get { return Box.ClassColors; }
-            set { Box.ClassColors = value; }
+            get { return Fit().ClassColors; }
+            set { Fit().ClassColors = value; }
         }
 
         /// <summary>First row shown</summary>
         public int Top {
-            get { return Box.FirstRow; }
-            set { Box.FirstRow = value; }
+            get { return Fit().FirstRow; }
+            set { Fit().FirstRow = value; }
         }
 
         /// <summary>The unit new hex windows start with</summary>
@@ -203,7 +217,7 @@ namespace NjTui {
 
         /// <summary>The character a byte shows as in the character column.</summary>
         public char CharOf(byte b) {
-            return Box.CharOf(b);
+            return Fit().CharOf(b);
         }
 
         /// <summary>Sets the unit (1, 2, 4, 8 bytes) and the byte order; new windows take them over.</summary>
@@ -213,7 +227,7 @@ namespace NjTui {
 
         /// <summary>The value of Unit bytes at p in the chosen byte order; n: the bytes it took.</summary>
         public ulong ValueAt(int p, out int n) {
-            return Box.ValueAt(p, out n);
+            return Fit().ValueAt(p, out n);
         }
 
         /// <summary>Moves the cursor to a byte and keeps it visible.</summary>
@@ -273,22 +287,22 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override List<StatusItem> FooterKeys() {
-            return Box.FooterItems();
+            return Fit().FooterItems();
         }
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Fit().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Fit().OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (!Dragging && Fit().OnMouse(e)) {
+            if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);

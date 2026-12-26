@@ -343,6 +343,11 @@ namespace TuiDemo {
                 app.Quit = true;
             });
             app.Bind("Ctrl+Q", "demo.exit");
+            Menu view = new Menu("~V~iew");
+            view.Add("Split ~s~ide by side", "", "view.panes.columns", "Two views of the document, left and right");
+            view.Add("Split ~t~op and bottom", "", "view.panes.rows", "Two views of the document, one above the other");
+            view.Add("~O~ne view", "", "view.panes.off", "Join the split view");
+            app.Menus.Add(view);
             app.Menus.Add(ShowMenu(app));
             app.Menus.Add(PixelMenu(app));
             app.Open(term);

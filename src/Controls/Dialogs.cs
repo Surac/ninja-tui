@@ -68,8 +68,11 @@ namespace NjTui {
 
         /// <summary>True when this control has the focus.</summary>
         public bool Focused {
-            get { return Parent != null ? Parent.Focus == this && Parent.FocusShown : Host != null && Host.Active; }
+            get { return FocusRule != null ? FocusRule() : Parent != null ? Parent.Focus == this && Parent.FocusShown : Host != null && Host.Active; }
         }
+
+        /// <summary>Set by a box around views: says whether this one has the focus.</summary>
+        internal Func<bool> FocusRule { get; set; }
 
         /// <summary>Which window edges the control keeps its distance to when a DockingPane is resized</summary>
         public Anchor Anchor { get; set; } = Anchor.Left | Anchor.Top;

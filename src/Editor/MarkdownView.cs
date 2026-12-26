@@ -10,7 +10,7 @@ namespace NjTui {
     /// A control that shows a Markdown page: it scrolls, searches, follows links to anchors and files and goes back; with
     /// ShowLive it follows a text while it is edited.
     /// </summary>
-    public sealed class MarkdownView : Control {
+    public sealed class MarkdownView : Control, ISplittable {
         readonly MarkdownPage _page = new MarkdownPage();
         HelpTopic _topic;
         readonly List<HelpTopic> _history = new List<HelpTopic>();
@@ -43,6 +43,43 @@ namespace NjTui {
             Width = w;
             Height = h;
             _page.BigHeadings = true;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            MarkdownView second = new MarkdownView(0, 0, 1, 1);
+            second.App = App;
+            second.Host = Host;
+            second.SyncView(this);
+            second.PageShown += delegate(string path) {
+                if (PageShown != null) {
+                    PageShown(path);
+                }
+            };
+            if (_topic != null) {
+                if (LiveSource != null) {
+                    second.ShowLive(_liveTopic, LiveSource);
+                }
+                second.Show(_topic);
+            } else {
+                second.SetMarkdown(Markdown);
+            }
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            MarkdownView f = (MarkdownView)first;
+            Help = f.Help;
+            External = f.External;
+            OpenFile = f.OpenFile;
+            EditSource = f.EditSource;
+            LineSeal = f.LineSeal;
+            SealsRight = f.SealsRight;
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The topic shown, or null.</summary>

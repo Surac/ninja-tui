@@ -36,6 +36,9 @@ namespace NjTui {
             Command("view.wrapguide", WrapGuideDialog);
             Command("view.split", delegate() { SplitEditorView(false); });
             Command("view.splitdown", delegate() { SplitEditorView(true); });
+            Command("view.panes.columns", delegate() { SplitViews(ViewSplit.Columns); });
+            Command("view.panes.rows", delegate() { SplitViews(ViewSplit.Rows); });
+            Command("view.panes.off", delegate() { SplitViews(ViewSplit.None); });
             Command("view.sidebar", delegate() { ToggleArea(DockSite.Left); });
             Command("view.secondary", delegate() { ToggleArea(DockSite.Right); });
             Command("view.panel", delegate() { ToggleArea(DockSite.Bottom); });
@@ -172,6 +175,16 @@ namespace NjTui {
             view.MoveTo(e.CurL, e.CurC, false);
             AddWindow(view);
             DockWindow(view, DockSite.Editor, g);
+        }
+
+        /// <summary>Splits the view of the active window in two, or joins them again.</summary>
+        public void SplitViews(ViewSplit split) {
+            ISplitView w = ActiveWindow as ISplitView;
+            if (w == null) {
+                Message = "This window has one view only";
+                return;
+            }
+            w.Splitter.Split = split;
         }
 
         /// <summary>Shows or hides a side bar or the panel; the keyboard leaves an area that hides.</summary>
@@ -343,6 +356,14 @@ namespace NjTui {
             Menu m = new Menu("Window");
             DockSite site = ar.Site;
             EditorWindow e = front as EditorWindow;
+            ISplitView panes = front as ISplitView;
+            if (panes != null) {
+                SplitBox box = panes.Splitter;
+                Entry(m, "Split view side by side", "view.panes.columns", "two views of this document, left and right", delegate() { return box.Split == ViewSplit.Columns; });
+                Entry(m, "Split view top and bottom", "view.panes.rows", "two views of this document, one above the other", delegate() { return box.Split == ViewSplit.Rows; });
+                Entry(m, "One view", "view.panes.off", "join the split view", delegate() { return box.Split == ViewSplit.None; });
+                m.Separator();
+            }
             if (e != null && e.Options != null) {
                 EditorOptions o = e.Options;
                 Entry(m, "Line numbers", "view.linenumbers", "line numbers at the left", delegate() { return o.LineNumbers; });

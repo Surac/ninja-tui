@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>The disassembly of a debug session, for a dialog or a window.</summary>
-    public sealed class DisassemblyBox : Control {
+    public sealed class DisassemblyBox : Control, ISplittable {
         readonly DebugKit _kit;
         int _kv = -1, _sv = -1, _stops = -1;
         ulong _top;                     // the address of the first instruction shown
@@ -28,6 +28,23 @@ namespace NjTui {
             Top = y;
             Width = w;
             Height = h;
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            DisassemblyBox second = new DisassemblyBox(_kit, 0, 0, 1, 1);
+            second.Host = Host;
+            second.MaxBytes = MaxBytes;
+            second.ShowTrace = ShowTrace;
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The control's rectangle: where it was laid, else its size.</summary>

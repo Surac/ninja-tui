@@ -105,27 +105,36 @@ namespace NjTui {
         }
     }
 
-    /// <summary>The disassembly as a window: a shell around a DisassemblyBox.</summary>
-    public sealed class DisassemblyWindow : Window {
-        /// <summary>The control that fills the window.</summary>
-        public readonly DisassemblyBox Box;
+    /// <summary>The disassembly as a window: a shell around a DisassemblyBox, or two views of the code when split.</summary>
+    public sealed class DisassemblyWindow : Window, ISplitView {
+        readonly SplitBox _split;
+
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                _split.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+
+        /// <summary>The view with the keys.</summary>
+        public DisassemblyBox Box {
+            get { return (DisassemblyBox)Splitter.Current; }
+        }
 
         /// <summary>The disassembly window of a kit.</summary>
         public DisassemblyWindow(DebugKit kit) {
             App = kit.App;
-            Box = new DisassemblyBox(kit, 0, 0, 1, 1);
-            Box.Host = this;
+            DisassemblyBox first = new DisassemblyBox(kit, 0, 0, 1, 1);
+            first.Host = this;
+            _split = new SplitBox(first);
+            _split.Host = this;
             Title = "Disassembly";
             ColorRole = "tool";
             UseTheme(App.Theme);
             HelpContext = "window:disassembly";
-        }
-
-        /// <summary>The box, laid into the window as it is now.</summary>
-        DisassemblyBox Laid() {
-            Box.App = App;
-            Box.Bounds = Inner;
-            return Box;
         }
 
         /// <summary>Bytes shown per instruction before they are cut</summary>
@@ -147,32 +156,32 @@ namespace NjTui {
 
         /// <summary>Shows the code at an address.</summary>
         public void GoTo(ulong address) {
-            Laid().GoTo(address);
+            Box.GoTo(address);
         }
 
         /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
-            return Laid().MenuAt(x, y);
+            return Splitter.MenuAt(x, y);
         }
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Laid().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
-            return Laid().OnKeyFirst(e);
+            return Box.OnKeyFirst(e);
         }
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Laid().OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (!Dragging && Laid().OnMouse(e)) {
+            if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);
@@ -185,7 +194,9 @@ namespace NjTui {
     }
 
     /// <summary>The memory as a window: a shell around a MemoryBox.</summary>
-    public sealed class MemoryWindow : Window {
+    public sealed class MemoryWindow : Window, ISplitView {
+        SplitBox _split;
+
         /// <summary>The control that fills the window.</summary>
         public readonly MemoryBox Box;
 
@@ -194,29 +205,39 @@ namespace NjTui {
             App = kit.App;
             Box = new MemoryBox(kit, 0, 0, 1, 1);
             Box.Host = this;
+            _split = new SplitBox(Box);
+            _split.Host = this;
             Title = "Memory";
             ColorRole = "tool";
             UseTheme(App.Theme);
             HelpContext = "window:memory";
         }
 
-        /// <summary>The box, laid into the window as it is now.</summary>
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                _split.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+
+        /// <summary>The view with the keys.</summary>
         MemoryBox Laid() {
-            Box.App = App;
-            Box.Bounds = Inner;
-            return Box;
+            return (MemoryBox)Splitter.Current;
         }
 
         /// <summary>The address of the first byte shown</summary>
         public ulong Address {
-            get { return Box.Address; }
-            set { Box.Address = value; }
+            get { return Laid().Address; }
+            set { Laid().Address = value; }
         }
 
         /// <summary>The address of the byte cursor</summary>
         public ulong Cursor {
-            get { return Box.Cursor; }
-            set { Box.Cursor = value; }
+            get { return Laid().Cursor; }
+            set { Laid().Cursor = value; }
         }
 
         /// <summary>Bytes per row in the window as it is now.</summary>
@@ -231,7 +252,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Laid().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
@@ -241,12 +262,12 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Laid().OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (!Dragging && Laid().OnMouse(e)) {
+            if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);
@@ -254,7 +275,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override string StatusInfo() {
-            return Box.StatusText();
+            return Laid().StatusText();
         }
     }
 }

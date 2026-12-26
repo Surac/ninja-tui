@@ -114,7 +114,7 @@ namespace NjTui {
     }
 
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
-    public sealed class RichMemo : Control {
+    public sealed class RichMemo : Control, ISplittable {
         const int Bold = RichDocument.Bold, Italic = RichDocument.Italic, Underline = RichDocument.Underline, Strike = RichDocument.Strike;
         const int BgShift = RichDocument.BgShift, BgMask = RichDocument.BgMask, LinkShift = RichDocument.LinkShift;
         const int CodeBg = RichDocument.CodeBg;
@@ -357,6 +357,49 @@ namespace NjTui {
             Height = h;
             _doc = new RichDocument();
             _layout = new RichLayout(_doc);
+        }
+
+        /// <inheritdoc/>
+        public Control NewView() {
+            RichMemo second = new RichMemo(0, 0, 1, 1);
+            second.App = App;
+            second.Host = Host;
+            second.Document = _doc;
+            second.Bar = Bar;
+            second.LinkClicked += delegate(string target) {
+                if (LinkClicked != null) {
+                    LinkClicked(target);
+                }
+            };
+            second.Saved += delegate(string path) {
+                if (Saved != null) {
+                    Saved(path);
+                }
+            };
+            second._row = _row;
+            second._col = _col;
+            second._top = _top;
+            return second;
+        }
+
+        /// <inheritdoc/>
+        public void SyncView(Control first) {
+            RichMemo f = (RichMemo)first;
+            if (_doc != f._doc) {
+                Document = f._doc;
+            }
+            LineSeal = f.LineSeal;
+            SealsRight = f.SealsRight;
+            DrawImage = f.DrawImage;
+            _row = Math.Max(0, Math.Min(_row, _pars.Count - 1));     // the other view may have removed text
+            _col = Math.Max(0, Math.Min(_col, _pars[_row].Text.Length));
+            if (_ar >= _pars.Count || _ar >= 0 && _ac > _pars[_ar].Text.Length) {
+                _ar = -1;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Leave() {
         }
 
         /// <summary>The number of paragraphs.</summary>

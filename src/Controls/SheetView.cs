@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace NjTui {
 
     /// <summary>A window with a sheet of cells: a shell around a SheetBox.</summary>
-    public class SheetView : Window {
+    public class SheetView : Window, ISplitView {
         /// <summary>The sheet that fills the window.</summary>
         public readonly SheetBox Box = new SheetBox(0, 0, 1, 1);
 
@@ -22,11 +22,25 @@ namespace NjTui {
             BarsAlways = true;
         }
 
-        /// <summary>The box, laid into the window as it is now.</summary>
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                if (_split == null) {
+                    _split = new SplitBox(Box);
+                }
+                _split.App = App;
+                _split.Host = this;
+                Box.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+        SplitBox _split;
+
+        /// <summary>The view with the keys, laid into the window as it is now.</summary>
         SheetBox Fit() {
-            Box.App = App;
-            Box.Bounds = Inner;
-            return Box;
+            return (SheetBox)Splitter.Current;
         }
 
         /// <summary>The data; without it the sheet is empty.</summary>
@@ -73,14 +87,14 @@ namespace NjTui {
 
         /// <inheritdoc cref="SheetBox.FrozenRows"/>
         public int FrozenRows {
-            get { return Box.FrozenRows; }
-            set { Box.FrozenRows = value; }
+            get { return Fit().FrozenRows; }
+            set { Fit().FrozenRows = value; }
         }
 
         /// <inheritdoc cref="SheetBox.FrozenColumns"/>
         public int FrozenColumns {
-            get { return Box.FrozenColumns; }
-            set { Box.FrozenColumns = value; }
+            get { return Fit().FrozenColumns; }
+            set { Fit().FrozenColumns = value; }
         }
 
         /// <inheritdoc cref="SheetBox.FreezeChanged"/>
@@ -103,42 +117,42 @@ namespace NjTui {
 
         /// <summary>Row of the cursor.</summary>
         public int CursorRow {
-            get { return Box.CursorRow; }
+            get { return Fit().CursorRow; }
         }
 
         /// <summary>Column of the cursor.</summary>
         public int CursorColumn {
-            get { return Box.CursorColumn; }
+            get { return Fit().CursorColumn; }
         }
 
         /// <summary>First row of the selection.</summary>
         public int FirstRow {
-            get { return Box.FirstRow; }
+            get { return Fit().FirstRow; }
         }
 
         /// <summary>Last row of the selection.</summary>
         public int LastRow {
-            get { return Box.LastRow; }
+            get { return Fit().LastRow; }
         }
 
         /// <summary>First column of the selection.</summary>
         public int FirstColumn {
-            get { return Box.FirstColumn; }
+            get { return Fit().FirstColumn; }
         }
 
         /// <summary>Last column of the selection.</summary>
         public int LastColumn {
-            get { return Box.LastColumn; }
+            get { return Fit().LastColumn; }
         }
 
         /// <summary>A cell is being edited.</summary>
         public bool Editing {
-            get { return Box.Editing; }
+            get { return Fit().Editing; }
         }
 
         /// <summary>The text in the edited cell; setting it starts editing when needed.</summary>
         public string EditBuffer {
-            get { return Box.EditBuffer; }
+            get { return Fit().EditBuffer; }
             set { Fit().EditBuffer = value; }
         }
 
@@ -232,17 +246,17 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Fit().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Fit().OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (!Dragging && Fit().OnMouse(e)) {
+            if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);

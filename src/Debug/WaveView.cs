@@ -243,7 +243,7 @@ namespace NjTui {
     }
 
     /// <summary>The logic analyser window: a WaveBox with a frame, scroll bars and status.</summary>
-    public sealed class WaveView : Window {
+    public sealed class WaveView : Window, ISplitView {
         /// <summary>The analyser that fills the window.</summary>
         public readonly WaveBox Box;
 
@@ -261,26 +261,40 @@ namespace NjTui {
             HBar = true;
         }
 
-        /// <summary>The box, laid into the window as it is now.</summary>
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                if (_split == null) {
+                    _split = new SplitBox(Box);
+                }
+                _split.App = App;
+                _split.Host = this;
+                Box.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+        SplitBox _split;
+
+        /// <summary>The view with the keys, laid into the window as it is now.</summary>
         WaveBox Fit() {
-            Box.App = App;
-            Box.Bounds = Inner;
-            return Box;
+            return (WaveBox)Splitter.Current;
         }
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Fit().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
         public override string StatusInfo() {
-            return Box.StatusText();
+            return Fit().StatusText();
         }
 
         /// <inheritdoc/>
         public override List<StatusItem> FooterKeys() {
-            return Box.FooterItems();
+            return Fit().FooterItems();
         }
 
         /// <inheritdoc/>
@@ -305,12 +319,12 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Fit().OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            return Fit().OnMouse(e) || base.OnMouse(e);
+            return Splitter.OnMouse(e) || base.OnMouse(e);
         }
     }
 }

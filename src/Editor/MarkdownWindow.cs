@@ -5,7 +5,7 @@ using System;
 namespace NjTui {
 
     /// <summary>A window that shows a Markdown page in a MarkdownView.</summary>
-    public class MarkdownWindow : Window {
+    public class MarkdownWindow : Window, ISplitView {
         /// <summary>The viewer that fills the window.</summary>
         public readonly MarkdownView View = new MarkdownView(0, 0, 1, 1);
         /// <summary>The window title is this and the page title</summary>
@@ -25,21 +25,35 @@ namespace NjTui {
             View.TopicShown += delegate(HelpTopic topic) { Title = TitlePrefix + topic.Title; };
         }
 
-        /// <summary>The view, laid into the window as it is now.</summary>
+        /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>
+        public SplitBox Splitter {
+            get {
+                if (_split == null) {
+                    _split = new SplitBox(View);
+                }
+                _split.App = App;
+                _split.Host = this;
+                View.App = App;
+                _split.Bounds = Inner;
+                _split.Arrange();
+                return _split;
+            }
+        }
+        SplitBox _split;
+
+        /// <summary>The view with the keys, laid into the window as it is now.</summary>
         protected MarkdownView Fit() {
-            View.App = App;
-            View.Bounds = Inner;
-            return View;
+            return (MarkdownView)Splitter.Current;
         }
 
         /// <summary>The topic shown, or null.</summary>
         public HelpTopic Topic {
-            get { return View.Topic; }
+            get { return Fit().Topic; }
         }
 
         /// <summary>The file of the page shown, or null.</summary>
         public string PagePath {
-            get { return View.PagePath; }
+            get { return Fit().PagePath; }
         }
 
         /// <summary>Shows an external URL (status line)</summary>
@@ -98,7 +112,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Fit().DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <inheritdoc/>
@@ -137,14 +151,14 @@ namespace NjTui {
                 App.CloseWindow(this);
                 return true;
             }
-            return Fit().OnKey(e) || e.Code == KeyCode.Enter;
+            return Splitter.OnKey(e) || e.Code == KeyCode.Enter;
         }
 
         /// <summary>The view takes the wheel and clicks on its page, the window the rest.</summary>
         public override bool OnMouse(KeyEvent e) {
             bool wheel = e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown;
             if (wheel || e.Mouse == MouseKind.Press && Inner.Contains(e.X, e.Y) && !Dragging) {
-                return Fit().OnMouse(e);
+                return Splitter.OnMouse(e);
             }
             return base.OnMouse(e);
         }

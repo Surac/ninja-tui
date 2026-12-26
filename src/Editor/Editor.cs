@@ -152,17 +152,24 @@ namespace NjTui {
     }
 
     /// <summary>The editor window: a shell around an EditorBox (frame, title, scroll bars, the save question, split views).</summary>
-    public class EditorWindow : Window {
-        readonly EditorBox _box;
+    public class EditorWindow : Window, ISplitView {
+        readonly SplitBox _split;
 
-        /// <summary>The editor in the window, laid out to the window's size.</summary>
-        public EditorBox Box {
+        /// <summary>The box that holds the editor or, split, two views of the text, laid out to the window's size.</summary>
+        public SplitBox Splitter {
             get {
                 int ruler = InnerTop;
                 Rect r = Inner;
-                _box.Bounds = new Rect(r.X, r.Y - ruler, r.W, r.H + ruler);
-                return _box;
+                _split.App = App;
+                _split.Bounds = new Rect(r.X, r.Y - ruler, r.W, r.H + ruler);
+                _split.Arrange();
+                return _split;
             }
+        }
+
+        /// <summary>The editor with the keys, laid out to the window's size.</summary>
+        public EditorBox Box {
+            get { return (EditorBox)Splitter.Current; }
         }
 
         /// <summary>The box of a window, for calls that take an EditorBox.</summary>
@@ -173,9 +180,11 @@ namespace NjTui {
         /// <summary>Empty editor.</summary>
         public EditorWindow(UiApp app, EditorOptions options) {
             App = app;
-            _box = new EditorBox(app, options);
-            _box.Host = this;
-            _box.Named += delegate() { Title = _box.FileName; };
+            EditorBox first = new EditorBox(app, options);
+            first.Host = this;
+            first.Named += delegate() { Title = first.FileName; };
+            _split = new SplitBox(first);
+            _split.Host = this;
             Title = "untitled.txt";
             ColorRole = "edit";
             UseTheme(app.Theme);
@@ -186,7 +195,7 @@ namespace NjTui {
 
         /// <summary>The ruler row above the text.</summary>
         public override int InnerTop {
-            get { return _box != null && _box.Options.Ruler && Bounds.H > 6 ? 1 : 0; }
+            get { return _split != null && ((EditorBox)_split.Current).Options.Ruler && Bounds.H > 6 ? 1 : 0; }
         }
 
         /// <summary>The open views of this text (this one and its split views, in window order).</summary>
@@ -211,7 +220,7 @@ namespace NjTui {
         /// own cursor and scroll position.
         /// </summary>
         public void ShareWith(EditorWindow other) {
-            _box.ShareWith(other._box);
+            Box.ShareWith(other.Box);
             other.Title = Title;
             other.TabTitle = TabTitle;
         }
@@ -243,12 +252,12 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnKey(KeyEvent e) {
-            return Box.OnKey(e) || base.OnKey(e);
+            return Splitter.OnKey(e) || base.OnKey(e);
         }
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
-            if (!Dragging && Box.OnMouse(e)) {
+            if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }
             return base.OnMouse(e);
@@ -256,7 +265,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Box.DrawState(s);
+            Splitter.DrawState(s);
         }
 
         /// <summary>Line:column and the modified mark on the bottom frame.</summary>
@@ -382,8 +391,8 @@ namespace NjTui {
 
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
         public event Action<int> LineEnter {
-            add { Box.LineEnter += value; }
-            remove { Box.LineEnter -= value; }
+            add { ((EditorBox)_split.First).LineEnter += value; }
+            remove { ((EditorBox)_split.First).LineEnter -= value; }
         }
 
         /// <summary>Execution point</summary>
