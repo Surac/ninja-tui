@@ -411,12 +411,7 @@ namespace NjTui {
                 if (!e.InSelection(l, c)) {
                     e.MoveTo(l, c, false);
                 }
-                Menu m = new Menu("Edit");
-                if (e.HasSelection) {
-                    Entry(m, "Cu~t~", "edit.cut", "Cut the selection to the clipboard", null);
-                    Entry(m, "~C~opy", "edit.copy", "Copy the selection to the clipboard", null);
-                }
-                Entry(m, "~P~aste", "edit.paste", "Insert the clipboard at the cursor", null);
+                Menu m = e.Box.MenuAt(x, y) ?? new Menu("Edit");     // the same menu as in a dialog
                 if (HasCommand("search.find")) {
                     m.Separator();
                     Entry(m, "~F~ind...", "search.find", "Search for text", null);

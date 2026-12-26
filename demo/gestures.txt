@@ -1,0 +1,10 @@
+# the same gestures everywhere: the context menu of a text has the edit entries, Ctrl+F finds, F3 goes on
+keys \e[<2;20;10M\e[<2;20;10m
+expect Select all
+expect Find...
+keys \e
+wait 300
+keys \x06
+expect Find
+keys Danach\r
+absent Not found

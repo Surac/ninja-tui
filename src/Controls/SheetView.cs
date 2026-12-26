@@ -1,5 +1,6 @@
 // A window around a SheetBox (SheetBox.cs): title, scroll bars, status line and the right-click menu.
 using System;
+using System.Collections.Generic;
 
 namespace NjTui {
 
@@ -185,6 +186,14 @@ namespace NjTui {
         /// <inheritdoc/>
         public override bool OnKeyFirst(KeyEvent e) {
             return Fit().OnKeyFirst(e);
+        }
+
+        /// <inheritdoc/>
+        public override List<StatusItem> FooterKeys() {
+            List<StatusItem> k = new List<StatusItem>(App.Status);     // the program's keys, then the window's
+            k.Add(new StatusItem("~Ctrl+F~ Find", "key:Ctrl+F"));
+            k.Add(new StatusItem("~F3~ Next", "key:F3"));
+            return k;
         }
 
         /// <inheritdoc/>

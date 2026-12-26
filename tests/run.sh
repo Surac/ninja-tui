@@ -24,6 +24,7 @@ script sixel
 script sheet sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md
+script gestures write:demo/write.md
 script list list:demo/layers.md
 script page md:demo/page.md
 script big big:

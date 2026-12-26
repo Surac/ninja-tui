@@ -20,7 +20,6 @@ namespace NjTui {
         public event EventHandler ItemActivate;
         int _top;                       // first visible row
         bool _show = true;              // bring the selection into view at the next paint
-        DateTime _lastClick;
         int _lastClickItem = -1;
         readonly LaneGrip _lane = new LaneGrip();
 
@@ -162,9 +161,8 @@ namespace NjTui {
             if (col < 0 || col >= Cols || k < 0 || k >= Chars.Count) {
                 return true;
             }
-            bool dbl = k == _lastClickItem && (DateTime.Now - _lastClick).TotalMilliseconds < 400;
+            bool dbl = k == _lastClickItem && e.Clicks >= 2;
             Select(k);
-            _lastClick = DateTime.Now;
             _lastClickItem = k;
             if (dbl && ItemActivate != null) {
                 _lastClickItem = -1;

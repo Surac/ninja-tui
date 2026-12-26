@@ -35,6 +35,20 @@ Sixel is found by asking the terminal (in a Windows console: Windows Terminal by
 `on`, the whole way to the screen has to pass Sixel on; a part that drops it leaves the big text empty. The console
 of Windows 11 drops it over SSH, so leave it unset there.
 
+## Gestures
+
+The same in every control, window and dialog:
+
+| Gesture | Effect |
+|---|---|
+| Right click | the control's menu at the pointer; entries that do not apply are grey. A text has Undo, Redo, Cut, Copy, Paste, Select all, Find |
+| Double click | opens or edits (`KeyEvent.Clicks`, counted by `UiApp`) |
+| Ctrl+F, F3, Shift+F3 | find in text, lists and tables, next and previous |
+| Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | copy, cut, paste, select all |
+| Esc | closes a menu or dialog without doing anything |
+| Enter | the default button; `Confirm` preselects Cancel |
+| Wheel | scrolls the view under the pointer and leaves the cursor where it is |
+
 ## Layout
 
 | Path | What |

@@ -116,7 +116,6 @@ namespace NjTui {
         int _editWidth = 1;             // the width the edited text wraps at, as drawn
         int _sizing = -1;               // the column whose width is dragged
         bool _selecting;                // the mouse drags a selection
-        DateTime _lastClick = DateTime.MinValue;
         int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
         string _copied;                 // the last text Copy put on the clipboard, and the cell it starts at
         int _copiedRow, _copiedColumn;
@@ -221,6 +220,42 @@ namespace NjTui {
         /// <summary>Puts the cursor on a cell and scrolls it into view.</summary>
         public void GoTo(int row, int column) {
             Select(row, column, row, column);
+        }
+
+        string _find = "";              // the text asked for last
+
+        /// <summary>Asks for a text and moves to the next cell that has it.</summary>
+        public void AskFind() {
+            string x = App.InputBox("Find", "~T~ext", _find);
+            if (x == null || x.Length == 0) {
+                return;
+            }
+            _find = x;
+            FindNext(false);
+        }
+
+        /// <summary>Moves to the next (or previous) cell with the text asked for, row by row, around the end; without one
+        /// it asks.</summary>
+        public void FindNext(bool back) {
+            if (_find.Length == 0) {
+                AskFind();
+                return;
+            }
+            int rows = Model != null ? Model.UsedRows : 0;
+            int cols = Model != null ? Model.UsedColumns : 0;
+            long cells = (long)rows * cols;
+            long at = (long)Math.Min(CursorRow, Math.Max(0, rows - 1)) * cols + Math.Min(CursorColumn, Math.Max(0, cols - 1));
+            for (long i = 1; i <= cells; i++) {
+                long k = ((at + (back ? -i : i)) % cells + cells) % cells;
+                int r = (int)(k / cols);
+                int c = (int)(k % cols);
+                string text = Model.EditText(r, c);
+                if (text != null && text.IndexOf(_find, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    GoTo(r, c);
+                    return;
+                }
+            }
+            App.Message = "Not found: " + _find;
         }
 
         /// <summary>Starts editing the cursor cell with its text.</summary>
@@ -889,6 +924,14 @@ namespace NjTui {
             if (e.Alt) {
                 return false;
             }
+            if (e.Code == KeyCode.F3 && !e.Ctrl) {
+                FindNext(e.Shift);
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && char.ToUpperInvariant(e.Ch) == 'F') {
+                AskFind();
+                return true;
+            }
             if (e.Code == KeyCode.Paste) {
                 Paste(e.Text);
                 return true;
@@ -1008,8 +1051,7 @@ namespace NjTui {
                 } else if (c < 0) {
                     Move(e.Shift ? _anchorRow : row, wide, row, 0);
                 } else {
-                    bool again = row == _row && c == _col && (DateTime.Now - _lastClick).TotalMilliseconds < 500;
-                    _lastClick = DateTime.Now;
+                    bool again = row == _row && c == _col && e.Clicks >= 2;
                     Move(e.Shift ? _anchorRow : row, e.Shift ? _anchorCol : c, row, c);
                     if (again) {
                         BeginEdit();
@@ -1041,6 +1083,8 @@ namespace NjTui {
             Entry(m, "Cu~t~", "Ctrl+X", Cut);
             Entry(m, "~C~opy", "Ctrl+C", Copy);
             Entry(m, "~P~aste", "Ctrl+V", Paste);
+            m.Separator();
+            m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
             return m;
         }
 

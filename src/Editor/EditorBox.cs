@@ -75,7 +75,6 @@ namespace NjTui {
         int _lastC;
         int _wantCol = -1;              // column kept by up/down moves
         bool _mouseSel;
-        DateTime _lastClick;
         /// <summary>Empty editor.</summary>
         public EditorBox(UiApp app, EditorOptions options) {
             App = app;
@@ -3413,8 +3412,7 @@ namespace NjTui {
                 return true;
             }
             if (e.Mouse == MouseKind.Press && e.Button == 0) {
-                bool dbl = l == CurL && (DateTime.Now - _lastClick).TotalMilliseconds < 400;
-                _lastClick = DateTime.Now;
+                bool dbl = e.Clicks >= 2;
                 ColSel = false;                 // a click ends a column selection
                 MoveTo(l, c, e.Shift);
                 if (dbl) {

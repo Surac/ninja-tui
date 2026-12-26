@@ -53,7 +53,6 @@ namespace NjTui {
         int _dragX, _dragY;             // where the drag began, on the screen
         int _sideX, _sideY;             // which sides follow the mouse (-1 left or top, 1 right or bottom, both 0: the frame moves)
         Rect _before;
-        DateTime _lastClick = DateTime.MinValue;
 
         /// <summary>A board at a position with a size in cells.</summary>
         public FrameBoard(int x, int y, int w, int h) {
@@ -308,8 +307,7 @@ namespace NjTui {
             if (hit == null) {
                 hit = At(e.X, e.Y);
             }
-            bool twice = hit != null && hit == _selected && sideX == 0 && sideY == 0 && (DateTime.UtcNow - _lastClick).TotalMilliseconds < 400;
-            _lastClick = DateTime.UtcNow;
+            bool twice = hit != null && hit == _selected && sideX == 0 && sideY == 0 && e.Clicks >= 2;
             Selected = hit;
             if (twice && FrameActivated != null) {
                 FrameActivated(hit);

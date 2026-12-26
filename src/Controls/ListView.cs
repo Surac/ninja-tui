@@ -88,7 +88,6 @@ namespace NjTui {
         List<ListViewItem> _shown = new List<ListViewItem>();
         string _typed = "";
         DateTime _typedAt;
-        DateTime _lastClick;
         int _lastItem = -1;
 
         /// <summary>True in the icon view when an item has a text icon: the cells grow to the size of the text icons.</summary>
@@ -762,11 +761,10 @@ namespace NjTui {
                 return true;
             }
             Move(k);
-            if (k == _lastItem && (DateTime.Now - _lastClick).TotalMilliseconds < 500 && ItemActivate != null) {
+            if (k == _lastItem && e.Clicks >= 2 && ItemActivate != null) {
                 ItemActivate(this, EventArgs.Empty);
             }
             _lastItem = k;
-            _lastClick = DateTime.Now;
             return true;
         }
     }

@@ -1,5 +1,7 @@
 // A window around a RichMemo (RichMemo.cs): the memo does the work, the window gives it a pane, the file name as title
 // and the right click menu.
+using System.Collections.Generic;
+
 namespace NjTui {
 
     /// <summary>A pane with a RichMemo as a document editor; the file is Markdown at the memo's level.</summary>
@@ -57,9 +59,17 @@ namespace NjTui {
             return Memo.AskSave(Title);
         }
 
-        /// <summary>Right click: the formatting commands.</summary>
+        /// <inheritdoc/>
+        public override List<StatusItem> FooterKeys() {
+            List<StatusItem> k = new List<StatusItem>(App.Status);     // the program's keys, then the window's
+            k.Add(new StatusItem("~Ctrl+F~ Find", "key:Ctrl+F"));
+            k.Add(new StatusItem("~F3~ Next", "key:F3"));
+            return k;
+        }
+
+        /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
-            return Inner.Contains(x, y) ? Memo.FormatMenu() : null;
+            return Inner.Contains(x, y) ? Memo.MenuAt(x, y) : null;     // the control's menu, as in a dialog
         }
     }
 }

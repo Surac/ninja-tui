@@ -86,7 +86,6 @@ namespace NjTui {
         string _find = "";
         readonly List<ColumnRow> _rows = new List<ColumnRow>();
         readonly LaneGrip _lane = new LaneGrip();
-        DateTime _lastClick = DateTime.MinValue;
 
         /// <summary>A viewer at a position with a size in cells and its columns; set Count and Rows before it is drawn.</summary>
         public ColumnBox(int x, int y, int w, int h, params TextColumn[] columns) {
@@ -511,8 +510,7 @@ namespace NjTui {
                 }
                 long p = _top + e.Y - r.Y - 1;
                 if (p < _count) {
-                    bool again = p == _sel && (DateTime.Now - _lastClick).TotalMilliseconds < 500;
-                    _lastClick = DateTime.Now;
+                    bool again = p == _sel && e.Clicks >= 2;
                     Follow = false;
                     SelectPlace(p);
                     if (again && Selected != null && Activate != null) {

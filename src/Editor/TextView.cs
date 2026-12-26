@@ -152,6 +152,14 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
+        public override List<StatusItem> FooterKeys() {
+            List<StatusItem> k = new List<StatusItem>(App.Status);     // the program's keys, then the window's
+            k.Add(new StatusItem("~Ctrl+F~ Find", "key:Ctrl+F"));
+            k.Add(new StatusItem("~F3~ Next", "key:F3"));
+            return k;
+        }
+
+        /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
             return Fit().MenuAt(x, y);
         }

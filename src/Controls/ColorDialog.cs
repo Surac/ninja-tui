@@ -125,7 +125,6 @@ namespace NjTui {
             return false;
         }
 
-        DateTime _lastClick;
         int _lastCell = -1;
 
         /// <summary>A click chooses the cell under the pointer, a double click also activates.</summary>
@@ -144,11 +143,10 @@ namespace NjTui {
                 return true;
             }
             Choose(i);
-            if (ItemActivate != null && (ClickActivates || (i == _lastCell && (DateTime.Now - _lastClick).TotalMilliseconds < 500))) {
+            if (ItemActivate != null && (ClickActivates || (i == _lastCell && e.Clicks >= 2))) {
                 ItemActivate(this, EventArgs.Empty);
             }
             _lastCell = i;
-            _lastClick = DateTime.Now;
             return true;
         }
     }

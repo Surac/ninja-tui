@@ -36,7 +36,6 @@ namespace NjTui {
         public bool ClickActivates;
         string _typed = "";
         DateTime _typedAt;
-        DateTime _lastClick;
         int _lastClickItem = -1;
 
         /// <summary>Keeps Top in range and, when keep is set, the selection in view.</summary>
@@ -161,9 +160,8 @@ namespace NjTui {
                 if (k >= Count) {
                     return true;
                 }
-                bool dbl = ClickActivates || k == _lastClickItem && (DateTime.Now - _lastClick).TotalMilliseconds < 400;
+                bool dbl = ClickActivates || k == _lastClickItem && e.Clicks >= 2;
                 Move(k);
-                _lastClick = DateTime.Now;
                 _lastClickItem = k;
                 if (dbl && Activate != null) {
                     _lastClickItem = -1;

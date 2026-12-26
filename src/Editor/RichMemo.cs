@@ -1293,6 +1293,10 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style keys Ctrl+B, Alt+I, Ctrl+U, Ctrl+K and Ctrl+L, copy, cut and paste; Tab and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
+                FindNext(e.Shift);
+                return true;
+            }
             Rewrap();
             RichPar p = _pars[_row];
             if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt) {
@@ -1302,10 +1306,11 @@ namespace NjTui {
                     return true;
                 }
                 if (c == 'A') {
-                    _ar = 0;
-                    _ac = 0;
-                    _row = _pars.Count - 1;
-                    _col = _pars[_row].Text.Length;
+                    SelectAll();
+                    return true;
+                }
+                if (c == 'F') {
+                    AskFind();
                     return true;
                 }
                 switch (c) {
@@ -1512,7 +1517,62 @@ namespace NjTui {
 
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, the wheel scrolls.</summary>
         public override Menu MenuAt(int x, int y) {
-            return Bounds.Contains(x, y) ? FormatMenu() : null;
+            if (!Bounds.Contains(x, y)) {
+                return null;
+            }
+            Menu m = new Menu("Edit");
+            m.Add("~U~ndo", "Ctrl+Z", null, "take the last change back").Do(Undo);
+            m.Add("~R~edo", "Ctrl+Y", null, "do the undone change again").Do(Redo);
+            m.Separator();
+            m.Add("Cu~t~", "Ctrl+X", null, "the selection to the clipboard and away").Do(delegate() { Copy(); Remove(); }).When(delegate() { return HasSelection; });
+            m.Add("~C~opy", "Ctrl+C", null, "the selection to the clipboard").Do(Copy).When(delegate() { return HasSelection; });
+            m.Add("~P~aste", "Ctrl+V", null, "the clipboard at the cursor").Do(delegate() { Paste(TextClipboard.Get()); });
+            m.Separator();
+            m.Add("Select ~a~ll", "Ctrl+A", null, "the whole text").Do(SelectAll);
+            m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
+            m.Separator();
+            Menu format = FormatMenu();
+            for (int i = 0; i < format.Items.Count; i++) {
+                m.Add(format.Items[i]);
+            }
+            return m;
+        }
+
+        /// <summary>True when text is selected.</summary>
+        public bool HasSelection {
+            get {
+                int r0, c0, r1, c1;
+                return Selection(out r0, out c0, out r1, out c1);
+            }
+        }
+
+        /// <summary>Selects the whole text.</summary>
+        public void SelectAll() {
+            _ar = 0;
+            _ac = 0;
+            _row = _pars.Count - 1;
+            _col = _pars[_row].Text.Length;
+        }
+
+        string _find = "";              // the text asked for last
+
+        /// <summary>Asks for a text and selects its next place.</summary>
+        public void AskFind() {
+            string x = App.InputBox("Find", "~T~ext", _find);
+            if (x == null || x.Length == 0) {
+                return;
+            }
+            _find = x;
+            FindNext(false);
+        }
+
+        /// <summary>Selects the next (or previous) place of the text asked for; without one it asks.</summary>
+        public void FindNext(bool back) {
+            if (_find.Length == 0) {
+                AskFind();
+            } else if (!Find(_find, false, back)) {
+                App.Message = "Not found: " + _find;
+            }
         }
 
         /// <inheritdoc/>

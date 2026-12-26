@@ -126,7 +126,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override Menu MenuAt(int x, int y) {
-            if (LineMenu == null || !Area.Contains(x, y)) {
+            if (!Area.Contains(x, y)) {
                 return null;
             }
             int k = FirstLine + y - Area.Y;
@@ -134,7 +134,49 @@ namespace NjTui {
                 k = -1;
             }
             Selected = k;
-            return LineMenu(k);
+            if (LineMenu != null) {
+                return LineMenu(k);
+            }
+            Menu m = new Menu("Lines");
+            m.Add("~C~opy", "Ctrl+C", null, "the selected line to the clipboard").Do(Copy).When(delegate() { return Selected >= 0; });
+            m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
+            return m;
+        }
+
+        string _find = "";              // the text asked for last
+
+        /// <summary>Copies the selected line.</summary>
+        public void Copy() {
+            if (Selected >= 0 && Selected < Lines.Count) {
+                TextClipboard.Set(Lines[Selected]);
+            }
+        }
+
+        /// <summary>Asks for a text and selects the next line that has it.</summary>
+        public void AskFind() {
+            string x = App.InputBox("Find", "~T~ext", _find);
+            if (x == null || x.Length == 0) {
+                return;
+            }
+            _find = x;
+            FindNext(false);
+        }
+
+        /// <summary>Selects the next (or previous) line with the text asked for, around the end; without one it asks.</summary>
+        public void FindNext(bool back) {
+            if (_find.Length == 0) {
+                AskFind();
+                return;
+            }
+            Sync();
+            for (int i = 1; i <= Lines.Count; i++) {
+                int k = ((Math.Max(Selected, 0) + (back ? -i : i)) % Lines.Count + Lines.Count) % Lines.Count;
+                if (Lines[k].IndexOf(_find, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    ShowLine(k);
+                    return;
+                }
+            }
+            App.Message = "Not found: " + _find;
         }
 
         /// <summary>Draws the lines; the selected one in the list selection colours.</summary>
@@ -176,6 +218,18 @@ namespace NjTui {
                 return true;
             }
             Sync();
+            if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
+                FindNext(e.Shift);
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'F') {
+                AskFind();
+                return true;
+            }
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && char.ToUpperInvariant(e.Ch) == 'C' && Pick) {
+                Copy();
+                return true;
+            }
             if (Pick) {
                 return Nav.Key(e);
             }
