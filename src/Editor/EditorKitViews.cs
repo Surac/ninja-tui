@@ -107,7 +107,11 @@ namespace NjTui {
                 return false;
             }
             if (ask || h.FileName == null) {
-                string f = FileDialog.Ask(App, "Save Bytes As", "*", true, null, h.FileName ?? "untitled.bin", false);
+                FileDialogOptions o = new FileDialogOptions();
+                o.Mask = "*";
+                o.Save = true;
+                o.Preset = h.FileName ?? "untitled.bin";
+                string f = FileDialog.Ask(App, "Save Bytes As", o);
                 if (f == null) {
                     return true;
                 }

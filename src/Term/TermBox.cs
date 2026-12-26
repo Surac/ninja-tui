@@ -1037,7 +1037,11 @@ namespace NjTui {
                 StopCapture();
                 return;
             }
-            string p = FileDialog.AskAppend(App, "Capture to File", "*");
+            FileDialogOptions o = new FileDialogOptions();
+            o.Mask = "*";
+            o.Save = true;
+            o.ConfirmOverwrite = false;     // the capture is appended to
+            string p = FileDialog.Ask(App, "Capture to File", o);
             if (p != null) {
                 StartCapture(p);
             }

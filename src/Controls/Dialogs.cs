@@ -2046,8 +2046,26 @@ namespace NjTui {
         }
     }
 
-    /// <summary>Extras of a file dialog: a list of file types and a preview of the chosen file.</summary>
+    /// <summary>What a file dialog asks for and how.</summary>
     public sealed class FileDialogOptions {
+        /// <summary>A save dialog: a new name is fine, an existing file is asked about.</summary>
+        public bool Save { get; set; }
+        /// <summary>Choose a folder instead of a file: Select returns the dialog's current folder.</summary>
+        public bool Folder { get; set; }
+        /// <summary>Which files are listed, such as "*.txt;*.md" (empty: every file); with Types their masks count.</summary>
+        public string Mask { get; set; } = "";
+        /// <summary>The folder to start in (null or missing: the current folder, or the folder of Preset).</summary>
+        public string Start { get; set; }
+        /// <summary>The name in the name line (null: empty, the mask filters the list).</summary>
+        public string Preset { get; set; }
+        /// <summary>The text of the main button, such as "~C~reate" (null: Open, Save or Select).</summary>
+        public string OkText { get; set; }
+        /// <summary>Opening a name that does not exist offers to create the file (an editor's Open); else the dialog
+        /// says that it does not exist and stays open (a file to read, such as a dump or a ROM).</summary>
+        public bool Create { get; set; }
+        /// <summary>A save dialog asks "Replace NAME?" before it returns a file that exists; off for a file that is
+        /// appended to.</summary>
+        public bool ConfirmOverwrite { get; set; } = true;
         /// <summary>The types to choose from; the chosen mask filters the list, and in a save dialog sets the extension.</summary>
         public List<FileType> Types { get; set; } = new List<FileType>();
         /// <summary>The chosen type (index into Types); holds the last choice after the dialog.</summary>
@@ -2090,21 +2108,6 @@ namespace NjTui {
     /// to the current folder: choose a folder higher up to go up; Backspace goes up too), the matching files on the right.
     /// </summary>
     public static class FileDialog {
-        /// <summary>A save dialog asks "Replace NAME?" before it returns a file that exists (default on).</summary>
-        public static bool ConfirmOverwrite = true;
-
-        /// <summary>A save dialog for a file that is appended to, so nothing is replaced and nothing asked.</summary>
-        internal static string AskAppend(UiApp app, string title, string mask) {
-            bool ask = ConfirmOverwrite;
-            ConfirmOverwrite = false;
-            try {
-                return Ask(app, title, mask, true);
-            } finally {
-                ConfirmOverwrite = ask;
-            }
-        }
-
-
         /// <summary>Asks for a file name; mask such as "*.txt;*.md" (empty: every file); null when cancelled.</summary>
         public static string Ask(UiApp app, string title, string mask, bool save) {
             return Ask(app, title, mask, save, null);
@@ -2112,40 +2115,20 @@ namespace NjTui {
 
         /// <summary>Asks for a file name, starting in the folder start (the current folder when null or missing).</summary>
         public static string Ask(UiApp app, string title, string mask, bool save, string start) {
-            return Ask(app, title, mask, save, start, null, false);
+            FileDialogOptions o = new FileDialogOptions();
+            o.Mask = mask;
+            o.Save = save;
+            o.Start = start;
+            return Ask(app, title, o);
         }
 
         /// <summary>Asks for a folder: the dialog's current folder when Select is pressed; null when cancelled.</summary>
         public static string AskFolder(UiApp app, string title, string start) {
-            return Ask(app, title, "*", false, start, null, true);
-        }
-
-        /// <summary>The dialog: name preset in the name line (else empty, the mask filters the list), folder = choose a folder.</summary>
-        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder) {
-            return Ask(app, title, mask, save, start, preset, folder, null);
-        }
-
-        /// <summary>The dialog with its own text for the main button (such as "~C~reate"; null: Open, Save or Select).</summary>
-        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText) {
-            return Ask(app, title, mask, save, start, preset, folder, okText, false);
-        }
-
-        /// <summary>
-        /// The dialog; create: opening a name that does not exist offers to create the file (the editor's Open), else
-        /// the dialog says that it does not exist and stays open (a file to read, such as a dump or a ROM).
-        /// </summary>
-        public static string Ask(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create) {
-            return Run(app, title, mask, save, start, preset, folder, okText, create, null);
-        }
-
-        /// <summary>An open or save dialog with a list of file types and an optional preview (options).</summary>
-        public static string Ask(UiApp app, string title, bool save, string start, string preset, FileDialogOptions options) {
-            string mask = "*";
-            if (options.Types.Count > 0) {
-                options.Type = Math.Max(0, Math.Min(options.Types.Count - 1, options.Type));
-                mask = options.Types[options.Type].Mask;
-            }
-            return Run(app, title, mask, save, start, preset, false, null, false, options);
+            FileDialogOptions o = new FileDialogOptions();
+            o.Mask = "*";
+            o.Folder = true;
+            o.Start = start;
+            return Ask(app, title, o);
         }
 
         /// <summary>A save name with the extension of a type whose first mask is "*.ext": added, or set instead of another type's.</summary>
@@ -2170,9 +2153,21 @@ namespace NjTui {
         }
 
         /// <summary>The dialog behind every Ask.</summary>
-        static string Run(UiApp app, string title, string mask, bool save, string start, string preset, bool folder, string okText, bool create, FileDialogOptions o) {
-            bool types = o != null && o.Types.Count > 0;
-            bool preview = o != null && o.Preview != null;
+        /// <summary>The dialog as the options say; null when cancelled.</summary>
+        public static string Ask(UiApp app, string title, FileDialogOptions o) {
+            bool save = o.Save;
+            bool folder = o.Folder;
+            bool create = o.Create;
+            string start = o.Start;
+            string preset = o.Preset;
+            string okText = o.OkText;
+            string mask = o.Mask;
+            if (o.Types.Count > 0) {
+                o.Type = Math.Max(0, Math.Min(o.Types.Count - 1, o.Type));
+                mask = o.Types[o.Type].Mask;
+            }
+            bool types = o.Types.Count > 0;
+            bool preview = o.Preview != null;
             if (preset != null && start == null) {
                 string pd = Path.GetDirectoryName(Path.GetFullPath(preset));
                 if (pd != null && Directory.Exists(pd)) {
@@ -2356,7 +2351,7 @@ namespace NjTui {
                         return false;
                     }
                 }
-                if (save && !folder && ConfirmOverwrite && File.Exists(full)
+                if (save && !folder && o.ConfirmOverwrite && File.Exists(full)
                     && !app.Confirm(title, Path.GetFileName(full) + " exists already. Replace it?", "~R~eplace")) {
                     return false;
                 }

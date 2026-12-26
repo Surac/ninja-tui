@@ -299,7 +299,11 @@ namespace NjTui {
                         }
                     };
                     browse.Click += delegate(object sender, System.EventArgs args) {
-                        string p = FileDialog.Ask(app, f.Label.Replace("~", ""), f.Mask, f.Save, null, f.Text.Length > 0 ? f.Text : null, false);
+                        FileDialogOptions o = new FileDialogOptions();
+                        o.Mask = f.Mask;
+                        o.Save = f.Save;
+                        o.Preset = f.Text.Length > 0 ? f.Text : null;
+                        string p = FileDialog.Ask(app, f.Label.Replace("~", ""), o);
                         if (p != null) {
                             il.Text = p;
                             il.Pos = p.Length;      // TextChanged tells the program
