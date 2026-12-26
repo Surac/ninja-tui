@@ -3,8 +3,7 @@ expect █
 # the second paragraph lies below a small screen: to the end of the text
 keys \e[1;5F
 expect Hinter dem Seitenumbruch.
-keys X
-expect Seitenumbruch.X
+expect Schraube
 # indented paragraph, line break, page break
 expect     Ein Absatz mit Einzug
 expect     Diese Zeile beginnt
@@ -14,5 +13,15 @@ keys \e[13;2uzweite
 expect zweite
 keys \e[13;5udritte
 expect dritte
+dump
+# the ruler and the tab stops; Tab puts a tab character in
+expect ··┴····30
+keys \e[13;2u\tTab!
+expect     Tab!
+# a click on the ruler sets a stop, dragging it off the ruler removes it (column 17 of the screen is tab column 14)
+keys \e[<0;17;4M\e[<0;17;4m
+expect ····10 ··└
+keys \e[<0;17;4M\e[<32;17;8M\e[<0;17;8m
+absent ····10 ··└
 dump
 keys \x11

@@ -115,7 +115,7 @@ namespace NjTui {
                         if (indent >= free.W || at < n && RichLayout.CharWidth(p, at) > w) {
                             continue;
                         }
-                        int end = RichLayout.Break(p, at, w);
+                        int end = RichLayout.Break(p, at, w, indent);
                         Placed line = new Placed();
                         line.Line = _layout.MakeLine(par, at, end - at, w, indent);
                         line.X = free.X;

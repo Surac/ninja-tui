@@ -10,7 +10,10 @@
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
 // size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
 // With Indent a paragraph has left, right and first line indents; with Breaks Shift+Enter starts a line inside the
-// paragraph and Ctrl+Enter a new page (RichFlow goes on in the next frame).
+// paragraph and Ctrl+Enter a new page (RichFlow goes on in the next frame). With TabStops Tab puts a tab character in
+// (in a list item behind its start; Tab at the start still changes the depth) and each paragraph has its stops; with
+// Ruler a row above the text shows indents and stops: a click sets a stop of the kind the button at the left shows,
+// marks are dragged, a stop dragged off the row goes away, Ctrl takes the first line's mark out of the joined one.
 // The text itself is a RichDocument (RichDocument.cs, property Document); this control shows and edits it; RichLayout wraps and draws it.
 using System;
 using System.Collections.Generic;
@@ -94,7 +97,12 @@ namespace NjTui {
         /// <summary>Left, right and first line indent per paragraph ({indent=4 right=2 first=-2} on the line before it)</summary>
         Indent = 8192,
         /// <summary>Line breaks inside a paragraph (a backslash at the end of a line) and page breaks (&lt;!-- pagebreak --&gt;)</summary>
-        Breaks = 16384
+        Breaks = 16384,
+        /// <summary>Tab characters and tab stops per paragraph ({tabs="20l 32c 48r 60d"} on the line before it); without stops
+        /// every 4 columns</summary>
+        TabStops = 32768,
+        /// <summary>A ruler above the text of a RichMemo that shows and sets indents and tab stops</summary>
+        Ruler = 65536
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -189,12 +197,12 @@ namespace NjTui {
 
         /// <summary>The rows the text has (the control without its button row).</summary>
         int Rows {
-            get { return Math.Max(1, Height - (Bar != RichBar.None ? 1 : 0)); }
+            get { return Math.Max(1, Height - (Bar != RichBar.None ? 1 : 0) - (RulerOn ? 1 : 0)); }
         }
 
         /// <summary>The screen row of the first text row.</summary>
         int TextY {
-            get { return Bounds.Y + (Bar == RichBar.Top ? 1 : 0); }
+            get { return Bounds.Y + (Bar == RichBar.Top ? 1 : 0) + (RulerOn ? 1 : 0); }
         }
 
         /// <summary>The screen row of the buttons.</summary>
@@ -714,6 +722,15 @@ namespace NjTui {
                 Entry(m, "Indent ~m~ore", "", delegate() { MoveIndent(IndentStep); });
                 Entry(m, "Indent l~e~ss", "", delegate() { MoveIndent(-IndentStep); });
             }
+            if (Has(RichFeatures.TabStops)) {
+                m.Separator();
+                Entry(m, "Ta~b~ stops...", "", delegate() { AskTabs(); });
+                Entry(m, "Clear tab stops", "", delegate() { SetTabs(null); });
+            }
+            if (Has(RichFeatures.Ruler)) {
+                m.Separator();
+                Entry(m, ShowRuler ? "Hide r~u~ler" : "Show r~u~ler", "", delegate() { ShowRuler = !ShowRuler; });
+            }
             if (Has(RichFeatures.Breaks)) {
                 m.Separator();
                 Entry(m, "Line b~r~eak", "Shift+Enter", delegate() { InsertLineBreak(); });
@@ -786,6 +803,9 @@ namespace NjTui {
                 if (ch == '\r') {
                     continue;
                 }
+                if (ch == '\t' && !Has(RichFeatures.TabStops)) {
+                    ch = ' ';
+                }
                 if (ch == '\n') {
                     Split();
                     continue;
@@ -837,10 +857,11 @@ namespace NjTui {
             }
             int r0, r1;
             Paragraphs(out r0, out r1);
-            _doc.Begin(_row, _col, "");
+            _doc.Begin(_row, _col, _drag == DragNone ? "" : "ruler");     // a drag is one step
             for (int r = r0; r <= r1; r++) {
                 _doc.SetIndent(r, left, right, first);
             }
+            _doc.End(_row, _col);
             Changed();
         }
 
@@ -871,6 +892,36 @@ namespace NjTui {
             if (FormDialog.Ask(App, "Indent (columns)", fields, null)) {
                 SetIndent(fields[0].Value, fields[1].Value, fields[2].Value);
             }
+        }
+
+        /// <summary>Sets the tab stops of the paragraphs of the selection, else of the caret's (null or empty: none); needs
+        /// the TabStops feature.</summary>
+        public void SetTabs(IList<RichTab> tabs) {
+            if (!Has(RichFeatures.TabStops)) {
+                return;
+            }
+            int r0, r1;
+            Paragraphs(out r0, out r1);
+            _doc.Begin(_row, _col, _drag == DragNone ? "" : "ruler");     // a drag is one step
+            for (int r = r0; r <= r1; r++) {
+                _doc.SetTabs(r, tabs);
+            }
+            _doc.End(_row, _col);
+            Changed();
+        }
+
+        /// <summary>Asks for the tab stops as a text, "20l 32c 48r 60d".</summary>
+        public void AskTabs() {
+            string text = App.InputBox("Tab stops", "~C~olumn and l, c, r or d", RichDocument.TabText(_doc.TabsOf(_row)));
+            if (text == null) {
+                return;
+            }
+            List<RichTab> tabs;
+            if (!RichDocument.TryTabs(text, out tabs)) {
+                App.Message = "Not tab stops: " + text;
+                return;
+            }
+            SetTabs(tabs);
         }
 
         /// <summary>The attributes of the character before the caret (or after it at the start): what typing continues with.</summary>
@@ -1349,6 +1400,138 @@ namespace NjTui {
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
         }
 
+        // ---- ruler ----
+
+        const string TabMarks = "└┴┘┼";
+        const int DragNone = 0, DragFirst = 1, DragLeft = 2, DragRight = 3, DragTab = 4, DragBoth = 5;
+
+        bool _showRuler = true;
+        int _drag, _dragColumn;
+        RichTabKind _tabKind, _dragKind;
+
+        /// <summary>Whether the ruler is in view (needs the Ruler feature).</summary>
+        public bool ShowRuler {
+            get { return _showRuler; }
+            set { _showRuler = value; }
+        }
+
+        /// <summary>The kind of the tab stop that a click on the ruler sets; the button left of the ruler changes it.</summary>
+        public RichTabKind RulerTabKind {
+            get { return _tabKind; }
+            set { _tabKind = value; }
+        }
+
+        /// <summary>True when the ruler takes a row.</summary>
+        bool RulerOn {
+            get { return _showRuler && Has(RichFeatures.Ruler); }
+        }
+
+        /// <summary>The columns of the text the ruler stands for: the width without the margins and the seals.</summary>
+        int RulerWidth {
+            get { return Math.Max(1, Width - SealRoom - 2); }
+        }
+
+        /// <summary>Draws the ruler: column numbers, the tab stops and the indents of the caret's paragraph; the button at
+        /// the left shows the kind a click sets.</summary>
+        void DrawRuler(Screen s) {
+            Theme t = App.Theme;
+            int y = TextY - 1, x0 = Bounds.X + 1, w = RulerWidth;
+            s.Fill(new Rect(Bounds.X, y, Math.Max(0, Width), 1), ' ', t.Menu);
+            for (int c = 0; c < w; c++) {
+                if (c % 10 == 0 && c > 0 && c + 1 < w) {
+                    s.Text(x0 + c - 1, y, c.ToString(), t.Menu);
+                    c += c.ToString().Length - 1;
+                } else {
+                    s.Put(x0 + c, y, s.Ascii ? '.' : '·', t.Menu);
+                }
+            }
+            s.Put(Bounds.X, y, s.Ascii ? "LCRD"[(int)_tabKind] : TabMarks[(int)_tabKind], t.Status);
+            int left, right, first;
+            _doc.IndentOf(_row, out left, out right, out first);
+            List<RichTab> tabs = _doc.TabsOf(_row);
+            for (int i = 0; i < tabs.Count; i++) {
+                if (tabs[i].Column < w) {
+                    s.Put(x0 + tabs[i].Column, y, s.Ascii ? "LCRD"[(int)tabs[i].Kind] : TabMarks[(int)tabs[i].Kind], t.Menu);
+                }
+            }
+            if (Has(RichFeatures.Indent)) {
+                if (first == 0) {
+                    s.Put(x0 + Math.Min(left, w - 1), y, s.Ascii ? 'X' : '◆', t.Menu);
+                } else {
+                    s.Put(x0 + Math.Min(left, w - 1), y, s.Ascii ? '^' : '▲', t.Menu);
+                    s.Put(x0 + Math.Min(left + first, w - 1), y, s.Ascii ? 'v' : '▼', t.Menu);
+                }
+                s.Put(x0 + Math.Max(0, w - 1 - right), y, s.Ascii ? '<' : '◄', t.Menu);
+            }
+        }
+
+        /// <summary>A press on the ruler: the button changes the kind, a mark is taken to be dragged, an empty column gets
+        /// a tab stop. Ctrl takes the first line's mark out of the joined one.</summary>
+        void RulerPress(int column, bool ctrl) {
+            if (column < 0) {
+                _tabKind = (RichTabKind)(((int)_tabKind + 1) % 4);
+                return;
+            }
+            int left, right, first;
+            _doc.IndentOf(_row, out left, out right, out first);
+            _drag = DragNone;
+            if (Has(RichFeatures.Indent)) {
+                if (first != 0 && column == left + first) {
+                    _drag = DragFirst;
+                } else if (column == left) {
+                    _drag = first != 0 ? DragLeft : ctrl ? DragFirst : DragBoth;
+                } else if (column == RulerWidth - 1 - right) {
+                    _drag = DragRight;
+                }
+            }
+            List<RichTab> tabs = _doc.TabsOf(_row);
+            for (int i = 0; _drag == DragNone && i < tabs.Count; i++) {
+                if (tabs[i].Column == column) {
+                    _drag = DragTab;
+                    _dragKind = tabs[i].Kind;
+                }
+            }
+            if (_drag == DragNone && Has(RichFeatures.TabStops) && column > 0 && column < RulerWidth) {
+                tabs.Add(new RichTab(column, _tabKind));
+                SetTabs(tabs);
+                _drag = DragTab;
+                _dragKind = _tabKind;
+            }
+            _dragColumn = column;
+            _doc.Break();
+        }
+
+        /// <summary>Moves the mark that is dragged to a column of the ruler; a tab stop that is dragged off the ruler's row goes.</summary>
+        void RulerDrag(int column, bool off) {
+            column = Math.Max(0, Math.Min(RulerWidth - 1, column));
+            int left, right, first;
+            _doc.IndentOf(_row, out left, out right, out first);
+            if (_drag == DragTab) {
+                List<RichTab> tabs = _doc.TabsOf(_row);
+                for (int i = tabs.Count - 1; i >= 0; i--) {
+                    if (tabs[i].Column == _dragColumn) {
+                        tabs.RemoveAt(i);
+                    }
+                }
+                _dragColumn = off || column < 1 ? -1 : column;
+                if (_dragColumn > 0) {
+                    tabs.Add(new RichTab(_dragColumn, _dragKind));
+                }
+                SetTabs(tabs);
+            } else if (!off && column != _dragColumn) {
+                if (_drag == DragFirst) {
+                    SetIndent(left, right, column - left);
+                } else if (_drag == DragLeft) {
+                    SetIndent(column, right, left + first - column);    // the first line stays where it is
+                } else if (_drag == DragBoth) {
+                    SetIndent(column, right, first);
+                } else if (_drag == DragRight) {
+                    SetIndent(left, RulerWidth - 1 - column, first);
+                }
+                _dragColumn = column;
+            }
+        }
+
         // ---- drawing ----
 
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
@@ -1360,6 +1543,9 @@ namespace NjTui {
             s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height)), ' ', field);
             if (Bar != RichBar.None) {
                 DrawBar(s);
+            }
+            if (RulerOn) {
+                DrawRuler(s);
             }
             int r0, c0, r1, c1;
             bool sel = Selection(out r0, out c0, out r1, out c1);
@@ -1392,12 +1578,17 @@ namespace NjTui {
 
         // ---- keys ----
 
+        /// <summary>True for a character between words.</summary>
+        static bool IsBlank(char c) {
+            return c == ' ' || c == '\n' || c == '\t';
+        }
+
         /// <summary>The start of the previous word before column c of a paragraph.</summary>
         static int WordLeft(RichPar p, int c) {
-            while (c > 0 && (p.Text[c - 1] == ' ' || p.Text[c - 1] == '\n')) {
+            while (c > 0 && IsBlank(p.Text[c - 1])) {
                 c--;
             }
-            while (c > 0 && p.Text[c - 1] != ' ' && p.Text[c - 1] != '\n') {
+            while (c > 0 && !IsBlank(p.Text[c - 1])) {
                 c--;
             }
             return c;
@@ -1406,10 +1597,10 @@ namespace NjTui {
         /// <summary>The start of the next word after column c of a paragraph.</summary>
         static int WordRight(RichPar p, int c) {
             int n = p.Text.Length;
-            while (c < n && p.Text[c] != ' ' && p.Text[c] != '\n') {
+            while (c < n && !IsBlank(p.Text[c])) {
                 c++;
             }
-            while (c < n && (p.Text[c] == ' ' || p.Text[c] == '\n')) {
+            while (c < n && IsBlank(p.Text[c])) {
                 c++;
             }
             return c;
@@ -1556,7 +1747,7 @@ namespace NjTui {
             if (e.Code == KeyCode.Tab && e.Shift && _pars[_row].Table) {
                 return NextCell(true);
             }
-            if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && (p.Bullet || p.Number)) {
+            if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && (p.Bullet || p.Number) && (e.Shift || _col == 0 || !Has(RichFeatures.TabStops))) {
                 int from, to;
                 Paragraphs(out from, out to);
                 _doc.Begin(_row, _col, "");
@@ -1567,6 +1758,10 @@ namespace NjTui {
                 }
                 _doc.End(_row, _col);
                 Changed();
+                return true;
+            }
+            if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && !e.Shift && Has(RichFeatures.TabStops) && p.ImagePath == null) {
+                InsertText("\t");
                 return true;
             }
             if (e.Alt) {
@@ -1784,6 +1979,19 @@ namespace NjTui {
                 return true;
             }
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
+            if (press && RulerOn && e.Y == TextY - 1) {
+                App.Capture = this;
+                RulerPress(e.X - Bounds.X - 1, e.Ctrl);
+                return true;
+            }
+            if (_drag != DragNone && App.Capture == this && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
+                RulerDrag(e.X - Bounds.X - 1, e.Y != TextY - 1);
+                if (e.Mouse == MouseKind.Release) {
+                    _drag = DragNone;
+                    App.Capture = null;
+                }
+                return true;
+            }
             if (press && Bar != RichBar.None && e.Y == BarY) {
                 int id = ButtonAt(e.X);
                 if (id >= 0) {
@@ -1832,10 +2040,10 @@ namespace NjTui {
                 if (e.Clicks >= 2) {
                     RichPar p = _pars[l.Par];
                     int a = col, b = col;
-                    while (a > 0 && p.Text[a - 1] != ' ' && p.Text[a - 1] != '\n') {
+                    while (a > 0 && !IsBlank(p.Text[a - 1])) {
                         a--;
                     }
-                    while (b < p.Text.Length && p.Text[b] != ' ' && p.Text[b] != '\n') {
+                    while (b < p.Text.Length && !IsBlank(p.Text[b])) {
                         b++;
                     }
                     _ar = l.Par;

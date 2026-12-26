@@ -66,7 +66,7 @@ namespace NjTui {
                 do {
                     int indent, w;
                     Margins(p, at, width - 2, out indent, out w);
-                    int end = Break(p, at, w);
+                    int end = Break(p, at, w, indent);
                     Lines.Add(MakeLine(i, at, end - at, w, indent));
                     at = end;
                 } while (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && Lines[Lines.Count - 1].Length > 0);
@@ -113,20 +113,78 @@ namespace NjTui {
             return p.Text[c] == '\n' ? 0 : f == null ? 1 : f.WidthOf(p.Text[c]);
         }
 
+        const int TabEvery = 4;     // the columns between the stops where a paragraph sets none
+
+        /// <summary>The columns of the characters from at to end of a line whose text starts at indent, and of its end, into
+        /// x; returns the end's. A tab goes to the next stop after it, with what follows placed as the stop's kind says.</summary>
+        static int Measure(RichPar p, int at, int end, int indent, int[] x) {
+            int used = 0;
+            for (int i = at; i < end; i++) {
+                if (x != null) {
+                    x[i - at] = used;
+                }
+                if (p.Text[i] != '\t') {
+                    used += CharWidth(p, i);
+                    continue;
+                }
+                int column = indent + used, stop = (column / TabEvery + 1) * TabEvery;
+                RichTabKind kind = RichTabKind.Left;
+                for (int t = 0; p.Tabs != null && t < p.Tabs.Length; t++) {
+                    if (p.Tabs[t].Column > column) {
+                        stop = p.Tabs[t].Column;
+                        kind = p.Tabs[t].Kind;
+                        break;
+                    }
+                }
+                int back = 0;           // how much of the following text stands left of the stop
+                if (kind != RichTabKind.Left) {
+                    int whole = 0, point = -1;
+                    for (int k = i + 1; k < end && p.Text[k] != '\t' && p.Text[k] != '\n'; k++) {
+                        if (point < 0 && (p.Text[k] == '.' || p.Text[k] == ',')) {
+                            point = whole;
+                        }
+                        whole += CharWidth(p, k);
+                    }
+                    back = kind == RichTabKind.Right ? whole : kind == RichTabKind.Center ? whole / 2 : point < 0 ? whole : point;
+                }
+                used += Math.Max(1, stop - column - back);
+            }
+            if (x != null) {
+                x[end - at] = used;
+            }
+            return used;
+        }
+
+        /// <summary>True when the paragraph has a tab character from character at on.</summary>
+        static bool HasTab(RichPar p, int at, int end) {
+            for (int i = at; i < end; i++) {
+                if (p.Text[i] == '\t') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where
         /// there is one, after one character at least.</summary>
-        internal static int Break(RichPar p, int at, int w) {
+        internal static int Break(RichPar p, int at, int w, int indent) {
             int n = p.Text.Length, end = at, used = 0;
-            while (end < n && (end == at || used + CharWidth(p, end) <= w || p.Text[end] == '\n')) {
-                used += CharWidth(p, end);
+            bool tabs = false;
+            while (end < n) {
+                tabs = tabs || p.Text[end] == '\t';
+                int with = tabs ? Measure(p, at, end + 1, indent, null) : used + CharWidth(p, end);
+                if (end > at && with > w && p.Text[end] != '\n') {
+                    break;
+                }
+                used = with;
                 end++;
                 if (p.Text[end - 1] == '\n') {
                     return end;                 // a line break ends the line
                 }
             }
-            if (end < n && p.Text[end] != ' ') {
+            if (end < n && p.Text[end] != ' ' && p.Text[end] != '\t') {
                 for (int k = end; k > at; k--) {
-                    if (p.Text[k - 1] == ' ') {
+                    if (p.Text[k - 1] == ' ' || p.Text[k - 1] == '\t') {
                         return k;
                     }
                 }
@@ -155,12 +213,16 @@ namespace NjTui {
                     blanks++;
                 }
             }
+            bool tabbed = HasTab(p, at, at + length);
+            if (tabbed) {
+                used = Measure(p, at, at + shown, indent, null);
+            }
             if (shown > 0 && p.Size > 1) {
                 used--;                         // the blank column after the last big character
             }
             int free = Math.Max(0, width - used);
             int x = p.Align == RichAlign.Center ? free / 2 : p.Align == RichAlign.Right ? free : 0;
-            bool justify = p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0 && p.Text[at + length - 1] != '\n';
+            bool justify = !tabbed && p.Align == RichAlign.Justify && at + length < p.Text.Length && blanks > 0 && p.Text[at + length - 1] != '\n';
             int blank = 0;
             for (int i = 0; i < length; i++) {
                 l.X[i] = x;
@@ -171,6 +233,13 @@ namespace NjTui {
                 }
             }
             l.X[length] = x;
+            if (tabbed) {
+                int shift = l.X[0];
+                Measure(p, at, at + length, indent, l.X);
+                for (int i = 0; i <= length; i++) {
+                    l.X[i] += shift;
+                }
+            }
             return l;
         }
 
@@ -272,7 +341,7 @@ namespace NjTui {
             BigFont font = FontOf(p, c);
             if (font == null) {
                 for (int i = 0; i < advance; i++) {         // a justified blank is wider than one column
-                    s.Put(x + i, y, i == 0 ? p.Text[c] : ' ', a);
+                    s.Put(x + i, y, i == 0 && p.Text[c] != '\t' ? p.Text[c] : ' ', a);
                     s.SetStyle(x + i, y, style);
                     if (bg >= 0) {
                         s.SetBgRgb(x + i, y, bg);
@@ -289,7 +358,9 @@ namespace NjTui {
                 for (int i = 0; i < advance; i++) {
                     s.Put(x + i, y + row, ' ', a);
                 }
-                s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                if (p.Text[c] != '\t') {
+                    s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                }
                 for (int i = 0; i < advance; i++) {
                     s.SetStyle(x + i, y + row, line);
                     if (bg >= 0) {

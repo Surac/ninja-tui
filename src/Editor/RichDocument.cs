@@ -35,6 +35,32 @@ namespace NjTui {
         Page
     }
 
+    /// <summary>How text stands at a tab stop.</summary>
+    public enum RichTabKind {
+        /// <summary>It starts at the stop.</summary>
+        Left,
+        /// <summary>Its middle is at the stop.</summary>
+        Center,
+        /// <summary>It ends at the stop.</summary>
+        Right,
+        /// <summary>Its decimal point or comma is at the stop.</summary>
+        Decimal
+    }
+
+    /// <summary>A tab stop of a paragraph: the column, counted from the text's left margin, and its kind.</summary>
+    public struct RichTab {
+        /// <summary>The column.</summary>
+        public int Column;
+        /// <summary>The kind.</summary>
+        public RichTabKind Kind;
+
+        /// <summary>A stop at a column.</summary>
+        public RichTab(int column, RichTabKind kind) {
+            Column = column;
+            Kind = kind;
+        }
+    }
+
     /// <summary>One paragraph of a RichDocument: its characters with their attributes and what kind of line it is.</summary>
     internal sealed class RichPar {
         public StringBuilder Text = new StringBuilder();
@@ -47,6 +73,7 @@ namespace NjTui {
         public int Depth;                               // nesting of a list item (two blanks per level in Markdown)
         public int Kind;                                // 0 text, 1..6 heading level, 7 quote, 8 rule, 9 code line, 10 page break
         public int Left, Right, First;                  // indents in columns; First is the first line's, relative to Left
+        public RichTab[] Tabs;                          // by column (null: none); replaced, never changed in place
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 3..5 the big font
         public RichAlign Align;
         public bool Smooth;                             // grey steps in the big font
@@ -144,6 +171,10 @@ namespace NjTui {
                     if (!Has(RichFeatures.Breaks)) {
                         q.Text.Replace('\n', ' ');
                     }
+                    if (!Has(RichFeatures.TabStops)) {
+                        q.Text.Replace('\t', ' ');
+                        q.Tabs = null;
+                    }
                 }
                 Forget();
             }
@@ -214,8 +245,10 @@ namespace NjTui {
                     sb.Append(PageMark);
                     continue;
                 }
-                if (Has(RichFeatures.Indent) && (q.Left != 0 || q.Right != 0 || q.First != 0)) {
-                    AppendIndents(sb, q);
+                bool indented = Has(RichFeatures.Indent) && (q.Left != 0 || q.Right != 0 || q.First != 0);
+                bool stopped = Has(RichFeatures.TabStops) && q.Tabs != null;
+                if (indented || stopped) {
+                    AppendLayout(sb, q, indented, stopped);
                 }
                 int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
@@ -267,31 +300,102 @@ namespace NjTui {
 
         const string PageMark = "<!-- pagebreak -->";
 
-        /// <summary>Writes the line of indents that stands before a paragraph.</summary>
-        static void AppendIndents(StringBuilder sb, RichPar q) {
+        /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
+        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped) {
             sb.Append('{');
-            if (q.Left != 0) {
+            if (indented && q.Left != 0) {
                 sb.Append("indent=").Append(q.Left).Append(' ');
             }
-            if (q.Right != 0) {
+            if (indented && q.Right != 0) {
                 sb.Append("right=").Append(q.Right).Append(' ');
             }
-            if (q.First != 0) {
+            if (indented && q.First != 0) {
                 sb.Append("first=").Append(q.First).Append(' ');
+            }
+            if (stopped) {
+                sb.Append("tabs=\"").Append(TabText(q.Tabs)).Append("\" ");
             }
             sb.Length--;
             sb.Append("}\n");
         }
 
-        /// <summary>Reads a line of indents, {indent=4 right=2 first=-2}; false for any other line.</summary>
-        static bool Indents(string line, out int left, out int right, out int first) {
+        /// <summary>Tab stops as text, "20l 32c 48r 60d": the column and the kind's first letter.</summary>
+        public static string TabText(IList<RichTab> tabs) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; tabs != null && i < tabs.Count; i++) {
+                if (i > 0) {
+                    sb.Append(' ');
+                }
+                sb.Append(tabs[i].Column).Append("lcrd"[(int)tabs[i].Kind]);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Reads tab stops written as by TabText (a column without a letter is a left stop); false when one is not.</summary>
+        public static bool TryTabs(string text, out List<RichTab> tabs) {
+            tabs = new List<RichTab>();
+            string[] parts = (text ?? "").Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++) {
+                string p = parts[i];
+                int kind = "lcrd".IndexOf(char.ToLowerInvariant(p[p.Length - 1]));
+                int column;
+                if (!int.TryParse(kind < 0 ? p : p.Substring(0, p.Length - 1), out column) || column < 1 || column > 999) {
+                    return false;
+                }
+                tabs.Add(new RichTab(column, (RichTabKind)Math.Max(0, kind)));
+            }
+            return true;
+        }
+
+        /// <summary>Stops in the order of their columns, one per column (the later one counts); null for none.</summary>
+        static RichTab[] Sorted(IList<RichTab> tabs) {
+            SortedList<int, RichTab> by = new SortedList<int, RichTab>();
+            for (int i = 0; tabs != null && i < tabs.Count; i++) {
+                if (tabs[i].Column >= 1 && tabs[i].Column <= 999) {
+                    by[tabs[i].Column] = tabs[i];
+                }
+            }
+            if (by.Count == 0) {
+                return null;
+            }
+            RichTab[] r = new RichTab[by.Count];
+            by.Values.CopyTo(r, 0);
+            return r;
+        }
+
+        /// <summary>Sets the tab stops of paragraph p (null or empty: none); needs the TabStops feature.</summary>
+        public void SetTabs(int p, IList<RichTab> tabs) {
+            if (!Has(RichFeatures.TabStops) || Pars[p].Table || Pars[p].ImagePath != null) {
+                return;
+            }
+            Own(p).Tabs = Sorted(tabs);
+            Version++;
+        }
+
+        /// <summary>The tab stops of paragraph p by column.</summary>
+        public List<RichTab> TabsOf(int p) {
+            return Pars[p].Tabs == null ? new List<RichTab>() : new List<RichTab>(Pars[p].Tabs);
+        }
+
+        /// <summary>Reads a line of indents and tab stops, {indent=4 right=2 first=-2 tabs="20l 48r"}; false for any other line.</summary>
+        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs) {
             left = 0;
             right = 0;
             first = 0;
+            tabs = null;
             if (line.Length < 3 || line[0] != '{' || line[line.Length - 1] != '}') {
                 return false;
             }
-            string[] parts = line.Substring(1, line.Length - 2).Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string body = line.Substring(1, line.Length - 2);
+            int at = body.IndexOf("tabs=\"", StringComparison.Ordinal);
+            if (at >= 0) {
+                int end = body.IndexOf('"', at + 6);
+                if (end < 0 || !TryTabs(body.Substring(at + 6, end - at - 6), out tabs)) {
+                    return false;
+                }
+                body = body.Remove(at, end + 1 - at);
+            }
+            string[] parts = body.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < parts.Length; i++) {
                 int eq = parts[i].IndexOf('=');
                 int n;
@@ -309,7 +413,7 @@ namespace NjTui {
                     return false;
                 }
             }
-            return parts.Length > 0;
+            return parts.Length > 0 || tabs != null;
         }
 
         /// <summary>True when the text ends in an odd number of backslashes, which would read as a line break.</summary>
@@ -364,7 +468,8 @@ namespace NjTui {
             Pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
-            int left = 0, right = 0, first = 0;             // the indents of the next paragraph
+            int left = 0, right = 0, first = 0;             // the indents and tab stops of the next paragraph
+            List<RichTab> tabs = null;
             for (int i = 0; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
@@ -374,14 +479,18 @@ namespace NjTui {
                     continue;
                 }
                 int a, b, c;
-                if (!code && Has(RichFeatures.Indent) && i + 1 < lines.Length && Indents(line.Trim(), out a, out b, out c)) {
-                    left = a;
-                    right = b;
-                    first = c;
+                List<RichTab> stops;
+                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops)) {
+                    left = Has(RichFeatures.Indent) ? a : 0;
+                    right = Has(RichFeatures.Indent) ? b : 0;
+                    first = Has(RichFeatures.Indent) ? c : 0;
+                    tabs = Has(RichFeatures.TabStops) ? stops : null;
                     continue;
                 }
                 if (!code) {
                     SetIndents(q, left, right, first);
+                    q.Tabs = Sorted(tabs);
+                    tabs = null;
                     left = 0;
                     right = 0;
                     first = 0;
@@ -982,6 +1091,7 @@ namespace NjTui {
             q.Left = p.Left;
             q.Right = p.Right;
             q.First = p.First;
+            q.Tabs = p.Tabs;
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
@@ -1049,6 +1159,9 @@ namespace NjTui {
                     if (Has(RichFeatures.Indent)) {
                         RichPar m = Own(row);
                         SetIndents(m, src.Left, src.Right, src.First);
+                    }
+                    if (Has(RichFeatures.TabStops)) {
+                        Own(row).Tabs = src.Tabs;
                     }
                     if (Has(RichFeatures.Layout)) {
                         RichPar n = Own(row);
