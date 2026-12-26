@@ -1,0 +1,641 @@
+// tui-demo --fuzz-model: a cat on the keyboard with an oracle. For every random key, click or paste the expected state is
+// worked out first, then the input goes in through the terminal, then the controls must hold exactly that state.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading;
+using NjTui;
+
+namespace TuiDemo {
+
+    /// <summary>The model of one subject: it builds the controls, predicts each input and compares.</summary>
+    abstract class Subject {
+        /// <summary>Name for the report.</summary>
+        public abstract string Name { get; }
+        /// <summary>Adds the controls under test to the dialog.</summary>
+        public abstract void Build(UiApp app, Dialog d);
+        /// <summary>Picks a random input, updates the expected state and returns the terminal bytes; what describes it.</summary>
+        public abstract string Step(Random r, out string what);
+        /// <summary>Null when the controls hold the expected state, else the difference.</summary>
+        public abstract string Check();
+
+        /// <summary>A printable character a cat might hit.</summary>
+        protected static char Letter(Random r) {
+            const string keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789     !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~\u00e9\u00fc\u00df";
+            return keys[r.Next(keys.Length)];
+        }
+
+        /// <summary>A left click at a screen cell.</summary>
+        protected static string Click(int x, int y) {
+            string at = "0;" + (x + 1) + ";" + (y + 1);
+            return "\x1b[<" + at + "M\x1b[<" + at + "m";
+        }
+
+        /// <summary>The line in quotes with its length, for a report.</summary>
+        protected static string Quote(string s) {
+            return "\"" + s.Replace("\n", "\\n") + "\"(" + s.Length + ")";
+        }
+    }
+
+    /// <summary>A form: an input line, check boxes, radio buttons, a spin box and a slider; Tab moves between them.</summary>
+    sealed class FormSubject : Subject {
+        InputLine _input;
+        CheckGroup _check, _radio;
+        SpinBox _spin;
+        Slider _slider;
+        Control[] _order;
+        int _focus, _caret, _checkRow, _spinValue = 5, _slideValue = 50, _radioValue, _lastClick = -1;
+        readonly bool[] _checked = new bool[3];
+        string _text = "", _typed;
+
+        public override string Name { get { return "form"; } }
+
+        public override void Build(UiApp app, Dialog d) {
+            _input = new InputLine(2, 1, 60, "");
+            _check = new CheckGroup(2, 3, 30, new string[] { "first", "second", "third" }, false);
+            _radio = new CheckGroup(34, 3, 30, new string[] { "one", "two", "three" }, true);
+            _spin = new SpinBox(2, 8, 12, 5);
+            _spin.Minimum = 0;
+            _spin.Maximum = 20;
+            _slider = new Slider(2, 10, 40);
+            _slider.Value = 50;
+            _order = new Control[] { _input, _check, _radio, _spin, _slider };
+            for (int i = 0; i < _order.Length; i++) {
+                d.Add(_order[i]);
+            }
+            d.FocusOn(_input);
+        }
+
+        /// <summary>The spin box takes what was typed.</summary>
+        void Commit() {
+            if (_typed != null) {
+                int v;
+                if (int.TryParse(_typed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out v)) {
+                    _spinValue = Math.Max(0, Math.Min(20, v));
+                }
+                _typed = null;
+            }
+        }
+
+        public override string Step(Random r, out string what) {
+            int pick = r.Next(100);
+            if (pick < 12) {
+                bool back = r.Next(2) == 0;
+                what = back ? "Shift+Tab" : "Tab";
+                if (_focus == 3) {
+                    Commit();
+                }
+                _focus = (_focus + (back ? 4 : 1)) % 5;
+                _lastClick = -1;
+                return back ? "\x1b[Z" : "\t";
+            }
+            if (pick < 18) {                        // a click into a check or radio row
+                bool radio = r.Next(2) == 0;
+                int row = r.Next(3);
+                Control c = radio ? _radio : _check;
+                if (_focus == 3) {
+                    Commit();
+                }
+                _focus = radio ? 2 : 1;
+                if (radio) {
+                    _radioValue = row;
+                } else {
+                    _checked[row] = !_checked[row];
+                    _checkRow = row;
+                }
+                what = "click " + (radio ? "radio " : "check ") + row;
+                _lastClick = -1;
+                return Click(c.Bounds.X + 2, c.Bounds.Y + row);
+            }
+            if (_focus == 0) {
+                return InputStep(r, out what);
+            }
+            _lastClick = -1;
+            int key = r.Next(8);
+            string[] names = { "Up", "Down", "Left", "Right", "Home", "End", "Space", "digit" };
+            string[] codes = { "\x1b[A", "\x1b[B", "\x1b[D", "\x1b[C", "\x1b[H", "\x1b[F", " ", "" };
+            char digit = (char)('0' + r.Next(10));
+            what = names[key] + (key == 7 ? " " + digit : "");
+            string send = key == 7 ? digit.ToString() : codes[key];
+            if (_focus == 1) {
+                if (key == 0 || key == 1) {
+                    _checkRow = (_checkRow + (key == 0 ? 2 : 1)) % 3;
+                } else if (key == 6) {
+                    _checked[_checkRow] = !_checked[_checkRow];
+                } else if (key == 2 || key == 3) {
+                    what = "nothing";
+                    return "";
+                }
+            } else if (_focus == 2) {
+                if (key == 0 || key == 1) {
+                    _radioValue = (_radioValue + (key == 0 ? 2 : 1)) % 3;
+                } else if (key == 2 || key == 3) {
+                    what = "nothing";
+                    return "";
+                }
+            } else if (_focus == 3) {
+                if (key == 7) {
+                    _typed = (_typed ?? "") + digit;
+                    if (_typed.Length > 6) {
+                        _typed = _typed.Substring(0, 6);
+                    }
+                } else if (key == 2 || key == 3 || key == 6) {
+                    what = "nothing";
+                    return "";
+                } else {
+                    Commit();
+                    _spinValue = key == 0 ? Math.Min(20, _spinValue + 1) : key == 1 ? Math.Max(0, _spinValue - 1) : key == 4 ? 0 : 20;
+                }
+            } else {
+                if (key == 0 || key == 3) {
+                    _slideValue = Math.Min(100, _slideValue + 1);
+                } else if (key == 1 || key == 2) {
+                    _slideValue = Math.Max(0, _slideValue - 1);
+                } else if (key == 4) {
+                    _slideValue = 0;
+                } else if (key == 5) {
+                    _slideValue = 100;
+                }
+            }
+            return send;
+        }
+
+        /// <summary>A key, click or paste into the input line.</summary>
+        string InputStep(Random r, out string what) {
+            int pick = r.Next(100);
+            if (pick < 45 && _text.Length < 50) {
+                char c = Letter(r);
+                _text = _text.Insert(_caret, c.ToString());
+                _caret++;
+                what = "type " + c;
+                _lastClick = -1;
+                return c.ToString();
+            }
+            if (pick < 52 && _text.Length < 30) {
+                string s = "ab" + Letter(r) + " cd";
+                _text = _text.Insert(_caret, s);
+                _caret += s.Length;
+                what = "paste " + s;
+                _lastClick = -1;
+                return "\x1b[200~" + s + "\x1b[201~";
+            }
+            if (pick < 60) {
+                what = "Backspace";
+                if (_caret > 0) {
+                    _text = _text.Remove(--_caret, 1);
+                }
+                _lastClick = -1;
+                return "\x7f";
+            }
+            if (pick < 66) {
+                what = "Del";
+                if (_caret < _text.Length) {
+                    _text = _text.Remove(_caret, 1);
+                }
+                _lastClick = -1;
+                return "\x1b[3~";
+            }
+            if (pick < 72) {
+                int x = r.Next(55);
+                if (x == _lastClick || x + 1 == _lastClick || x - 1 == _lastClick) {
+                    what = "nothing";
+                    return "";
+                }
+                _lastClick = x;
+                _caret = Math.Min(x, _text.Length);
+                what = "click at column " + x;
+                return Click(_input.Bounds.X + 1 + x, _input.Bounds.Y);       // the text starts one cell in
+            }
+            int key = r.Next(4);
+            bool shift = r.Next(3) == 0;            // the line has no partial selection: Shift changes nothing
+            string[] names = { "Left", "Right", "Home", "End" };
+            char final = "DCHF"[key];
+            what = (shift ? "Shift+" : "") + names[key];
+            _lastClick = -1;
+            _caret = key == 0 ? Math.Max(0, _caret - 1) : key == 1 ? Math.Min(_text.Length, _caret + 1) : key == 2 ? 0 : _text.Length;
+            return shift ? "\x1b[1;2" + final : "\x1b[" + final;
+        }
+
+        public override string Check() {
+            if (!_order[_focus].Focused) {
+                return "focus: expected control " + _focus;
+            }
+            if (_input.Text != _text) {
+                return "input line: expected " + Quote(_text) + ", holds " + Quote(_input.Text);
+            }
+            for (int i = 0; i < 3; i++) {
+                if (_check.Checked[i] != _checked[i]) {
+                    return "check box " + i + ": expected " + _checked[i];
+                }
+            }
+            if (_radio.Value != _radioValue) {
+                return "radio: expected " + _radioValue + ", holds " + _radio.Value;
+            }
+            if (_typed == null && _spin.Value != _spinValue) {
+                return "spin box: expected " + _spinValue + ", holds " + _spin.Value;
+            }
+            if (_slider.Value != _slideValue) {
+                return "slider: expected " + _slideValue + ", holds " + _slider.Value;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Lines of text with a caret: the code editor and the rich text control.</summary>
+    sealed class TextSubject : Subject {
+        readonly bool _rich;
+        EditorBox _editor;
+        RichMemo _memo;
+        readonly List<string> _lines = new List<string> { "" };
+        int _line, _col, _want = -1;
+
+        public TextSubject(bool rich) {
+            _rich = rich;
+        }
+
+        public override string Name { get { return _rich ? "rich text" : "editor"; } }
+
+        public override void Build(UiApp app, Dialog d) {
+            Control c;
+            if (_rich) {
+                _memo = new RichMemo(1, 1, 70, 16);
+                c = _memo;
+            } else {
+                EditorOptions o = new EditorOptions();
+                o.AutoIndent = false;
+                o.AutoPairs = false;
+                _editor = new EditorBox(app, o);
+                _editor.Left = 1;
+                _editor.Top = 1;
+                _editor.Width = 70;
+                _editor.Height = 16;
+                c = _editor;
+            }
+            d.Add(c);
+            d.FocusOn(c);
+        }
+
+        /// <summary>A line break at the caret.</summary>
+        void Break() {
+            _lines.Insert(_line + 1, _lines[_line].Substring(_col));
+            _lines[_line] = _lines[_line].Substring(0, _col);
+            _line++;
+            _col = 0;
+        }
+
+        /// <summary>Text without line breaks at the caret.</summary>
+        void Insert(string s) {
+            _lines[_line] = _lines[_line].Insert(_col, s);
+            _col += s.Length;
+        }
+
+        public override string Step(Random r, out string what) {
+            int pick = r.Next(100);
+            int want = _want;
+            _want = -1;
+            if (pick < 45 && _lines[_line].Length < 40) {
+                char c = Letter(r);
+                Insert(c.ToString());
+                what = "type " + c;
+                return c.ToString();
+            }
+            if (pick < 50 && _lines[_line].Length < 20 && _lines.Count < 40) {
+                string a = "x" + Letter(r), b = Letter(r) + "y";
+                Insert(a);
+                Break();
+                Insert(b);
+                what = "paste " + a + "\\n" + b;
+                return "\x1b[200~" + a + "\n" + b + "\x1b[201~";
+            }
+            if (pick < 57 && _lines.Count < 40) {
+                what = "Enter";
+                Break();
+                return "\r";
+            }
+            if (pick < 66) {
+                what = "Backspace";
+                if (_col > 0) {
+                    _lines[_line] = _lines[_line].Remove(--_col, 1);
+                } else if (_line > 0 && _lines[_line - 1].Length + _lines[_line].Length <= 40) {
+                    _col = _lines[_line - 1].Length;
+                    _lines[_line - 1] += _lines[_line];
+                    _lines.RemoveAt(_line--);
+                } else if (_line > 0) {
+                    what = "nothing";
+                    return "";
+                }
+                return "\x7f";
+            }
+            if (pick < 72) {
+                what = "Del";
+                if (_col < _lines[_line].Length) {
+                    _lines[_line] = _lines[_line].Remove(_col, 1);
+                } else if (_line + 1 < _lines.Count && _lines[_line].Length + _lines[_line + 1].Length <= 40) {
+                    _lines[_line] += _lines[_line + 1];
+                    _lines.RemoveAt(_line + 1);
+                } else if (_line + 1 < _lines.Count) {
+                    what = "nothing";
+                    return "";
+                }
+                return "\x1b[3~";
+            }
+            if (pick < 80) {
+                what = "Left";
+                if (_col > 0) {
+                    _col--;
+                } else if (_line > 0) {
+                    _col = _lines[--_line].Length;
+                }
+                return "\x1b[D";
+            }
+            if (pick < 88) {
+                what = "Right";
+                if (_col < _lines[_line].Length) {
+                    _col++;
+                } else if (_line + 1 < _lines.Count) {
+                    _line++;
+                    _col = 0;
+                }
+                return "\x1b[C";
+            }
+            if (pick < 94) {
+                bool up = r.Next(2) == 0;
+                what = up ? "Up" : "Down";
+                _want = want < 0 ? _col : want;     // up and down keep the column they started from
+                int to = _line + (up ? -1 : 1);
+                if (to >= 0 && to < _lines.Count) {
+                    _line = to;
+                    _col = Math.Min(_want, _lines[_line].Length);
+                }
+                return up ? "\x1b[A" : "\x1b[B";
+            }
+            if (pick < 97) {
+                what = "Home";
+                int indent = 0;
+                while (indent < _lines[_line].Length && _lines[_line][indent] == ' ') {
+                    indent++;
+                }
+                _col = !_rich && _col != indent ? indent : 0;    // the editor goes to the first non-blank first
+                return "\x1b[H";
+            }
+            what = "End";
+            _col = _lines[_line].Length;
+            return "\x1b[F";
+        }
+
+        public override string Check() {
+            List<string> got = new List<string>();
+            if (_rich) {
+                for (int i = 0; i < _memo.Document.ParagraphCount; i++) {
+                    StringBuilder b = new StringBuilder();
+                    List<RichRun> runs = _memo.Document.Runs(i);
+                    for (int k = 0; k < runs.Count; k++) {
+                        b.Append(runs[k].Text);
+                    }
+                    got.Add(b.ToString());
+                }
+            } else {
+                got.AddRange(_editor.Lines);
+            }
+            for (int i = 0; i < Math.Max(got.Count, _lines.Count); i++) {
+                string want = i < _lines.Count ? _lines[i] : "(no line)";
+                string has = i < got.Count ? got[i] : "(no line)";
+                if (want != has) {
+                    return "line " + i + ": expected " + Quote(want) + ", holds " + Quote(has);
+                }
+            }
+            if (!_rich && (_editor.CurL != _line || _editor.CurC != _col)) {
+                return "caret: expected " + _line + ":" + _col + ", is " + _editor.CurL + ":" + _editor.CurC;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The cells of the table under test.</summary>
+    sealed class PlainCells : ISheetModel {
+        public readonly Dictionary<long, string> Text = new Dictionary<long, string>();
+        public int UsedRows { get { return 30; } }
+        public int UsedColumns { get { return 8; } }
+        public SheetCell Cell(int row, int column) {
+            SheetCell c = new SheetCell();
+            c.Text = EditText(row, column);
+            return c;
+        }
+        public string EditText(int row, int column) {
+            string s;
+            return Text.TryGetValue((long)row << 32 | (uint)column, out s) ? s : "";
+        }
+        public bool SetText(int row, int column, string text) {
+            Text[(long)row << 32 | (uint)column] = text;
+            return true;
+        }
+        public void Clear(int firstRow, int firstColumn, int lastRow, int lastColumn) {
+            for (int r = firstRow; r <= lastRow; r++) {
+                for (int c = firstColumn; c <= lastColumn; c++) {
+                    Text.Remove((long)r << 32 | (uint)c);
+                }
+            }
+        }
+    }
+
+    /// <summary>The table: moving, typing into cells, Enter, Tab, Esc and Del.</summary>
+    sealed class SheetSubject : Subject {
+        SheetBox _box;
+        readonly PlainCells _cells = new PlainCells();
+        readonly Dictionary<long, string> _want = new Dictionary<long, string>();
+        int _row, _col, _caret, _tabStart = -1;
+        string _edit;       // null: no cell is edited
+
+        public override string Name { get { return "table"; } }
+
+        public override void Build(UiApp app, Dialog d) {
+            _box = new SheetBox(1, 1, 72, 16);
+            _box.Model = _cells;
+            d.Add(_box);
+            d.FocusOn(_box);
+        }
+
+        /// <summary>The edited text goes into its cell.</summary>
+        void Commit() {
+            _want[(long)_row << 32 | (uint)_col] = _edit;
+            _edit = null;
+        }
+
+        public override string Step(Random r, out string what) {
+            int pick = r.Next(100);
+            if (pick < 40) {
+                char c = Letter(r);
+                what = "type " + c;
+                if (_edit == null) {
+                    _edit = "";
+                    _caret = 0;
+                }
+                if (_edit.Length < 30) {
+                    _edit = _edit.Insert(_caret++, c.ToString());
+                } else {
+                    what = "nothing";
+                    return "";
+                }
+                return c.ToString();
+            }
+            if (pick < 55) {
+                what = "Enter";
+                if (_edit != null) {
+                    Commit();
+                }
+                _row++;
+                if (_tabStart >= 0) {
+                    _col = _tabStart;
+                    _tabStart = -1;
+                }
+                return "\r";
+            }
+            if (pick < 63) {
+                what = "Tab";
+                if (_edit != null) {
+                    Commit();
+                }
+                if (_tabStart < 0) {
+                    _tabStart = _col;
+                }
+                _col++;
+                return "\t";
+            }
+            if (pick < 68) {
+                if (_edit == null) {
+                    what = "Del";
+                    _want.Remove((long)_row << 32 | (uint)_col);
+                } else {
+                    what = "Del in the cell";
+                    if (_caret < _edit.Length) {
+                        _edit = _edit.Remove(_caret, 1);
+                    }
+                }
+                return "\x1b[3~";
+            }
+            if (pick < 73 && _edit != null) {
+                what = "Backspace";
+                if (_caret > 0) {
+                    _edit = _edit.Remove(--_caret, 1);
+                }
+                return "\x7f";
+            }
+            if (pick < 76 && _edit != null) {
+                what = "Esc";
+                _edit = null;
+                return "\x1b";
+            }
+            int key = r.Next(4);
+            string[] names = { "Up", "Down", "Left", "Right" };
+            what = names[key];
+            {                                   // an arrow takes a typed entry over and moves on
+                if (_edit != null) {
+                    Commit();
+                }
+                _tabStart = -1;
+                _row = Math.Max(0, _row + (key == 0 ? -1 : key == 1 ? 1 : 0));
+                _col = Math.Max(0, _col + (key == 2 ? -1 : key == 3 ? 1 : 0));
+            }
+            return "\x1b[" + "ABDC"[key];
+        }
+
+        public override string Check() {
+            if (_box.CursorRow != _row || _box.CursorColumn != _col) {
+                return "cell cursor: expected row " + _row + " column " + _col + ", is row " + _box.CursorRow + " column " + _box.CursorColumn;
+            }
+            foreach (KeyValuePair<long, string> w in _want) {
+                string has = _cells.EditText((int)(w.Key >> 32), (int)w.Key);
+                if (has != w.Value) {
+                    return "cell " + (w.Key >> 32) + "," + (int)w.Key + ": expected " + Quote(w.Value) + ", holds " + Quote(has);
+                }
+            }
+            foreach (KeyValuePair<long, string> h in _cells.Text) {
+                if (h.Value.Length > 0 && !_want.ContainsKey(h.Key)) {
+                    return "cell " + (h.Key >> 32) + "," + (int)h.Key + ": expected empty, holds " + Quote(h.Value);
+                }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Runs the subjects under random input.</summary>
+    static class FuzzModel {
+        /// <summary>Runs --fuzz-model [--seconds N] [--seed N]; every first mismatch of a subject and input kind is printed
+        /// with the steps before it; exit status 1 when there was one.</summary>
+        public static int Run(string[] args) {
+            double seconds = 60;
+            int seed = 1;
+            for (int i = 1; i + 1 < args.Length; i += 2) {
+                if (args[i] == "--seconds") {
+                    seconds = double.Parse(args[i + 1], CultureInfo.InvariantCulture);
+                } else if (args[i] == "--seed") {
+                    seed = int.Parse(args[i + 1], CultureInfo.InvariantCulture);
+                }
+            }
+            Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
+            HashSet<string> seen = new HashSet<string>();
+            long end = Environment.TickCount64 + (long)(seconds * 1000);
+            int session = 0;
+            long steps = 0;
+            while (Environment.TickCount64 < end) {
+                Random r = new Random(unchecked(seed * 1000003 + session));
+                Subject subject = session % 4 == 0 ? new FormSubject() : session % 4 == 1 ? new TextSubject(false) : session % 4 == 2 ? new TextSubject(true) : (Subject)new SheetSubject();
+                VirtualTerminal term = new VirtualTerminal(session % 8 < 4 ? 80 : 160, session % 8 < 4 ? 25 : 45);
+                UiApp app = null;
+                Dialog dialog = null;
+                Exception fatal = null;
+                Thread t = new Thread(delegate() {
+                    try {
+                        app = new WorkbenchApp();
+                        app.ErrorSink = delegate(Exception ex) { fatal = ex; };
+                        app.Open(term);
+                        dialog = new Dialog("Fuzz", 76, 21);
+                        dialog.Center(76, 21, app);
+                        subject.Build(app, dialog);
+                        app.Exec(dialog);
+                    } catch (Exception ex) {
+                        fatal = ex;
+                    }
+                    term.Close();
+                }, 16 << 20);
+                t.IsBackground = true;
+                t.Start();
+                term.WaitIdle(20000);
+                List<string> log = new List<string>();
+                for (int k = 0; k < 300 && Environment.TickCount64 < end; k++) {
+                    string what;
+                    string send = subject.Step(r, out what);
+                    if (send.Length == 0) {
+                        continue;
+                    }
+                    log.Add(what);
+                    steps++;
+                    term.Send(Encoding.UTF8.GetBytes(send));
+                    string wrong = null;
+                    if (!term.WaitIdle(20000)) {
+                        wrong = "the input was not taken within 20 s";
+                    } else if (send == "\x1b") {
+                        Thread.Sleep(150);      // a lone Esc is told from a sequence by the time after it
+                        term.WaitIdle(20000);
+                    }
+                    wrong = wrong ?? (fatal != null ? fatal.ToString() : !t.IsAlive ? "the dialog closed" : subject.Check());
+                    if (wrong != null) {
+                        string key = subject.Name + " " + what.Split(' ')[0] + " " + wrong.Split(':')[0];
+                        if (seen.Add(key)) {
+                            int first = Math.Max(0, log.Count - 12);
+                            Stdio.Out.WriteLine("MISMATCH " + subject.Name + " (seed " + seed + " session " + session + " step " + k + "): " + wrong
+                                + "\n  last inputs: " + string.Join(", ", log.GetRange(first, log.Count - first).ToArray()));
+                        }
+                        break;
+                    }
+                }
+                term.Close();
+                t.Join(3000);
+                session++;
+            }
+            Stdio.Out.WriteLine("steps " + steps + ", sessions " + session + ", mismatches " + seen.Count);
+            return seen.Count > 0 ? 1 : 0;
+        }
+    }
+}

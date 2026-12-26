@@ -838,6 +838,7 @@ namespace NjTui {
         /// <summary>Tells the program that the document changed.</summary>
         void Changed() {
             _doc.Touched();
+            _wantX = -1;                // an edit moves the caret: up and down start from its new column
             Modified = true;
             OnTextChanged();
         }

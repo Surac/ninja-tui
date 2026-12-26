@@ -145,7 +145,7 @@ namespace NjTui {
         int _anchorRow;                 // other corner of the selection
         int _anchorCol;
         bool _editing;
-        bool _typed;                    // editing was started by typing: Up and Down take the text
+        bool _typed;                    // editing was started by typing (F2 switches): the arrows take the text
         string _edit = "";
         int _caret;
         int _editWidth = 1;             // the width the edited text wraps at, as drawn
@@ -1197,6 +1197,10 @@ namespace NjTui {
                 CycleReference();
                 return;
             }
+            if (e.Code == KeyCode.F2 && !e.Ctrl && !e.Alt) {
+                _typed = !_typed;               // the arrows then move the caret, or take the entry over again
+                return;
+            }
             List<int> starts = LineStarts(_edit, _editWidth);
             int at = LineOf(starts);
             string before = _edit;
@@ -1220,15 +1224,15 @@ namespace NjTui {
                 _caret++;
             } else if (e.Code == KeyCode.Enter) {
                 if (CommitEdit()) {
-                    Enter(e.Shift);
+                    EnterKey(e.Shift);
                 }
             } else if (e.Code == KeyCode.Tab) {
                 if (CommitEdit()) {
                     Tab(e.Shift);
                 }
-            } else if (_typed && (e.Code == KeyCode.Up || e.Code == KeyCode.Down)) {
+            } else if (_typed && arrow) {                                // entered by typing: an arrow takes it and moves on
                 if (CommitEdit()) {
-                    Step(e.Code == KeyCode.Up ? _row - 1L : _row + 1L, _col, false);
+                    Step(_row + (e.Code == KeyCode.Up ? -1L : e.Code == KeyCode.Down ? 1L : 0L), _col + (e.Code == KeyCode.Left ? -1L : e.Code == KeyCode.Right ? 1L : 0L), false);
                 }
             } else if (e.Code == KeyCode.Up || e.Code == KeyCode.Down) {
                 int to = at + (e.Code == KeyCode.Up ? -1 : 1);
@@ -1281,7 +1285,7 @@ namespace NjTui {
         }
 
         /// <summary>One row on (back: up), to the column a row of Tab entries began in.</summary>
-        void Enter(bool back) {
+        void EnterKey(bool back) {
             Step(back ? _row - 1L : _row + 1L, _tabStart >= 0 ? _tabStart : _col, false);
         }
 
@@ -1355,7 +1359,7 @@ namespace NjTui {
                 case KeyCode.Home: Step(_row, 0, e.Shift); return true;
                 case KeyCode.End: Step(_row, lastCol, e.Shift); return true;
                 case KeyCode.Tab: Tab(e.Shift); return true;
-                case KeyCode.Enter: Enter(e.Shift); return true;
+                case KeyCode.Enter: EnterKey(e.Shift); return true;
                 case KeyCode.F2: BeginEdit(); return true;
                 case KeyCode.Backspace:
                     if (Model != null && !ReadOnly) {
