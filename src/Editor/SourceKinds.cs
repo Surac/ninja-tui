@@ -9,21 +9,21 @@ namespace NjTui {
 
     /// <summary>What a language says a character of a line is (SourceKind.Classify).</summary>
     public enum TextClass {
-        /// <summary>plain code and text</summary>
+        /// <summary>Plain code and text</summary>
         Text,
-        /// <summary>in a comment</summary>
+        /// <summary>In a comment</summary>
         Comment,
-        /// <summary>in a string or character literal</summary>
+        /// <summary>In a string or character literal</summary>
         String,
-        /// <summary>a number or constant</summary>
+        /// <summary>A number or constant</summary>
         Number,
-        /// <summary>a keyword</summary>
+        /// <summary>A keyword</summary>
         Keyword,
-        /// <summary>a name or directive the grammar marks</summary>
+        /// <summary>A name or directive the grammar marks</summary>
         Name,
-        /// <summary>a processor register</summary>
+        /// <summary>A processor register</summary>
         Register,
-        /// <summary>marked as an error by the grammar</summary>
+        /// <summary>Marked as an error by the grammar</summary>
         Error
     }
 
@@ -38,51 +38,51 @@ namespace NjTui {
 
     /// <summary>One language module.</summary>
     public sealed class SourceKind {
-        /// <summary>short name</summary>
+        /// <summary>Short name</summary>
         public string Name { get; set; }
-        /// <summary>the name and other names a Markdown code block may give</summary>
+        /// <summary>The name and other names a Markdown code block may give</summary>
         public string[] Names { get; set; }
-        /// <summary>the hand-written painter the module uses (Forth, C, Markdown; Plain for grammar and program modules)</summary>
+        /// <summary>The hand-written painter the module uses (Forth, C, Markdown; Plain for grammar and program modules)</summary>
         public Lang Lang { get; set; }
-        /// <summary>file extensions with the dot, lower case</summary>
+        /// <summary>File extensions with the dot, lower case</summary>
         public string[] Extensions { get; set; }
-        /// <summary>null: no colours</summary>
+        /// <summary>Null: no colours</summary>
         public LinePainter Paint { get; set; }
-        /// <summary>program source: breakpoint margin and debugger</summary>
+        /// <summary>Program source: breakpoint margin and debugger</summary>
         public bool Code { get; set; }
-        /// <summary>what starts a comment to the end of the line (Ctrl+/), null: none</summary>
+        /// <summary>What starts a comment to the end of the line (Ctrl+/), null: none</summary>
         public string LineComment { get; set; }
-        /// <summary>a line's colours depend on the lines above (C block comments, assembler arch lines)</summary>
+        /// <summary>A line's colours depend on the lines above (C block comments, assembler arch lines)</summary>
         public bool Stateful { get; set; }
-        /// <summary>what typing adds: opening and closing characters in turn, for example "()[]{}\"\"''" (null: nothing)</summary>
+        /// <summary>What typing adds: opening and closing characters in turn, for example "()[]{}\"\"''" (null: nothing)</summary>
         public string Pairs { get; set; }
-        /// <summary>the named things of a text (functions, classes ...) for Go to symbol; null: none</summary>
+        /// <summary>The named things of a text (functions, classes ...) for Go to symbol; null: none</summary>
         public Func<List<string>, List<SourceSymbol>> Symbols { get; set; }
-        /// <summary>the name shown in menus ("C++", "Python"); null: Name</summary>
+        /// <summary>The name shown in menus ("C++", "Python"); null: Name</summary>
         public string Title { get; set; }
-        /// <summary>opening and closing text of a block comment ({ "/*", "*/" }); null: none</summary>
+        /// <summary>Opening and closing text of a block comment ({ "/*", "*/" }); null: none</summary>
         public string[] BlockComment { get; set; }
-        /// <summary>bracket pairs that make foldable blocks, opening and closing character in turn ("{}[]()"); null or "": none</summary>
+        /// <summary>Bracket pairs that make foldable blocks, opening and closing character in turn ("{}[]()"); null or "": none</summary>
         public string Brackets { get; set; }
-        /// <summary>regular expression of a line that opens a folding region ("#region"); null: none</summary>
+        /// <summary>Regular expression of a line that opens a folding region ("#region"); null: none</summary>
         public string FoldStart { get; set; }
-        /// <summary>regular expression of a line that closes a folding region ("#endregion"); null: none</summary>
+        /// <summary>Regular expression of a line that closes a folding region ("#endregion"); null: none</summary>
         public string FoldEnd { get; set; }
-        /// <summary>blocks are made by indentation only (Python, YAML): brackets do not fold</summary>
+        /// <summary>Blocks are made by indentation only (Python, YAML): brackets do not fold</summary>
         public bool OffSide { get; set; }
-        /// <summary>file names this module takes without looking at the extension ("Makefile", "Dockerfile")</summary>
+        /// <summary>File names this module takes without looking at the extension ("Makefile", "Dockerfile")</summary>
         public string[] FileNames { get; set; } = new string[0];
-        /// <summary>regular expression the first line of a file matches for this module (a #! line); null: none</summary>
+        /// <summary>Regular expression the first line of a file matches for this module (a #! line); null: none</summary>
         public string FirstLine { get; set; }
-        /// <summary>root scope of the module's TextMate grammar ("source.cs"); null: a hand-written module</summary>
+        /// <summary>Root scope of the module's TextMate grammar ("source.cs"); null: a hand-written module</summary>
         public string Scope { get; set; }
-        /// <summary>words of the language that completion offers besides those LanguageService reads from the grammar; null: none</summary>
+        /// <summary>Words of the language that completion offers besides those LanguageService reads from the grammar; null: none</summary>
         public string[] Keywords { get; set; }
 
         /// <summary>Characters that belong to a word of this language besides letters, digits, _ and $ (CSS and Lisp: "-").</summary>
         public string WordChars { get; set; } = "";
 
-        /// <summary>makes a scanner that shares nothing with other threads; null: Paint may run on several threads</summary>
+        /// <summary>Makes a scanner that shares nothing with other threads; null: Paint may run on several threads</summary>
         public Func<LineScanner> NewScanner { get; set; }
 
         /// <summary>A theme whose syntax colours are the numbers of TextClass.</summary>
@@ -193,7 +193,7 @@ namespace NjTui {
         public int Col { get; set; }
         /// <summary>The symbol's name.</summary>
         public string Name { get; set; }
-        /// <summary>for example "function", "class"</summary>
+        /// <summary>For example "function", "class"</summary>
         public string Kind { get; set; }
     }
 

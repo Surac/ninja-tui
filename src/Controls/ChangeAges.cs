@@ -15,7 +15,7 @@ namespace NjTui {
         }
 
         readonly Dictionary<TKey, Entry> _entries = new Dictionary<TKey, Entry>();
-        /// <summary>more remembered values than this and all are forgotten (scrolling for long stays small)</summary>
+        /// <summary>More remembered values than this and all are forgotten (scrolling for long stays small)</summary>
         public int Limit { get; set; } = 65536;
 
         /// <summary>Notes the value shown now and returns its heat (0..100) for a mark that lasts steps ticks.</summary>

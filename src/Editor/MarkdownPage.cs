@@ -11,9 +11,9 @@ namespace NjTui {
     sealed class PageLine {
         public StringBuilder Text = new StringBuilder();
         public List<byte> Attr = new List<byte>();
-        /// <summary>per column: style bits, text colour and background (see MarkdownPage), null when plain</summary>
+        /// <summary>Per column: style bits, text colour and background (see MarkdownPage), null when plain</summary>
         public List<int> Style;
-        /// <summary>a row of a big heading: its font (else null), text and row; Text holds the same row in half blocks</summary>
+        /// <summary>A row of a big heading: its font (else null), text and row; Text holds the same row in half blocks</summary>
         public BigFont Font;
         public string Heading;
         public int Row;

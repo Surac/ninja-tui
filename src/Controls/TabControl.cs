@@ -13,7 +13,7 @@ namespace NjTui {
         public List<string> Titles { get; set; } = new List<string>();
         /// <summary>The controls of each page.</summary>
         public List<List<Control>> Pages { get; set; } = new List<List<Control>>();
-        /// <summary>no frame: the titles in the top row, a line under them (a tab control that fills a dialog)</summary>
+        /// <summary>No frame: the titles in the top row, a line under them (a tab control that fills a dialog)</summary>
         public bool Flat { get; set; }
         int _front;
         int[] _x;                       // start column of each title (relative), filled while drawing

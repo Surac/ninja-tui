@@ -12,19 +12,19 @@ namespace NjTui {
     public class TreeWindow : DockingPane {
         /// <summary>The tree view that fills the pane.</summary>
         public readonly TreeView Tree = new TreeView(1, 1, 1, 1);
-        /// <summary>the root nodes, built again by Refresh</summary>
+        /// <summary>The root nodes, built again by Refresh</summary>
         public Func<List<TreeNode>> Build {
             get { return Tree.Build; }
             set { Tree.Build = value; }
         }
-        /// <summary>a node opens (true) or closes; null: only the node's Open flips</summary>
+        /// <summary>A node opens (true) or closes; null: only the node's Open flips</summary>
         public Action<TreeNode, bool> Fold { get; set; }
         /// <summary>Enter or a double click on a line</summary>
         public Action<int> Activate {
             get { return Tree.Activate; }
             set { Tree.Activate = value; }
         }
-        /// <summary>right click on a line (the line is selected first)</summary>
+        /// <summary>Right click on a line (the line is selected first)</summary>
         public Func<int, Menu> LineMenu {
             get { return Tree.LineMenu; }
             set { Tree.LineMenu = value; }

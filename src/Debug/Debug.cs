@@ -10,192 +10,192 @@ namespace NjTui {
 
     /// <summary>Where a debugged program is.</summary>
     public enum DebugState {
-        /// <summary>no program runs</summary>
+        /// <summary>No program runs</summary>
         Idle,
-        /// <summary>the program runs</summary>
+        /// <summary>The program runs</summary>
         Running,
-        /// <summary>the program stands at a stop (breakpoint, step, pause)</summary>
+        /// <summary>The program stands at a stop (breakpoint, step, pause)</summary>
         Paused,
-        /// <summary>the program has ended</summary>
+        /// <summary>The program has ended</summary>
         Ended
     }
 
     /// <summary>One frame of the call stack.</summary>
     public sealed class DebugFrame {
-        /// <summary>the function, word or routine</summary>
+        /// <summary>The function, word or routine</summary>
         public string Name { get; set; } = "";
-        /// <summary>the source file (null: none known)</summary>
+        /// <summary>The source file (null: none known)</summary>
         public string File { get; set; }
-        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        /// <summary>The line in File, counted from 1 (0: none)</summary>
         public int Line { get; set; }
-        /// <summary>the code address of the frame (when HasAddress)</summary>
+        /// <summary>The code address of the frame (when HasAddress)</summary>
         public ulong Address { get; set; }
         /// <summary>Address is known</summary>
         public bool HasAddress { get; set; }
-        /// <summary>the program's own data</summary>
+        /// <summary>The program's own data</summary>
         public object Tag { get; set; }
     }
 
     /// <summary>One thread (or core, or task) of the debugged program.</summary>
     public sealed class DebugThread {
-        /// <summary>the program's number of the thread</summary>
+        /// <summary>The program's number of the thread</summary>
         public int Id { get; set; }
-        /// <summary>its name</summary>
+        /// <summary>Its name</summary>
         public string Name { get; set; } = "";
-        /// <summary>what it does now ("stopped at breakpoint", "running")</summary>
+        /// <summary>What it does now ("stopped at breakpoint", "running")</summary>
         public string State { get; set; } = "";
     }
 
     /// <summary>A variable, a scope (Locals, Globals) or a member of a structured value.</summary>
     public sealed class DebugVariable {
-        /// <summary>the name</summary>
+        /// <summary>The name</summary>
         public string Name { get; set; } = "";
-        /// <summary>the value as text</summary>
+        /// <summary>The value as text</summary>
         public string Value { get; set; } = "";
-        /// <summary>the type (null: none shown)</summary>
+        /// <summary>The type (null: none shown)</summary>
         public string Type { get; set; }
-        /// <summary>it has members (DebugSession.Variables gives them)</summary>
+        /// <summary>It has members (DebugSession.Variables gives them)</summary>
         public bool HasChildren { get; set; }
-        /// <summary>the value can be set (DebugSession.SetVariable)</summary>
+        /// <summary>The value can be set (DebugSession.SetVariable)</summary>
         public bool Editable { get; set; }
-        /// <summary>the program's own data (a reference into its debugger)</summary>
+        /// <summary>The program's own data (a reference into its debugger)</summary>
         public object Tag { get; set; }
     }
 
     /// <summary>A register of the CPU (or of a device).</summary>
     public sealed class DebugRegister {
-        /// <summary>the name</summary>
+        /// <summary>The name</summary>
         public string Name { get; set; } = "";
-        /// <summary>the value</summary>
+        /// <summary>The value</summary>
         public ulong Value { get; set; }
-        /// <summary>the width in bits (the hex column shows Bits / 4 digits)</summary>
+        /// <summary>The width in bits (the hex column shows Bits / 4 digits)</summary>
         public int Bits { get; set; } = 32;
-        /// <summary>a text instead of the numbers (flags such as "NV-BDIZC"; null: hex and decimal)</summary>
+        /// <summary>A text instead of the numbers (flags such as "NV-BDIZC"; null: hex and decimal)</summary>
         public string Text { get; set; }
-        /// <summary>the value can be set (DebugSession.SetRegister)</summary>
+        /// <summary>The value can be set (DebugSession.SetRegister)</summary>
         public bool Editable { get; set; } = true;
     }
 
     /// <summary>One disassembled instruction.</summary>
     public sealed class DebugInstruction {
-        /// <summary>its address</summary>
+        /// <summary>Its address</summary>
         public ulong Address { get; set; }
-        /// <summary>its bytes</summary>
+        /// <summary>Its bytes</summary>
         public byte[] Bytes { get; set; } = new byte[0];
-        /// <summary>the instruction as text ("ld a, (hl)")</summary>
+        /// <summary>The instruction as text ("ld a, (hl)")</summary>
         public string Text { get; set; } = "";
-        /// <summary>a label that starts here (null: none)</summary>
+        /// <summary>A label that starts here (null: none)</summary>
         public string Label { get; set; }
-        /// <summary>the source file of the instruction (null: none)</summary>
+        /// <summary>The source file of the instruction (null: none)</summary>
         public string File { get; set; }
-        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        /// <summary>The line in File, counted from 1 (0: none)</summary>
         public int Line { get; set; }
-        /// <summary>how often the recorded trace ran it (0: never, or no trace)</summary>
+        /// <summary>How often the recorded trace ran it (0: never, or no trace)</summary>
         public long TraceHits { get; set; }
-        /// <summary>the trace record number of its last run, when TraceHits is not 0</summary>
+        /// <summary>The trace record number of its last run, when TraceHits is not 0</summary>
         public long TraceLast { get; set; }
     }
 
     /// <summary>A breakpoint on a source line or on an address.</summary>
     public sealed class DebugBreakpoint {
-        /// <summary>what a watchpoint reacts to (None: a plain breakpoint); a watchpoint is an address breakpoint on data (IsAddress is true)</summary>
+        /// <summary>What a watchpoint reacts to (None: a plain breakpoint); a watchpoint is an address breakpoint on data (IsAddress is true)</summary>
         public DebugWatch Watch { get; set; }
-        /// <summary>the number of bytes a watchpoint covers, starting at Address</summary>
+        /// <summary>The number of bytes a watchpoint covers, starting at Address</summary>
         public int Length { get; set; } = 1;
-        /// <summary>the source file (line breakpoints)</summary>
+        /// <summary>The source file (line breakpoints)</summary>
         public string File { get; set; }
-        /// <summary>the line in File, counted from 1</summary>
+        /// <summary>The line in File, counted from 1</summary>
         public int Line { get; set; }
-        /// <summary>the address (address breakpoints)</summary>
+        /// <summary>The address (address breakpoints)</summary>
         public ulong Address { get; set; }
-        /// <summary>an address breakpoint, not a line one</summary>
+        /// <summary>An address breakpoint, not a line one</summary>
         public bool IsAddress { get; set; }
-        /// <summary>it stops the program (false: kept but off)</summary>
+        /// <summary>It stops the program (false: kept but off)</summary>
         public bool Enabled { get; set; } = true;
-        /// <summary>stops only when this expression is true (null or empty: always)</summary>
+        /// <summary>Stops only when this expression is true (null or empty: always)</summary>
         public string Condition { get; set; }
-        /// <summary>who evaluates the condition, as the debugger said: "target", "host" or null (not known)</summary>
+        /// <summary>Who evaluates the condition, as the debugger said: "target", "host" or null (not known)</summary>
         public string ConditionPlace { get; set; }
-        /// <summary>the debugger's number of the breakpoint, 0: none yet</summary>
+        /// <summary>The debugger's number of the breakpoint, 0: none yet</summary>
         public int AdapterId { get; set; }
-        /// <summary>the program stops from this hit on (0 or 1: at every hit)</summary>
+        /// <summary>The program stops from this hit on (0 or 1: at every hit)</summary>
         public int FromHit { get; set; }
-        /// <summary>how often it was hit (the program counts)</summary>
+        /// <summary>How often it was hit (the program counts)</summary>
         public int Hits { get; set; }
-        /// <summary>the debugger accepted it (false: shown as not bound)</summary>
+        /// <summary>The debugger accepted it (false: shown as not bound)</summary>
         public bool Verified { get; set; } = true;
     }
 
     /// <summary>What a watchpoint (a breakpoint on data) reacts to.</summary>
     public enum DebugWatch {
-        /// <summary>not a watchpoint: the breakpoint stops at code</summary>
+        /// <summary>Not a watchpoint: the breakpoint stops at code</summary>
         None,
-        /// <summary>stops when the program writes the bytes (gdb: watch)</summary>
+        /// <summary>Stops when the program writes the bytes (gdb: watch)</summary>
         Write,
-        /// <summary>stops when the program reads the bytes (gdb: rwatch)</summary>
+        /// <summary>Stops when the program reads the bytes (gdb: rwatch)</summary>
         Read,
-        /// <summary>stops when the program reads or writes the bytes (gdb: awatch)</summary>
+        /// <summary>Stops when the program reads or writes the bytes (gdb: awatch)</summary>
         Access
     }
 
     /// <summary>What a trace record holds.</summary>
     public enum DebugTraceKind {
-        /// <summary>an executed instruction</summary>
+        /// <summary>An executed instruction</summary>
         Instruction,
-        /// <summary>a data read</summary>
+        /// <summary>A data read</summary>
         Read,
-        /// <summary>a data write</summary>
+        /// <summary>A data write</summary>
         Write,
-        /// <summary>something else that happened (an interrupt, a stop, a device event)</summary>
+        /// <summary>Something else that happened (an interrupt, a stop, a device event)</summary>
         Event
     }
 
     /// <summary>The kinds of records a trace view shows (DebugSession.TraceCount and Trace).</summary>
     [Flags]
     public enum DebugTraceKinds {
-        /// <summary>no records</summary>
+        /// <summary>No records</summary>
         None = 0,
-        /// <summary>executed instructions</summary>
+        /// <summary>Executed instructions</summary>
         Instructions = 1,
-        /// <summary>data reads</summary>
+        /// <summary>Data reads</summary>
         Reads = 2,
-        /// <summary>data writes</summary>
+        /// <summary>Data writes</summary>
         Writes = 4,
-        /// <summary>events</summary>
+        /// <summary>Events</summary>
         Events = 8,
-        /// <summary>reads and writes</summary>
+        /// <summary>Reads and writes</summary>
         Data = Reads | Writes,
-        /// <summary>everything, in the order it happened (the mixed trace)</summary>
+        /// <summary>Everything, in the order it happened (the mixed trace)</summary>
         All = Instructions | Reads | Writes | Events
     }
 
     /// <summary>One record of the execution trace: an instruction, a data access or an event.</summary>
     public sealed class DebugTraceRecord {
-        /// <summary>its place in the whole trace, counted from 0 (oldest first)</summary>
+        /// <summary>Its place in the whole trace, counted from 0 (oldest first)</summary>
         public long Number { get; set; }
-        /// <summary>what it is</summary>
+        /// <summary>What it is</summary>
         public DebugTraceKind Kind { get; set; }
-        /// <summary>the time stamp (cycle, clock tick) when DebugSession.TraceHasCycles</summary>
+        /// <summary>The time stamp (cycle, clock tick) when DebugSession.TraceHasCycles</summary>
         public ulong Cycle { get; set; }
-        /// <summary>the address of the instruction, or of the data</summary>
+        /// <summary>The address of the instruction, or of the data</summary>
         public ulong Address { get; set; }
-        /// <summary>a data access: the address of the instruction that made it (when HasPc)</summary>
+        /// <summary>A data access: the address of the instruction that made it (when HasPc)</summary>
         public ulong Pc { get; set; }
         /// <summary>Pc is known</summary>
         public bool HasPc { get; set; }
-        /// <summary>a data access: the value read or written</summary>
+        /// <summary>A data access: the value read or written</summary>
         public ulong Value { get; set; }
-        /// <summary>a data access: its width in bytes (1, 2, 4, 8)</summary>
+        /// <summary>A data access: its width in bytes (1, 2, 4, 8)</summary>
         public int Size { get; set; } = 1;
-        /// <summary>an instruction: its bytes (null: not shown)</summary>
+        /// <summary>An instruction: its bytes (null: not shown)</summary>
         public byte[] Bytes { get; set; }
-        /// <summary>an instruction as text, or the text of an event</summary>
+        /// <summary>An instruction as text, or the text of an event</summary>
         public string Text { get; set; } = "";
-        /// <summary>a label at the address (null: none)</summary>
+        /// <summary>A label at the address (null: none)</summary>
         public string Label { get; set; }
-        /// <summary>the source file (null: none known)</summary>
+        /// <summary>The source file (null: none known)</summary>
         public string File { get; set; }
-        /// <summary>the line in File, counted from 1 (0: none)</summary>
+        /// <summary>The line in File, counted from 1 (0: none)</summary>
         public int Line { get; set; }
     }
 
@@ -206,13 +206,13 @@ namespace NjTui {
     /// </summary>
     /// <summary>A device of the target's board with its registers.</summary>
     public sealed class DebugPeripheral {
-        /// <summary>the name on the board</summary>
+        /// <summary>The name on the board</summary>
         public string Name { get; set; }
-        /// <summary>the chip or device type</summary>
+        /// <summary>The chip or device type</summary>
         public string Title { get; set; }
-        /// <summary>the read side effects were checked against the data sheet</summary>
+        /// <summary>The read side effects were checked against the data sheet</summary>
         public bool Checked { get; set; }
-        /// <summary>the registers in the order of their addresses</summary>
+        /// <summary>The registers in the order of their addresses</summary>
         public readonly List<DebugIoRegister> Registers = new List<DebugIoRegister>();
     }
 
@@ -220,23 +220,23 @@ namespace NjTui {
     public sealed class DebugIoRegister {
         /// <summary>device.register: the key a selection is kept by</summary>
         public string Key { get; set; }
-        /// <summary>the name</summary>
+        /// <summary>The name</summary>
         public string Name { get; set; }
-        /// <summary>the address in memory or port space</summary>
+        /// <summary>The address in memory or port space</summary>
         public ulong Address { get; set; }
-        /// <summary>the address is a port</summary>
+        /// <summary>The address is a port</summary>
         public bool Io { get; set; }
-        /// <summary>bytes of one access: 1, 2 or 4</summary>
+        /// <summary>Bytes of one access: 1, 2 or 4</summary>
         public int Width { get; set; }
-        /// <summary>it can be read</summary>
+        /// <summary>It can be read</summary>
         public bool Readable { get; set; }
-        /// <summary>it can be written</summary>
+        /// <summary>It can be written</summary>
         public bool Writable { get; set; }
-        /// <summary>reading changes the device: read only on request</summary>
+        /// <summary>Reading changes the device: read only on request</summary>
         public bool Effects { get; set; }
-        /// <summary>reading it latches this register, which is read right after (name, or null)</summary>
+        /// <summary>Reading it latches this register, which is read right after (name, or null)</summary>
         public string Latches { get; set; }
-        /// <summary>what it means</summary>
+        /// <summary>What it means</summary>
         public string Text { get; set; }
     }
 
@@ -267,22 +267,22 @@ namespace NjTui {
             return false;
         }
 
-        /// <summary>where the program is</summary>
+        /// <summary>Where the program is</summary>
         public DebugState State { get; set; } = DebugState.Idle;
-        /// <summary>why it stopped ("breakpoint", "step", "pause", "exception: ...")</summary>
+        /// <summary>Why it stopped ("breakpoint", "step", "pause", "exception: ...")</summary>
         public string StopReason { get; set; } = "";
-        /// <summary>counts Changed calls; windows fetch again when it differs from what they have</summary>
+        /// <summary>Counts Changed calls; windows fetch again when it differs from what they have</summary>
         public int Version { get; set; }
-        /// <summary>counts stops; windows mark what changed since the stop before</summary>
+        /// <summary>Counts stops; windows mark what changed since the stop before</summary>
         public int Stops { get; set; }
-        /// <summary>counts stops and samples of the running program; the fading marks of changed values age by it</summary>
+        /// <summary>Counts stops and samples of the running program; the fading marks of changed values age by it</summary>
         public int Tick { get; set; }
         static int _ticks;          // one count for all sessions: a mark never sees an older tick
-        /// <summary>the running program is sampled: the windows show the values of the last sample</summary>
+        /// <summary>The running program is sampled: the windows show the values of the last sample</summary>
         public bool Live { get; set; }
-        /// <summary>what the live view does at the moment (the windows show it in the status line)</summary>
+        /// <summary>What the live view does at the moment (the windows show it in the status line)</summary>
         public string LiveNote { get; set; } = "";
-        /// <summary>the windows have values to show: the program stands, or runs and is sampled</summary>
+        /// <summary>The windows have values to show: the program stands, or runs and is sampled</summary>
         public bool ShowsData {
             get { return State == DebugState.Paused || State == DebugState.Running && Live; }
         }
@@ -293,24 +293,24 @@ namespace NjTui {
             Changed();
         }
 
-        /// <summary>the selected thread (Threads; the frames are those of this thread)</summary>
+        /// <summary>The selected thread (Threads; the frames are those of this thread)</summary>
         public int Thread { get; set; }
-        /// <summary>the selected frame, 0 is the top one (variables and watches are read in it)</summary>
+        /// <summary>The selected frame, 0 is the top one (variables and watches are read in it)</summary>
         public int Frame { get; set; }
-        /// <summary>the program counter at the stop (when HasPc)</summary>
+        /// <summary>The program counter at the stop (when HasPc)</summary>
         public ulong Pc { get; set; }
         /// <summary>Pc is known (the disassembly follows it)</summary>
         public bool HasPc { get; set; }
-        /// <summary>hex digits of an address (4 for a 16-bit CPU, 8 for 32 bits, 16 for 64 bits)</summary>
+        /// <summary>Hex digits of an address (4 for a 16-bit CPU, 8 for 32 bits, 16 for 64 bits)</summary>
         public int AddressDigits { get; set; } = 8;
-        /// <summary>the breakpoints (DebugKit hands its list over when the session is attached)</summary>
+        /// <summary>The breakpoints (DebugKit hands its list over when the session is attached)</summary>
         public List<DebugBreakpoint> Breakpoints { get; set; } = new List<DebugBreakpoint>();
-        /// <summary>trace records from this Number on came after the stop before (Stopped sets it; the windows mark them)</summary>
+        /// <summary>Trace records from this Number on came after the stop before (Stopped sets it; the windows mark them)</summary>
         public long TraceFrom { get; set; } = long.MaxValue;
         long _traceAtStop = -1;         // TraceCount(All) at the last stop
-        /// <summary>the trace records carry time stamps (DebugTraceRecord.Cycle; the trace windows show a column)</summary>
+        /// <summary>The trace records carry time stamps (DebugTraceRecord.Cycle; the trace windows show a column)</summary>
         public bool TraceHasCycles { get; set; }
-        /// <summary>called by Changed (DebugKit: the editors show the execution line, the windows repaint)</summary>
+        /// <summary>Called by Changed (DebugKit: the editors show the execution line, the windows repaint)</summary>
         public Action Updated { get; set; }
 
         /// <summary>Tells the windows that something changed (state, frame, data).</summary>

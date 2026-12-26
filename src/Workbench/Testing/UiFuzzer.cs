@@ -21,7 +21,7 @@ namespace NjTui.Testing {
 
     /// <summary>One input event: bytes to send, or a new terminal size.</summary>
     public sealed class FuzzEvent {
-        /// <summary>null for a resize</summary>
+        /// <summary>Null for a resize</summary>
         public byte[] Bytes { get; set; }
         /// <summary>New width (resize).</summary>
         public int Width { get; set; }
@@ -44,21 +44,21 @@ namespace NjTui.Testing {
     public sealed class FuzzOptions {
         /// <summary>Seed of the random events (the same seed gives the same run).</summary>
         public int Seed { get; set; } = 1;
-        /// <summary>how long the run lasts</summary>
+        /// <summary>How long the run lasts</summary>
         public double Seconds { get; set; } = 60;
-        /// <summary>events before the program is started again</summary>
+        /// <summary>Events before the program is started again</summary>
         public int SessionEvents { get; set; } = 400;
-        /// <summary>an event the program has not taken in this time is a hang</summary>
+        /// <summary>An event the program has not taken in this time is a hang</summary>
         public int StepTimeoutMs { get; set; } = 20000;
-        /// <summary>time the program may take to come up</summary>
+        /// <summary>Time the program may take to come up</summary>
         public int StartTimeoutMs { get; set; } = 30000;
-        /// <summary>managed heap limit</summary>
+        /// <summary>Managed heap limit</summary>
         public long MaxMemory { get; set; } = 2000L << 20;
         /// <summary>Folder for the findings (traces and reports).</summary>
         public string OutDir { get; set; } = "fuzz-findings";
-        /// <summary>a trace file to replay instead of random events</summary>
+        /// <summary>A trace file to replay instead of random events</summary>
         public string Replay { get; set; }
-        /// <summary>per session one of them is passed to the program (none: no argument)</summary>
+        /// <summary>Per session one of them is passed to the program (none: no argument)</summary>
         public string[] Args { get; set; } = new string[0];
         /// <summary>Terminal width in columns.</summary>
         public int Width { get; set; } = 100;
@@ -66,11 +66,11 @@ namespace NjTui.Testing {
         public int Height { get; set; } = 30;
         /// <summary>Where progress and findings are written.</summary>
         public TextWriter Log { get; set; } = Console.Out;
-        /// <summary>print the screen after a replay (and before a stop)</summary>
+        /// <summary>Print the screen after a replay (and before a stop)</summary>
         public bool DumpScreen { get; set; }
         /// <summary>dotnet-stack: its report of this process goes into a hang finding</summary>
         public string StackTool { get; set; }
-        /// <summary>extra text for a finding (for example where the session's files are)</summary>
+        /// <summary>Extra text for a finding (for example where the session's files are)</summary>
         public Func<string> Context { get; set; }
     }
 
@@ -84,7 +84,7 @@ namespace NjTui.Testing {
         public int Quits { get; set; }
         /// <summary>Findings written.</summary>
         public int Findings { get; set; }
-        /// <summary>the run stopped at a hang (the program's thread is still stuck)</summary>
+        /// <summary>The run stopped at a hang (the program's thread is still stuck)</summary>
         public bool Hang { get; set; }
     }
 

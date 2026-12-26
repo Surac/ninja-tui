@@ -11,7 +11,7 @@ namespace NjTui {
     public sealed class ComboBox : Control, IChoiceControl {
         /// <summary>The choices of the drop-down list.</summary>
         public List<string> Items { get; set; } = new List<string>();
-        /// <summary>the open list's most rows</summary>
+        /// <summary>The open list's most rows</summary>
         public int MaxRows { get; set; } = 10;
         int _selected = -1;
 

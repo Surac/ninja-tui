@@ -11,19 +11,19 @@ namespace NjTui {
     public sealed class WaveBox : Control {
         /// <summary>Draws the traces.</summary>
         public WaveRender Render { get; set; }
-        /// <summary>the selected channel (row)</summary>
+        /// <summary>The selected channel (row)</summary>
         public int Selected { get; set; }
-        /// <summary>the first channel shown</summary>
+        /// <summary>The first channel shown</summary>
         public int TopRow { get; set; }
-        /// <summary>the time cursor</summary>
+        /// <summary>The time cursor</summary>
         public long Cursor { get; set; }
-        /// <summary>measuring cursors, -1: not set</summary>
+        /// <summary>Measuring cursors, -1: not set</summary>
         public long MarkA { get; set; } = -1;
         /// <summary>Second measuring cursor (-1: not set).</summary>
         public long MarkB { get; set; } = -1;
         bool _fitted;
 
-        /// <summary>told the cursor time and the values under it</summary>
+        /// <summary>Told the cursor time and the values under it</summary>
         public Action<string> Info { get; set; }
 
         /// <summary>A wave box on a dump; rows beyond its height are scrolled to.</summary>

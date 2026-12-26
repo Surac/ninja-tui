@@ -11,13 +11,13 @@ namespace NjTui {
 
     /// <summary>What a completion item is.</summary>
     public enum CompletionKind {
-        /// <summary>a word that stands in an open text</summary>
+        /// <summary>A word that stands in an open text</summary>
         Word,
-        /// <summary>a word of the language</summary>
+        /// <summary>A word of the language</summary>
         Keyword,
-        /// <summary>a named thing of an open text (function, class ...)</summary>
+        /// <summary>A named thing of an open text (function, class ...)</summary>
         Symbol,
-        /// <summary>a snippet: a piece of code with places to fill in</summary>
+        /// <summary>A snippet: a piece of code with places to fill in</summary>
         Snippet,
     }
 

@@ -8,7 +8,7 @@ namespace NjTui {
     public class MarkdownWindow : Window {
         /// <summary>The viewer that fills the window.</summary>
         public readonly MarkdownView View = new MarkdownView(0, 0, 1, 1);
-        /// <summary>the window title is this and the page title</summary>
+        /// <summary>The window title is this and the page title</summary>
         public string TitlePrefix { get; set; } = "";
 
         /// <summary>An empty page; show a topic with Show or ShowLive.</summary>
@@ -42,19 +42,19 @@ namespace NjTui {
             get { return View.PagePath; }
         }
 
-        /// <summary>shows an external URL (status line)</summary>
+        /// <summary>Shows an external URL (status line)</summary>
         public Action<string> External {
             get { return View.External; }
             set { View.External = value; }
         }
 
-        /// <summary>opens a linked non-Markdown file at a line (0 = top)</summary>
+        /// <summary>Opens a linked non-Markdown file at a line (0 = top)</summary>
         public Action<string, int> OpenFile {
             get { return View.OpenFile; }
             set { View.OpenFile = value; }
         }
 
-        /// <summary>a page from a file is shown (after a link or Back): its path</summary>
+        /// <summary>A page from a file is shown (after a link or Back): its path</summary>
         public Action<string> PageShown {
             get { return View.PageShown; }
             set { View.PageShown = value; }

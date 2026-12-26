@@ -19,17 +19,17 @@ namespace NjTui {
 
         /// <summary>The help system links are resolved in and linked files are kept in (null: none).</summary>
         public HelpSystem Help { get; set; }
-        /// <summary>shows an external URL (status line)</summary>
+        /// <summary>Shows an external URL (status line)</summary>
         public Action<string> External { get; set; }
-        /// <summary>opens a linked non-Markdown file at a line (0 = top)</summary>
+        /// <summary>Opens a linked non-Markdown file at a line (0 = top)</summary>
         public Action<string, int> OpenFile { get; set; }
-        /// <summary>a page from a file is shown (after a link or Back): its path</summary>
+        /// <summary>A page from a file is shown (after a link or Back): its path</summary>
         public Action<string> PageShown { get; set; }
-        /// <summary>a topic was put on the page (a window takes its title)</summary>
+        /// <summary>A topic was put on the page (a window takes its title)</summary>
         public Action<HelpTopic> TopicShown { get; set; }
         /// <summary>Ctrl+E: edits the Markdown file of the page</summary>
         public Action<string> EditSource { get; set; }
-        /// <summary>live preview: the current text of an edited Markdown file</summary>
+        /// <summary>Live preview: the current text of an edited Markdown file</summary>
         public Func<string> LiveSource { get; set; }
         /// <summary>The seal of a source line, shown in a margin (null: no seals).</summary>
         public Func<int, Seal> LineSeal { get; set; }

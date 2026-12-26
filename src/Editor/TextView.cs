@@ -9,7 +9,7 @@ namespace NjTui {
     public class TextView : Window {
         /// <summary>The text box that fills the window.</summary>
         public readonly TextBox Box;
-        /// <summary>where the workbench docks the pane</summary>
+        /// <summary>Where the workbench docks the pane</summary>
         public DockSite Site { get; set; } = DockSite.Right;
 
         /// <summary>Pane with a title and a text source.</summary>
@@ -45,24 +45,24 @@ namespace NjTui {
             set { Box.Lines = value; }
         }
 
-        /// <summary>the program's one list behaviour</summary>
+        /// <summary>The program's one list behaviour</summary>
         public ListNav Nav {
             get { return Box.Nav; }
         }
 
-        /// <summary>a list with a selection; false: an output pane that only scrolls (console)</summary>
+        /// <summary>A list with a selection; false: an output pane that only scrolls (console)</summary>
         public bool Pick {
             get { return Box.Pick; }
             set { Box.Pick = value; }
         }
 
-        /// <summary>keep the end visible (console)</summary>
+        /// <summary>Keep the end visible (console)</summary>
         public bool Follow {
             get { return Box.Follow; }
             set { Box.Follow = value; }
         }
 
-        /// <summary>lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
+        /// <summary>Lines that differ from the last fetch get a "•" and bold text (registers, watches)</summary>
         public bool MarkChanges {
             get { return Box.MarkChanges; }
             set { Box.MarkChanges = value; }
@@ -80,13 +80,13 @@ namespace NjTui {
             set { Box.LineSeal = value; }
         }
 
-        /// <summary>right click on a line (the line is selected first)</summary>
+        /// <summary>Right click on a line (the line is selected first)</summary>
         public Func<int, Menu> LineMenu {
             get { return Box.LineMenu; }
             set { Box.LineMenu = value; }
         }
 
-        /// <summary>fetch the lines again before each paint</summary>
+        /// <summary>Fetch the lines again before each paint</summary>
         public bool AutoRefresh {
             get { return Box.AutoRefresh; }
             set { Box.AutoRefresh = value; }

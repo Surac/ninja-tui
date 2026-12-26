@@ -59,11 +59,11 @@ namespace NjTui {
         }
         /// <summary>Sixel for what this control draws, whatever the program's switches say (Setting: follow them).</summary>
         public SixelChoice Sixel { get; set; }
-        /// <summary>the dialog or pane that holds the control</summary>
+        /// <summary>The dialog or pane that holds the control</summary>
         public ControlSurface Parent { get; set; }
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>
         public string Name { get; set; }
-        /// <summary>a window that shows this control alone (no dialog): focused while the window is active</summary>
+        /// <summary>A window that shows this control alone (no dialog): focused while the window is active</summary>
         public Window Host { get; set; }
 
         /// <summary>True when this control has the focus.</summary>
@@ -71,33 +71,33 @@ namespace NjTui {
             get { return Parent != null ? Parent.Focus == this && Parent.FocusShown : Host != null && Host.Active; }
         }
 
-        /// <summary>which window edges the control keeps its distance to when a DockingPane is resized</summary>
+        /// <summary>Which window edges the control keeps its distance to when a DockingPane is resized</summary>
         public Anchor Anchor { get; set; } = Anchor.Left | Anchor.Top;
-        /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
-        public int DesignRX { get; set; }
-        /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
-        public int DesignRY { get; set; }
-        /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
-        public int DesignW { get; set; }
-        /// <summary>the place the program gave before Add (a DockingPane resizes from it)</summary>
-        public int DesignH { get; set; }
+        /// <summary>The place the program gave before Add (a DockingPane resizes from it)</summary>
+        internal int DesignRX { get; set; }
+        /// <summary>The place the program gave before Add (a DockingPane resizes from it)</summary>
+        internal int DesignRY { get; set; }
+        /// <summary>The place the program gave before Add (a DockingPane resizes from it)</summary>
+        internal int DesignW { get; set; }
+        /// <summary>The place the program gave before Add (a DockingPane resizes from it)</summary>
+        internal int DesignH { get; set; }
 
-        /// <summary>the row and height the program gave, before texts were wrapped (Flow)</summary>
-        public int BaseRY { get; set; } = -1;
+        /// <summary>The row and height the program gave, before texts were wrapped (Flow)</summary>
+        internal int BaseRY { get; set; } = -1;
         /// <summary>The height the program gave, before texts were wrapped (Flow).</summary>
-        public int BaseH { get; set; }
-        /// <summary>the row and height Flow set last (a different value: the program moved it)</summary>
-        public int FlowRY { get; set; } = -1;
-        /// <summary>the row and height Flow set last (a different value: the program moved it)</summary>
-        public int FlowH { get; set; } = -1;
-        /// <summary>the column and width the program gave, for the dialog's full width</summary>
-        public int BaseRX { get; set; } = -1;
-        /// <summary>the column and width the program gave, for the dialog's full width</summary>
-        public int BaseW { get; set; }
-        /// <summary>the column and width Flow set last (Fit, a narrower screen)</summary>
-        public int FlowRX { get; set; } = -1;
-        /// <summary>the column and width Flow set last (Fit, a narrower screen)</summary>
-        public int FlowW { get; set; } = -1;
+        internal int BaseH { get; set; }
+        /// <summary>The row and height Flow set last (a different value: the program moved it)</summary>
+        internal int FlowRY { get; set; } = -1;
+        /// <summary>The row and height Flow set last (a different value: the program moved it)</summary>
+        internal int FlowH { get; set; } = -1;
+        /// <summary>The column and width the program gave, for the dialog's full width</summary>
+        internal int BaseRX { get; set; } = -1;
+        /// <summary>The column and width the program gave, for the dialog's full width</summary>
+        internal int BaseW { get; set; }
+        /// <summary>The column and width Flow set last (Fit, a narrower screen)</summary>
+        internal int FlowRX { get; set; } = -1;
+        /// <summary>The column and width Flow set last (Fit, a narrower screen)</summary>
+        internal int FlowW { get; set; } = -1;
 
         /// <summary>The rows the control needs when it may be width columns wide (wrapping controls grow; others keep H).</summary>
         public virtual int Measure(int width) {
@@ -137,9 +137,9 @@ namespace NjTui {
         }
         /// <summary>The control with the keyboard focus.</summary>
         public Control Focus { get; set; }
-        /// <summary>sees every key before the controls</summary>
+        /// <summary>Sees every key before the controls</summary>
         public Func<KeyEvent, bool> KeyHook { get; set; }
-        /// <summary>rows the content is scrolled up (content taller than the window)</summary>
+        /// <summary>Rows the content is scrolled up (content taller than the window)</summary>
         public int ScrollY { get; set; }
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane of tall content
         Control _shownFocus;            // the focus the scrolling followed last (the wheel may move away from it)
@@ -380,11 +380,11 @@ namespace NjTui {
         public bool Done { get; set; }
         /// <summary>The result of the dialog (the Result of the button that closed it; -1: none yet).</summary>
         public int Result { get; set; } = -1;
-        /// <summary>on a tall terminal the biggest list grows by the spare rows (the controls below move down)</summary>
+        /// <summary>On a tall terminal the biggest list grows by the spare rows (the controls below move down)</summary>
         public bool GrowTall { get; set; } = true;
-        /// <summary>on a wide terminal the dialog grows (to 1.5 times) and its wide controls with it</summary>
+        /// <summary>On a wide terminal the dialog grows (to 1.5 times) and its wide controls with it</summary>
         public bool GrowWide { get; set; } = true;
-        /// <summary>set by DialogBuilder: sizes and arranges the dialog again for the terminal</summary>
+        /// <summary>Set by DialogBuilder: sizes and arranges the dialog again for the terminal</summary>
         public Action<Dialog> Relayout { get; set; }
         /// <summary>
         /// Name of a text icon (TextIcons.Names) shown at the left under the title; the dialog grows by its width and
@@ -393,7 +393,7 @@ namespace NjTui {
         /// </summary>
         public string Icon { get; set; }
         bool _iconPlaced;               // PlaceIcon ran (once, at the first Flow)
-        /// <summary>the control that shows Icon in a dialog built by DialogBuilder (made by DialogBuilder.Arrange)</summary>
+        /// <summary>The control that shows Icon in a dialog built by DialogBuilder (made by DialogBuilder.Arrange)</summary>
         internal IconControl IconView;
 
         /// <summary>Dialog with a title and size (use Center to place it).</summary>
@@ -458,7 +458,7 @@ namespace NjTui {
         }
 
         // The dialog is active while it is shown.
-        /// <summary>the height the program gave the dialog (Flow)</summary>
+        /// <summary>The height the program gave the dialog (Flow)</summary>
         int _baseH = -1;
         int _flowH = -1;                // the height Flow set last
         int _baseW = -1;                // the width the program gave the dialog (Fit)
@@ -858,7 +858,7 @@ namespace NjTui {
 
         List<string> _rows;             // the text wrapped to the label's room (Measure)
 
-        /// <summary>a longer text ends its last row with "…" (1: a heading that never wraps)</summary>
+        /// <summary>A longer text ends its last row with "…" (1: a heading that never wraps)</summary>
         public int MaxRows { get; set; } = 3;
 
         /// <summary>Rows of the text wrapped to width columns, at most MaxRows.</summary>
@@ -907,17 +907,17 @@ namespace NjTui {
         bool _selectAll = true;
         /// <summary>Earlier entries, shown with Up and Down (null: no history).</summary>
         public List<string> History { get; set; }
-        /// <summary>a filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused</summary>
+        /// <summary>A filter line: Up/Down/PgUp/PgDn move this list or tree, which shows its selection as focused</summary>
         public Control Steers { get; set; }
-        /// <summary>dim text in the empty line: what to type there</summary>
+        /// <summary>Dim text in the empty line: what to type there</summary>
         public string Placeholder { get; set; } = "";
-        /// <summary>a drop-down with edit: values offered by the ▾ list (Alt+Down, F4, a click on ▾)</summary>
+        /// <summary>A drop-down with edit: values offered by the ▾ list (Alt+Down, F4, a click on ▾)</summary>
         public List<string> Choices { get; set; }
-        /// <summary>what the list shows for each choice (null: the choices themselves)</summary>
+        /// <summary>What the list shows for each choice (null: the choices themselves)</summary>
         public List<string> ChoiceTexts { get; set; }
-        /// <summary>shows • for each character; the text cannot be copied</summary>
+        /// <summary>Shows • for each character; the text cannot be copied</summary>
         public bool Password { get; set; }
-        /// <summary>the text can be read, scrolled and copied, not changed</summary>
+        /// <summary>The text can be read, scrolled and copied, not changed</summary>
         public bool ReadOnly { get; set; }
 
         /// <summary>Input line with a width and initial text.</summary>
@@ -1173,7 +1173,7 @@ namespace NjTui {
         public int Col { get; set; }
         int _top;
         int _left;
-        /// <summary>the rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
+        /// <summary>The rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
         public bool ReadOnly { get; set; }
 
         /// <summary>Field at a position with a size and an initial text ('\n' separates the rows).</summary>
@@ -1440,11 +1440,11 @@ namespace NjTui {
         public bool Radio { get; set; }
         /// <summary>The state of each item.</summary>
         public bool[] Checked { get; set; }
-        /// <summary>check boxes cycle [ ] -&gt; [X] -&gt; [-]</summary>
+        /// <summary>Check boxes cycle [ ] -&gt; [X] -&gt; [-]</summary>
         public bool ThreeState { get; set; }
-        /// <summary>three-state: the box shows [-] (neither on nor off)</summary>
+        /// <summary>Three-state: the box shows [-] (neither on nor off)</summary>
         public bool[] Mixed;
-        /// <summary>radio: the chosen index</summary>
+        /// <summary>Radio: the chosen index</summary>
         public int Value { get; set; }
         int _cur;
 
@@ -1642,11 +1642,11 @@ namespace NjTui {
     public sealed class ListBox : Control, IChoiceControl {
         /// <summary>The item texts.</summary>
         public List<string> Items { get; set; } = new List<string>();
-        /// <summary>the program's one list behaviour</summary>
+        /// <summary>The program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();
-        /// <summary>runs before each paint, when the list has its final size: item texts that depend on the width are made here</summary>
+        /// <summary>Runs before each paint, when the list has its final size: item texts that depend on the width are made here</summary>
         public Action Fitting { get; set; }
-        /// <summary>several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click</summary>
+        /// <summary>Several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click</summary>
         public bool Multi { get; set; }
         /// <summary>Multi: the marked items (kept as long as Items)</summary>
         public List<bool> Checked { get; set; } = new List<bool>();

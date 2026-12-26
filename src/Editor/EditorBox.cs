@@ -16,17 +16,17 @@ namespace NjTui {
         public Action Named { get; set; }
         /// <summary>The text lines (shared by all views of the text).</summary>
         public List<string> Lines { get; set; } = new List<string>();
-        /// <summary>null: unnamed</summary>
+        /// <summary>Null: unnamed</summary>
         public string FileName { get; set; }
         bool[] _modified = new bool[1]; // shared by all views of the text
-        /// <summary>shared by all views of the text</summary>
+        /// <summary>Shared by all views of the text</summary>
         public FileFormat Format { get; set; } = new FileFormat();
         List<EditorBox> _views;      // the views of this text (split editor); null: only this one
         /// <summary>The text cannot be changed.</summary>
         public bool ReadOnly { get; set; }
-        /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
+        /// <summary>Shown in an empty editor (the application's first steps); null: nothing</summary>
         public static string[] EmptyHint;
-        /// <summary>the language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
+        /// <summary>The language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
         public SourceKind Kind { get; set; } = SourceKinds.Plain;
 
         /// <summary>The kind of text; setting it picks the first module of that kind.</summary>
@@ -40,11 +40,11 @@ namespace NjTui {
         public int CurC { get; set; }
         /// <summary>First visible line.</summary>
         public int TopL { get; set; }
-        /// <summary>with word wrap: first visible row of line TopL</summary>
+        /// <summary>With word wrap: first visible row of line TopL</summary>
         public int TopSub { get; set; }
         /// <summary>First visible column (horizontal scroll).</summary>
         public int LeftCol { get; set; }
-        /// <summary>selection anchor (-1: no selection)</summary>
+        /// <summary>Selection anchor (-1: no selection)</summary>
         public int AnchorL { get; set; } = -1;
         /// <summary>Selection anchor column.</summary>
         public int AnchorC { get; set; }
@@ -52,17 +52,17 @@ namespace NjTui {
         public bool Overwrite { get; set; }
         /// <summary>The editor settings (shared by all editor windows of the program).</summary>
         public EditorOptions Options { get; set; }
-        /// <summary>line (0-based) has a breakpoint</summary>
+        /// <summary>Line (0-based) has a breakpoint</summary>
         public Func<int, bool> IsBreakLine { get; set; }
-        /// <summary>click into the breakpoint margin of a line (0-based); null: no margin</summary>
+        /// <summary>Click into the breakpoint margin of a line (0-based); null: no margin</summary>
         public Action<int> BreakClick { get; set; }
         /// <summary>Enter in a read-only text: the line (0-based), e.g. a dump jumping to the source</summary>
         public Action<int> LineEnter { get; set; }
-        /// <summary>execution point</summary>
+        /// <summary>Execution point</summary>
         public int ExecLine { get; set; } = -1;
-        /// <summary>last compiler error</summary>
+        /// <summary>Last compiler error</summary>
         public int ErrorLine { get; set; } = -1;
-        /// <summary>its message, shown after the end of the line</summary>
+        /// <summary>Its message, shown after the end of the line</summary>
         public string ErrorText { get; set; } = "";
         List<UndoStep> _undo = new List<UndoStep>();   // shared by all views of the text
         List<UndoStep> _redo = new List<UndoStep>();
@@ -1254,7 +1254,7 @@ namespace NjTui {
         bool[] _hidden = new bool[0];       // per line: hidden by a fold (built when needed)
         int _foldLines = -1;                // the number of lines the folds were made for
 
-        /// <summary>marked lines (Alt+K), they move with the text</summary>
+        /// <summary>Marked lines (Alt+K), they move with the text</summary>
         public readonly HashSet<int> Bookmarks = new HashSet<int>();
 
         /// <summary>
@@ -2271,7 +2271,7 @@ namespace NjTui {
         }
 
         // Tab: a tab character or spaces up to the next stop.
-        /// <summary>repeated places: they take over the text of their first place when Tab leaves it</summary>
+        /// <summary>Repeated places: they take over the text of their first place when Tab leaves it</summary>
         List<SnipStop> _snipMirrors;
         List<SnipStop> _snip;           // the places of the snippet being filled in, null: none
         int _snipAt;                    // the place the cursor is in
@@ -3056,9 +3056,9 @@ namespace NjTui {
             }
         }
 
-        /// <summary>above this many lines the editor works in large-file mode</summary>
+        /// <summary>Above this many lines the editor works in large-file mode</summary>
         public const int LargeLines = 50000;
-        /// <summary>large-file mode: lines above the view scanned for the highlight state</summary>
+        /// <summary>Large-file mode: lines above the view scanned for the highlight state</summary>
         public const int LargeScanWindow = 3000;
         readonly Dictionary<LineStateKey, int> _stateCache = new Dictionary<LineStateKey, int>();
         SourceKind _stateKind;

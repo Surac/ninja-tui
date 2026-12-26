@@ -20,7 +20,7 @@ namespace NjTui {
         public int Col { get; set; }
         /// <summary>Length of the place's text.</summary>
         public int Len { get; set; }
-        /// <summary>a repeated place: it shows the text of the first place with the same number</summary>
+        /// <summary>A repeated place: it shows the text of the first place with the same number</summary>
         public bool Mirror { get; set; }
     }
 

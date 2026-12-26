@@ -12,9 +12,9 @@ namespace NjTui {
     public sealed class TreeNode {
         /// <summary>The text of the node.</summary>
         public string Text { get; set; }
-        /// <summary>a character before the text ('\0': none)</summary>
+        /// <summary>A character before the text ('\0': none)</summary>
         public char Icon { get; set; }
-        /// <summary>a changed value: the row is marked with colour, 100 just now, falling to 0</summary>
+        /// <summary>A changed value: the row is marked with colour, 100 just now, falling to 0</summary>
         public int Heat { get; set; }
         /// <summary>The child nodes.</summary>
         public List<TreeNode> Children { get; set; } = new List<TreeNode>();
@@ -31,11 +31,11 @@ namespace NjTui {
         bool _open;
         /// <summary>Counts changes of any tree (Open, Add); a TreeView builds its rows again when it moved.</summary>
         internal static int Version;
-        /// <summary>shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
+        /// <summary>Shows ▸ before its children exist (TreeView.Expanding fills them)</summary>
         public bool HasLazyChildren { get; set; }
         /// <summary>The parent node (null: a root).</summary>
         public TreeNode Parent { get; set; }
-        /// <summary>the program's own data</summary>
+        /// <summary>The program's own data</summary>
         public object Tag { get; set; }
         /// <summary>A second value of the program (a FileTreeWindow keeps the file in Tag and FileLook.Data here).</summary>
         public object Data { get; set; }
@@ -85,19 +85,19 @@ namespace NjTui {
         public event EventHandler ItemActivate;
         /// <summary>Another node is selected (SelectedNode).</summary>
         public event EventHandler AfterSelect;
-        /// <summary>a node opens: a chance to fill its children</summary>
+        /// <summary>A node opens: a chance to fill its children</summary>
         public Action<TreeNode> Expanding { get; set; }
         /// <summary>Enter on a branch activates it instead of opening it</summary>
         public bool ActivateBranches { get; set; }
-        /// <summary>a branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips</summary>
+        /// <summary>A branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips</summary>
         public Action<TreeNode, bool> Fold { get; set; }
         /// <summary>RGB text color of row k (-1: the list's), e.g. a file that is not in the project gray</summary>
         public Func<int, int> RowRgb { get; set; }
-        /// <summary>the root nodes, built again by Refresh (null: Roots are set directly)</summary>
+        /// <summary>The root nodes, built again by Refresh (null: Roots are set directly)</summary>
         public Func<List<TreeNode>> Build { get; set; }
         /// <summary>Enter or a double click on a line, for the program that sets Nav.Activate to it</summary>
         public Action<int> Activate { get; set; }
-        /// <summary>right click on a line (the line is selected first)</summary>
+        /// <summary>Right click on a line (the line is selected first)</summary>
         public Func<int, Menu> LineMenu { get; set; }
         /// <summary>The menu of a right click below the last line (null: none)</summary>
         public Func<Menu> AreaMenu { get; set; }

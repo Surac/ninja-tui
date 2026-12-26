@@ -28,13 +28,13 @@ namespace NjTui {
             set { Repl.Prompt = value; }
         }
 
-        /// <summary>a line was entered</summary>
+        /// <summary>A line was entered</summary>
         public Action<string> OnLine {
             get { return Repl.OnLine; }
             set { Repl.OnLine = value; }
         }
 
-        /// <summary>the names that start with a prefix (Tab)</summary>
+        /// <summary>The names that start with a prefix (Tab)</summary>
         public Func<string, List<string>> Complete {
             get { return Repl.Complete; }
             set { Repl.Complete = value; }

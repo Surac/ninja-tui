@@ -30,7 +30,7 @@ namespace NjTui {
         public List<string> Cells { get; set; } = new List<string>();
         /// <summary>Marked for a multiple selection.</summary>
         public bool Marked { get; set; }
-        /// <summary>a value that changed, marked with "•" and colour: 100 just now, falling to 0 as the mark fades</summary>
+        /// <summary>A value that changed, marked with "•" and colour: 100 just now, falling to 0 as the mark fades</summary>
         public int Heat { get; set; }
         /// <summary>The program's own data.</summary>
         public object Tag { get; set; }
@@ -54,9 +54,9 @@ namespace NjTui {
     public sealed class ListView : Control, IChoiceControl {
         /// <summary>The items.</summary>
         public List<ListViewItem> Items { get; set; } = new List<ListViewItem>();
-        /// <summary>heads of the details view (the first is the text)</summary>
+        /// <summary>Heads of the details view (the first is the text)</summary>
         public List<string> Columns { get; set; } = new List<string>();
-        /// <summary>their widths (missing: 12)</summary>
+        /// <summary>Their widths (missing: 12)</summary>
         public List<int> Widths { get; set; } = new List<int>();
         /// <summary>How the items are shown.</summary>
         public ListViewMode Mode { get; set; } = ListViewMode.Details;
@@ -70,9 +70,9 @@ namespace NjTui {
         public Action<ListViewItem> DeleteItem { get; set; }
         /// <summary>Ins, or Enter while there are no items (null: none).</summary>
         public Action AddItem { get; set; }
-        /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
+        /// <summary>Right click (the item under the pointer selected first; null: no item)</summary>
         public Func<ListViewItem, Menu> ItemMenu { get; set; }
-        /// <summary>lines shown while there are no items</summary>
+        /// <summary>Lines shown while there are no items</summary>
         public List<string> EmptyText { get; set; } = new List<string>();
         /// <summary>Sees a key before the list does; true when it took it.</summary>
         public Func<KeyEvent, bool> KeyHook { get; set; }
@@ -80,7 +80,7 @@ namespace NjTui {
         public int SortColumn { get; set; } = -1;
         /// <summary>Sort descending.</summary>
         public bool SortDown { get; set; }
-        /// <summary>index in the shown order</summary>
+        /// <summary>Index in the shown order</summary>
         public int SelectedIndex { get; set; }
         int _top;                       // first shown row (details, icons) or column (list)
         readonly LaneGrip _lane = new LaneGrip();   // mouse on the scroll lane

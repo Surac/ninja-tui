@@ -16,13 +16,13 @@ namespace NjTui {
         public string Title { get; set; }
         /// <summary>The Markdown lines of the topic.</summary>
         public List<string> Source { get; set; } = new List<string>();
-        /// <summary>manual file name, or null for generated topics</summary>
+        /// <summary>Manual file name, or null for generated topics</summary>
         public string File { get; set; }
-        /// <summary>directory that relative file links start from (README pages), or null</summary>
+        /// <summary>Directory that relative file links start from (README pages), or null</summary>
         public string BaseDir { get; set; }
-        /// <summary>the Markdown file the page was read from (Ctrl+E edits it), or null</summary>
+        /// <summary>The Markdown file the page was read from (Ctrl+E edits it), or null</summary>
         public string SourcePath { get; set; }
-        /// <summary>makes the Markdown text when the page is first needed (slow generated pages)</summary>
+        /// <summary>Makes the Markdown text when the page is first needed (slow generated pages)</summary>
         public Func<string> Lazy { get; set; }
 
         /// <summary>Fills the page from its generator if it has one that has not run yet.</summary>
@@ -63,7 +63,7 @@ namespace NjTui {
         public List<HelpTopic> Order { get; set; } = new List<HelpTopic>();
         /// <summary>The index entries.</summary>
         public List<HelpIndexEntry> Index { get; set; } = new List<HelpIndexEntry>();
-        /// <summary>topic ids of the manuals' first headings</summary>
+        /// <summary>Topic ids of the manuals' first headings</summary>
         public List<string> Manuals { get; set; } = new List<string>();
         readonly Dictionary<string, string> _fileStart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 

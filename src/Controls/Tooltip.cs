@@ -8,13 +8,13 @@ using System;
 namespace NjTui {
 
     public partial class UiApp {
-        /// <summary>show a tooltip at the pointer for hover hints</summary>
+        /// <summary>Show a tooltip at the pointer for hover hints</summary>
         public bool Tooltips { get; set; } = true;
-        /// <summary>always show tooltips as a balloon at the bottom right (else only long ones)</summary>
+        /// <summary>Always show tooltips as a balloon at the bottom right (else only long ones)</summary>
         public bool TooltipBalloon { get; set; } = true;
-        /// <summary>hints at least this long go into the balloon</summary>
+        /// <summary>Hints at least this long go into the balloon</summary>
         public const int BalloonFrom = 48;
-        /// <summary>how long the pointer rests before it appears</summary>
+        /// <summary>How long the pointer rests before it appears</summary>
         public int TooltipDelayMs { get; set; } = 700;
         string _tipFor = "";                // the hover text the timer waits for
         long _tipAt;                        // when it appears (Environment.TickCount64)

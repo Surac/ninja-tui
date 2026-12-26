@@ -15,9 +15,9 @@ namespace NjTui {
         int _sel;                       // the selected row
         readonly List<DebugInstruction> _rows = new List<DebugInstruction>();   // one per row (a label row repeats its instruction)
         readonly List<bool> _labelRow = new List<bool>();
-        /// <summary>bytes shown per instruction before "…"</summary>
+        /// <summary>Bytes shown per instruction before "…"</summary>
         public int MaxBytes { get; set; } = 6;
-        /// <summary>the recorded trace is woven in: before each instruction how often it ran and its last trace record</summary>
+        /// <summary>The recorded trace is woven in: before each instruction how often it ran and its last trace record</summary>
         public bool ShowTrace { get; set; }
 
         /// <summary>The disassembly of a kit at a position with a size in cells.</summary>

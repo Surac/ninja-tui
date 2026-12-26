@@ -12,15 +12,15 @@ namespace NjTui {
     public sealed class ToolBar : Control {
         /// <summary>The buttons, left to right.</summary>
         public List<ToolButton> Buttons { get; set; } = new List<ToolButton>();
-        /// <summary>the buttons stand at the right end of the row (the menu bar)</summary>
+        /// <summary>The buttons stand at the right end of the row (the menu bar)</summary>
         public bool AlignRight { get; set; }
-        /// <summary>columns kept free before the buttons when aligned right</summary>
+        /// <summary>Columns kept free before the buttons when aligned right</summary>
         public int Gap { get; set; }
         /// <summary>0: the theme's menu colours</summary>
         public byte Attr { get; set; }
-        /// <summary>a button whose Checked is true (0: the theme's selection colours)</summary>
+        /// <summary>A button whose Checked is true (0: the theme's selection colours)</summary>
         public byte CheckedAttr { get; set; }
-        /// <summary>blank columns between two buttons</summary>
+        /// <summary>Blank columns between two buttons</summary>
         public int Spacing { get; set; }
 
         /// <summary>Tool bar at a position with a width (one row).</summary>
@@ -143,16 +143,16 @@ namespace NjTui {
         public string Text { get; set; }
         /// <summary>The colors of the segment.</summary>
         public byte Attr { get; set; }
-        /// <summary>a click runs it (null: none)</summary>
+        /// <summary>A click runs it (null: none)</summary>
         public string Command { get; set; }
-        /// <summary>a long text is cut with "…" instead of dropped</summary>
+        /// <summary>A long text is cut with "…" instead of dropped</summary>
         public bool CutLong { get; set; }
-        /// <summary>left out first when the bar is too narrow (the leftmost optional one first)</summary>
+        /// <summary>Left out first when the bar is too narrow (the leftmost optional one first)</summary>
         public bool Optional { get; set; }
         internal bool Hidden;           // left out in the last drawing
-        /// <summary>columns as last drawn</summary>
+        /// <summary>Columns as last drawn</summary>
         public int X0 { get; set; } = -1;
-        /// <summary>columns as last drawn</summary>
+        /// <summary>Columns as last drawn</summary>
         public int X1 { get; set; } = -1;
 
         /// <summary>Segment with its text and colour.</summary>
@@ -166,15 +166,15 @@ namespace NjTui {
     public sealed class StatusBar : Control {
         /// <summary>The key items ("~F1~ Help").</summary>
         public List<StatusItem> Items { get; set; } = new List<StatusItem>();
-        /// <summary>from the right edge leftwards</summary>
+        /// <summary>From the right edge leftwards</summary>
         public List<StatusSegment> Segments { get; set; } = new List<StatusSegment>();
-        /// <summary>its colour (0: the hot colour of the bar)</summary>
+        /// <summary>Its colour (0: the hot colour of the bar)</summary>
         public byte TextAttr { get; set; }
-        /// <summary>keys as coloured blocks (modern) or as hot letters (classic)</summary>
+        /// <summary>Keys as coloured blocks (modern) or as hot letters (classic)</summary>
         public bool Blocks { get; set; } = true;
-        /// <summary>segments get a blank on both sides and one column between them</summary>
+        /// <summary>Segments get a blank on both sides and one column between them</summary>
         public bool Padded { get; set; } = true;
-        /// <summary>a click on an item (null: the item's command runs)</summary>
+        /// <summary>A click on an item (null: the item's command runs)</summary>
         public Action<StatusItem> ItemClicked { get; set; }
 
         /// <summary>Status bar at a position with a width (one row).</summary>
@@ -186,7 +186,7 @@ namespace NjTui {
             Focusable = false;
         }
 
-        /// <summary>optional segments give way so that this many keys stay visible</summary>
+        /// <summary>Optional segments give way so that this many keys stay visible</summary>
         public int KeepKeys { get; set; }
 
         /// <summary>Columns one item takes, with the space after it.</summary>

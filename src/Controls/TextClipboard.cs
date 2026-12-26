@@ -8,11 +8,11 @@ namespace NjTui {
     public static class TextClipboard {
         /// <summary>The program's own clipboard, shared by all windows.</summary>
         public static string Text = "";
-        /// <summary>copies to the terminal clipboard (OSC 52)</summary>
+        /// <summary>Copies to the terminal clipboard (OSC 52)</summary>
         public static Action<string> Out;
-        /// <summary>earlier clipboard texts, newest first</summary>
+        /// <summary>Earlier clipboard texts, newest first</summary>
         public static List<string> Ring = new List<string>();
-        /// <summary>how many Ring keeps (setting cliphistory)</summary>
+        /// <summary>How many Ring keeps (setting cliphistory)</summary>
         public static int RingSize = 20;
 
         /// <summary>

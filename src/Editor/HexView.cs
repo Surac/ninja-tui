@@ -10,7 +10,7 @@ namespace NjTui {
     public sealed class HexView : Window {
         /// <summary>The hex editor that fills the window.</summary>
         public readonly HexBox Box = new HexBox(0, 0, 1, 1);
-        /// <summary>the edit window this view stands for (its text as the bytes of its file), or null</summary>
+        /// <summary>The edit window this view stands for (its text as the bytes of its file), or null</summary>
         public EditorWindow Source { get; set; }
 
         /// <summary>Hex window on an app.</summary>
@@ -56,85 +56,85 @@ namespace NjTui {
             set { Box.SourceEncoding = value; }
         }
 
-        /// <summary>cursor byte</summary>
+        /// <summary>Cursor byte</summary>
         public int Pos {
             get { return Box.Pos; }
             set { Box.Pos = value; }
         }
 
-        /// <summary>cursor on the low nibble</summary>
+        /// <summary>Cursor on the low nibble</summary>
         public bool Low {
             get { return Box.Low; }
             set { Box.Low = value; }
         }
 
-        /// <summary>cursor in the character column</summary>
+        /// <summary>Cursor in the character column</summary>
         public bool InText {
             get { return Box.InText; }
             set { Box.InText = value; }
         }
 
-        /// <summary>the other end of the selection, -1: none</summary>
+        /// <summary>The other end of the selection, -1: none</summary>
         public int Anchor {
             get { return Box.SelAnchor; }
             set { Box.SelAnchor = value; }
         }
 
-        /// <summary>bytes shown as one value: 1, 2, 4 or 8</summary>
+        /// <summary>Bytes shown as one value: 1, 2, 4 or 8</summary>
         public int Unit {
             get { return Box.Unit; }
             set { Box.Unit = value; }
         }
 
-        /// <summary>values of 2+ bytes: most significant byte first</summary>
+        /// <summary>Values of 2+ bytes: most significant byte first</summary>
         public bool BigEndian {
             get { return Box.BigEndian; }
             set { Box.BigEndian = value; }
         }
 
-        /// <summary>bytes per row: 0 picks by the width</summary>
+        /// <summary>Bytes per row: 0 picks by the width</summary>
         public int RowBytes {
             get { return Box.RowBytes; }
             set { Box.RowBytes = value; }
         }
 
-        /// <summary>a wider gap after every 8 bytes of a row</summary>
+        /// <summary>A wider gap after every 8 bytes of a row</summary>
         public bool GroupGap {
             get { return Box.GroupGap; }
             set { Box.GroupGap = value; }
         }
 
-        /// <summary>offsets in decimal instead of hex</summary>
+        /// <summary>Offsets in decimal instead of hex</summary>
         public bool DecimalOffsets {
             get { return Box.DecimalOffsets; }
             set { Box.DecimalOffsets = value; }
         }
 
-        /// <summary>how the value column writes a value: "hex", "dec", "oct" or "bin"</summary>
+        /// <summary>How the value column writes a value: "hex", "dec", "oct" or "bin"</summary>
         public string Format {
             get { return Box.Format; }
             set { Box.Format = value; }
         }
 
-        /// <summary>code page of the character column</summary>
+        /// <summary>Code page of the character column</summary>
         public string Charset {
             get { return Box.Charset; }
             set { Box.Charset = value; }
         }
 
-        /// <summary>bytes colored by kind</summary>
+        /// <summary>Bytes colored by kind</summary>
         public bool ClassColors {
             get { return Box.ClassColors; }
             set { Box.ClassColors = value; }
         }
 
-        /// <summary>first row shown</summary>
+        /// <summary>First row shown</summary>
         public int Top {
             get { return Box.FirstRow; }
             set { Box.FirstRow = value; }
         }
 
-        /// <summary>the unit new hex windows start with</summary>
+        /// <summary>The unit new hex windows start with</summary>
         public static int DefaultUnit {
             get { return HexBox.DefaultUnit; }
             set { HexBox.DefaultUnit = value; }

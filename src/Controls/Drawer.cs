@@ -28,13 +28,13 @@ namespace NjTui {
         public DrawerSide Side { get; set; }
         /// <summary>The drawer is open (else only its strip shows).</summary>
         public bool Open { get; set; } = true;
-        /// <summary>the content's columns (left, right) or rows (top, bottom) when open</summary>
+        /// <summary>The content's columns (left, right) or rows (top, bottom) when open</summary>
         public int Size { get; set; } = 10;
-        /// <summary>drawn in the open drawer (its Bounds are set here)</summary>
+        /// <summary>Drawn in the open drawer (its Bounds are set here)</summary>
         public Control Content { get; set; }
-        /// <summary>or a drawing of the program's own</summary>
+        /// <summary>Or a drawing of the program's own</summary>
         public Action<Screen, Rect> DrawContent { get; set; }
-        /// <summary>after it opened (true) or folded</summary>
+        /// <summary>After it opened (true) or folded</summary>
         public Action<bool> Toggled { get; set; }
         /// <summary>Width (or height) of the folded strip.</summary>
         public const int StripWidth = 3;

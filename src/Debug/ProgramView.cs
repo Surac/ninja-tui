@@ -17,7 +17,7 @@ namespace NjTui {
             HelpContext = "window:program";
         }
 
-        /// <summary>a key for the program (a byte)</summary>
+        /// <summary>A key for the program (a byte)</summary>
         public Action<int> KeyInput {
             get { return Program.ToProgram; }
             set { Program.ToProgram = value; }
@@ -29,7 +29,7 @@ namespace NjTui {
             set { Program.Interrupt = value; }
         }
 
-        /// <summary>the program runs: keys go to it</summary>
+        /// <summary>The program runs: keys go to it</summary>
         public bool Running {
             get { return Program.Running; }
             set { Program.Running = value; }

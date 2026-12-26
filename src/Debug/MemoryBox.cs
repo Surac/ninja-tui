@@ -13,9 +13,9 @@ namespace NjTui {
     /// </summary>
     public sealed class MemoryBox : Control {
         readonly DebugKit _kit;
-        /// <summary>the address of the first byte shown</summary>
+        /// <summary>The address of the first byte shown</summary>
         public ulong Address { get; set; }
-        /// <summary>the address of the byte cursor</summary>
+        /// <summary>The address of the byte cursor</summary>
         public ulong Cursor { get; set; }
         bool _low;                      // the next hex digit is the low half of the byte
         readonly ChangeAges<ulong, byte> _ages = new ChangeAges<ulong, byte>();

@@ -10,13 +10,13 @@ namespace NjTui {
 
     /// <summary>A column of a ColumnView.</summary>
     public sealed class TextColumn {
-        /// <summary>the head text</summary>
+        /// <summary>The head text</summary>
         public string Title { get; set; } = "";
-        /// <summary>the width in cells, without the gap after it (the last shown column takes the rest)</summary>
+        /// <summary>The width in cells, without the gap after it (the last shown column takes the rest)</summary>
         public int Width { get; set; } = 8;
-        /// <summary>the cells are aligned to the right (numbers)</summary>
+        /// <summary>The cells are aligned to the right (numbers)</summary>
         public bool Right { get; set; }
-        /// <summary>not shown (the head's right-click menu shows and hides columns)</summary>
+        /// <summary>Not shown (the head's right-click menu shows and hides columns)</summary>
         public bool Hidden { get; set; }
 
         /// <summary>A column with a title and a width, aligned right when right is set.</summary>
@@ -29,13 +29,13 @@ namespace NjTui {
 
     /// <summary>One row of a ColumnView.</summary>
     public sealed class ColumnRow {
-        /// <summary>the texts of the cells, one per column (missing ones are blank)</summary>
+        /// <summary>The texts of the cells, one per column (missing ones are blank)</summary>
         public string[] Cells { get; set; }
-        /// <summary>marked as new or changed: • in the margin and bold</summary>
+        /// <summary>Marked as new or changed: • in the margin and bold</summary>
         public bool Marked { get; set; }
-        /// <summary>drawn in the accent colour (events, headings)</summary>
+        /// <summary>Drawn in the accent colour (events, headings)</summary>
         public bool Accent { get; set; }
-        /// <summary>the program's own data</summary>
+        /// <summary>The program's own data</summary>
         public object Tag { get; set; }
 
         /// <summary>A row of cell texts.</summary>
@@ -52,31 +52,31 @@ namespace NjTui {
     /// in all cells (around the end), F3/Shift+F3 again, Ctrl+C copies the row (cells with tabs), Enter Activate.
     /// </summary>
     public sealed class ColumnBox : Control {
-        /// <summary>the columns</summary>
+        /// <summary>The columns</summary>
         public readonly List<TextColumn> Columns = new List<TextColumn>();
-        /// <summary>the number of rows (below 0: no data, EmptyText says why)</summary>
+        /// <summary>The number of rows (below 0: no data, EmptyText says why)</summary>
         public Func<long> Count { get; set; }
-        /// <summary>count rows from place first on (fewer at the end)</summary>
+        /// <summary>Count rows from place first on (fewer at the end)</summary>
         public Func<long, int, List<ColumnRow>> Rows { get; set; }
         /// <summary>Enter or a double click on a row</summary>
         public Action<ColumnRow> Activate { get; set; }
-        /// <summary>the right-click menu of a row (null: none)</summary>
+        /// <summary>The right-click menu of a row (null: none)</summary>
         public Func<ColumnRow, Menu> RowMenu { get; set; }
-        /// <summary>the lines shown while there are no rows (null: "(empty)")</summary>
+        /// <summary>The lines shown while there are no rows (null: "(empty)")</summary>
         public Func<List<string>> EmptyText { get; set; }
-        /// <summary>the status line text for the selected row (null: "row n of m")</summary>
+        /// <summary>The status line text for the selected row (null: "row n of m")</summary>
         public Func<ColumnRow, string> RowInfo { get; set; }
         /// <summary>Ctrl+G: the place of a typed number (null: the number is the row, counted from 1)</summary>
         public Func<long, long> PlaceOf { get; set; }
         /// <summary>Ctrl+G: the label of the input box</summary>
         public string GoToLabel { get; set; } = "~R~ow number";
-        /// <summary>the number Ctrl+G suggests for the selected row (null: its row number)</summary>
+        /// <summary>The number Ctrl+G suggests for the selected row (null: its row number)</summary>
         public Func<ColumnRow, long> NumberOf { get; set; }
-        /// <summary>the newest (last) row stays in view; End turns it on, moving up turns it off</summary>
+        /// <summary>The newest (last) row stays in view; End turns it on, moving up turns it off</summary>
         public bool Follow { get; set; }
-        /// <summary>columns at the left that stay when Left/Right scroll</summary>
+        /// <summary>Columns at the left that stay when Left/Right scroll</summary>
         public int FrozenColumns { get; set; } = 1;
-        /// <summary>a margin column at the left for the • of marked rows</summary>
+        /// <summary>A margin column at the left for the • of marked rows</summary>
         public bool MarkMargin { get; set; } = true;
         long _top;                      // the place of the first row in view
         long _sel;                      // the place of the selected row

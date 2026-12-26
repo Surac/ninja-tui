@@ -148,11 +148,11 @@ namespace NjTui {
         public byte ActivitySel { get; set; } = Color.Attr(Color.White, Color.Blue);
         /// <summary>Tab row of a dock area.</summary>
         public byte TabRow { get; set; } = Color.Attr(Color.White, Color.DarkGray);
-        /// <summary>the block of buttons at the end of a tab row</summary>
+        /// <summary>The block of buttons at the end of a tab row</summary>
         public byte RowButtons { get; set; } = Color.Attr(Color.Black, Color.LightGray);
-        /// <summary>the top edge of the area with the active window</summary>
+        /// <summary>The top edge of the area with the active window</summary>
         public byte TabRowFocus { get; set; } = Color.Attr(Color.Yellow, Color.DarkGray);
-        /// <summary>a button or tab under the pointer</summary>
+        /// <summary>A button or tab under the pointer</summary>
         public byte Hover { get; set; } = Color.Attr(Color.White, Color.Blue);
         /// <summary>Tab of a docked window.</summary>
         public byte Tab { get; set; } = Color.Attr(Color.White, Color.DarkGray);
@@ -160,9 +160,9 @@ namespace NjTui {
         public byte TabActive { get; set; } = Color.Attr(Color.White, Color.Black);
         /// <summary>Front tab of an area.</summary>
         public byte TabFront { get; set; } = Color.Attr(Color.Yellow, Color.Black);
-        /// <summary>thin frame of an area without the focus</summary>
+        /// <summary>Thin frame of an area without the focus</summary>
         public byte Frame { get; set; } = Color.Attr(Color.LightGray, Color.Black);
-        /// <summary>inside an area's frame</summary>
+        /// <summary>Inside an area's frame</summary>
         public byte AreaBody { get; set; } = Color.Attr(Color.LightGray, Color.Black);
         /// <summary>Splitters between the areas.</summary>
         public byte Splitter { get; set; } = Color.Attr(Color.LightGray, Color.Black);
@@ -190,17 +190,17 @@ namespace NjTui {
         /// <summary>Title of the About box.</summary>
         public byte AboutTitle { get; set; } = Color.Attr(Color.Yellow, Color.Black);
         // window elements of the workbench
-        /// <summary>top bar of the active docked window</summary>
+        /// <summary>Top bar of the active docked window</summary>
         public byte WinBar { get; set; } = Color.Attr(Color.White, Color.Cyan);
         /// <summary>Top bar of an inactive docked window.</summary>
         public byte WinBarIdle { get; set; } = Color.Attr(Color.Black, Color.LightGray);
-        /// <summary>a switch that is on (bars, tab rows, frames)</summary>
+        /// <summary>A switch that is on (bars, tab rows, frames)</summary>
         public byte BarButtonOn { get; set; } = Color.Attr(Color.White, Color.Black);
-        /// <summary>the foreground counts; the window's background shows</summary>
+        /// <summary>The foreground counts; the window's background shows</summary>
         public byte ScrollTrack { get; set; } = Color.Attr(Color.Cyan, Color.Blue);
         /// <summary>Scroll bar thumb.</summary>
         public byte ScrollThumb { get; set; } = Color.Attr(Color.White, Color.Blue);
-        /// <summary>where a dragged window will dock</summary>
+        /// <summary>Where a dragged window will dock</summary>
         public byte DropGuide { get; set; } = Color.Attr(Color.Yellow, Color.Black);
         // surfaces (256-color terminals only; null: the palette color stays)
         /// <summary>Surface of the side bars.</summary>
@@ -211,7 +211,7 @@ namespace NjTui {
         public Surface ActivitySurface { get; set; }
         /// <summary>Surface of the tab rows.</summary>
         public Surface TabsSurface { get; set; }
-        /// <summary>the editor area (the page around it is ActivitySurface)</summary>
+        /// <summary>The editor area (the page around it is ActivitySurface)</summary>
         public Surface EditorSurface { get; set; }
         /// <summary>RGB color of disabled menu entries (-1: the slot of MenuDisabled)</summary>
         public int DisabledRgb { get; set; } = -1;
@@ -546,15 +546,15 @@ namespace NjTui {
 
     /// <summary>Where a window lives in the workbench.</summary>
     public enum DockSite {
-        /// <summary>overlapping window above the docked ones</summary>
+        /// <summary>Overlapping window above the docked ones</summary>
         Float,
-        /// <summary>editor area (tabs, split into groups)</summary>
+        /// <summary>Editor area (tabs, split into groups)</summary>
         Editor,
-        /// <summary>side bar</summary>
+        /// <summary>Side bar</summary>
         Left,
-        /// <summary>secondary side bar</summary>
+        /// <summary>Secondary side bar</summary>
         Right,
-        /// <summary>panel below the editors</summary>
+        /// <summary>Panel below the editors</summary>
         Bottom
     }
 
@@ -596,15 +596,15 @@ namespace NjTui {
     public sealed class TitleButton {
         /// <summary>The icon character.</summary>
         public char Icon { get; set; }
-        /// <summary>icon for terminals without Unicode</summary>
+        /// <summary>Icon for terminals without Unicode</summary>
         public char Ascii { get; set; }
-        /// <summary>shown in the status bar when the pointer is on it and when clicked</summary>
+        /// <summary>Shown in the status bar when the pointer is on it and when clicked</summary>
         public string Hint { get; set; }
         /// <summary>Runs on a click.</summary>
         public Action Click { get; set; }
-        /// <summary>null: a plain button</summary>
+        /// <summary>Null: a plain button</summary>
         public Func<bool> On { get; set; }
-        /// <summary>the small picture of the button (null: the library's picture of Icon, if it has one)</summary>
+        /// <summary>The small picture of the button (null: the library's picture of Icon, if it has one)</summary>
         public IconPicture Picture { get; set; }
 
         /// <summary>Button with icons, hint, action and optional switch state.</summary>
@@ -646,7 +646,7 @@ namespace NjTui {
         public byte FrameIdleAttr { get; set; }
         /// <summary>Body color.</summary>
         public byte BodyAttr { get; set; }
-        /// <summary>edit, tool or dialog: which theme colors the frame and body use</summary>
+        /// <summary>Edit, tool or dialog: which theme colors the frame and body use</summary>
         public string ColorRole { get; set; } = "";
 
         /// <summary>
@@ -675,17 +675,17 @@ namespace NjTui {
         }
         /// <summary>Where the window lives in the workbench.</summary>
         public DockSite Dock { get; set; } = DockSite.Float;
-        /// <summary>false: always floats (boxes like About)</summary>
+        /// <summary>False: always floats (boxes like About)</summary>
         public bool Dockable { get; set; } = true;
-        /// <summary>last docked place (a floating window can go back there)</summary>
+        /// <summary>Last docked place (a floating window can go back there)</summary>
         public DockSite HomeDock { get; set; } = DockSite.Float;
         /// <summary>Last docked group (with HomeDock).</summary>
         public int HomeGroup { get; set; }
         readonly List<TitleButton> _frameButtons = new List<TitleButton>();
         int _frameButtonsX;             // screen column of the first frame button
-        /// <summary>editor group (split) for Dock == Editor</summary>
+        /// <summary>Editor group (split) for Dock == Editor</summary>
         public int Group { get; set; }
-        /// <summary>short title on the tab (null: Title)</summary>
+        /// <summary>Short title on the tab (null: Title)</summary>
         public string TabTitle { get; set; }
         int _dragKind;                  // 1 move, 2 resize
         int _dragX;
@@ -723,7 +723,7 @@ namespace NjTui {
 
         /// <summary>A vertical scroll bar right of the content.</summary>
         public bool VBar { get; set; }
-        /// <summary>a horizontal scroll bar below the content</summary>
+        /// <summary>A horizontal scroll bar below the content</summary>
         public bool HBar { get; set; }
         /// <summary>Shows the scroll bars also when everything fits (else they hide then).</summary>
         public bool BarsAlways { get; set; }
@@ -1143,17 +1143,17 @@ namespace NjTui {
         public string Hint { get; set; }
         /// <summary>Tells whether the entry is available (null: always).</summary>
         public Func<bool> Enabled { get; set; }
-        /// <summary>a switch: shows a check mark when on</summary>
+        /// <summary>A switch: shows a check mark when on</summary>
         public Func<bool> Checked { get; set; }
-        /// <summary>null: always in the menu; else only while it is true</summary>
+        /// <summary>Null: always in the menu; else only while it is true</summary>
         public Func<bool> Visible { get; set; }
-        /// <summary>why a grayed entry is not available (status line)</summary>
+        /// <summary>Why a grayed entry is not available (status line)</summary>
         public string WhyNot { get; set; } = "";
-        /// <summary>left out of the menu, found by the command palette</summary>
+        /// <summary>Left out of the menu, found by the command palette</summary>
         public bool PaletteOnly { get; set; }
-        /// <summary>runs instead of Command (entries of a window menu)</summary>
+        /// <summary>Runs instead of Command (entries of a window menu)</summary>
         public Action Run { get; set; }
-        /// <summary>the tool module the entry belongs to ("": the editor itself; see MenuModules)</summary>
+        /// <summary>The tool module the entry belongs to ("": the editor itself; see MenuModules)</summary>
         public string Module { get; set; } = "";
 
         /// <summary>Entry with text, shortcut text, command and status line hint.</summary>
@@ -1179,13 +1179,13 @@ namespace NjTui {
         public bool Group { get; set; }
         /// <summary>Tells whether the button is available (null: always).</summary>
         public Func<bool> Enabled { get; set; }
-        /// <summary>runs instead of the command (a tool bar in a dialog or window)</summary>
+        /// <summary>Runs instead of the command (a tool bar in a dialog or window)</summary>
         public Action Action { get; set; }
-        /// <summary>the small picture of a one-symbol button (null: the library's picture of the symbol, if it has one)</summary>
+        /// <summary>The small picture of a one-symbol button (null: the library's picture of the symbol, if it has one)</summary>
         public IconPicture Picture { get; set; }
-        /// <summary>drawn as chosen while true (the current tool of a palette)</summary>
+        /// <summary>Drawn as chosen while true (the current tool of a palette)</summary>
         public Func<bool> Checked { get; set; }
-        /// <summary>where it was drawn last (-1: not shown)</summary>
+        /// <summary>Where it was drawn last (-1: not shown)</summary>
         public int X { get; set; } = -1;
         /// <summary>Width as drawn last.</summary>
         public int W { get; set; }
@@ -1216,13 +1216,13 @@ namespace NjTui {
         public IReadOnlyList<MenuItem> All {
             get { return _all; }
         }
-        /// <summary>null: always on the menu bar; else only while it is true</summary>
+        /// <summary>Null: always on the menu bar; else only while it is true</summary>
         public Func<bool> Visible { get; set; }
-        /// <summary>the tool module of the whole menu ("": the editor itself; see MenuModules)</summary>
+        /// <summary>The tool module of the whole menu ("": the editor itself; see MenuModules)</summary>
         public string Module { get; set; } = "";
         /// <summary>Column of the title on the menu bar.</summary>
         public int X { get; set; }
-        /// <summary>width of the title on the menu bar (with its spaces)</summary>
+        /// <summary>Width of the title on the menu bar (with its spaces)</summary>
         public int W { get; set; }
 
         /// <summary>Menu with a title such as "~F~ile".</summary>
@@ -1392,7 +1392,7 @@ namespace NjTui {
         public string Text { get; set; }
         /// <summary>The command the item runs on a click.</summary>
         public string Command { get; set; }
-        /// <summary>column as last drawn on a StatusBar</summary>
+        /// <summary>Column as last drawn on a StatusBar</summary>
         public int X0 { get; set; } = -1;
         internal string DefaultText;    // the text the program gave; the footer shows the key the command has now
         internal string LiveText;       // the text the footer made from it (a program that sets Text later is seen by this)

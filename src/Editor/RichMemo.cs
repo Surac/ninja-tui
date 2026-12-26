@@ -48,33 +48,33 @@ namespace NjTui {
     /// <summary>The features of a RichMemo and of its Markdown, one bit each; the program switches on what it wants (the user cannot).</summary>
     [Flags]
     public enum RichFeatures {
-        /// <summary>plain text only</summary>
+        /// <summary>Plain text only</summary>
         None = 0,
-        /// <summary>bold (**text**)</summary>
+        /// <summary>Bold (**text**)</summary>
         Bold = 1,
-        /// <summary>italic (*text*)</summary>
+        /// <summary>Italic (*text*)</summary>
         Italic = 2,
-        /// <summary>underline (&lt;u&gt;text&lt;/u&gt;)</summary>
+        /// <summary>Underline (&lt;u&gt;text&lt;/u&gt;)</summary>
         Underline = 4,
-        /// <summary>strike through (~~text~~; SGR 9, which nearly every terminal knows except the Linux console)</summary>
+        /// <summary>Strike through (~~text~~; SGR 9, which nearly every terminal knows except the Linux console)</summary>
         Strike = 8,
-        /// <summary>a text colour, an entry of the 256 colour table ([text]{c=196})</summary>
+        /// <summary>A text colour, an entry of the 256 colour table ([text]{c=196})</summary>
         Color = 16,
-        /// <summary>a background colour ([text]{bg=17})</summary>
+        /// <summary>A background colour ([text]{bg=17})</summary>
         Background = 32,
-        /// <summary>links ([text](address))</summary>
+        /// <summary>Links ([text](address))</summary>
         Link = 64,
-        /// <summary>bullet lists ("- ")</summary>
+        /// <summary>Bullet lists ("- ")</summary>
         Bullet = 128,
-        /// <summary>numbered lists ("1. ")</summary>
+        /// <summary>Numbered lists ("1. ")</summary>
         Number = 256,
-        /// <summary>tables (rows written as | cell | cell |, aligned on request)</summary>
+        /// <summary>Tables (rows written as | cell | cell |, aligned on request)</summary>
         Table = 512,
-        /// <summary>image blocks: ![text](path){height=rows} on a line of its own</summary>
+        /// <summary>Image blocks: ![text](path){height=rows} on a line of its own</summary>
         Image = 1024,
-        /// <summary>block elements: headings (#), quotes (&gt;), rules (---) and code blocks (```)</summary>
+        /// <summary>Block elements: headings (#), quotes (&gt;), rules (---) and code blocks (```)</summary>
         Blocks = 2048,
-        /// <summary>bold, italic, underline, strike through and text colour</summary>
+        /// <summary>Bold, italic, underline, strike through and text colour</summary>
         Text = Bold | Italic | Underline | Strike | Color,
         /// <summary>Text and links</summary>
         Links = Text | Link,
@@ -82,31 +82,31 @@ namespace NjTui {
         Lists = Links | Bullet | Number,
         /// <summary>Lists and tables</summary>
         Tables = Lists | Table,
-        /// <summary>every feature of Markdown</summary>
+        /// <summary>Every feature of Markdown</summary>
         All = Tables | Background | Image | Blocks,
-        /// <summary>a size (big font), an alignment and grey steps per paragraph; Markdown cannot hold them, the program stores them</summary>
+        /// <summary>A size (big font), an alignment and grey steps per paragraph; Markdown cannot hold them, the program stores them</summary>
         Layout = 4096
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
     public enum RichAlign {
-        /// <summary>at the left edge</summary>
+        /// <summary>At the left edge</summary>
         Left,
-        /// <summary>in the middle</summary>
+        /// <summary>In the middle</summary>
         Center,
-        /// <summary>at the right edge</summary>
+        /// <summary>At the right edge</summary>
         Right,
-        /// <summary>both edges straight (the last line of a paragraph stays left)</summary>
+        /// <summary>Both edges straight (the last line of a paragraph stays left)</summary>
         Justify
     }
 
     /// <summary>Where a RichMemo shows its own formatting buttons.</summary>
     public enum RichBar {
-        /// <summary>no buttons</summary>
+        /// <summary>No buttons</summary>
         None,
-        /// <summary>a row of buttons above the text</summary>
+        /// <summary>A row of buttons above the text</summary>
         Top,
-        /// <summary>a row of buttons below the text</summary>
+        /// <summary>A row of buttons below the text</summary>
         Bottom
     }
 

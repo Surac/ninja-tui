@@ -14,10 +14,10 @@ namespace NjTui {
         public string Hint { get; set; }
         /// <summary>The command the button runs.</summary>
         public string Command { get; set; }
-        /// <summary>highlighted when true</summary>
+        /// <summary>Highlighted when true</summary>
         public Func<bool> IsCurrent { get; set; }
 
-        /// <summary>the small picture of the button (null: the library's picture of Icon, if it has one)</summary>
+        /// <summary>The small picture of the button (null: the library's picture of Icon, if it has one)</summary>
         public IconPicture Picture { get; set; }
 
         /// <summary>Button with icon, status line hint and command.</summary>
@@ -35,23 +35,23 @@ namespace NjTui {
         public DockSite Site;
         /// <summary>The group within the site.</summary>
         public int Group;
-        /// <summary>the whole area</summary>
+        /// <summary>The whole area</summary>
         public Rect All;
-        /// <summary>tab row</summary>
+        /// <summary>Tab row</summary>
         public Rect Tabs;
-        /// <summary>below the bar</summary>
+        /// <summary>Below the bar</summary>
         public Rect Content;
     }
 
     /// <summary>Where a dragged window would go: a dock site and group with the screen part it would take, or floating.</summary>
     public struct DropPlace {
-        /// <summary>false: the window floats</summary>
+        /// <summary>False: the window floats</summary>
         public bool Dock;
         /// <summary>The dock site.</summary>
         public DockSite Site;
         /// <summary>The group within the site.</summary>
         public int Group;
-        /// <summary>a new group below Group</summary>
+        /// <summary>A new group below Group</summary>
         public bool Below;
         /// <summary>The rectangle shown while dragging.</summary>
         public Rect Preview;
@@ -64,7 +64,7 @@ namespace NjTui {
         public Rect R;
         public Window W;
         public bool Close;
-        /// <summary>a title or layout button at the right of the row</summary>
+        /// <summary>A title or layout button at the right of the row</summary>
         public TitleButton Button;
     }
 
@@ -89,42 +89,42 @@ namespace NjTui {
         public bool RightHidden { get; set; }
         /// <summary>The bottom panel is hidden.</summary>
         public bool BottomHidden { get; set; }
-        /// <summary>editors only (F5)</summary>
+        /// <summary>Editors only (F5)</summary>
         public bool Maximized { get; set; }
-        /// <summary>the panel takes the height of the editors</summary>
+        /// <summary>The panel takes the height of the editors</summary>
         public bool PanelMaximized { get; set; }
-        /// <summary>collapsed areas keep a narrow strip with their titles</summary>
+        /// <summary>Collapsed areas keep a narrow strip with their titles</summary>
         public bool LeftCollapsed { get; set; }
         /// <summary>The right side bar is collapsed to a strip.</summary>
         public bool RightCollapsed { get; set; }
         /// <summary>The bottom panel is collapsed to a strip.</summary>
         public bool BottomCollapsed { get; set; }
-        /// <summary>not pinned: collapses whenever a window outside the area becomes active</summary>
+        /// <summary>Not pinned: collapses whenever a window outside the area becomes active</summary>
         public bool LeftAutoHide { get; set; }
         /// <summary>The right side bar is not pinned.</summary>
         public bool RightAutoHide { get; set; }
         /// <summary>The bottom panel is not pinned.</summary>
         public bool BottomAutoHide { get; set; }
         const int CollapsedWidth = 3;   // a title letter with a blank on both sides
-        /// <summary>columns per title or layout button: the icon and a gap, both clickable</summary>
+        /// <summary>Columns per title or layout button: the icon and a gap, both clickable</summary>
         public const int ButtonWidth = 2;
-        /// <summary>the "…" menu of a tab row</summary>
+        /// <summary>The "…" menu of a tab row</summary>
         public Func<DockArea, Window, Menu> WindowMenu { get; set; }
-        /// <summary>switches of a window (title bar, tab row)</summary>
+        /// <summary>Switches of a window (title bar, tab row)</summary>
         public Func<Window, List<TitleButton>> WindowButtons { get; set; }
-        /// <summary>layout buttons of an area's tab row</summary>
+        /// <summary>Layout buttons of an area's tab row</summary>
         public Func<DockArea, Window, List<TitleButton>> AreaButtons { get; set; }
         /// <summary>Editor groups side by side.</summary>
         public int EditorGroups { get; set; } = 1;
         /// <summary>The buttons of the activity bar.</summary>
         public List<ActivityItem> Activities { get; set; } = new List<ActivityItem>();
-        /// <summary>background jobs and other facts at the right of the status bar</summary>
+        /// <summary>Background jobs and other facts at the right of the status bar</summary>
         public string StatusRight { get; set; } = "";
-        /// <summary>command a click on StatusRight runs (empty: none)</summary>
+        /// <summary>Command a click on StatusRight runs (empty: none)</summary>
         public string StatusRightCommand { get; set; } = "";
-        /// <summary>shorter StatusRight for a footer whose keys would not fit (empty: none)</summary>
+        /// <summary>Shorter StatusRight for a footer whose keys would not fit (empty: none)</summary>
         public string StatusRightShort { get; set; } = "";
-        /// <summary>paints the editor area when no editor is open</summary>
+        /// <summary>Paints the editor area when no editor is open</summary>
         public Action<Screen, Rect> DrawEmptyEditor { get; set; }
         readonly List<Window> _tabOrder = new List<Window>();
         readonly List<TabHit> _tabHits = new List<TabHit>();
@@ -135,7 +135,7 @@ namespace NjTui {
         readonly List<int> _groupH = new List<int>();   // dragged heights of editor groups; empty or -1: even
         /// <summary>Most editor groups.</summary>
         public int MaxEditorGroups { get; set; } = 4;
-        /// <summary>groups stacked in the side bars</summary>
+        /// <summary>Groups stacked in the side bars</summary>
         public int LeftGroups { get; set; } = 1;
         /// <summary>Groups stacked in the right side bar.</summary>
         public int RightGroups { get; set; } = 1;
@@ -143,7 +143,7 @@ namespace NjTui {
         readonly List<int> _rightH = new List<int>();
         int _split;                     // splitter being dragged: 1 left, 2 right, 3 bottom, 10+c editor column c,
                                         // 1000+g the edge above editor group g
-        /// <summary>tab being dragged to another area</summary>
+        /// <summary>Tab being dragged to another area</summary>
         Window _tabDrag;
         bool _tabMoved;
         Window _floatDrag;              // floating window moved by its title (it docks when dropped on a tab row or edge)
@@ -962,7 +962,7 @@ namespace NjTui {
             return Math.Max(1, n);
         }
 
-        /// <summary>the longest tab title; longer ones are shortened with "…"</summary>
+        /// <summary>The longest tab title; longer ones are shortened with "…"</summary>
         public int TabMaxWidth { get; set; } = 24;
 
         /// <summary>
@@ -1170,7 +1170,7 @@ namespace NjTui {
         }
 
         // Mouse in the workbench: floating windows, activity bar, splitters, tabs and the docked windows.
-        /// <summary>right click on the parts of the workbench itself (activity bar, splitters, empty areas)</summary>
+        /// <summary>Right click on the parts of the workbench itself (activity bar, splitters, empty areas)</summary>
         public Func<string, Menu> ChromeMenu { get; set; }
 
         /// <summary>Opens the menu of a workbench part at the pointer, if the application has one for it.</summary>

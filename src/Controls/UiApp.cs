@@ -19,7 +19,7 @@ namespace NjTui {
         public bool Shift { get; set; }
         /// <summary>The command the key runs.</summary>
         public string Command { get; set; }
-        /// <summary>the key as written ("Ctrl+F9")</summary>
+        /// <summary>The key as written ("Ctrl+F9")</summary>
         public string Text { get; set; }
 
         /// <summary>True when the event is this key.</summary>
@@ -55,11 +55,11 @@ namespace NjTui {
         public ITerminal Term { get; set; }
         /// <summary>Turns the terminal's input into key events.</summary>
         public InputDecoder Input { get; set; }
-        /// <summary>told about every error the main loop catches (tests, fuzzing)</summary>
+        /// <summary>Told about every error the main loop catches (tests, fuzzing)</summary>
         public Action<Exception> ErrorSink { get; set; }
         /// <summary>The screen buffer.</summary>
         public Screen Screen { get; set; }
-        /// <summary>check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
+        /// <summary>Check mode (UI fuzzer): dialog parts whose text was cut at the frame</summary>
         public HashSet<string> Overflows { get; set; }
         /// <summary>The colors (the dark scheme until SetTheme picks another).</summary>
         public Theme Theme { get; set; } = Theme.Dark();
@@ -77,9 +77,9 @@ namespace NjTui {
         public bool Quit { get; set; }
         /// <summary>Shown in the status line in place of the key items, such as a pending key prefix ("^K").</summary>
         public string Hint { get; set; } = "";
-        /// <summary>one-line message in the status line until the next key or MessageMs</summary>
+        /// <summary>One-line message in the status line until the next key or MessageMs</summary>
         public string Message { get; set; } = "";
-        /// <summary>milliseconds a message stays (0: until the next key)</summary>
+        /// <summary>Milliseconds a message stays (0: until the next key)</summary>
         public int MessageMs { get; set; } = 4000;
         string _shownMessage = "";
         long _messageSince;
@@ -91,11 +91,11 @@ namespace NjTui {
         Menu _popup;                    // a menu opened at the pointer (_menu == Menus.Count while it is open)
         int _popupX;
         int _popupY;
-        /// <summary>what the thing under the pointer does (status line)</summary>
+        /// <summary>What the thing under the pointer does (status line)</summary>
         public string Hover { get; set; } = "";
-        /// <summary>shown as an accent block at the left of the menu bar (workbench)</summary>
+        /// <summary>Shown as an accent block at the left of the menu bar (workbench)</summary>
         public string AppName { get; set; } = "";
-        /// <summary>a field at the right of the menu bar (workbench), MenuRightCommand runs on a click</summary>
+        /// <summary>A field at the right of the menu bar (workbench), MenuRightCommand runs on a click</summary>
         public string MenuRight { get; set; } = "";
         /// <summary>The command MenuRight runs on a click.</summary>
         public string MenuRightCommand { get; set; } = "";
@@ -107,28 +107,28 @@ namespace NjTui {
         readonly List<MenuTab> _foldedTabs = new List<MenuTab>();    // behind "+N"
         int _moreX = -1, _moreW;        // the "+N" of the last drawing
 
-        /// <summary>buttons in the menu bar after the titles (workbench)</summary>
+        /// <summary>Buttons in the menu bar after the titles (workbench)</summary>
         public List<ToolButton> ToolBar { get; set; } = new List<ToolButton>();
-        /// <summary>where the pointer is (moves without a button)</summary>
+        /// <summary>Where the pointer is (moves without a button)</summary>
         public int PointerX { get; set; } = -1;
         /// <summary>Row of the pointer (-1: unknown).</summary>
         public int PointerY { get; set; } = -1;
-        /// <summary>where the pointer was last pressed</summary>
+        /// <summary>Where the pointer was last pressed</summary>
         public int MouseX { get; set; }
         /// <summary>Row where the pointer was last pressed.</summary>
         public int MouseY { get; set; }
         /// <summary>F1 inside modal views asks for help here (topic name)</summary>
         public Func<string> HelpHook { get; set; }
-        /// <summary>opens the help on a topic</summary>
+        /// <summary>Opens the help on a topic</summary>
         public Action<string> ShowHelp { get; set; }
         readonly string _keyLog = Environment.GetEnvironmentVariable("NJTUI_KEYLOG");
-        /// <summary>called when no input arrives for a while</summary>
+        /// <summary>Called when no input arrives for a while</summary>
         public Action Idle { get; set; }
         /// <summary>Picks the text icon of a dialog that has none when it opens (Dialog.Icon; null: no icon). Null: dialogs show only their own icons.</summary>
         public Func<Dialog, string> DialogIcon { get; set; }
-        /// <summary>workbench: where a newly added window goes</summary>
+        /// <summary>Workbench: where a newly added window goes</summary>
         public Func<Window, DockSite> DefaultDock { get; set; }
-        /// <summary>sees every key first (recorder, macros)</summary>
+        /// <summary>Sees every key first (recorder, macros)</summary>
         public Func<KeyEvent, bool> PreviewKey { get; set; }
 
         /// <summary>The window that gets the keys (topmost on the desktop).</summary>
@@ -315,7 +315,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)</summary>
+        /// <summary>Auto, 256 (xterm 256-color palette) or 16 (the terminal's own 16 colors)</summary>
         public string ColorMode { get; set; } = "auto";
         int _detected = -1;
 
@@ -426,7 +426,7 @@ namespace NjTui {
             Close();
         }
 
-        /// <summary>pixels of one character cell (Sixel pictures are made for this size)</summary>
+        /// <summary>Pixels of one character cell (Sixel pictures are made for this size)</summary>
         public int CellPixelW { get; set; } = 10;
         /// <summary>Pixel height of one character cell.</summary>
         public int CellPixelH { get; set; } = 20;
@@ -511,7 +511,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>where errors of the program are written (a program sets its own name)</summary>
+        /// <summary>Where errors of the program are written (a program sets its own name)</summary>
         public string CrashLog { get; set; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ninja-tui-crash.log");
 
         /// <summary>One step; an error of the program does not end it: the message says what happened, the log has the details.</summary>
@@ -1039,7 +1039,7 @@ namespace NjTui {
             WorkbenchMouse(e);
         }
 
-        /// <summary>after a window came to the front (the IDE shows its file in the trees)</summary>
+        /// <summary>After a window came to the front (the IDE shows its file in the trees)</summary>
         public Action<Window> Activated { get; set; }
 
         /// <summary>Brings a window to the front.</summary>
@@ -1192,7 +1192,7 @@ namespace NjTui {
         }
 
         // Opens a menu below a point of the screen (a window's menu button); it closes like a drop-down.
-        /// <summary>right click menus the application gives windows</summary>
+        /// <summary>Right click menus the application gives windows</summary>
         public Func<Window, int, int, Menu> ContextMenuFor { get; set; }
 
         /// <summary>A right click on a window opens its context menu (its own, else the application's); true when one opened.</summary>
@@ -1892,7 +1892,7 @@ namespace NjTui {
             return e;
         }
 
-        /// <summary>keys of the moment (a debug session), else null</summary>
+        /// <summary>Keys of the moment (a debug session), else null</summary>
         public Func<List<StatusItem>> FooterFor { get; set; }
 
         /// <summary>

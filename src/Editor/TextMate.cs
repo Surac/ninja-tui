@@ -11,15 +11,15 @@ namespace NjTui {
 
     /// <summary>One rule of a grammar: a match, a begin/end (or begin/while) region, or a list of patterns.</summary>
     sealed class TmRule {
-        /// <summary>scope of the whole match or region</summary>
+        /// <summary>Scope of the whole match or region</summary>
         public string Name;
-        /// <summary>scope of the text between begin and end</summary>
+        /// <summary>Scope of the text between begin and end</summary>
         public string ContentName;
         public string MatchSrc;
         public string BeginSrc;
         public string EndSrc;
         public string WhileSrc;
-        /// <summary>the match (or begin) pattern, compiled on first use</summary>
+        /// <summary>The match (or begin) pattern, compiled on first use</summary>
         public TmRx Pat;
         /// <summary>Pat with \G made to fail: used where the scan is not at the anchor (Pat itself when it has no \G)</summary>
         public TmRx PatNoG;
@@ -28,11 +28,11 @@ namespace NjTui {
         /// stands for all non-ASCII ones); the scan runs the pattern only from the next such character. null: any.
         /// </summary>
         public string First;
-        /// <summary>grammar key "ninjaBol": the pattern matches only at the start of a line</summary>
+        /// <summary>Grammar key "ninjaBol": the pattern matches only at the start of a line</summary>
         public bool Bol;
         public bool Compiled;
         public bool ApplyEndLast;
-        /// <summary>the grammar the rule comes from: its "#name" includes look in that repository (null: not known yet)</summary>
+        /// <summary>The grammar the rule comes from: its "#name" includes look in that repository (null: not known yet)</summary>
         public TmGrammar Owner;
         public string Include;
         public Dictionary<int, TmCap> Captures = new Dictionary<int, TmCap>();
@@ -47,19 +47,19 @@ namespace NjTui {
     /// <summary>A compiled pattern, where the scan knows it can match, and its last search on the current text.</summary>
     sealed class TmRx {
         public Regex Rx;
-        /// <summary>characters a match can start with (FirstExcept: the ASCII ones it cannot); null: any</summary>
+        /// <summary>Characters a match can start with (FirstExcept: the ASCII ones it cannot); null: any</summary>
         public SearchValues<char> First;
         public bool FirstExcept;
-        /// <summary>matches only at the start of the text</summary>
+        /// <summary>Matches only at the start of the text</summary>
         public bool Bol;
-        /// <summary>uses \G: its result depends on where the search starts, so it is never taken from an earlier search</summary>
+        /// <summary>Uses \G: its result depends on where the search starts, so it is never taken from an earlier search</summary>
         public bool WithG;
-        /// <summary>the last search: on which text (TextMate's stamp), from where, and the match found (Index -1: none)</summary>
+        /// <summary>The last search: on which text (TextMate's stamp), from where, and the match found (Index -1: none)</summary>
         public int Stamp;
         public int From;
         public int Index;
         public int Length;
-        /// <summary>the pattern as compiled into Rx, and how often it has been run (see TextMate.Hot)</summary>
+        /// <summary>The pattern as compiled into Rx, and how often it has been run (see TextMate.Hot)</summary>
         public string Source;
         public int Runs;
     }
@@ -68,25 +68,25 @@ namespace NjTui {
     sealed class TmCap {
         public string Name;
         public List<TmRule> Patterns = new List<TmRule>();
-        /// <summary>a rule that holds Patterns, to scan the captured text with</summary>
+        /// <summary>A rule that holds Patterns, to scan the captured text with</summary>
         public TmRule Pseudo;
     }
 
     /// <summary>An open begin/end region on the stack of a line.</summary>
     sealed class TmFrame {
         public TmRule Rule;
-        /// <summary>the end (or while) pattern with the begin captures filled in</summary>
+        /// <summary>The end (or while) pattern with the begin captures filled in</summary>
         public TmRx End;
         /// <summary>End with \G made to fail</summary>
         public TmRx EndNoG;
         public bool IsWhile;
-        /// <summary>the begin match took the whole rest of its line: \G holds at the start of the next line</summary>
+        /// <summary>The begin match took the whole rest of its line: \G holds at the start of the next line</summary>
         public bool CapturedEol;
-        /// <summary>the anchor before the region began, back in force when it ends on the same line</summary>
+        /// <summary>The anchor before the region began, back in force when it ends on the same line</summary>
         public int Anchor;
-        /// <summary>colour of the region (-1: inherited)</summary>
+        /// <summary>Colour of the region (-1: inherited)</summary>
         public int NameAttr;
-        /// <summary>colour of the text inside</summary>
+        /// <summary>Colour of the text inside</summary>
         public int ContentAttr;
         public string Key;
     }
@@ -99,17 +99,17 @@ namespace NjTui {
         public string ScopeName { get; set; }
         /// <summary>File extensions the grammar is for.</summary>
         public string[] FileTypes { get; set; } = new string[0];
-        /// <summary>non-standard key "ninjaPairs": characters typing closes, opening and closing in turn</summary>
+        /// <summary>Non-standard key "ninjaPairs": characters typing closes, opening and closing in turn</summary>
         public string Pairs { get; set; }
-        /// <summary>non-standard key "lineComment": what Ctrl+/ inserts</summary>
+        /// <summary>Non-standard key "lineComment": what Ctrl+/ inserts</summary>
         public string LineComment { get; set; }
-        /// <summary>set for a private grammar: loads the private copy of an included grammar; null: the shared grammars</summary>
+        /// <summary>Set for a private grammar: loads the private copy of an included grammar; null: the shared grammars</summary>
         internal Func<string, TmGrammar> Load;
         internal TmRule Root = new TmRule();
         internal Dictionary<string, TmRule> Repository = new Dictionary<string, TmRule>(StringComparer.Ordinal);
         internal List<List<TmFrame>> Stacks = new List<List<TmFrame>>();
         internal Dictionary<string, int> StackIds = new Dictionary<string, int>(StringComparer.Ordinal);
-        /// <summary>compiled end and while patterns by their text (begin captures filled in): End, then EndNoG</summary>
+        /// <summary>Compiled end and while patterns by their text (begin captures filled in): End, then EndNoG</summary>
         internal Dictionary<string, TmRx[]> Ends = new Dictionary<string, TmRx[]>(StringComparer.Ordinal);
     }
 
@@ -119,7 +119,7 @@ namespace NjTui {
         static readonly object Lock = new object();
         [ThreadStatic] static List<SourceSymbol> _symbols;      // set while Symbols scans: the entity.name tokens go here
         [ThreadStatic] static int _symbolLine;
-        /// <summary>patterns .NET could not compile (for tests and diagnostics)</summary>
+        /// <summary>Patterns .NET could not compile (for tests and diagnostics)</summary>
         public static readonly List<string> Failures = new List<string>();
 
         /// <summary>Loads a grammar from JSON text; throws on malformed JSON.</summary>

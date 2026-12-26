@@ -17,7 +17,7 @@ namespace NjTui {
         public readonly List<DebugBreakpoint> Breakpoints = new List<DebugBreakpoint>();
         /// <summary>The watch expressions.</summary>
         public readonly List<string> Watches = new List<string>();
-        /// <summary>the peripheral registers the peripherals window reads (DebugIoRegister.Key)</summary>
+        /// <summary>The peripheral registers the peripherals window reads (DebugIoRegister.Key)</summary>
         public readonly HashSet<string> WatchedIo = new HashSet<string>();
         /// <summary>WatchedIo changed: the program may keep it</summary>
         public Action WatchedIoChanged { get; set; }
@@ -25,7 +25,7 @@ namespace NjTui {
         public Action Start { get; set; }
         /// <summary>Opens a source file in an editor (the program's file handling); null: only open editors are found.</summary>
         public Func<string, EditorWindow> OpenSource { get; set; }
-        /// <summary>the mark of a changed value lasts this many stops or samples, fading (1: only until the next)</summary>
+        /// <summary>The mark of a changed value lasts this many stops or samples, fading (1: only until the next)</summary>
         public int FadeSteps { get; set; } = 4;
         /// <summary>The debug keys always belong to the debugger; false: without a session they keep their earlier commands.</summary>
         public bool KeysAlways { get; set; }
@@ -39,7 +39,7 @@ namespace NjTui {
         public DisassemblyWindow Disassembly { get; set; }
         /// <summary>The memory window (made on first use).</summary>
         public MemoryWindow Memory { get; set; }
-        /// <summary>the peripherals window (null until made)</summary>
+        /// <summary>The peripherals window (null until made)</summary>
         public PeripheralsWindow Peripherals { get; set; }
         /// <summary>The call stack window (made on first use).</summary>
         public CallStackWindow CallStack { get; set; }
@@ -53,11 +53,11 @@ namespace NjTui {
         public BreakpointsWindow BreakpointList { get; set; }
         /// <summary>The debug console: a line is evaluated in the selected frame (made on first use).</summary>
         public ReplView Console { get; set; }
-        /// <summary>the instruction trace (made on first use)</summary>
+        /// <summary>The instruction trace (made on first use)</summary>
         public TraceWindow InstructionTrace { get; set; }
-        /// <summary>the data trace: reads and writes (made on first use)</summary>
+        /// <summary>The data trace: reads and writes (made on first use)</summary>
         public TraceWindow DataTrace { get; set; }
-        /// <summary>the mixed trace: instructions with their data accesses and the events (made on first use)</summary>
+        /// <summary>The mixed trace: instructions with their data accesses and the events (made on first use)</summary>
         public TraceWindow MixedTrace { get; set; }
         DebugSession _session;
         int _version;                   // counts changes of breakpoints, watches and the attached session

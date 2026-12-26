@@ -128,13 +128,13 @@ namespace NjTui {
             return Box;
         }
 
-        /// <summary>bytes shown per instruction before they are cut</summary>
+        /// <summary>Bytes shown per instruction before they are cut</summary>
         public int MaxBytes {
             get { return Box.MaxBytes; }
             set { Box.MaxBytes = value; }
         }
 
-        /// <summary>the recorded trace is woven in</summary>
+        /// <summary>The recorded trace is woven in</summary>
         public bool ShowTrace {
             get { return Box.ShowTrace; }
             set { Box.ShowTrace = value; }
@@ -207,13 +207,13 @@ namespace NjTui {
             return Box;
         }
 
-        /// <summary>the address of the first byte shown</summary>
+        /// <summary>The address of the first byte shown</summary>
         public ulong Address {
             get { return Box.Address; }
             set { Box.Address = value; }
         }
 
-        /// <summary>the address of the byte cursor</summary>
+        /// <summary>The address of the byte cursor</summary>
         public ulong Cursor {
             get { return Box.Cursor; }
             set { Box.Cursor = value; }

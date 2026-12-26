@@ -29,13 +29,13 @@ namespace NjTui {
             set { List.AddItem = value; }
         }
 
-        /// <summary>right click (the item under the pointer selected first; null: no item)</summary>
+        /// <summary>Right click (the item under the pointer selected first; null: no item)</summary>
         public Func<ListViewItem, Menu> ItemMenu {
             get { return List.ItemMenu; }
             set { List.ItemMenu = value; }
         }
 
-        /// <summary>lines shown while there are no items</summary>
+        /// <summary>Lines shown while there are no items</summary>
         public List<string> EmptyText {
             get { return List.EmptyText; }
             set { List.EmptyText = value; }

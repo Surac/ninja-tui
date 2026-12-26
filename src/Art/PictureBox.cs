@@ -150,13 +150,13 @@ namespace NjTui {
     public sealed class PictureBox : Control {
         /// <summary>How the picture is drawn.</summary>
         public PictureMode Mode { get; set; } = PictureMode.Auto;
-        /// <summary>shown while there is no picture</summary>
+        /// <summary>Shown while there is no picture</summary>
         public string EmptyText { get; set; } = "";
         /// <summary>The block characters in block mode.</summary>
         public PictureCells Cells { get; set; } = PictureCells.Half;
-        /// <summary>fill the control, aspect ignored</summary>
+        /// <summary>Fill the control, aspect ignored</summary>
         public bool Stretch { get; set; }
-        /// <summary>the colour around the picture</summary>
+        /// <summary>The colour around the picture</summary>
         public int Background { get; set; } = 0x000000;
         /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel and kitty, half cells in half
         /// blocks); a picture too big for that is fitted as usual.</summary>
@@ -164,7 +164,7 @@ namespace NjTui {
         /// <summary>For line drawings and dot screens: where the picture shrinks, a cell or pixel takes the brightest of the
         /// pixels it covers instead of one of them, so that thin lines stay whole.</summary>
         public bool KeepLit { get; set; }
-        /// <summary>a mouse event on the picture: its pixel</summary>
+        /// <summary>A mouse event on the picture: its pixel</summary>
         public Action<int, int, KeyEvent> PictureMouse { get; set; }
 
         /// <summary>For machines with a mouse: a click on the picture captures the pointer, then every movement and button

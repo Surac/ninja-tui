@@ -9,7 +9,7 @@ namespace NjTui {
     public class PictureWindow : DockingPane {
         /// <summary>The picture box that fills the pane.</summary>
         public readonly PictureBox Picture = new PictureBox(1, 1, 1, 1);
-        /// <summary>shown while there is no picture</summary>
+        /// <summary>Shown while there is no picture</summary>
         public string EmptyText {
             get { return Picture.EmptyText; }
             set { Picture.EmptyText = value; }

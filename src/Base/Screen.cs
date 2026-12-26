@@ -116,31 +116,31 @@ namespace NjTui {
         bool _full = true;
         /// <summary>Drawing outside this rectangle is dropped.</summary>
         public Rect Clip { get; set; }
-        /// <summary>pictures may use the graphics layer (no menu or dialog lies over the screen)</summary>
+        /// <summary>Pictures may use the graphics layer (no menu or dialog lies over the screen)</summary>
         public bool GraphicsAllowed { get; set; } = true;
         readonly List<ScreenGraphic> _graphics = new List<ScreenGraphic>();     // this frame's pictures (Sixel)
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
         long[] _hNew = new long[0], _hOld = new long[0];                        // the work arrays of ScrollRows
         int[] _votes, _gain, _sameRows;
         readonly StringBuilder _gone = new StringBuilder();                     // removals of kitty images to send
-        /// <summary>check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
+        /// <summary>Check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
         public HashSet<string> Overflows { get; set; }
-        /// <summary>what is drawing now, for Overflows (null: not recorded)</summary>
+        /// <summary>What is drawing now, for Overflows (null: not recorded)</summary>
         public string Context { get; set; }
-        /// <summary>check mode: rows cut above or below the clip are scrolled out of sight, not cut</summary>
+        /// <summary>Check mode: rows cut above or below the clip are scrolled out of sight, not cut</summary>
         public bool RowsScroll { get; set; }
         /// <summary>-1: hidden</summary>
         public int CursorX { get; set; } = -1;
         /// <summary>Cursor row.</summary>
         public int CursorY { get; set; }
-        /// <summary>overwrite mode: block cursor</summary>
+        /// <summary>Overwrite mode: block cursor</summary>
         public bool CursorBlock { get; set; }
-        /// <summary>the terminal scrolls between left and right margins (DECLRMM): scrolling moves only the changed columns</summary>
+        /// <summary>The terminal scrolls between left and right margins (DECLRMM): scrolling moves only the changed columns</summary>
         internal bool Margins;
-        /// <summary>frames with + - | instead of box characters</summary>
+        /// <summary>Frames with + - | instead of box characters</summary>
         public bool Ascii { get; set; }
         static readonly int[] AnsiOf = { 0, 4, 2, 6, 1, 5, 3, 7 };
-        /// <summary>send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors</summary>
+        /// <summary>Send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors</summary>
         public bool Color256 { get; set; }
         /// <summary>RGB of the 16 color slots (the theme's palette)</summary>
         public int[] Rgb { get; set; }

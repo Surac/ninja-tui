@@ -17,12 +17,12 @@ namespace NjTui {
             HelpContext = "window:terminal";
         }
 
-        /// <summary>fuzzing: no programs are started</summary>
+        /// <summary>Fuzzing: no programs are started</summary>
         public static ref bool NoProcesses {
             get { return ref CommandBox.NoProcesses; }
         }
 
-        /// <summary>lines the terminal keeps (setting terminallines)</summary>
+        /// <summary>Lines the terminal keeps (setting terminallines)</summary>
         public static ref int MaxLines {
             get { return ref CommandBox.MaxLines; }
         }

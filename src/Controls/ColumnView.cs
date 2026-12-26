@@ -20,7 +20,7 @@ namespace NjTui {
             UseTheme(app.Theme);
         }
 
-        /// <summary>the columns</summary>
+        /// <summary>The columns</summary>
         public List<TextColumn> Columns {
             get { return Box.Columns; }
         }
@@ -32,13 +32,13 @@ namespace NjTui {
             return Box;
         }
 
-        /// <summary>the number of rows (below 0: no data, EmptyText says why)</summary>
+        /// <summary>The number of rows (below 0: no data, EmptyText says why)</summary>
         public Func<long> Count {
             get { return Box.Count; }
             set { Box.Count = value; }
         }
 
-        /// <summary>count rows from place first on</summary>
+        /// <summary>Count rows from place first on</summary>
         public Func<long, int, List<ColumnRow>> Rows {
             get { return Box.Rows; }
             set { Box.Rows = value; }
@@ -50,19 +50,19 @@ namespace NjTui {
             set { Box.Activate = value; }
         }
 
-        /// <summary>the right-click menu of a row (null: none)</summary>
+        /// <summary>The right-click menu of a row (null: none)</summary>
         public Func<ColumnRow, Menu> RowMenu {
             get { return Box.RowMenu; }
             set { Box.RowMenu = value; }
         }
 
-        /// <summary>the lines shown while there are no rows</summary>
+        /// <summary>The lines shown while there are no rows</summary>
         public Func<List<string>> EmptyText {
             get { return Box.EmptyText; }
             set { Box.EmptyText = value; }
         }
 
-        /// <summary>the status line text for the selected row</summary>
+        /// <summary>The status line text for the selected row</summary>
         public Func<ColumnRow, string> RowInfo {
             get { return Box.RowInfo; }
             set { Box.RowInfo = value; }
@@ -80,25 +80,25 @@ namespace NjTui {
             set { Box.GoToLabel = value; }
         }
 
-        /// <summary>the number Ctrl+G suggests for the selected row</summary>
+        /// <summary>The number Ctrl+G suggests for the selected row</summary>
         public Func<ColumnRow, long> NumberOf {
             get { return Box.NumberOf; }
             set { Box.NumberOf = value; }
         }
 
-        /// <summary>the newest row stays in view</summary>
+        /// <summary>The newest row stays in view</summary>
         public bool Follow {
             get { return Box.Follow; }
             set { Box.Follow = value; }
         }
 
-        /// <summary>columns at the left that stay when Left/Right scroll</summary>
+        /// <summary>Columns at the left that stay when Left/Right scroll</summary>
         public int FrozenColumns {
             get { return Box.FrozenColumns; }
             set { Box.FrozenColumns = value; }
         }
 
-        /// <summary>a margin column at the left for the marks of rows</summary>
+        /// <summary>A margin column at the left for the marks of rows</summary>
         public bool MarkMargin {
             get { return Box.MarkMargin; }
             set { Box.MarkMargin = value; }

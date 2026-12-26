@@ -9,29 +9,29 @@ namespace NjTui {
 
     /// <summary>One line of the folder tree.</summary>
     public sealed class FolderLine {
-        /// <summary>full path of the folder</summary>
+        /// <summary>Full path of the folder</summary>
         public string Path { get; set; }
-        /// <summary>shown name</summary>
+        /// <summary>Shown name</summary>
         public string Name { get; set; }
-        /// <summary>indentation level</summary>
+        /// <summary>Indentation level</summary>
         public int Depth { get; set; }
-        /// <summary>the folder whose files are shown</summary>
+        /// <summary>The folder whose files are shown</summary>
         public bool Current { get; set; }
-        /// <summary>a folder above the current one (or the current one)</summary>
+        /// <summary>A folder above the current one (or the current one)</summary>
         public bool OnPath { get; set; }
     }
 
     /// <summary>Folders and files of a current folder.</summary>
     public sealed class FileBrowser {
-        /// <summary>the current folder</summary>
+        /// <summary>The current folder</summary>
         public string Dir { get; set; }
-        /// <summary>file masks such as "*.txt" (empty: every file)</summary>
+        /// <summary>File masks such as "*.txt" (empty: every file)</summary>
         public string[] Masks { get; set; }
         /// <summary>The folders shown above the files.</summary>
         public readonly List<FolderLine> Folders = new List<FolderLine>();
-        /// <summary>names in Dir</summary>
+        /// <summary>Names in Dir</summary>
         public readonly List<string> Files = new List<string>();
-        /// <summary>a folder that could not be read</summary>
+        /// <summary>A folder that could not be read</summary>
         public string Error { get; set; }
 
         /// <summary>A browser for the masks, starting in dir (the current folder when null or missing).</summary>

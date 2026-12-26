@@ -10,9 +10,9 @@ namespace NjTui {
 
     /// <summary>One node of the layout tree.</summary>
     public abstract class LNode {
-        /// <summary>weight along the parent's main axis (0: keeps its preferred size)</summary>
+        /// <summary>Weight along the parent's main axis (0: keeps its preferred size)</summary>
         public int Grow { get; set; }
-        /// <summary>fills the parent's cross axis (else keeps its preferred size)</summary>
+        /// <summary>Fills the parent's cross axis (else keeps its preferred size)</summary>
         public bool FillCross { get; set; }
         /// <summary>Smallest width, set by Measure.</summary>
         public int MinW { get; set; }
@@ -43,7 +43,7 @@ namespace NjTui {
     public sealed class LLeaf : LNode {
         /// <summary>The control the node places.</summary>
         public Control C { get; set; }
-        /// <summary>the control takes all the width it is given</summary>
+        /// <summary>The control takes all the width it is given</summary>
         public bool FillW { get; set; }
         /// <summary>... and all the height</summary>
         public bool FillH { get; set; }
@@ -131,7 +131,7 @@ namespace NjTui {
         public int NeedW { get; set; }
         /// <summary>Height the room needs for the node to show.</summary>
         public int NeedH { get; set; }
-        /// <summary>shown when the room is SMALLER than needed (the narrow variant of a wide one)</summary>
+        /// <summary>Shown when the room is SMALLER than needed (the narrow variant of a wide one)</summary>
         public bool Below { get; set; }
 
         /// <summary>Responsive wrapper.</summary>
@@ -188,7 +188,7 @@ namespace NjTui {
         public bool Vertical { get; set; }
         /// <summary>Cells between two children.</summary>
         public int Gap { get; set; }
-        /// <summary>the gap may shrink down to this when the room is short (-1: it never shrinks)</summary>
+        /// <summary>The gap may shrink down to this when the room is short (-1: it never shrinks)</summary>
         public int GapMin { get; set; } = -1;
 
         /// <summary>Stack with a direction and a gap between children.</summary>

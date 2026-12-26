@@ -17,7 +17,7 @@ namespace NjTui {
     public sealed class TraceTable {
         readonly DebugKit _kit;
         ColumnBox _box;
-        /// <summary>the records shown</summary>
+        /// <summary>The records shown</summary>
         public readonly DebugTraceKinds Kinds;
         DebugSession _shaped;           // the session the columns were set up for
 
@@ -254,7 +254,7 @@ namespace NjTui {
             HelpContext = "window:trace";
         }
 
-        /// <summary>the records shown</summary>
+        /// <summary>The records shown</summary>
         public DebugTraceKinds Kinds {
             get { return Trace.Kinds; }
         }

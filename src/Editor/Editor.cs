@@ -10,20 +10,20 @@ namespace NjTui {
 
     /// <summary>One reversible change of the text.</summary>
     sealed class UndoStep {
-        /// <summary>true: Text was inserted at (L, C); false: Text was deleted from (L, C)</summary>
+        /// <summary>True: Text was inserted at (L, C); false: Text was deleted from (L, C)</summary>
         public bool Insert;
         public int L;
         public int C;
         public string Text;
         public int Group;
-        /// <summary>cursor before the change</summary>
+        /// <summary>Cursor before the change</summary>
         public int CurL;
         public int CurC;
     }
 
     /// <summary>How a file is stored: shared by all views of one text, set from the file and from .editorconfig.</summary>
     public sealed class FileFormat {
-        /// <summary>one of TextEncoding.Names</summary>
+        /// <summary>One of TextEncoding.Names</summary>
         public string Encoding { get; set; } = "utf-8";
         /// <summary>"\n", "\r\n" or "\r"</summary>
         public string LineEnd { get; set; } = "\n";
@@ -31,7 +31,7 @@ namespace NjTui {
         public int FinalNewline { get; set; } = -1;
         /// <summary>Save removes spaces and tabs at the line ends</summary>
         public bool TrimTrailing { get; set; }
-        /// <summary>write time of the file when it was last loaded or saved (UTC)</summary>
+        /// <summary>Write time of the file when it was last loaded or saved (UTC)</summary>
         public DateTime DiskTime { get; set; }
 
         /// <summary>True for the defaults (UTF-8, LF): nothing worth showing.</summary>
@@ -66,21 +66,21 @@ namespace NjTui {
         public bool GroupUndo { get; set; } = true;
         /// <summary>The selection stays when the cursor moves (Borland persistent blocks).</summary>
         public bool PersistentBlocks { get; set; } = false;
-        /// <summary>a gutter with line numbers left of the text</summary>
+        /// <summary>A gutter with line numbers left of the text</summary>
         public bool LineNumbers { get; set; } = true;
-        /// <summary>long lines continue on the next screen rows</summary>
+        /// <summary>Long lines continue on the next screen rows</summary>
         public bool WordWrap { get; set; } = false;
-        /// <summary>spaces as a middle dot, tabs as an arrow, line ends as ↵ (also inside a selection)</summary>
+        /// <summary>Spaces as a middle dot, tabs as an arrow, line ends as ↵ (also inside a selection)</summary>
         public bool ShowWhitespace { get; set; } = false;
-        /// <summary>typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
+        /// <summary>Typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
         public bool AutoPairs { get; set; } = true;
-        /// <summary>a column ruler above the text</summary>
+        /// <summary>A column ruler above the text</summary>
         public bool Ruler { get; set; } = false;
-        /// <summary>a thin vertical line on every indent level of the leading blanks (blank lines take the smaller level of their neighbours)</summary>
+        /// <summary>A thin vertical line on every indent level of the leading blanks (blank lines take the smaller level of their neighbours)</summary>
         public bool IndentGuides { get; set; } = false;
-        /// <summary>column of the wrap guide, a vertical line where lines should end (0: none)</summary>
+        /// <summary>Column of the wrap guide, a vertical line where lines should end (0: none)</summary>
         public int WrapGuide { get; set; } = 0;
-        /// <summary>word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
+        /// <summary>Word wrap breaks at the wrap guide (when one is set) instead of the window edge</summary>
         public bool WrapAtGuide { get; set; } = true;
         /// <summary>Tab after a word part completes it from the language service (snippets, keywords, symbols, words)</summary>
         public bool TabComplete { get; set; } = true;
@@ -279,13 +279,13 @@ namespace NjTui {
             set { Box.Lines = value; }
         }
 
-        /// <summary>null: unnamed</summary>
+        /// <summary>Null: unnamed</summary>
         public string FileName {
             get { return Box.FileName; }
             set { Box.FileName = value; }
         }
 
-        /// <summary>shared by all views of the text</summary>
+        /// <summary>Shared by all views of the text</summary>
         public FileFormat Format {
             get { return Box.Format; }
             set { Box.Format = value; }
@@ -297,12 +297,12 @@ namespace NjTui {
             set { Box.ReadOnly = value; }
         }
 
-        /// <summary>shown in an empty editor (the application's first steps); null: nothing</summary>
+        /// <summary>Shown in an empty editor (the application's first steps); null: nothing</summary>
         public static ref string[] EmptyHint {
             get { return ref EditorBox.EmptyHint; }
         }
 
-        /// <summary>the language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
+        /// <summary>The language module: colours, breakpoint margin, folding (through its LanguageService)</summary>
         public SourceKind Kind {
             get { return Box.Kind; }
             set { Box.Kind = value; }
@@ -332,7 +332,7 @@ namespace NjTui {
             set { Box.TopL = value; }
         }
 
-        /// <summary>with word wrap: first visible row of line TopL</summary>
+        /// <summary>With word wrap: first visible row of line TopL</summary>
         public int TopSub {
             get { return Box.TopSub; }
             set { Box.TopSub = value; }
@@ -344,7 +344,7 @@ namespace NjTui {
             set { Box.LeftCol = value; }
         }
 
-        /// <summary>selection anchor (-1: no selection)</summary>
+        /// <summary>Selection anchor (-1: no selection)</summary>
         public int AnchorL {
             get { return Box.AnchorL; }
             set { Box.AnchorL = value; }
@@ -368,13 +368,13 @@ namespace NjTui {
             set { Box.Options = value; }
         }
 
-        /// <summary>line (0-based) has a breakpoint</summary>
+        /// <summary>Line (0-based) has a breakpoint</summary>
         public Func<int, bool> IsBreakLine {
             get { return Box.IsBreakLine; }
             set { Box.IsBreakLine = value; }
         }
 
-        /// <summary>click into the breakpoint margin of a line (0-based); null: no margin</summary>
+        /// <summary>Click into the breakpoint margin of a line (0-based); null: no margin</summary>
         public Action<int> BreakClick {
             get { return Box.BreakClick; }
             set { Box.BreakClick = value; }
@@ -386,19 +386,19 @@ namespace NjTui {
             set { Box.LineEnter = value; }
         }
 
-        /// <summary>execution point</summary>
+        /// <summary>Execution point</summary>
         public int ExecLine {
             get { return Box.ExecLine; }
             set { Box.ExecLine = value; }
         }
 
-        /// <summary>last compiler error</summary>
+        /// <summary>Last compiler error</summary>
         public int ErrorLine {
             get { return Box.ErrorLine; }
             set { Box.ErrorLine = value; }
         }
 
-        /// <summary>its message, shown after the end of the line</summary>
+        /// <summary>Its message, shown after the end of the line</summary>
         public string ErrorText {
             get { return Box.ErrorText; }
             set { Box.ErrorText = value; }
@@ -607,7 +607,7 @@ namespace NjTui {
             set { Box.ColSel = value; }
         }
 
-        /// <summary>marked lines (Alt+K), they move with the text</summary>
+        /// <summary>Marked lines (Alt+K), they move with the text</summary>
         public HashSet<int> Bookmarks {
             get { return Box.Bookmarks; }
         }
@@ -772,10 +772,10 @@ namespace NjTui {
             return EditorBox.EncodingLabel(enc);
         }
 
-        /// <summary>above this many lines the editor works in large-file mode</summary>
+        /// <summary>Above this many lines the editor works in large-file mode</summary>
         public const int LargeLines = EditorBox.LargeLines;
 
-        /// <summary>large-file mode: lines above the view scanned for the highlight state</summary>
+        /// <summary>Large-file mode: lines above the view scanned for the highlight state</summary>
         public const int LargeScanWindow = EditorBox.LargeScanWindow;
     }
 }

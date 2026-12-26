@@ -32,9 +32,9 @@ namespace NjTui {
                 Leave();
             };
         }
-        /// <summary>report mouse events (SGR 1006)</summary>
+        /// <summary>Report mouse events (SGR 1006)</summary>
         public bool Mouse { get; set; } = true;
-        /// <summary>ask for the kitty keyboard protocol (Ctrl+Shift and Ctrl+Enter keys, key release); terminals that do not know it ignore the request</summary>
+        /// <summary>Ask for the kitty keyboard protocol (Ctrl+Shift and Ctrl+Enter keys, key release); terminals that do not know it ignore the request</summary>
         public bool EnhancedKeys { get; set; }
         /// <summary>Columns.</summary>
         public int Width { get; set; } = 80;

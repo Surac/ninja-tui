@@ -8,9 +8,9 @@ namespace NjTui {
 
     /// <summary>A window of the workbench whose content is a list of controls.</summary>
     public class DockingPane : ControlSurface {
-        /// <summary>where the workbench docks the pane</summary>
+        /// <summary>Where the workbench docks the pane</summary>
         public DockSite Site { get; set; } = DockSite.Right;
-        /// <summary>what Refresh does: fetch the data again (called before each paint when AutoRefresh is set)</summary>
+        /// <summary>What Refresh does: fetch the data again (called before each paint when AutoRefresh is set)</summary>
         public Action Refreshing { get; set; }
         /// <summary>Calls Refreshing before each paint.</summary>
         public bool AutoRefresh { get; set; }

@@ -11,7 +11,7 @@ namespace NjTui {
             get { return true; }
         }
 
-        /// <summary>runs when chosen and there is no Action</summary>
+        /// <summary>Runs when chosen and there is no Action</summary>
         public string Command { get; set; }
         /// <summary>Shown in the status line while the link has the focus.</summary>
         public string Hint { get; set; } = "";

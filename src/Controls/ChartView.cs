@@ -72,11 +72,11 @@ namespace NjTui {
         public ChartData Data { get; set; }
         /// <summary>The kind of chart.</summary>
         public ChartKind Kind { get; set; } = ChartKind.Column;
-        /// <summary>the category under the marker</summary>
+        /// <summary>The category under the marker</summary>
         public int Marker { get; set; }
         /// <summary>Show the legend with the series names.</summary>
         public bool Legend { get; set; } = true;
-        /// <summary>told the values under the marker</summary>
+        /// <summary>Told the values under the marker</summary>
         public Action<string> Info { get; set; }
 
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";

@@ -9,23 +9,23 @@ namespace NjTui {
 
     /// <summary>The kind of a form field.</summary>
     public enum FormKind {
-        /// <summary>a line of text (Text)</summary>
+        /// <summary>A line of text (Text)</summary>
         Text,
-        /// <summary>a whole number between Min and Max (Value), in steps of Step</summary>
+        /// <summary>A whole number between Min and Max (Value), in steps of Step</summary>
         Int,
-        /// <summary>a fixed point number with Decimals digits after the point: Value holds it times 10 to the power Decimals</summary>
+        /// <summary>A fixed point number with Decimals digits after the point: Value holds it times 10 to the power Decimals</summary>
         Fixed,
-        /// <summary>an entry of the xterm 256 colour table (Value), chosen in a colour dialog</summary>
+        /// <summary>An entry of the xterm 256 colour table (Value), chosen in a colour dialog</summary>
         Color,
-        /// <summary>one of Items (Value is its index)</summary>
+        /// <summary>One of Items (Value is its index)</summary>
         Combo,
-        /// <summary>a switch (Value 0 or 1)</summary>
+        /// <summary>A switch (Value 0 or 1)</summary>
         Check,
-        /// <summary>a whole number on a slider between Min and Max (Value)</summary>
+        /// <summary>A whole number on a slider between Min and Max (Value)</summary>
         Slider,
-        /// <summary>a file path (Text) with a button that opens the file dialog</summary>
+        /// <summary>A file path (Text) with a button that opens the file dialog</summary>
         File,
-        /// <summary>a text of several lines (Text) on Rows screen rows</summary>
+        /// <summary>A text of several lines (Text) on Rows screen rows</summary>
         Lines
     }
 

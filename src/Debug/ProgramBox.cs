@@ -12,11 +12,11 @@ namespace NjTui {
     /// <summary>A program's console in a control: output lines and the keys typed to the program.</summary>
     public sealed class ProgramBox : Control {
 
-        /// <summary>a key for the program (a byte)</summary>
+        /// <summary>A key for the program (a byte)</summary>
         public Action<int> ToProgram { get; set; }
         /// <summary>Ctrl+C</summary>
         public Action Interrupt { get; set; }
-        /// <summary>the program runs: keys go to it</summary>
+        /// <summary>The program runs: keys go to it</summary>
         public bool Running { get; set; }
         /// <summary>Most output lines kept; older ones are dropped.</summary>
         public static int MaxLines = 5000;

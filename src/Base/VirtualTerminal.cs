@@ -21,11 +21,11 @@ namespace NjTui {
         bool _boundary;                 // the decoder waits for the first byte of an event
         bool _raw;                      // raw input on (between Enter and Leave, or SetRaw)
         readonly StringBuilder _output = new StringBuilder();
-        /// <summary>keep the written text in Output (tests); otherwise only counted</summary>
+        /// <summary>Keep the written text in Output (tests); otherwise only counted</summary>
         public bool KeepOutput { get; set; }
-        /// <summary>characters written so far</summary>
+        /// <summary>Characters written so far</summary>
         public long OutputBytes { get; set; }
-        /// <summary>what HasSixel answers</summary>
+        /// <summary>What HasSixel answers</summary>
         public bool Sixel { get; set; }
 
         /// <summary>Terminal of the given size.</summary>
@@ -54,7 +54,7 @@ namespace NjTui {
             get { return false; }
         }
 
-        /// <summary>asked for, never in effect: the input stays bytes</summary>
+        /// <summary>Asked for, never in effect: the input stays bytes</summary>
         public bool KeyRecords { get; set; }
 
         /// <summary>Always 0 (no key records).</summary>

@@ -14,17 +14,17 @@ namespace NjTui {
 
     /// <summary>Selection, scrolling, keys and mouse of a list with Count rows of which Rows are visible.</summary>
     public sealed class ListNav {
-        /// <summary>number of items</summary>
+        /// <summary>Number of items</summary>
         public int Count { get; set; }
-        /// <summary>visible rows</summary>
+        /// <summary>Visible rows</summary>
         public int Rows { get; set; } = 1;
-        /// <summary>selected item (-1: none yet)</summary>
+        /// <summary>Selected item (-1: none yet)</summary>
         public int Selected { get; set; } = -1;
-        /// <summary>first visible item</summary>
+        /// <summary>First visible item</summary>
         public int Top { get; set; }
-        /// <summary>the text type-ahead compares (null: no type-ahead)</summary>
+        /// <summary>The text type-ahead compares (null: no type-ahead)</summary>
         public Func<int, string> Label { get; set; }
-        /// <summary>the selection moved</summary>
+        /// <summary>The selection moved</summary>
         public Action<int> Changed { get; set; }
         /// <summary>Enter, double click</summary>
         public Action<int> Activate { get; set; }
@@ -32,7 +32,7 @@ namespace NjTui {
         public Action<int> Delete { get; set; }
         /// <summary>Right (true) opens, Left (false) closes a tree branch</summary>
         public Action<int, bool> Fold { get; set; }
-        /// <summary>one click opens</summary>
+        /// <summary>One click opens</summary>
         public bool ClickActivates { get; set; }
         string _typed = "";
         DateTime _typedAt;
@@ -190,15 +190,15 @@ namespace NjTui {
     public static class ScrollLane {
         /// <summary>Hit test result: not on the lane.</summary>
         public const int HitNone = 0;
-        /// <summary>the top (left) arrow</summary>
+        /// <summary>The top (left) arrow</summary>
         public const int HitUp = 1;
-        /// <summary>the bottom (right) arrow</summary>
+        /// <summary>The bottom (right) arrow</summary>
         public const int HitDown = 2;
-        /// <summary>the track before the thumb</summary>
+        /// <summary>The track before the thumb</summary>
         public const int HitPageUp = 3;
-        /// <summary>the track after the thumb</summary>
+        /// <summary>The track after the thumb</summary>
         public const int HitPageDown = 4;
-        /// <summary>the thumb</summary>
+        /// <summary>The thumb</summary>
         public const int HitThumb = 5;
 
         /// <summary>The shortest thumb on a track of the given length.</summary>

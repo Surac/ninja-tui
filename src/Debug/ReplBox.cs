@@ -14,9 +14,9 @@ namespace NjTui {
         public InputLine Input { get; set; }
         /// <summary>Shown before the input line.</summary>
         public string Prompt { get; set; } = "> ";
-        /// <summary>a line was entered</summary>
+        /// <summary>A line was entered</summary>
         public Action<string> OnLine { get; set; }
-        /// <summary>the names that start with a prefix (Tab)</summary>
+        /// <summary>The names that start with a prefix (Tab)</summary>
         public Func<string, List<string>> Complete { get; set; }
         /// <summary>The language typed here: without Complete, Tab completes with the keywords of its language service (null: none).</summary>
         public SourceKind Kind { get; set; }

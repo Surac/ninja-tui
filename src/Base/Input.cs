@@ -115,9 +115,9 @@ namespace NjTui {
         public int Button { get; set; }
         /// <summary>Press: 1 for a first click, 2 for a double click, 3 for a triple click (same button and cell within half a second; set by UiApp)</summary>
         public int Clicks { get; set; } = 1;
-        /// <summary>mouse column, 0-based</summary>
+        /// <summary>Mouse column, 0-based</summary>
         public int X { get; set; }
-        /// <summary>mouse row, 0-based</summary>
+        /// <summary>Mouse row, 0-based</summary>
         public int Y { get; set; }
         /// <summary>Paste: the pasted text</summary>
         public string Text { get; set; }
@@ -147,9 +147,9 @@ namespace NjTui {
     /// <summary>Reads events from a terminal.</summary>
     public sealed class InputDecoder {
         readonly ITerminal _t;
-        /// <summary>how long a lone ESC waits for the rest of a sequence</summary>
+        /// <summary>How long a lone ESC waits for the rest of a sequence</summary>
         public int EscapeMs { get; set; } = 60;
-        /// <summary>longest bracketed paste in bytes</summary>
+        /// <summary>Longest bracketed paste in bytes</summary>
         public int MaxPaste { get; set; } = 32 << 20;
 
         /// <summary>Decoder for this terminal.</summary>
