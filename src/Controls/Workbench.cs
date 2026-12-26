@@ -1010,10 +1010,14 @@ namespace NjTui {
         /// <summary>
         /// Draws the buttons at the right end of a tab row: the switches of the front window, the area's layout buttons
         /// and the menu button "…" with every action in words; returns where the tabs must end. When the row is short
-        /// the switches go first, then the layout buttons; the menu button always stays.
+        /// the switches go first, then the layout buttons; the menu button always stays. An empty editor area has none:
+        /// there is nothing to split, enlarge or act on.
         /// </summary>
         int DrawRowButtons(Screen s, DockArea ar, Window front) {
             int end = ar.Tabs.X + ar.Tabs.W - 2;        // the corner and one line cell stay
+            if (front == null && ar.Site == DockSite.Editor) {
+                return end;
+            }
             List<TitleButton> list = new List<TitleButton>();
             List<TitleButton> sw = front != null && WindowButtons != null ? WindowButtons(front) : new List<TitleButton>();
             List<TitleButton> area = AreaButtons != null ? AreaButtons(ar, front) : new List<TitleButton>();

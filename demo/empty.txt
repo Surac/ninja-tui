@@ -1,0 +1,6 @@
+# an empty editor area has no tab row buttons
+keys \e[<0;13;2M\e[<0;13;2m
+wait 300
+absent Welcome
+absent ◨
+absent ⬓

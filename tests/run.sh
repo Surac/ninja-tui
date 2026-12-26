@@ -20,6 +20,7 @@ script() {
 script smoke demo/Demo.cs
 # the gallery: no file argument
 script gallery
+script empty
 script sixel
 script sheet sheet:
 script rich rich:demo/notes.md
