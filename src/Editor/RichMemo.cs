@@ -140,6 +140,16 @@ namespace NjTui {
         Bottom
     }
 
+    /// <summary>Which of the TextWidths settings a RichMemo follows.</summary>
+    public enum RichFit {
+        /// <summary>The page with its margins; page width 0: the control</summary>
+        Page,
+        /// <summary>The share of the control Markdown takes, centred</summary>
+        Markdown,
+        /// <summary>The control's whole width, whatever the settings say: small memos in dialogs</summary>
+        Control
+    }
+
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed class RichMemo : Control, ISplittable {
         const int Bold = RichDocument.Bold, Italic = RichDocument.Italic, Underline = RichDocument.Underline, Strike = RichDocument.Strike;
@@ -215,6 +225,9 @@ namespace NjTui {
 
         // ---- the page ----
 
+        /// <summary>Which width setting the text follows (default: the page).</summary>
+        public RichFit Fit { get; set; }
+
         int _scrollX;                   // columns of the page that are left of the view
         readonly LaneGrip _lane = new LaneGrip();
 
@@ -227,7 +240,7 @@ namespace NjTui {
         int PageColumns {
             get {
                 TextWidths w = App == null ? null : App.TextWidths;
-                return w == null || w.PageColumns <= 0 ? 0 : Math.Max(w.PageColumns, w.PageLeft + w.PageRight + 8);
+                return Fit != RichFit.Page || w == null || w.PageColumns <= 0 ? 0 : Math.Max(w.PageColumns, w.PageLeft + w.PageRight + 8);
             }
         }
 
@@ -238,7 +251,16 @@ namespace NjTui {
 
         /// <summary>The width the text is wrapped in, with the column left and right of it.</summary>
         int FrameWidth {
-            get { return PageColumns == 0 ? Width - SealRoom : PageColumns - App.TextWidths.PageLeft - App.TextWidths.PageRight + 2; }
+            get {
+                if (PageColumns > 0) {
+                    return PageColumns - App.TextWidths.PageLeft - App.TextWidths.PageRight + 2;
+                }
+                int full = Width - SealRoom;
+                if (Fit != RichFit.Markdown || App == null) {
+                    return full;
+                }
+                return Math.Max(Math.Min(full, TextWidths.MinPercent), full * App.TextWidths.MarkdownPercent / 100);
+            }
         }
 
         /// <summary>How far the page can be scrolled sideways.</summary>
@@ -250,7 +272,7 @@ namespace NjTui {
         int PageX {
             get {
                 if (PageColumns == 0) {
-                    return Bounds.X + 1;
+                    return Bounds.X + 1 + (Width - SealRoom - FrameWidth) / 2;
                 }
                 return Bounds.X + 1 + (MaxScrollX > 0 ? -Math.Max(0, Math.Min(_scrollX, MaxScrollX)) : (ViewColumns - PageColumns) / 2);
             }
@@ -1786,7 +1808,7 @@ namespace NjTui {
             for (int k = _top; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
-                _layout.DrawLine(s, t, l, FrameX, PageColumns == 0 ? Width : FrameWidth, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
+                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
                 y += l.Height;
             }
             s.Clip = clip;

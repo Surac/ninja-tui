@@ -1,0 +1,15 @@
+# RichFit.Markdown: an editable Markdown text takes that share of the window, centred, and no page width
+keys \e[1;5Faaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll
+keys \ef
+wait 200
+keys t
+keys \er\t{End}\x7f30\r
+keys \ef
+wait 200
+keys t
+keys \em\t{End}\x7f\x7f\x7f50\r
+wait 300
+# half of the window, so more than the 30 columns of a page fit on a line
+expect                Notes
+expect aaaa bbbb cccc dddd eeee ffff
+keys \x11

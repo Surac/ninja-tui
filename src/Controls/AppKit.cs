@@ -88,6 +88,8 @@ namespace NjTui {
             _values[key] = (value ?? "").Replace('\r', ' ').Replace('\n', ' ');
         }
 
+        string _widthDefaults = new TextWidths().ToString();    // the text widths a settings file need not name
+
         /// <summary>Reads the settings file (missing: nothing); applies the theme and the recent files, then OnSetting gets every key.</summary>
         public void Load() {
             string[] lines;
@@ -106,6 +108,7 @@ namespace NjTui {
                 }
                 Set(lines[i].Substring(0, eq).Trim(), lines[i].Substring(eq + 1).Trim());
             }
+            _widthDefaults = _app.TextWidths.ToString();    // what the program set before loading
             _app.TextWidths.Read(Get("text.widths", null));
             string theme = Get("theme", null);
             Theme th = theme != null ? ThemeOf(theme) : null;
@@ -129,7 +132,7 @@ namespace NjTui {
         /// <summary>Writes the settings file (theme, recent files, WriteSettings' lines, the other keys); false with a message when it fails.</summary>
         public bool Save() {
             Set("theme", _app.Theme.Name);
-            if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != new TextWidths().ToString()) {
+            if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != _widthDefaults) {
                 Set("text.widths", _app.TextWidths.ToString());
             }
             for (int i = 0; i < MaxRecent; i++) {

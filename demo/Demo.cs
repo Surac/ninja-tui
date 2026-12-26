@@ -258,9 +258,10 @@ namespace TuiDemo {
                 app.DockWindow(write, DockSite.Editor, 0);
                 return;
             }
-            if (what.StartsWith("rich:", StringComparison.Ordinal)) {
+            if (what.StartsWith("rich:", StringComparison.Ordinal) || what.StartsWith("share:", StringComparison.Ordinal)) {
                 RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
-                rich.Memo.Load(what.Substring(5));
+                rich.Memo.Fit = what.StartsWith("share:", StringComparison.Ordinal) ? RichFit.Markdown : RichFit.Page;
+                rich.Memo.Load(what.Substring(what.IndexOf(':') + 1));
                 rich.Memo.LineSeal = delegate(int line) {
                     List<RichRun> runs = rich.Memo.Runs(line);
                     bool todo = runs.Count > 0 && runs[0].Text.StartsWith("TODO", StringComparison.Ordinal);
