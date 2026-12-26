@@ -218,7 +218,7 @@ namespace NjTui {
                 s.Text(Bounds.X + 1, Bounds.Y, f, t.InputSel);
             }
             _list.Layout();
-            _list.Draw(s);
+            _list.DrawState(s);
         }
 
         /// <summary>Typing filters, Backspace takes a letter back, Enter chooses, Esc closes; the rest moves in the list.</summary>

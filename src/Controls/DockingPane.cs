@@ -112,11 +112,11 @@ namespace NjTui {
             for (int i = 0; i < Controls.Count; i++) {
                 Controls[i].Layout();
                 if (Controls[i] != Focus) {
-                    Controls[i].Draw(s);
+                    Controls[i].DrawState(s);
                 }
             }
             if (Focus != null) {
-                Focus.Draw(s);
+                Focus.DrawState(s);
             }
         }
 

@@ -89,7 +89,7 @@ namespace NjTui {
         /// <summary>Draws output and the command line.</summary>
         public override void Draw(Screen s) {
             Output.Bounds = new Rect(Bounds.X, Bounds.Y, Bounds.W, Math.Max(1, Bounds.H - 1));
-            Output.Draw(s);
+            Output.DrawState(s);
             Rect r = Bounds;
             int y = r.Y + r.H - 1;
             string p = Prompt;
@@ -105,7 +105,7 @@ namespace NjTui {
             Dialog fake = new Dialog("", 0, 0);
             fake.Focus = Focused && (Host == null || App.Modal.Count == 0) && !App.MenuActive ? Cmd : null;
             Cmd.Parent = fake;
-            Cmd.Draw(s);
+            Cmd.DrawState(s);
         }
 
         /// <summary>Typing goes to the command line; Enter runs it, Ctrl+C stops the newest job, Ctrl+L clears.</summary>

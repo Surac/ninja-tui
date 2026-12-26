@@ -1,0 +1,12 @@
+keys \ef
+keys s
+expect Sixel pictures
+expect [ ] Tab edges
+keys \et
+expect [X] Tab edges
+click OK
+keys \ef
+keys s
+expect [X] Tab edges
+press {Esc}
+absent Redraw budget

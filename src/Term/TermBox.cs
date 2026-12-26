@@ -577,7 +577,7 @@ namespace NjTui {
                 Dialog fake = new Dialog("", 0, 0);
                 fake.Focus = Live ? Line : null;
                 Line.Parent = fake;
-                Line.Draw(s);
+                Line.DrawState(s);
             }
         }
 

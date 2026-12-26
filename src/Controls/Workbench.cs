@@ -634,7 +634,10 @@ namespace NjTui {
                     w.Resized();
                 }
                 s.Clip = ar.Content;
+                SixelChoice outer = s.Sixel;
+                s.Sixel = w.Sixel;
                 w.Draw(s);
+                s.Sixel = outer;
                 s.Clip = new Rect(0, 0, s.Width, s.Height);
             }
             TintSurfaces(s, areas);
@@ -1689,7 +1692,7 @@ namespace NjTui {
             if (_menu >= 0 && _item >= 0) {
                 bar.Text = MenuStatusText(s);     // the whole line: the hint, not the segments
                 bar.TextAttr = Theme.StatusBar;
-                bar.Draw(s);
+                bar.DrawState(s);
                 return;
             }
             if (Hover.Length > 0) {
@@ -1709,7 +1712,7 @@ namespace NjTui {
             StatusSegment m = new StatusSegment(Message, Theme.StatusBarHot);
             m.CutLong = true;           // a long message is cut, not dropped
             bar.Segments.Add(m);
-            bar.Draw(s);
+            bar.DrawState(s);
         }
     }
 }

@@ -171,7 +171,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Fit().Draw(s);
+            Fit().DrawState(s);
         }
 
         /// <inheritdoc/>

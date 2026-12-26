@@ -214,9 +214,9 @@ namespace NjTui {
             s.Fill(Bounds, ' ', t.List);
             s.RoundFrame(Bounds, t.List);
             _grid.Layout();
-            _grid.Draw(s);
+            _grid.DrawState(s);
             _more.Layout();
-            _more.Draw(s);
+            _more.DrawState(s);
         }
 
         public override bool OnMouse(KeyEvent e) {

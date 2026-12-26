@@ -122,7 +122,7 @@ namespace NjTui {
                 Content.Bounds = c;
                 Content.Width = c.W;
                 Content.Height = c.H;
-                Content.Draw(s);
+                Content.DrawState(s);
             } else if (DrawContent != null) {
                 DrawContent(s, c);
             }

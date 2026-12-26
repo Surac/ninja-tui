@@ -36,7 +36,7 @@ namespace NjTui {
 
     /// <summary>How a picture box draws.</summary>
     public enum PictureMode {
-        /// <summary>The default: half blocks, on every terminal.</summary>
+        /// <summary>The default: Sixel where picture views are switched to it (SixelUse.Pictures), else half blocks.</summary>
         Auto,
         /// <summary>Block characters with colors.</summary>
         Blocks,
@@ -63,7 +63,7 @@ namespace NjTui {
             return QuadChars[bits & 15];
         }
 
-        static readonly string[] Texts = { "~A~uto (half blocks)", "~H~alf blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
+        static readonly string[] Texts = { "~A~utomatic", "~H~alf blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
 
         /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 Sixel.</summary>
         public static int Kind(PictureMode mode, PictureCells cells) {
@@ -247,13 +247,17 @@ namespace NjTui {
             SetPicture(px, image.W, image.H, 1.0);
         }
 
-        /// <summary>True when the picture is drawn with Sixel (only Mode Sixel, never by itself).</summary>
+        /// <summary>True when the picture is drawn with Sixel: Mode Sixel, or Mode Auto where the control or the program's
+        /// switch asks for it and the terminal has Sixel.</summary>
         public bool UsesSixel(Screen s) {
-            return Mode == PictureMode.Sixel && s.GraphicsAllowed;
+            if (!s.GraphicsAllowed) {
+                return false;
+            }
+            return Mode == PictureMode.Sixel || Mode == PictureMode.Auto && s.HasSixel && s.Uses(SixelUse.Pictures);
         }
 
         /// <summary>The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).</summary>
-        Rect Fit(int w, int h, double aspect) {
+        Rect Fit(int w, int h, double aspect, bool sixel) {
             Rect b = Bounds;
             if (w <= 0 || h <= 0 || b.W <= 0 || b.H <= 0) {
                 return new Rect(b.X, b.Y, 0, 0);
@@ -261,7 +265,7 @@ namespace NjTui {
             if (Stretch) {
                 return b;
             }
-            if (WholeScale && Mode != PictureMode.Sixel && Mode != PictureMode.Kitty) {
+            if (WholeScale && !sixel && Mode != PictureMode.Kitty) {
                 int k = Factor(b.W, b.H * 2, w, h, aspect);
                 if (k > 0) {
                     int cw2 = Math.Min(b.W, (int)Math.Round(w * k * aspect)), ch2 = Math.Min(b.H, (h * k + 1) / 2);
@@ -284,7 +288,7 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Picture");
-            Entry(m, "~A~uto (half blocks)", delegate() { Mode = PictureMode.Auto; }, delegate() { return Mode == PictureMode.Auto; });
+            Entry(m, "~A~utomatic", delegate() { Mode = PictureMode.Auto; }, delegate() { return Mode == PictureMode.Auto; });
             Entry(m, "~B~lock graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
             Entry(m, "~S~ixel", delegate() { Mode = PictureMode.Sixel; }, delegate() { return Mode == PictureMode.Sixel; });
             Entry(m, "~K~itty graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
@@ -326,7 +330,7 @@ namespace NjTui {
                 string text = EmptyText.Length > b.W - 2 ? Hot.Shorten(EmptyText, Math.Max(0, b.W - 2)) : EmptyText;
                 s.Text(b.X + 1, b.Y + Math.Max(0, b.H / 2 - 1), text, App.Theme.List);
             }
-            Rect r = Fit(w, h, aspect);
+            Rect r = Fit(w, h, aspect, UsesSixel(s));
             _drawn = r;
             if (r.W <= 0 || r.H <= 0 || px.Length < w * h) {
                 return;

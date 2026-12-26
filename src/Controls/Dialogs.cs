@@ -47,11 +47,18 @@ namespace NjTui {
             if (!Visible) {
                 return;
             }
+            SixelChoice outer = s.Sixel;
+            if (Sixel != SixelChoice.Setting) {
+                s.Sixel = Sixel;
+            }
             Draw(s);
+            s.Sixel = outer;
             if (!Enabled) {
                 s.Dim(Bounds, App.Theme.DisabledRgb);
             }
         }
+        /// <summary>Sixel for what this control draws, whatever the program's switches say (Setting: follow them).</summary>
+        public SixelChoice Sixel;
         /// <summary>the dialog or pane that holds the control</summary>
         public ControlSurface Parent;
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>

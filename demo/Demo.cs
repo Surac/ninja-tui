@@ -301,10 +301,8 @@ namespace TuiDemo {
             Languages.RegisterBuiltIn();
             WorkbenchApp app = new WorkbenchApp();
             Menu file = new Menu("~F~ile");
-            file.Add("~P~icture symbols", "", null, "Buttons, boxes and arrows as small Sixel pictures")
-                .Do(delegate() { app.IconPictures = !app.IconPictures; })
-                .Check(delegate() { return app.IconPictures && app.CanShowIcons; })
-                .When(delegate() { return app.CanShowIcons; }, "The terminal shows no Sixel pictures or does not tell its cell size");
+            file.Add("~S~ixel pictures...", "", null, "What is drawn with Sixel; measure the terminal")
+                .Do(delegate() { SixelDialog.Show(app); });
             file.Separator();
             file.Add("E~x~it", "Ctrl+Q", "demo.exit", "Leave the program");
             app.Menus.Add(file);

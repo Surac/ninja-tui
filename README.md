@@ -20,6 +20,12 @@ Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the
 Big text is drawn with half blocks, quadrant blocks or Sixel pixels: `Screen.DefaultBigPixels` sets it for all, and
 `BigPixels` of a call, a sheet cell or a paragraph follows that default or chooses its own. Environment variables are `NJTUI_*`.
 
+Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures; none by default).
+A control, window or dialog overrides that for what it draws (`Sixel` = `On`, `Off` or `Setting`); an explicit
+`PictureBox.Mode` or `BigPixels` still says more exactly. `SixelDialog.Show` lets the user choose, and its Auto detect
+measures the terminal (test pictures, each followed by a cursor position request) and proposes what stays within
+`UiApp.SixelBudgetMs` for a full redraw. A program keeps both values in its settings.
+
 Sixel is found by asking the terminal (in a Windows console: Windows Terminal by `WT_SESSION`). Where that fails,
 `NJTUI_SIXEL=on` or `off` sets it, and `NJTUI_CELL=WxH` (pixels of one cell, e.g. `9x18`) sets the cell size. With
 `on`, the whole way to the screen has to pass Sixel on; a part that drops it leaves the big text empty. The console
@@ -29,7 +35,7 @@ of Windows 11 drops it over SSH, so leave it unset there.
 
 | Path | What |
 |---|---|
-| `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`, optional grey steps: per call, `SheetCell.Smooth`, `Screen.SmoothHeadings`), small pictures for buttons, check boxes, arrows, seals and tab edges on Sixel terminals (`IconPicture`; off until the program sets `UiApp.IconPictures`, offered when `UiApp.CanShowIcons`) |
+| `src/Base/` | screen, input, terminal I/O, clipboard, encodings, colour models, pixel fonts, big block fonts for text 3 to 5 rows high (`BigFont`, `Screen.Big`, optional grey steps: per call, `SheetCell.Smooth`, `Screen.SmoothHeadings`), small pictures for buttons, check boxes, arrows, seals and tab edges on Sixel terminals (`IconPicture`, shown when `UiApp.CanShowIcons`), Sixel switches and cost measurement (`SixelUse`, `SixelProbe`) |
 | `src/Controls/` | main loop, windows, dialogs, controls (with the sheet grid `SheetView`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench |
 | `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, undo; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), line seals in rich text and line lists (`TextView`), help viewer |
 | `src/Debug/` | debugger windows, waveforms, device views |

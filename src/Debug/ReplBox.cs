@@ -89,7 +89,7 @@ namespace NjTui {
         /// <summary>The output and the input line with its prompt.</summary>
         public override void Draw(Screen s) {
             Output.Bounds = new Rect(Bounds.X, Bounds.Y, Bounds.W, Math.Max(1, Bounds.H - 1));
-            Output.Draw(s);
+            Output.DrawState(s);
             Rect r = Bounds;
             int y = r.Y + r.H - 1;
             s.Fill(new Rect(r.X, y, r.W, 1), ' ', App.Theme.Tool);
@@ -100,7 +100,7 @@ namespace NjTui {
             Dialog fake = new Dialog("", 0, 0);
             fake.Focus = Focused && (Host == null || App.Modal.Count == 0) && !App.MenuActive ? Input : null;
             Input.Parent = fake;
-            Input.Draw(s);
+            Input.DrawState(s);
         }
 
         /// <summary>Enter runs the line, Tab completes the word before the cursor, Ctrl+C interrupts, Ctrl+L clears.</summary>

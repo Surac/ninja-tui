@@ -73,7 +73,7 @@ namespace NjTui {
         public override void DrawContent(Screen s) {
             int n = Running;
             Title = n > 0 ? "Terminal (" + n + " running)" : "Terminal";
-            Laid().Draw(s);
+            Laid().DrawState(s);
         }
 
         /// <inheritdoc/>

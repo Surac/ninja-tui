@@ -218,6 +218,26 @@ namespace NjTui {
         /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
         public bool SmoothHeadings;
 
+        /// <summary>The kinds of Sixel pictures the program switched on (UiApp.SixelUses).</summary>
+        public SixelUse SixelUses;
+        /// <summary>What the control or window being drawn says about Sixel (Control.Sixel, Window.Sixel).</summary>
+        public SixelChoice Sixel;
+        /// <summary>Small pictures are possible: the terminal has Sixel and tells the size of its cells.</summary>
+        public bool SmallPictures;
+
+        /// <summary>A kind of Sixel picture is wanted here: by the control being drawn, else by the program's switch.</summary>
+        public bool Uses(SixelUse use) {
+            return Sixel == SixelChoice.On || Sixel == SixelChoice.Setting && (SixelUses & use) != 0;
+        }
+
+        /// <summary>What big text that does not choose itself is drawn with here (never Default).</summary>
+        public BigPixels BigKind() {
+            if (Uses(SixelUse.BigText)) {
+                return BigPixels.Sixel;
+            }
+            return Sixel == SixelChoice.Off && DefaultBigPixels == BigPixels.Sixel ? BigPixels.Quadrant : DefaultBigPixels;
+        }
+
         /// <summary>What big text is drawn with where it does not choose itself (never Default).</summary>
         public BigPixels DefaultBigPixels = BigPixels.Half;
 
@@ -247,7 +267,7 @@ namespace NjTui {
         /// </summary>
         public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1, BigPixels pixels = BigPixels.Default) {
             if (pixels == BigPixels.Default) {
-                pixels = DefaultBigPixels;
+                pixels = BigKind();
             }
             // whole letters only: a text that passes the right edge ends before the first letter that does not fit
             int room = Math.Min(Clip.X + Clip.W, Width) - x;
@@ -433,12 +453,9 @@ namespace NjTui {
                 SetStyle(x, y, StyleBlink);
             } else {
                 // a badge: rounded in the seal's colors, the row beside it at its corners
-                Picture(x, y, 1, seal.Picture ?? IconPicture.Of(seal.Mark) ?? IconPicture.Letter(seal.Mark), x > 0 ? x - 1 : x + 1);
+                Picture(SixelUse.Seals, x, y, 1, seal.Picture ?? IconPicture.Of(seal.Mark) ?? IconPicture.Letter(seal.Mark), x > 0 ? x - 1 : x + 1);
             }
         }
-
-        /// <summary>The program switched small pictures on (UiApp.IconPictures).</summary>
-        public bool IconPictures;
 
         /// <summary>
         /// Puts a small picture over columns cells that were just drawn in their text form: the text stays where no
@@ -446,12 +463,12 @@ namespace NjTui {
         /// something is drawn over these cells later.
         /// </summary>
         public void Picture(int x, int y, int columns, IconPicture picture) {
-            Picture(x, y, columns, picture, -1);
+            Picture(SixelUse.Symbols, x, y, columns, picture, -1);
         }
 
-        /// <summary>Picture; around: a cell of the row whose background rounds the corners off (-1: a full rectangle).</summary>
-        void Picture(int x, int y, int columns, IconPicture picture, int around) {
-            if (picture == null || !IconPictures || !HasSixel || !Color256 || Rgb == null || Rgb.Length < 16 || columns < 1
+        /// <summary>Picture of a kind; around: a cell of the row whose background rounds the corners off (-1: a full rectangle).</summary>
+        void Picture(SixelUse use, int x, int y, int columns, IconPicture picture, int around) {
+            if (picture == null || !Uses(use) || !SmallPictures || !Color256 || Rgb == null || Rgb.Length < 16 || columns < 1
                 || x < Math.Max(Clip.X, 0) || y < Math.Max(Clip.Y, 0) || x + columns > Math.Min(Clip.X + Clip.W, Width)
                 || y >= Math.Min(Clip.Y + Clip.H, Height - 1)) {
                 return;
@@ -508,7 +525,7 @@ namespace NjTui {
         /// color gets its edge as a line, brighter for the front tab.
         /// </summary>
         public void TabEnd(int x, int y, bool left, int tabX, int backX, bool front) {
-            if (!IconPictures || !HasSixel || !Color256 || Rgb == null || Rgb.Length < 16 || x < Math.Max(Clip.X, 0)
+            if (!Uses(SixelUse.TabEdges) || !SmallPictures || !Color256 || Rgb == null || Rgb.Length < 16 || x < Math.Max(Clip.X, 0)
                 || y < Math.Max(Clip.Y, 0) || x >= Math.Min(Clip.X + Clip.W, Width) || y >= Math.Min(Clip.Y + Clip.H, Height - 1)
                 || tabX < 0 || tabX >= Width || backX < 0 || backX >= Width) {
                 return;

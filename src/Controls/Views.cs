@@ -566,6 +566,8 @@ namespace NjTui {
         public UiApp App;
         /// <summary>Help topic F1 opens for the view ("": the default).</summary>
         public string HelpContext = "";
+        /// <summary>Sixel for what the view and its controls draw, whatever the program's switches say (Setting: follow them).</summary>
+        public SixelChoice Sixel;
 
         /// <summary>Draws the view.</summary>
         public virtual void Draw(Screen s) {

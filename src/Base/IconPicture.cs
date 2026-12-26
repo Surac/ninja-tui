@@ -1,5 +1,5 @@
 // Small pictures for symbols (window buttons, tool bar, check boxes, arrows, seals): shown as Sixel pixels over their
-// cells when the terminal has Sixel and the program switched them on (UiApp.IconPictures); else the characters stay.
+// cells when the terminal has Sixel and the program switched them on (UiApp.SixelUses); else the characters stay.
 using System;
 using System.Collections.Generic;
 

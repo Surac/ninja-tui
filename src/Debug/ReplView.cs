@@ -85,7 +85,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Laid().Draw(s);
+            Laid().DrawState(s);
         }
 
         /// <inheritdoc/>

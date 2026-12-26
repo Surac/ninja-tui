@@ -157,7 +157,7 @@ namespace NjTui {
         public override void Draw(Screen s) {
             _columns = Math.Max(20, Bounds.W - 3);
             Output.Bounds = Bounds;
-            Output.Draw(s);
+            Output.DrawState(s);
             if (Running && Focused && Output.Follow) {
                 Rect r = Bounds;
                 int row = Output.Lines.Count - 1 - Output.FirstLine;

@@ -256,7 +256,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
-            Box.Draw(s);
+            Box.DrawState(s);
         }
 
         /// <summary>Line:column and the modified mark on the bottom frame.</summary>

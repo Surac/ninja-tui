@@ -436,9 +436,12 @@ namespace NjTui {
             set { _sixel = value ? 1 : 0; }
         }
 
-        /// <summary>Show window buttons, tool bar, check boxes, arrows and seals as small Sixel pictures where the terminal
-        /// has Sixel (a setting of the program; off by default).</summary>
-        public bool IconPictures;
+        /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
+        /// default).</summary>
+        public SixelUse SixelUses;
+        /// <summary>The time a full redraw with Sixel pictures may take, for Auto detect (100 ms still feels instantaneous,
+        /// Nielsen's response time limits).</summary>
+        public int SixelBudgetMs = 100;
         bool _cellReported;
 
         /// <summary>The terminal can show small pictures: it has Sixel and tells the pixel size of its cells (a picture of
@@ -674,7 +677,9 @@ namespace NjTui {
                 s.Rgb = Theme.Rgb;
                 s.Invalidate();
             }
-            s.IconPictures = IconPictures && CanShowIcons;
+            s.SixelUses = SixelUses;
+            s.SmallPictures = CanShowIcons;
+            s.Sixel = SixelChoice.Setting;
             s.HasSixel = HasSixel;
             s.CellPixelW = CellPixelW;
             s.CellPixelH = CellPixelH;
@@ -685,14 +690,18 @@ namespace NjTui {
                     continue;
                 }
                 s.Clip = new Rect(0, 0, s.Width, s.Height);
+                s.Sixel = Windows[i].Sixel;
                 Windows[i].Draw(s);
+                s.Sixel = SixelChoice.Setting;
             }
             s.Clip = new Rect(0, 0, s.Width, s.Height);
             DrawDropGuide(s);
             for (int i = 0; i < Modal.Count; i++) {
                 s.CursorX = -1;
                 s.GraphicsAllowed = i == Modal.Count - 1 && _menu < 0;
+                s.Sixel = Modal[i].Sixel;
                 Modal[i].Draw(s);
+                s.Sixel = SixelChoice.Setting;
                 s.Clip = new Rect(0, 0, s.Width, s.Height);
             }
             DrawMenuBar(s);
@@ -1539,7 +1548,7 @@ namespace NjTui {
             }
             tb.Width = Math.Max(0, right - x);
             tb.Bounds = new Rect(x, 0, tb.Width, 1);
-            tb.Draw(s);
+            tb.DrawState(s);
         }
 
         /// <summary>Columns the tool bar needs in the menu bar (0 without buttons).</summary>

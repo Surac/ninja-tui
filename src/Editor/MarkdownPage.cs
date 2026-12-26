@@ -136,7 +136,7 @@ namespace NjTui {
                     continue;
                 }
                 PageLine hl = _lines[k];
-                if (hl.Font != null && Left == 0 && (s.SmoothHeadings || s.DefaultBigPixels != BigPixels.Half)) {
+                if (hl.Font != null && Left == 0 && (s.SmoothHeadings || s.BigKind() != BigPixels.Half)) {
                     // headings are wrapped to the page, so a row never passes its right edge
                     s.BigRow(r.X + 1, r.Y + y, hl.Heading, hl.Font, hl.Row, hl.Attr.Count > 0 ? hl.Attr[0] : t.Tool, s.SmoothHeadings);
                     continue;
