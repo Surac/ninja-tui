@@ -10,7 +10,7 @@ namespace NjTui {
         /// <summary>In the top frame line; a hot letter focuses the first member</summary>
         public string Title { get; set; }
         /// <summary>The controls inside the frame.</summary>
-        public List<Control> Members { get; set; } = new List<Control>();
+        public List<Control> Members { get; } = new List<Control>();
 
         /// <summary>A group box around controls: the frame lies one column left and right of them and one row above and below.</summary>
         public GroupBox(string title, params Control[] members) {

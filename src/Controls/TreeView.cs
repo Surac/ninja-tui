@@ -17,7 +17,7 @@ namespace NjTui {
         /// <summary>A changed value: the row is marked with colour, 100 just now, falling to 0</summary>
         public int Heat { get; set; }
         /// <summary>The child nodes.</summary>
-        public List<TreeNode> Children { get; set; } = new List<TreeNode>();
+        public List<TreeNode> Children { get; } = new List<TreeNode>();
         /// <summary>The node is expanded.</summary>
         public bool Open {
             get { return _open; }

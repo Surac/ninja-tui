@@ -15,7 +15,7 @@ namespace NjTui {
         /// <summary>The topic's title (its heading).</summary>
         public string Title { get; set; }
         /// <summary>The Markdown lines of the topic.</summary>
-        public List<string> Source { get; set; } = new List<string>();
+        public List<string> Source { get; } = new List<string>();
         /// <summary>Manual file name, or null for generated topics</summary>
         public string File { get; set; }
         /// <summary>Directory that relative file links start from (README pages), or null</summary>
@@ -60,11 +60,11 @@ namespace NjTui {
         /// <summary>All topics by id.</summary>
         public Dictionary<string, HelpTopic> Topics { get; set; } = new Dictionary<string, HelpTopic>(StringComparer.OrdinalIgnoreCase);
         /// <summary>The topics in reading order.</summary>
-        public List<HelpTopic> Order { get; set; } = new List<HelpTopic>();
+        public List<HelpTopic> Order { get; } = new List<HelpTopic>();
         /// <summary>The index entries.</summary>
-        public List<HelpIndexEntry> Index { get; set; } = new List<HelpIndexEntry>();
+        public List<HelpIndexEntry> Index { get; } = new List<HelpIndexEntry>();
         /// <summary>Topic ids of the manuals' first headings</summary>
-        public List<string> Manuals { get; set; } = new List<string>();
+        public List<string> Manuals { get; } = new List<string>();
         readonly Dictionary<string, string> _fileStart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Loads the manuals (*.md) of the given folders; a file name found in a later folder replaces the earlier one.</summary>

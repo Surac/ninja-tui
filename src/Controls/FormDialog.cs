@@ -50,7 +50,7 @@ namespace NjTui {
         /// <summary>The digits after the point of a Fixed field.</summary>
         public int Decimals { get; set; }
         /// <summary>The choices of a Combo field.</summary>
-        public List<string> Items { get; set; } = new List<string>();
+        public List<string> Items { get; } = new List<string>();
         /// <summary>A Color field may also be empty (Value -1, shown as "none").</summary>
         public bool AllowNone { get; set; }
         /// <summary>The file mask of a File field.</summary>

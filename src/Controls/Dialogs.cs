@@ -1641,7 +1641,7 @@ namespace NjTui {
     /// <summary>A scrolling list; Enter or a double click raises ItemActivate.</summary>
     public sealed class ListBox : Control, IChoiceControl {
         /// <summary>The item texts.</summary>
-        public List<string> Items { get; set; } = new List<string>();
+        public List<string> Items { get; } = new List<string>();
         /// <summary>The program's one list behaviour</summary>
         public readonly ListNav Nav = new ListNav();
         /// <summary>Runs before each paint, when the list has its final size: item texts that depend on the width are made here</summary>
@@ -1649,7 +1649,7 @@ namespace NjTui {
         /// <summary>Several items can be marked: Space, Shift+Up/Down, Ctrl+A, Ctrl/Shift+click</summary>
         public bool Multi { get; set; }
         /// <summary>Multi: the marked items (kept as long as Items)</summary>
-        public List<bool> Checked { get; set; } = new List<bool>();
+        public List<bool> Checked { get; } = new List<bool>();
         /// <summary>Multi: true for a row that only heads a group (no check box, cannot be marked)</summary>
         public Func<int, bool> IsHeading { get; set; }
         int _anchor = -1;               // Multi: where a Shift range starts
@@ -2067,7 +2067,7 @@ namespace NjTui {
         /// appended to.</summary>
         public bool ConfirmOverwrite { get; set; } = true;
         /// <summary>The types to choose from; the chosen mask filters the list, and in a save dialog sets the extension.</summary>
-        public List<FileType> Types { get; set; } = new List<FileType>();
+        public List<FileType> Types { get; } = new List<FileType>();
         /// <summary>The chosen type (index into Types); holds the last choice after the dialog.</summary>
         public int Type { get; set; }
         /// <summary>Draws a preview of the chosen file into a rectangle beside the list (null: no preview).</summary>

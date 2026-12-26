@@ -117,7 +117,7 @@ namespace NjTui {
         /// <summary>Editor groups side by side.</summary>
         public int EditorGroups { get; set; } = 1;
         /// <summary>The buttons of the activity bar.</summary>
-        public List<ActivityItem> Activities { get; set; } = new List<ActivityItem>();
+        public List<ActivityItem> Activities { get; } = new List<ActivityItem>();
         /// <summary>Background jobs and other facts at the right of the status bar</summary>
         public string StatusRight { get; set; } = "";
         /// <summary>Command a click on StatusRight runs (empty: none)</summary>

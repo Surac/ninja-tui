@@ -64,13 +64,13 @@ namespace NjTui {
         /// <summary>The colors (the dark scheme until SetTheme picks another).</summary>
         public Theme Theme { get; set; } = Theme.Dark();
         /// <summary>The pull-down menus of the menu bar.</summary>
-        public List<Menu> Menus { get; set; } = new List<Menu>();
+        public List<Menu> Menus { get; } = new List<Menu>();
         /// <summary>The key items of the status line.</summary>
-        public List<StatusItem> Status { get; set; } = new List<StatusItem>();
+        public List<StatusItem> Status { get; } = new List<StatusItem>();
         /// <summary>The windows, back to front.</summary>
-        public List<Window> Windows { get; set; } = new List<Window>();
+        public List<Window> Windows { get; } = new List<Window>();
         /// <summary>The modal views (dialogs, open menus), the last one on top.</summary>
-        public List<View> Modal { get; set; } = new List<View>();
+        public List<View> Modal { get; } = new List<View>();
         /// <summary>The view that gets all mouse events while a button is held (null: none).</summary>
         public View Capture { get; set; }
         /// <summary>Set to end the main loop.</summary>
@@ -108,7 +108,7 @@ namespace NjTui {
         int _moreX = -1, _moreW;        // the "+N" of the last drawing
 
         /// <summary>Buttons in the menu bar after the titles (workbench)</summary>
-        public List<ToolButton> ToolBar { get; set; } = new List<ToolButton>();
+        public List<ToolButton> ToolBar { get; } = new List<ToolButton>();
         /// <summary>Where the pointer is (moves without a button)</summary>
         public int PointerX { get; set; } = -1;
         /// <summary>Row of the pointer (-1: unknown).</summary>

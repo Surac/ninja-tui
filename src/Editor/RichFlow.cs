@@ -12,7 +12,7 @@ namespace NjTui {
         /// <summary>Rows.</summary>
         public int Height { get; set; }
         /// <summary>Parts that stay free, in the frame's own cells (0, 0 is its top left).</summary>
-        public List<Rect> Exclude { get; set; } = new List<Rect>();
+        public List<Rect> Exclude { get; } = new List<Rect>();
 
         /// <summary>A frame of a size.</summary>
         public RichFrame(int width, int height) {

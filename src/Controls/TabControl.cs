@@ -10,7 +10,7 @@ namespace NjTui {
     /// <summary>A tab control: a frame whose top line holds the tab titles; each tab is a page of controls of the dialog.</summary>
     public sealed class TabControl : Control, IChoiceControl {
         /// <summary>The tab titles ("~" marks the hot letter).</summary>
-        public List<string> Titles { get; set; } = new List<string>();
+        public List<string> Titles { get; } = new List<string>();
         /// <summary>The controls of each page.</summary>
         public List<List<Control>> Pages { get; set; } = new List<List<Control>>();
         /// <summary>No frame: the titles in the top row, a line under them (a tab control that fills a dialog)</summary>

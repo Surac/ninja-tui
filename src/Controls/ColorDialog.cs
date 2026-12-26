@@ -9,7 +9,7 @@ namespace NjTui {
     /// <summary>A grid of colour cells.</summary>
     public sealed class ColorGrid : Control, IChoiceControl {
         /// <summary>RGB of each cell</summary>
-        public List<int> Colors { get; set; } = new List<int>();
+        public List<int> Colors { get; } = new List<int>();
         /// <summary>Cells per row.</summary>
         public int Cols { get; set; } = 8;
         /// <summary>Width of one cell in columns.</summary>

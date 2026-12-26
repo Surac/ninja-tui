@@ -27,7 +27,7 @@ namespace NjTui {
         /// <summary>Name of a text icon (TextIcons.Names) for the icon view, drawn 11 x 5 cells large; null: the one-cell Icon.</summary>
         public string TextIcon { get; set; }
         /// <summary>The further cells of the details view.</summary>
-        public List<string> Cells { get; set; } = new List<string>();
+        public List<string> Cells { get; } = new List<string>();
         /// <summary>Marked for a multiple selection.</summary>
         public bool Marked { get; set; }
         /// <summary>A value that changed, marked with "•" and colour: 100 just now, falling to 0 as the mark fades</summary>
@@ -55,9 +55,9 @@ namespace NjTui {
         /// <summary>The items.</summary>
         public List<ListViewItem> Items { get; set; } = new List<ListViewItem>();
         /// <summary>Heads of the details view (the first is the text)</summary>
-        public List<string> Columns { get; set; } = new List<string>();
+        public List<string> Columns { get; } = new List<string>();
         /// <summary>Their widths (missing: 12)</summary>
-        public List<int> Widths { get; set; } = new List<int>();
+        public List<int> Widths { get; } = new List<int>();
         /// <summary>How the items are shown.</summary>
         public ListViewMode Mode { get; set; } = ListViewMode.Details;
         /// <summary>Several items can be marked.</summary>

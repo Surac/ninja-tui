@@ -167,7 +167,7 @@ namespace NjTui {
         /// <summary>The key items ("~F1~ Help").</summary>
         public List<StatusItem> Items { get; set; } = new List<StatusItem>();
         /// <summary>From the right edge leftwards</summary>
-        public List<StatusSegment> Segments { get; set; } = new List<StatusSegment>();
+        public List<StatusSegment> Segments { get; } = new List<StatusSegment>();
         /// <summary>Its colour (0: the hot colour of the bar)</summary>
         public byte TextAttr { get; set; }
         /// <summary>Keys as coloured blocks (modern) or as hot letters (classic)</summary>
