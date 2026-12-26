@@ -46,6 +46,12 @@ namespace NjTui {
             _layout = new RichLayout(document);
         }
 
+        /// <summary>Draws what an image block shows (see RichLayout.DrawImage).</summary>
+        public Action<Screen, Rect, string, string> DrawImage {
+            get { return _layout.DrawImage; }
+            set { _layout.DrawImage = value; }
+        }
+
         /// <summary>The number of frames of the last Fill.</summary>
         public int FrameCount {
             get { return _frames.Count; }
@@ -73,11 +79,32 @@ namespace NjTui {
                 int row = 0;
                 while (par < doc.Pars.Count) {
                     RichPar p = doc.Pars[par];
-                    int rows = Math.Max(1, p.Size);
+                    // an image is no higher than the frame, else it would never be placed
+                    int rows = p.ImagePath != null ? Math.Max(1, Math.Min(p.ImageRows, f.Height)) : Math.Max(1, p.Size);
                     if (row + rows > f.Height) {
                         break;
                     }
                     bool placed = false;
+                    if (p.ImagePath != null) {
+                        Rect widest = new Rect(0, 0, 0, 0);
+                        foreach (Rect free in Free(f, row, rows)) {
+                            widest = free.W > widest.W ? free : widest;
+                        }
+                        if (widest.W > 0) {
+                            Placed image = new Placed();
+                            image.Line = _layout.MakeLine(par, 0, 0, widest.W);
+                            image.Line.Height = rows;
+                            image.X = widest.X;
+                            image.Y = row;
+                            image.Width = widest.W;
+                            lines.Add(image);
+                            par++;
+                            row += rows;
+                        } else {
+                            row++;
+                        }
+                        continue;
+                    }
                     foreach (Rect free in Free(f, row, rows)) {
                         int w = free.W - RichLayout.Indent(p), n = p.Text.Length;
                         if (w < 1 || at < n && RichLayout.CharWidth(p, at) > w) {

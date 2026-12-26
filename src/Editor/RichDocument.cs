@@ -48,6 +48,8 @@ namespace NjTui {
         public RichAlign Align;
         public bool Smooth;                             // grey steps in the big font
         public BigPixels Pixels;                        // what the big font is drawn with
+        public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
+        public int ImageRows;                           // the rows it takes
         public int Epoch;                               // the undo step the paragraph was last copied for
 
         /// <summary>A copy with its own text and attributes.</summary>
@@ -117,6 +119,11 @@ namespace NjTui {
                     q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
                     q.Number = q.Number && Has(RichFeatures.Number);
                     q.Table = q.Table && Has(RichFeatures.Table);
+                    if (q.ImagePath != null && !Has(RichFeatures.Image)) {
+                        AppendPlain(q, "![" + q.ImageAlt + "](" + q.ImagePath + ")");
+                        q.ImagePath = null;
+                        q.ImageAlt = null;
+                    }
                     if (!Has(RichFeatures.Layout)) {
                         q.Size = 1;
                         q.Align = RichAlign.Left;
@@ -167,6 +174,12 @@ namespace NjTui {
                 RichPar q = Pars[i];
                 if (i > 0) {
                     sb.Append('\n');
+                }
+                if (q.ImagePath != null) {
+                    // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
+                    bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
+                    sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows).Append('}');
+                    continue;
                 }
                 if (q.Table && Has(RichFeatures.Table)) {
                     sb.Append(q.Text.ToString());
@@ -264,6 +277,10 @@ namespace NjTui {
             for (int i = 0; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
+                if (Has(RichFeatures.Image) && !code && Image(q, line.Trim())) {
+                    Pars.Add(q);
+                    continue;
+                }
                 if (Has(RichFeatures.Blocks)) {
                     if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
                         code = !code;           // the fences are not kept: the lines between them are code
@@ -346,6 +363,56 @@ namespace NjTui {
                 }
             }
             return s.Length > 0;
+        }
+
+        /// <summary>Reads a line that is an image and nothing else, ![text](path) with an optional {height=rows} (4 rows
+        /// without), into a paragraph; false for any other line.</summary>
+        static bool Image(RichPar q, string line) {
+            if (!line.StartsWith("![", StringComparison.Ordinal)) {
+                return false;
+            }
+            int end = MatchBracket(line, 1);
+            if (end < 0 || end + 1 >= line.Length || line[end + 1] != '(') {
+                return false;
+            }
+            int from = end + 2, to;
+            bool angle = from < line.Length && line[from] == '<';
+            if (angle) {
+                from++;
+                to = line.IndexOf(">)", from, StringComparison.Ordinal);
+            } else {
+                to = line.IndexOf(')', from);
+            }
+            if (to <= from) {
+                return false;
+            }
+            string rest = line.Substring(to + (angle ? 2 : 1));
+            int rows = 4;
+            if (rest.Length > 0 && !(rest.StartsWith("{height=", StringComparison.Ordinal) && rest.EndsWith("}", StringComparison.Ordinal) && int.TryParse(rest.Substring(8, rest.Length - 9), out rows))) {
+                return false;
+            }
+            q.ImagePath = line.Substring(from, to - from);
+            q.ImageAlt = line.Substring(2, end - 2);
+            q.ImageRows = Math.Max(1, Math.Min(200, rows));
+            return true;
+        }
+
+        /// <summary>Puts an image block behind paragraph p, or in its place when that is empty; returns where it is.</summary>
+        internal int InsertImage(int p, string path, string alt, int rows) {
+            if (Pars[p].ImagePath != null || Pars[p].Text.Length > 0) {
+                Pars.Insert(++p, New());
+            }
+            RichPar q = New();
+            q.ImagePath = path;
+            q.ImageAlt = alt ?? "";
+            q.ImageRows = Math.Max(1, Math.Min(200, rows));
+            Pars[p] = q;
+            return p;
+        }
+
+        /// <summary>Changes the rows of an image block.</summary>
+        internal void SetImageRows(int p, int rows) {
+            Own(p).ImageRows = Math.Max(1, Math.Min(200, rows));
         }
 
         /// <summary>Adds text without attributes.</summary>
@@ -474,7 +541,7 @@ namespace NjTui {
                     if (i > 0) {
                         sb.Append('\n');
                     }
-                    sb.Append(Pars[i].Text.ToString());
+                    sb.Append(Pars[i].ImagePath != null ? Pars[i].ImageAlt : Pars[i].Text.ToString());
                 }
                 return sb.ToString();
             }
@@ -706,6 +773,26 @@ namespace NjTui {
 
         /// <summary>Deletes from one position to a later one.</summary>
         internal void Delete(int r0, int c0, int r1, int c1) {
+            if (r0 < r1 && Pars[r0].ImagePath != null) {
+                // the selection begins on an image: it goes, the rest of the last paragraph stays
+                if (Pars[r1].ImagePath == null) {
+                    RichPar last = Own(r1);
+                    last.Text.Remove(0, c1);
+                    last.Style.RemoveRange(0, c1);
+                    last.Color.RemoveRange(0, c1);
+                }
+                Pars.RemoveRange(r0, r1 - r0);
+                return;
+            }
+            if (r0 < r1 && Pars[r1].ImagePath != null) {
+                // it ends on one: the image stays, what is selected before it goes
+                RichPar first = Own(r0);
+                first.Text.Length = c0;
+                first.Style.RemoveRange(c0, first.Style.Count - c0);
+                first.Color.RemoveRange(c0, first.Color.Count - c0);
+                Pars.RemoveRange(r0 + 1, r1 - r0 - 1);
+                return;
+            }
             RichPar a = Own(r0), b = Pars[r1];
             if (r0 == r1) {
                 a.Text.Remove(c0, c1 - c0);
@@ -726,6 +813,10 @@ namespace NjTui {
 
         /// <summary>Splits paragraph r at c; the new one is of the same kind of list, table and layout.</summary>
         internal void Split(int r, int c) {
+            if (Pars[r].ImagePath != null) {
+                Pars.Insert(r + 1, New());             // behind an image comes a plain line
+                return;
+            }
             RichPar p = Own(r), q = New();
             q.Bullet = p.Bullet;
             q.Number = p.Number;
@@ -746,6 +837,15 @@ namespace NjTui {
 
         /// <summary>Appends paragraph r + 1 to paragraph r.</summary>
         internal void Join(int r) {
+            if (Pars[r].ImagePath != null || Pars[r + 1].ImagePath != null) {
+                // an image takes no text: only an empty line beside it goes away
+                if (Pars[r + 1].ImagePath == null && Pars[r + 1].Text.Length == 0) {
+                    Pars.RemoveAt(r + 1);
+                } else if (Pars[r].ImagePath == null && Pars[r].Text.Length == 0) {
+                    Pars.RemoveAt(r);
+                }
+                return;
+            }
             RichPar a = Own(r), b = Pars[r + 1];
             a.Text.Append(b.Text.ToString());
             a.Style.AddRange(b.Style);
@@ -757,7 +857,24 @@ namespace NjTui {
         internal void Paste(ref int row, ref int col, List<RichPar> clip) {
             for (int i = 0; i < clip.Count; i++) {
                 RichPar src = clip[i];
-                if (i > 0) {
+                if (src.ImagePath != null && Has(RichFeatures.Image)) {
+                    RichPar image = src.Clone();
+                    image.Epoch = _epoch;
+                    if (Pars[row].ImagePath == null && Pars[row].Text.Length == 0) {
+                        Pars[row] = image;
+                    } else {
+                        if (Pars[row].ImagePath == null && col < Pars[row].Text.Length) {
+                            Split(row, col);
+                        }
+                        Pars.Insert(++row, image);
+                    }
+                    col = 0;
+                    continue;
+                }
+                if (Pars[row].ImagePath != null) {
+                    Pars.Insert(++row, New());          // text goes behind an image
+                    col = 0;
+                } else if (i > 0) {
                     Split(row, col);
                     row++;
                     col = 0;
@@ -889,7 +1006,7 @@ namespace NjTui {
         /// <summary>Makes paragraph p of a kind; a heading, quote, rule or code line is no list item. A rule goes behind a
         /// paragraph that has text. Table rows keep theirs. Returns the paragraph that got the kind.</summary>
         internal int SetKind(int p, RichKind kind) {
-            if (!Has(RichFeatures.Blocks) || Pars[p].Table) {
+            if (!Has(RichFeatures.Blocks) || Pars[p].Table || Pars[p].ImagePath != null) {
                 return p;
             }
             if (kind == RichKind.Rule && Pars[p].Text.Length > 0) {

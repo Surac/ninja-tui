@@ -33,6 +33,10 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Draws what an image block shows: the screen, its rectangle, the path and the text (null: a frame with
+        /// the text). Drawing is clipped to what is in view.</summary>
+        public Action<Screen, Rect, string, string> DrawImage;
+
         /// <summary>The number of visual lines of the last Wrap.</summary>
         public int LineCount {
             get { return Lines.Count; }
@@ -124,7 +128,7 @@ namespace NjTui {
             l.At = at;
             l.Length = length;
             l.Indent = Indent(p);
-            l.Height = p.Size;
+            l.Height = p.ImagePath != null ? p.ImageRows : p.Size;
             l.X = new int[length + 1];
             int shown = length;                 // blanks at the end do not count for the alignment
             while (shown > 0 && p.Text[at + shown - 1] == ' ') {
@@ -173,6 +177,24 @@ namespace NjTui {
             byte field = t.Input;
             RichPar p = _doc.Pars[l.Par];
             bool first = l.At == 0;
+            if (p.ImagePath != null) {
+                Rect area = new Rect(left + 1, y, Math.Max(1, width - 2), l.Height);
+                if (DrawImage != null) {
+                    Rect clip = s.Clip;
+                    int cx = Math.Max(clip.X, area.X), cy = Math.Max(clip.Y, area.Y);
+                    s.Clip = new Rect(cx, cy, Math.Max(0, Math.Min(clip.X + clip.W, area.X + area.W) - cx), Math.Max(0, Math.Min(clip.Y + clip.H, area.Y + area.H) - cy));
+                    DrawImage(s, area, p.ImagePath, p.ImageAlt);
+                    s.Clip = clip;
+                } else {
+                    if (area.H >= 2) {
+                        s.Frame(area, field, false);
+                    }
+                    string label = "[" + p.ImageAlt + "]";
+                    s.Text(area.X + 1, y + area.H / 2, label.Length > area.W - 2 ? Hot.Shorten(label, Math.Max(0, area.W - 2)) : label, field);
+                }
+                s.PutSeal(sealX, y, seal);
+                return;
+            }
             if (p.Kind == 8) {
                 for (int rx = 1; rx < width - 1; rx++) {
                     s.Put(left + rx, y, s.Ascii ? '-' : '─', field);

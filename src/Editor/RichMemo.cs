@@ -70,7 +70,7 @@ namespace NjTui {
         Number = 256,
         /// <summary>tables (rows written as | cell | cell |, aligned on request)</summary>
         Table = 512,
-        /// <summary>inline images: reserved</summary>
+        /// <summary>image blocks: ![text](path){height=rows} on a line of its own</summary>
         Image = 1024,
         /// <summary>block elements: headings (#), quotes (&gt;), rules (---) and code blocks (```)</summary>
         Blocks = 2048,
@@ -372,6 +372,58 @@ namespace NjTui {
             return _pars[p].Table;
         }
 
+        // ---- image blocks ----
+
+        /// <summary>Draws what an image block shows: the screen, its rectangle, the path and the text (null: a frame with
+        /// the text). Drawing is clipped to what is in view.</summary>
+        public Action<Screen, Rect, string, string> DrawImage {
+            get { return _layout.DrawImage; }
+            set { _layout.DrawImage = value; }
+        }
+
+        /// <summary>True when paragraph p is an image block.</summary>
+        public bool IsImage(int p) {
+            return _pars[p].ImagePath != null;
+        }
+
+        /// <summary>The path of image block p (null: no image).</summary>
+        public string ImagePathOf(int p) {
+            return _pars[p].ImagePath;
+        }
+
+        /// <summary>The text that stands for image block p (null: no image).</summary>
+        public string ImageAltOf(int p) {
+            return _pars[p].ImageAlt;
+        }
+
+        /// <summary>The rows image block p takes.</summary>
+        public int ImageRowsOf(int p) {
+            return _pars[p].ImageRows;
+        }
+
+        /// <summary>Puts an image block behind the caret's paragraph (in its place when that is empty), the caret on it;
+        /// needs the Image feature. One step for Undo.</summary>
+        public void InsertImage(string path, string alt, int rows) {
+            if (!Has(RichFeatures.Image) || string.IsNullOrEmpty(path)) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            _ar = -1;
+            _row = _doc.InsertImage(_row, path, alt, rows);
+            _col = 0;
+            Changed();
+        }
+
+        /// <summary>Changes the rows of image block p. One step for Undo.</summary>
+        public void SetImageRows(int p, int rows) {
+            if (_pars[p].ImagePath == null) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            _doc.SetImageRows(p, rows);
+            Changed();
+        }
+
         // ---- kinds, caret and paragraphs ----
 
         /// <summary>What kind of line paragraph p is.</summary>
@@ -648,6 +700,9 @@ namespace NjTui {
             }
             _doc.Begin(_row, _col, text.Length == 1 && text != " " ? "type" : "");
             DeleteSelection();
+            if (_pars[_row].ImagePath != null && text.Length > 0 && text[0] != '\n') {
+                Split();                        // an image holds no text: it goes into a paragraph behind it
+            }
             for (int i = 0; i < text.Length; i++) {
                 char ch = text[i];
                 if (ch == '\r') {
@@ -1039,6 +1094,9 @@ namespace NjTui {
                 q.Align = p.Align;
                 q.Smooth = p.Smooth;
                 q.Pixels = p.Pixels;
+                q.ImagePath = p.ImagePath;
+                q.ImageAlt = p.ImageAlt;
+                q.ImageRows = p.ImageRows;
                 q.Text.Append(p.Text.ToString(from, to - from));
                 q.Style.AddRange(p.Style.GetRange(from, to - from));
                 q.Color.AddRange(p.Color.GetRange(from, to - from));
