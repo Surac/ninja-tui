@@ -1000,9 +1000,11 @@ namespace NjTui {
             return x;
         }
 
+        const int LongPattern = 2000;   // in patterns this long (C++ declarations) backtracking over blanks costs seconds
+
         /// <summary>
         /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones. Atomic groups instead
-        /// where greedy backtracking costs: blanks (\s*+), and a repeated group that holds a repeat, as in (?:\w++|::)++,
+        /// where greedy backtracking costs: blanks (\s*+) in very long patterns, and a repeated group that holds a repeat, as in (?:\w++|::)++,
         /// which would try every way to split a word and take exponential time; and a repeated group without look-ahead.
         /// </summary>
         static string Possessive(string p) {
@@ -1054,7 +1056,7 @@ namespace NjTui {
                         repeatCount++;
                     }
                     if (i + 1 < p.Length && p[i + 1] == '+') {
-                        found.Add(new int[] { atom, i + 1, string.CompareOrdinal(p, atom, "\\s", 0, 2) == 0 || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
+                        found.Add(new int[] { atom, i + 1, p.Length > LongPattern && p[atom] == '\\' && p[atom + 1] == 's' || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
                         i++;
                     } else if (i + 1 < p.Length && p[i + 1] == '?') {
                         i++;
