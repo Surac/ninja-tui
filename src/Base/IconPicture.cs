@@ -47,8 +47,31 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The picture centered in w x h pixels, its proportions kept, edges blended from ink to background.</summary>
-        internal int[] Render(int w, int h, int ink, int back) {
+        static readonly Dictionary<char, IconPicture> Letters = new Dictionary<char, IconPicture>();
+
+        /// <summary>A one-ink picture of any character of the pixel fonts (null: they lack it), for seals.</summary>
+        internal static IconPicture Letter(char mark) {
+            IconPicture p;
+            if (Letters.TryGetValue(mark, out p)) {
+                return p;
+            }
+            PixelFont font = PixelFont.Get(14);
+            if (mark != ' ' && font.Has(mark)) {
+                int[] px = new int[font.Width * font.Height];
+                for (int y = 0; y < font.Height; y++) {
+                    for (int x = 0; x < font.Width; x++) {
+                        px[y * font.Width + x] = font.Pixel(mark, x, y) ? Ink : Clear;
+                    }
+                }
+                p = new IconPicture(font.Width, font.Height, px);
+            }
+            Letters[mark] = p;
+            return p;
+        }
+
+        /// <summary>The picture centered in w x h pixels, its proportions kept, edges blended from ink to background;
+        /// around (0xRRGGBB, -1: none) is what shows outside the rounded corners of a badge.</summary>
+        internal int[] Render(int w, int h, int ink, int back, int around) {
             const int Samples = 4;
             int[] px = new int[w * h];
             // a margin around the picture, as around a character
@@ -64,6 +87,9 @@ namespace NjTui {
                             double fy = (y + (sy + 0.5) / Samples - top) / scale;
                             int c = fx >= 0 && fy >= 0 && fx < Width && fy < Height ? Pixels[(int)fy * Width + (int)fx] : Clear;
                             c = c == Clear ? back : c == Ink ? ink : c;
+                            if (around >= 0 && OutsideBadge(x + (sx + 0.5) / Samples, y + (sy + 0.5) / Samples, w, h)) {
+                                c = around;
+                            }
                             r += (c >> 16) & 255;
                             g += (c >> 8) & 255;
                             b += c & 255;
@@ -71,10 +97,19 @@ namespace NjTui {
                     }
                     int n = Samples * Samples;
                     // few steps per channel keep the Sixel palette and data small
-                    px[y * w + x] = (Step(r / n) << 16) | (Step(g / n) << 8) | Step(b / n);
+                    int mean = ((r / n) << 16) | ((g / n) << 8) | (b / n);
+                    px[y * w + x] = mean == ink || mean == back || mean == around ? mean : (Step(r / n) << 16) | (Step(g / n) << 8) | Step(b / n);
                 }
             }
             return px;
+        }
+
+        /// <summary>True when a point of a w x h cell lies outside the rounded badge in it.</summary>
+        static bool OutsideBadge(double x, double y, int w, int h) {
+            double radius = w * 0.35;
+            double dx = Math.Max(Math.Max(radius - x, x - (w - radius)), 0);
+            double dy = Math.Max(Math.Max(1 + radius - y, y - (h - 1 - radius)), 0);
+            return y < 1 || y > h - 1 || dx * dx + dy * dy > radius * radius;
         }
 
         /// <summary>A channel value on a grid of steps of 5 (pure ink and background survive the Sixel percent scale).</summary>

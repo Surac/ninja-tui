@@ -432,7 +432,8 @@ namespace NjTui {
             if (seal.Blinks) {
                 SetStyle(x, y, StyleBlink);
             } else {
-                Picture(x, y, 1, seal.Picture ?? IconPicture.Of(seal.Mark));
+                // a badge: rounded in the seal's colors, the row beside it at its corners
+                Picture(x, y, 1, seal.Picture ?? IconPicture.Of(seal.Mark) ?? IconPicture.Letter(seal.Mark), x > 0 ? x - 1 : x + 1);
             }
         }
 
@@ -445,22 +446,27 @@ namespace NjTui {
         /// something is drawn over these cells later.
         /// </summary>
         public void Picture(int x, int y, int columns, IconPicture picture) {
+            Picture(x, y, columns, picture, -1);
+        }
+
+        /// <summary>Picture; around: a cell of the row whose background rounds the corners off (-1: a full rectangle).</summary>
+        void Picture(int x, int y, int columns, IconPicture picture, int around) {
             if (picture == null || !IconPictures || !HasSixel || !Color256 || Rgb == null || Rgb.Length < 16 || columns < 1
                 || x < Math.Max(Clip.X, 0) || y < Math.Max(Clip.Y, 0) || x + columns > Math.Min(Clip.X + Clip.W, Width)
                 || y >= Math.Min(Clip.Y + Clip.H, Height - 1)) {
                 return;
             }
-            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns)));
+            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns), around < Width ? around : -1));
         }
 
-        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn)>();
+        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around)>();
         // the pictures made so far, by look: one that stays is encoded once
-        readonly Dictionary<(IconPicture, int, int, int, int), (string Data, long Key)> _iconData = new Dictionary<(IconPicture, int, int, int, int), (string Data, long Key)>();
+        readonly Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)> _iconData = new Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)>();
 
         /// <summary>The frame is drawn: cells that still show the text form of a small picture become blank and get the picture.</summary>
         void MakeIconPictures() {
             for (int k = 0; k < _icons.Count; k++) {
-                (int X, int Y, int Columns, IconPicture Picture, string Drawn) icon = _icons[k];
+                (int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around) icon = _icons[k];
                 if (icon.Y >= Height || icon.X + icon.Columns > Width) {
                     continue;
                 }
@@ -481,17 +487,127 @@ namespace NjTui {
                     _rgb[i] = _rgb[ink];
                     _rgbB[i] = _rgbB[ink];
                 }
-                (IconPicture, int, int, int, int) look = (icon.Picture, fore, back, icon.Columns, CellPixelW * 4096 + CellPixelH);
+                int around = icon.Around < 0 ? -1 : BackRgb(icon.Y * Width + icon.Around);
+                (IconPicture, int, int, int, int, int) look = (icon.Picture, fore, back, around, icon.Columns, CellPixelW * 4096 + CellPixelH);
                 (string Data, long Key) made;
                 if (!_iconData.TryGetValue(look, out made)) {
                     int w = icon.Columns * CellPixelW;
-                    made.Data = SixelCodec.Encode(icon.Picture.Render(w, CellPixelH, fore, back), w, CellPixelH, true);
+                    made.Data = SixelCodec.Encode(icon.Picture.Render(w, CellPixelH, fore, back, around), w, CellPixelH, true);
                     made.Key = ++_bigKeys;
                     _iconData[look] = made;
                 }
                 AddGraphic(icon.X, icon.Y, icon.Columns, 1, made.Data, made.Key);
             }
             _icons.Clear();
+        }
+
+        /// <summary>
+        /// Makes cell (x, y), just drawn as the bracket or blank at one end of a tab, the rounded end of the tab where
+        /// small pictures are on: tabX is a cell of the tab (its background fills the end), backX one of the row around
+        /// it. A line through the cell (a frame line with its bracket) goes on up to the tab; a tab of the row's own
+        /// color gets its edge as a line, brighter for the front tab.
+        /// </summary>
+        public void TabEnd(int x, int y, bool left, int tabX, int backX, bool front) {
+            if (!IconPictures || !HasSixel || !Color256 || Rgb == null || Rgb.Length < 16 || x < Math.Max(Clip.X, 0)
+                || y < Math.Max(Clip.Y, 0) || x >= Math.Min(Clip.X + Clip.W, Width) || y >= Math.Min(Clip.Y + Clip.H, Height - 1)
+                || tabX < 0 || tabX >= Width || backX < 0 || backX >= Width) {
+                return;
+            }
+            _ends.Add((x, y, left, tabX, backX, front, _ch[y * Width + x]));
+        }
+
+        readonly List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn)> _ends = new List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn)>();
+        readonly Dictionary<(bool, int, int, int, int, int, int), (string Data, long Key)> _endData = new Dictionary<(bool, int, int, int, int, int, int), (string Data, long Key)>();
+
+        /// <summary>The background of cell i as shown with 256 colors.</summary>
+        int BackRgb(int i) {
+            return Rgb256(Index256(_rgbB[i] >= 0 ? _rgbB[i] : Rgb[(_at[i] >> 4) & 15]));
+        }
+
+        /// <summary>The foreground of cell i as shown with 256 colors.</summary>
+        int ForeRgb(int i) {
+            return Rgb256(Index256(_rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15]));
+        }
+
+        /// <summary>The frame is drawn: the ends of the tabs get their pictures, in the colors their cells have now.</summary>
+        void MakeTabEnds() {
+            // the colors first: an end may be the neighbor another one reads
+            (bool, int, int, int, int, int, int)[] looks = new (bool, int, int, int, int, int, int)[_ends.Count];
+            for (int k = 0; k < _ends.Count; k++) {
+                (int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn) end = _ends[k];
+                if (end.Y >= Height || end.X >= Width || end.TabX >= Width || end.BackX >= Width || _ch[end.Y * Width + end.X] != end.Drawn) {
+                    continue;                                   // drawn over
+                }
+                int i = end.Y * Width + end.X;
+                int tab = BackRgb(end.Y * Width + end.TabX);
+                int back = BackRgb(end.Y * Width + end.BackX);
+                int line = end.Drawn == ' ' ? 0 : end.Drawn == '╡' || end.Drawn == '╞' ? 2 : 1;
+                int edge = tab != back ? tab : end.Front ? ForeRgb(end.Y * Width + end.TabX) : ForeRgb(i);
+                looks[k] = (end.Left, tab, back, edge, line == 0 ? back : ForeRgb(i), line, CellPixelW * 4096 + CellPixelH);
+            }
+            for (int k = 0; k < _ends.Count; k++) {
+                if (looks[k] == default) {
+                    continue;
+                }
+                (int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn) end = _ends[k];
+                int i = end.Y * Width + end.X;
+                (string Data, long Key) made;
+                if (!_endData.TryGetValue(looks[k], out made)) {
+                    int[] px = TabEndPixels(CellPixelW, CellPixelH, looks[k]);
+                    made.Data = SixelCodec.Encode(px, CellPixelW, CellPixelH, true);
+                    made.Key = ++_bigKeys;
+                    _endData[looks[k]] = made;
+                }
+                _ch[i] = ' ';
+                _st[i] = 0;
+                AddGraphic(end.X, end.Y, 1, 1, made.Data, made.Key);
+            }
+            _ends.Clear();
+        }
+
+        /// <summary>The pixels of one tab end of w x h: the tab with a rounded top corner, the row beside it with its line.</summary>
+        static int[] TabEndPixels(int w, int h, (bool Left, int Tab, int Back, int Edge, int Line, int Lines, int Cell) look) {
+            const int Samples = 4;
+            int[] px = new int[w * h];
+            double side = w * 0.3;                              // where the tab begins
+            double radius = Math.Min(w - side, h * 0.35);
+            double thick = Math.Max(1, h / 14);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int r = 0, g = 0, b = 0, first = -1;
+                    bool mixed = false;
+                    for (int sy = 0; sy < Samples; sy++) {
+                        for (int sx = 0; sx < Samples; sx++) {
+                            double fx = x + (sx + 0.5) / Samples;
+                            double fy = y + (sy + 0.5) / Samples;
+                            if (!look.Left) {
+                                fx = w - fx;
+                            }
+                            int c = look.Back;
+                            double dx = side + radius - fx, dy = radius - fy;
+                            double far = dx > 0 && dy > 0 ? Math.Sqrt(dx * dx + dy * dy) : 0;
+                            if (fx >= side && far <= radius) {
+                                bool rim = fx < side + thick || fy < thick || (far > 0 && far > radius - thick);
+                                c = rim ? look.Edge : look.Tab;
+                            } else if (look.Lines == 1 && Math.Abs(fy - h / 2.0) < thick / 2 + 0.01) {
+                                c = look.Line;
+                            } else if (look.Lines == 2 && Math.Abs(Math.Abs(fy - h / 2.0) - thick * 1.5) < thick / 2 + 0.01) {
+                                c = look.Line;
+                            }
+                            if (first < 0) {
+                                first = c;
+                            }
+                            mixed = mixed || c != first;
+                            r += (c >> 16) & 255;
+                            g += (c >> 8) & 255;
+                            b += c & 255;
+                        }
+                    }
+                    int n = Samples * Samples;
+                    px[y * w + x] = mixed ? ((r / n) << 16) | ((g / n) << 8) | (b / n) : first;
+                }
+            }
+            return px;
         }
 
         /// <summary>True when cell (x, y) lies under a picture of this frame.</summary>
@@ -748,6 +864,7 @@ namespace NjTui {
             StringBuilder sb = _sb;
             sb.Clear();
             MakeBigPictures();
+            MakeTabEnds();
             MakeIconPictures();
             ForgetGoneGraphics();
             bool idx = Color256 && Rgb != null && Rgb.Length >= 16;

@@ -1474,6 +1474,8 @@ namespace NjTui {
                 }
                 bool hover = PointerY == 0 && PointerX >= x && PointerX < x + w;
                 s.Text(x, 0, " " + t.Text + " ", i == sel ? Theme.TabActive : hover ? Theme.Hover : Theme.ToolSel);
+                s.TabEnd(x, 0, true, x + 1, x - 1, i == sel);       // the blanks of the block round it off
+                s.TabEnd(x + w - 1, 0, false, x + 1, x + w, i == sel);
                 t.X = x;
                 x += w + 1;
             }

@@ -229,6 +229,9 @@ namespace NjTui {
                 } else {
                     s.Put(Bounds.X + x + len + 2, Bounds.Y, s.Ascii ? '|' : front ? '╞' : '├', t.Dialog);
                 }
+                int from = Bounds.X + x - 1, to = Bounds.X + x + len + 2;
+                s.TabEnd(from, Bounds.Y, true, from + 1, from, front);
+                s.TabEnd(to, Bounds.Y, false, from + 1, to, front);
                 _x[i] = x;
                 _len[i] = len + 2;
                 x += len + 4;

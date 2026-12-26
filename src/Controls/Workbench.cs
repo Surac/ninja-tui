@@ -893,6 +893,9 @@ namespace NjTui {
                     x += 2;
                 }
                 s.Put(x, ar.Tabs.Y, s.Ascii ? '|' : isFront && focus ? '╞' : '├', line);
+                int left = h.R.X - 1;
+                s.TabEnd(left, ar.Tabs.Y, true, h.R.X, left, isFront);
+                s.TabEnd(x, ar.Tabs.Y, false, h.R.X, x, isFront);
                 x += 3;
             }
             int hidden = tabs.Count - fit;
@@ -910,6 +913,8 @@ namespace NjTui {
                 s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : '┤', line);
                 s.Text(x, ar.Tabs.Y, " " + more + " ", a);
                 s.Put(x + len, ar.Tabs.Y, s.Ascii ? '|' : '├', line);
+                s.TabEnd(x - 1, ar.Tabs.Y, true, x, x - 1, false);
+                s.TabEnd(x + len, ar.Tabs.Y, false, x, x + len, false);
                 TabHit h = new TabHit();
                 h.R = new Rect(x, ar.Tabs.Y, len, 1);
                 h.Button = new TitleButton(' ', ' ', hidden + " more tabs: click for the list", delegate() {
