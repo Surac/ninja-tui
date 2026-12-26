@@ -492,7 +492,7 @@ namespace NjTui {
         /// <summary>
         /// The pixel size of a character cell, as the terminal reports it to CSI 16 t (xterm control sequences, window
         /// operations: the answer is CSI 6 ; height ; width t), else on Linux from the window size of the tty
-        /// (TIOCGWINSZ, ioctl_tty(2): xterm fills the pixel fields); false when neither tells it. NJTUI_CELL=WxH (e.g. 9x18) says it instead.
+        /// (TIOCGWINSZ, ioctl_tty(2): xterm fills the pixel fields); false when neither tells it. A Windows key-record console in Windows Terminal has 10 x 20. NJTUI_CELL=WxH (e.g. 9x18) says it instead.
         /// </summary>
         public bool CellPixels(out int w, out int h) {
             w = 0;
@@ -504,7 +504,14 @@ namespace NjTui {
             w = 0;
             h = 0;
             if (HasKeyRecords) {
-                return false;
+                // no queries here: Windows Terminal draws Sixel on cells of 10 x 20 pixels, as a VT340 has them
+                // (microsoft/terminal pull request 17421)
+                if (Environment.GetEnvironmentVariable("WT_SESSION") == null) {
+                    return false;
+                }
+                w = 10;
+                h = 20;
+                return true;
             }
             Ask();
             int at = _answer.IndexOf("\x1b[6;", StringComparison.Ordinal);
