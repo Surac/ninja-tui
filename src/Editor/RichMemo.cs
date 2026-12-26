@@ -476,6 +476,7 @@ namespace NjTui {
             second.Host = Host;
             second.Document = _doc;
             second.Bar = Bar;
+            second.Fit = Fit;
             second.LinkClicked += delegate(string target) {
                 if (LinkClicked != null) {
                     LinkClicked(target);
@@ -500,6 +501,7 @@ namespace NjTui {
             }
             LineSeal = f.LineSeal;
             SealsRight = f.SealsRight;
+            Fit = f.Fit;
             DrawImage = f.DrawImage;
             _row = Math.Max(0, Math.Min(_row, _pars.Count - 1));     // the other view may have removed text
             _col = Math.Max(0, Math.Min(_col, _pars[_row].Text.Length));
