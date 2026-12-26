@@ -371,6 +371,8 @@ namespace TuiDemo {
             app.Menus.Add(view);
             app.Menus.Add(ShowMenu(app));
             app.Menus.Add(PixelMenu(app));
+            app.Menus.Add(Dialogs.DialogMenu(app));
+            app.Menus.Add(Dialogs.HelpMenu(app));
             app.Open(term);
             if (args.Length == 0) {
                 Welcome(app);

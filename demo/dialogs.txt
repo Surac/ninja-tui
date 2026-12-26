@@ -1,0 +1,59 @@
+# every ready dialog opens from the menu, Esc changes nothing, the answer shows on the status line
+keys \ed
+wait 200
+keys m
+expect Which way?
+keys r
+expect Right
+keys \ed
+wait 200
+keys c
+expect Delete the draft?
+keys \r
+expect Kept
+keys \ed
+wait 200
+keys i
+expect New name
+keys \r
+expect Name: draft
+keys \ed
+wait 200
+keys o
+expect Open
+keys \e
+wait 300
+expect Cancelled
+keys \ed
+wait 200
+keys s
+expect Save As
+keys \e
+wait 300
+keys \ed
+wait 200
+keys f
+expect Copies
+keys \r
+expect Copies: 1
+keys \ed
+wait 200
+keys u
+expect Colour
+keys \e
+wait 300
+keys \ed
+wait 200
+keys h
+expect Character
+keys \e
+wait 300
+keys \ed
+wait 200
+keys w
+wait 1500
+expect Counted
+keys \eh
+wait 200
+keys g
+expect Double click
