@@ -74,7 +74,8 @@ namespace NjTui {
     /// column), End (last used column), Ctrl+Home, Ctrl+End, Tab/Shift+Tab; Shift with them selects. Typing replaces a
     /// cell, Enter or F2 edits it, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it too
     /// (else they move between its lines). Alt+Enter, Ctrl+Enter or Ctrl+J start a new line in the cell.
-    /// Del empties the selection. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
+    /// Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
+    /// goes back to the column the row began in. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
     /// select a column or row, the line after a column head drags its width, the wheel scrolls.
     /// </summary>
     public sealed class SheetBox : Control {
@@ -96,6 +97,10 @@ namespace NjTui {
         public Action<int, int> ColumnResized;
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
         public Func<int, int, Menu> CellMenu;
+        /// <summary>What a pasted cell gets: asked with the target row and column, the source row and column (-1: the text
+        /// is not a copy of cells of this sheet) and the text; the result is given to the model. A model with formulas
+        /// moves their references here. null: the text as it is.</summary>
+        public Func<int, int, int, int, string, string> PasteText;
 
         readonly Dictionary<int, int> _widths = new Dictionary<int, int>();
         int _top;                       // first row in view
@@ -112,6 +117,9 @@ namespace NjTui {
         int _sizing = -1;               // the column whose width is dragged
         bool _selecting;                // the mouse drags a selection
         DateTime _lastClick = DateTime.MinValue;
+        int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
+        string _copied;                 // the last text Copy put on the clipboard, and the cell it starts at
+        int _copiedRow, _copiedColumn;
 
         /// <summary>A sheet at a position with a size in cells; set Model before it is drawn.</summary>
         public SheetBox(int x, int y, int w, int h) {
@@ -258,6 +266,125 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Puts the selected cells on the clipboard: what editing them would show, a tab between cells, a line per
+        /// row; a text with a tab, a line break or a quote at its start stands in quotes.</summary>
+        public void Copy() {
+            if (Model == null || !CommitEdit()) {
+                return;
+            }
+            // whole columns or rows are selected to their far ends: only the used part is taken
+            int lastRow = Math.Min(LastRow, Math.Max(FirstRow, Model.UsedRows - 1));
+            int lastColumn = Math.Min(LastColumn, Math.Max(FirstColumn, Model.UsedColumns - 1));
+            StringBuilder sb = new StringBuilder();
+            for (int r = FirstRow; r <= lastRow; r++) {
+                for (int c = FirstColumn; c <= lastColumn; c++) {
+                    string text = Model.EditText(r, c) ?? "";
+                    if (c > FirstColumn) {
+                        sb.Append('\t');
+                    }
+                    if (text.IndexOf('\t') >= 0 || text.IndexOf('\n') >= 0 || text.StartsWith("\"", StringComparison.Ordinal)) {
+                        sb.Append('"').Append(text.Replace("\"", "\"\"")).Append('"');
+                    } else {
+                        sb.Append(text);
+                    }
+                }
+                if (r < lastRow) {
+                    sb.Append('\n');
+                }
+            }
+            _copied = sb.ToString();
+            _copiedRow = FirstRow;
+            _copiedColumn = FirstColumn;
+            TextClipboard.Set(_copied);
+        }
+
+        /// <summary>Copy and then empty the selected cells.</summary>
+        public void Cut() {
+            if (ReadOnly) {
+                return;
+            }
+            Copy();
+            ClearSelection();
+            _copied = null;             // moved cells keep their references
+        }
+
+        /// <summary>Puts the clipboard's cells in from the first selected one; a single value fills the whole selection.</summary>
+        public void Paste() {
+            Paste(TextClipboard.Get());
+        }
+
+        /// <summary>Puts a text of cells (see Copy) in from the first selected one.</summary>
+        void Paste(string text) {
+            if (Model == null || ReadOnly || _editing || string.IsNullOrEmpty(text)) {
+                return;
+            }
+            text = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            bool ours = text == _copied;
+            List<List<string>> cells = Cells(text);
+            int top = FirstRow, left = FirstColumn, rows = cells.Count, columns = 0;
+            for (int r = 0; r < cells.Count; r++) {
+                columns = Math.Max(columns, cells[r].Count);
+            }
+            bool fill = rows == 1 && columns == 1;
+            if (fill) {
+                rows = LastRow - top + 1;
+                columns = LastColumn - left + 1;
+                // whole columns or rows selected: up to the used part
+                rows = Math.Min(rows, Math.Max(1, Model.UsedRows - top));
+                columns = Math.Min(columns, Math.Max(1, Model.UsedColumns - left));
+            }
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < columns; c++) {
+                    string value = fill ? cells[0][0] : c < cells[r].Count ? cells[r][c] : "";
+                    if (PasteText != null) {
+                        value = PasteText(top + r, left + c, ours ? _copiedRow + (fill ? 0 : r) : -1, ours ? _copiedColumn + (fill ? 0 : c) : -1, value);
+                    }
+                    Model.SetText(top + r, left + c, value);
+                }
+            }
+            Move(top, left, top + rows - 1, left + columns - 1);
+            if (CellsChanged != null) {
+                CellsChanged(top, left, top + rows - 1, left + columns - 1);
+            }
+        }
+
+        /// <summary>The cells of a text: rows of tab separated values, quoted ones may hold tabs and line breaks.</summary>
+        static List<List<string>> Cells(string text) {
+            List<List<string>> rows = new List<List<string>>();
+            List<string> row = new List<string>();
+            StringBuilder cell = new StringBuilder();
+            bool quoted = false;
+            for (int i = 0; i < text.Length; i++) {
+                char ch = text[i];
+                if (quoted) {
+                    if (ch != '"') {
+                        cell.Append(ch);
+                    } else if (i + 1 < text.Length && text[i + 1] == '"') {
+                        cell.Append('"');
+                        i++;
+                    } else {
+                        quoted = false;
+                    }
+                } else if (ch == '"' && cell.Length == 0) {
+                    quoted = true;
+                } else if (ch == '\t' || ch == '\n') {
+                    row.Add(cell.ToString());
+                    cell.Clear();
+                    if (ch == '\n') {
+                        rows.Add(row);
+                        row = new List<string>();
+                    }
+                } else {
+                    cell.Append(ch);
+                }
+            }
+            if (cell.Length > 0 || row.Count > 0 || rows.Count == 0) {
+                row.Add(cell.ToString());
+                rows.Add(row);
+            }
+            return rows;
+        }
+
         /// <summary>Opens the editor in the cursor cell.</summary>
         void Start(string text, bool typed) {
             _anchorRow = _row;
@@ -344,6 +471,7 @@ namespace NjTui {
 
         /// <summary>Sets cursor and anchor, keeping both on the sheet, and tells about a change.</summary>
         void Move(int anchorRow, int anchorColumn, int row, int column) {
+            _tabStart = -1;                     // Tab and Enter set it again after their own move
             anchorRow = Math.Max(0, anchorRow);
             anchorColumn = Math.Max(0, anchorColumn);
             row = Math.Max(0, row);
@@ -689,11 +817,11 @@ namespace NjTui {
                 _caret++;
             } else if (e.Code == KeyCode.Enter) {
                 if (CommitEdit()) {
-                    Step(e.Shift ? _row - 1L : _row + 1L, _col, false);
+                    Enter(e.Shift);
                 }
             } else if (e.Code == KeyCode.Tab) {
                 if (CommitEdit()) {
-                    Step(_row, e.Shift ? _col - 1L : _col + 1L, false);
+                    Tab(e.Shift);
                 }
             } else if (_typed && (e.Code == KeyCode.Up || e.Code == KeyCode.Down)) {
                 if (CommitEdit()) {
@@ -740,6 +868,18 @@ namespace NjTui {
             }
         }
 
+        /// <summary>One cell along; the column the first Tab of a row left is remembered for Enter.</summary>
+        void Tab(bool back) {
+            int start = _tabStart >= 0 ? _tabStart : _col;
+            Step(_row, back ? _col - 1L : _col + 1L, false);
+            _tabStart = start;
+        }
+
+        /// <summary>One row on (back: up), to the column a row of Tab entries began in.</summary>
+        void Enter(bool back) {
+            Step(back ? _row - 1L : _row + 1L, _tabStart >= 0 ? _tabStart : _col, false);
+        }
+
         /// <summary>Moving, selecting, emptying and the start of editing.</summary>
         public override bool OnKey(KeyEvent e) {
             if (_editing) {
@@ -748,6 +888,25 @@ namespace NjTui {
             }
             if (e.Alt) {
                 return false;
+            }
+            if (e.Code == KeyCode.Paste) {
+                Paste(e.Text);
+                return true;
+            }
+            if (e.Ctrl && e.Code == KeyCode.Char) {
+                char letter = char.ToLowerInvariant(e.Ch);
+                if (letter == 'c' || e.Ch == '\x03') {
+                    Copy();
+                    return true;
+                }
+                if (letter == 'x' || e.Ch == '\x18') {
+                    Cut();
+                    return true;
+                }
+                if (letter == 'v' || e.Ch == '\x16') {
+                    Paste();
+                    return true;
+                }
             }
             int page = Math.Max(1, VisibleRows() - 1);
             int lastRow = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
@@ -772,7 +931,7 @@ namespace NjTui {
                 case KeyCode.PgDn: Step((long)_row + page, _col, e.Shift); return true;
                 case KeyCode.Home: Step(_row, 0, e.Shift); return true;
                 case KeyCode.End: Step(_row, lastCol, e.Shift); return true;
-                case KeyCode.Tab: Step(_row, e.Shift ? _col - 1L : _col + 1L, false); return true;
+                case KeyCode.Tab: Tab(e.Shift); return true;
                 case KeyCode.Enter:
                 case KeyCode.F2: BeginEdit(); return true;
                 case KeyCode.Del: ClearSelection(); return true;
@@ -868,14 +1027,27 @@ namespace NjTui {
         public override Menu MenuAt(int x, int y) {
             Rect r = Rectangle;
             int c = r.Contains(x, y) && y > r.Y ? ColumnAt(x) : -1;
-            if (c < 0 || CellMenu == null || !CommitEdit()) {
+            if (c < 0 || !CommitEdit()) {
                 return null;
             }
             int row = RowAt(y);
             if (row < FirstRow || row > LastRow || c < FirstColumn || c > LastColumn) {
                 Move(row, c, row, c);
             }
-            return CellMenu(row, c);
+            if (CellMenu != null) {
+                return CellMenu(row, c);
+            }
+            Menu m = new Menu("Cells");
+            Entry(m, "Cu~t~", "Ctrl+X", Cut);
+            Entry(m, "~C~opy", "Ctrl+C", Copy);
+            Entry(m, "~P~aste", "Ctrl+V", Paste);
+            return m;
+        }
+
+        /// <summary>Adds an entry with its key to a menu.</summary>
+        static void Entry(Menu m, string text, string key, Action run) {
+            m.Add(text, key, null, "");
+            m.All[m.All.Count - 1].Run = run;
         }
 
         /// <summary>The cursor cell, or the corners of the selection.</summary>
