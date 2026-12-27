@@ -605,7 +605,7 @@ namespace NjTui {
         /// <summary>Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.</summary>
         public void Find() {
             string word = HasSelection ? HexOf(Math.Min(SelAnchor, Pos), Math.Abs(Pos - SelAnchor) + 1) : "";
-            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (Hex: 4E 49 4E) or \"Text\"") == DialogResult.Cancelled) {
+            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "By~t~es (Hex: 4E 49 4E) or \"Text\"") == DialogResult.Cancelled) {
                 return;
             }
             FindNext(!HexSearch.FromCursor);
@@ -847,6 +847,13 @@ namespace NjTui {
                         Apply(h, true);
                     }
                     return true;
+            }
+            if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
+                bool back = HexSearch.Backward;
+                HexSearch.Backward = e.Shift ? !back : back;        // Shift+F3 goes the other way
+                FindNext(false);
+                HexSearch.Backward = back;
+                return true;
             }
             if (e.Code != KeyCode.Char) {
                 return false;
