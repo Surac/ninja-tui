@@ -586,6 +586,7 @@ namespace NjTui {
 
         /// <summary>Overwrites the cursor byte (appends at the end) with a new value.</summary>
         void SetByte(byte v) {
+            SelAnchor = -1;                     // typing ends a selection
             HexEdit h = new HexEdit();
             h.Pos = Pos;
             h.New = v;
@@ -819,6 +820,7 @@ namespace NjTui {
                     Low = false;
                     return true;
                 case KeyCode.Ins: {
+                    SelAnchor = -1;
                     HexEdit h = new HexEdit();
                     h.Kind = 1;
                     h.Pos = Pos;
@@ -874,6 +876,7 @@ namespace NjTui {
                     _undo.RemoveAt(_undo.Count - 1);
                     Revert(h);
                     _redo.Add(h);
+                    SelAnchor = -1;             // it points at bytes that may have moved
                     MoveTo(h.Pos);
                     return true;
                 }
@@ -882,6 +885,7 @@ namespace NjTui {
                     _redo.RemoveAt(_redo.Count - 1);
                     Apply(h, false);
                     _undo.Add(h);
+                    SelAnchor = -1;
                     MoveTo(h.Pos);
                     return true;
                 }

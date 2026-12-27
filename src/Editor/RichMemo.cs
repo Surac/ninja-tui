@@ -869,6 +869,11 @@ namespace NjTui {
                 _ar = -1;
                 return false;
             }
+            RichPar first = _pars[r0];
+            if (c0 < first.Text.Length) {       // what is typed instead looks like the first character taken out
+                _pendStyle = first.Style[c0];
+                _pendColor = first.Color[c0];
+            }
             _doc.Delete(r0, c0, r1, c1);
             _row = r0;
             _col = c0;
