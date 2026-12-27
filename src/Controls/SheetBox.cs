@@ -1331,6 +1331,12 @@ namespace NjTui {
                     return true;
                 }
             }
+            // as in Excel a selection has its active cell where it was started: moving and typing go on from there
+            bool typing = e.Code == KeyCode.Char && !e.Ctrl;
+            if (e.Code != KeyCode.Del && e.Code != KeyCode.Esc && (e.Code != KeyCode.Char || typing) && (!e.Shift || typing || e.Code == KeyCode.Tab || e.Code == KeyCode.Enter)
+                && (_row != _anchorRow || _col != _anchorCol)) {
+                Move(_row, _col, _anchorRow, _anchorCol);
+            }
             int page = Math.Max(1, VisibleRows() - 1);
             int lastRow = Math.Max(0, (Model != null ? Model.UsedRows : 0) - 1);
             int lastCol = Math.Max(0, (Model != null ? Model.UsedColumns : 0) - 1);

@@ -606,6 +606,15 @@ namespace TuiDemo {
             }
         }
 
+        /// <summary>Before a key that moves on or types: a selection's active cell is where it was started.</summary>
+        void Activate() {
+            int row = _row, column = _col;
+            _row = _ar;
+            _col = _ac;
+            _ar = row;
+            _ac = column;
+        }
+
         public override string Step(Random r, out string what) {
             if (_edit == null && r.Next(5) == 0) {
                 return Clip(r, out what);
@@ -615,6 +624,7 @@ namespace TuiDemo {
                 char c = Letter(r);
                 what = "type " + c;
                 if (_edit == null) {
+                    Activate();
                     _edit = "";
                     _caret = 0;
                 }
@@ -630,6 +640,8 @@ namespace TuiDemo {
                 what = "Enter";
                 if (_edit != null) {
                     Commit();
+                } else {
+                    Activate();
                 }
                 _row++;
                 if (_tabStart >= 0) {
@@ -644,6 +656,8 @@ namespace TuiDemo {
                 what = "Tab";
                 if (_edit != null) {
                     Commit();
+                } else {
+                    Activate();
                 }
                 if (_tabStart < 0) {
                     _tabStart = _col;
@@ -687,6 +701,8 @@ namespace TuiDemo {
             {                                   // an arrow takes a typed entry over and moves on
                 if (_edit != null) {
                     Commit();
+                } else {
+                    Activate();
                 }
                 _tabStart = -1;
                 _row = Math.Max(0, _row + (key == 0 ? -1 : key == 1 ? 1 : 0));
