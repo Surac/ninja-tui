@@ -456,6 +456,9 @@ namespace NjTui {
         /// <summary>The user's graphics raster (Screen.Raster); null is automatic.</summary>
         public PixelRaster? Raster { get; set; }
 
+        /// <summary>The user's choice for big text: grey steps, else black and white (Screen.SmoothHeadings).</summary>
+        public bool SmoothHeadings { get; set; } = true;
+
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
         public SixelUse SixelUses { get; set; } = SixelUse.BigText | SixelUse.Pictures;
@@ -727,6 +730,7 @@ namespace NjTui {
             }
             s.SixelUses = SixelUses;
             s.Raster = Raster;
+            s.SmoothHeadings = SmoothHeadings;
             SixelUse before = SixelAutomatic ? s.SixelDropped : SixelUse.None;
             s.SixelDropped = SixelUse.None;         // draw with everything wanted first: what was left out may fit now
             s.SmallPictures = CanShowIcons;
