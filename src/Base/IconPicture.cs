@@ -19,6 +19,9 @@ namespace NjTui {
         /// <summary>Row by row: Clear, Ink or 0xRRGGBB.</summary>
         public readonly int[] Pixels;
 
+        /// <summary>The picture fills its cells edge to edge, unblended (a part of a bigger picture).</summary>
+        internal bool Fills;
+
         /// <summary>A picture of width x height pixels (Clear, Ink or 0xRRGGBB, row by row).</summary>
         public IconPicture(int width, int height, int[] pixels) {
             if (width < 1 || height < 1 || pixels == null || pixels.Length != width * height) {
@@ -74,6 +77,15 @@ namespace NjTui {
         internal int[] Render(int w, int h, int ink, int back, int around) {
             const int Samples = 4;
             int[] px = new int[w * h];
+            if (Fills) {
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        int c = Pixels[y * Height / h * Width + x * Width / w];
+                        px[y * w + x] = c == Clear ? back : c == Ink ? ink : c;
+                    }
+                }
+                return px;
+            }
             // a margin around the picture, as around a character
             double scale = Math.Min((w - 1) / (double)Width, h * 0.7 / Height);
             double left = (w - Width * scale) / 2;

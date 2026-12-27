@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -137,6 +137,26 @@ namespace TuiDemo {
         }
     }
 
+    // A window with a few text icons in the raster the program draws with.
+    public sealed class IconSample : Window {
+        // Takes the colors of a tool window.
+        public IconSample(UiApp app) {
+            App = app;
+            Title = "Icons";
+            ColorRole = "tool";
+            UseTheme(app.Theme);
+        }
+
+        // Draws two rows of icons.
+        public override void DrawContent(Screen s) {
+            string[] names = { "arrow-up", "bolt", "bell", "calendar", "envelope", "folder",
+                "gear", "house", "lock", "magnifying-glass", "star", "trash" };
+            for (int i = 0; i < names.Length; i++) {
+                TextIcons.Draw(s, Inner.X + 1 + i % 6 * (TextIcons.Width + 1), Inner.Y + i / 6 * (TextIcons.Height + 1), TextIcons.IndexOf(names[i]), BodyAttr);
+            }
+        }
+    }
+
     // The demo program.
     public sealed class Demo : IFuzzTarget {
         // Opens what one argument names: a window kind with its file, or a file in the editor.
@@ -154,6 +174,12 @@ namespace TuiDemo {
                 hex.Load(Sample("notes.md"));
                 app.AddWindow(hex);
                 app.DockWindow(hex, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "icons:") {
+                IconSample icons = new IconSample(app);
+                app.AddWindow(icons);
+                app.DockWindow(icons, DockSite.Editor, 0);
                 return;
             }
             if (what == "big:" || what == "big:gray") {
@@ -338,6 +364,7 @@ namespace TuiDemo {
                 new string[] { "~E~ditor with Markdown Preview", "md:" + Sample("page.md") },
                 new string[] { "~W~rite (Rich Text)", "write:" + Sample("write.md") },
                 new string[] { "~B~ig Fonts", "big:gray" },
+                new string[] { "~I~cons", "icons:" },
                 new string[] { "~H~ex View", "hex:" },
                 null,
                 new string[] { "~T~erminal (Loopback)", "term:" },

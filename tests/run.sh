@@ -38,6 +38,7 @@ script list list:demo/layers.md
 script page md:demo/page.md
 script paper paper:demo/paper.md
 script big big:
+script icons icons:
 script wave wave:demo/wave.vcd
 script semantic demo/semantic.c
 script term term:

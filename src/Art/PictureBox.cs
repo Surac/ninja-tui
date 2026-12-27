@@ -104,8 +104,23 @@ namespace NjTui {
                 s.SetBgRgb(x, y, s.Ascii ? q[0] : q[1]);
                 return;
             }
-            int n = 2 * Down(kind);
-            int a = q[0], b = q[0];
+            int a, b, bits;
+            Pick(q, 2 * Down(kind), out a, out b, out bits);
+            if (s.Ascii) {
+                s.Put(x, y, ' ', attr);
+                b = a;
+            } else {
+                s.Put(x, y, kind == PixelRaster.Sextant ? Sextant(bits) : QuadChars[bits], attr);
+            }
+            s.SetFgRgb(x, y, a);
+            s.SetBgRgb(x, y, b);
+        }
+
+        /// <summary>The two colours of a quadrant or sextant cell (its first n pixels, row by row) with the smallest error, and the
+        /// pattern of the pixels nearer to the first one.</summary>
+        internal static void Pick(int[] q, int n, out int a, out int b, out int bits) {
+            a = q[0];
+            b = q[0];
             long best = long.MaxValue;
             for (int i = 0; i < n; i++) {
                 for (int j = i + 1; j < n; j++) {
@@ -120,20 +135,12 @@ namespace NjTui {
                     }
                 }
             }
-            int bits = 0;
+            bits = 0;
             for (int k = 0; k < n; k++) {
                 if (Distance(q[k], a) <= Distance(q[k], b)) {
                     bits |= 1 << k;
                 }
             }
-            if (s.Ascii) {
-                s.Put(x, y, ' ', attr);
-                b = a;
-            } else {
-                s.Put(x, y, kind == PixelRaster.Sextant ? Sextant(bits) : QuadChars[bits], attr);
-            }
-            s.SetFgRgb(x, y, a);
-            s.SetBgRgb(x, y, b);
         }
 
         /// <summary>Squared distance of two colours.</summary>

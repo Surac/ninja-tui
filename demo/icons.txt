@@ -1,0 +1,5 @@
+# the text icons are drawn with sextants
+expect Icons
+expect █
+dump
+keys \x11

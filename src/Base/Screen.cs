@@ -544,6 +544,13 @@ namespace NjTui {
             Picture(SixelUse.Symbols, x, y, columns, picture, -1);
         }
 
+        /// <summary>Puts a picture of a kind over columns cells of a row so that it fills them edge to edge; the cells must
+        /// be drawn in their text form first, as for Picture.</summary>
+        internal void FillPicture(SixelUse use, int x, int y, int columns, IconPicture picture) {
+            picture.Fills = true;
+            Picture(use, x, y, columns, picture, -1);
+        }
+
         /// <summary>Picture of a kind; around: a cell of the row whose background rounds the corners off (-1: a full rectangle).</summary>
         void Picture(SixelUse use, int x, int y, int columns, IconPicture picture, int around) {
             if (picture == null || !Uses(use) || !SmallPictures || !Color256 || Rgb == null || Rgb.Length < 16 || columns < 1
