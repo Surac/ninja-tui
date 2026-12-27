@@ -15,7 +15,6 @@ namespace TuiDemo {
         readonly int _kind;
         readonly List<string> _units = new List<string>();      // the characters as a reader counts them
         int _caret;
-        bool _fresh = true;                                    // the input line replaces all on the first key
 
         /// <summary>The control comes from the random source.</summary>
         public EmojiSubject(Random r) {
@@ -52,7 +51,6 @@ namespace TuiDemo {
                 what = "type " + s;
                 _units.Insert(_caret, s);
                 _caret++;
-                _fresh = false;
                 return s;
             }
             if (pick < 45) {
@@ -60,7 +58,6 @@ namespace TuiDemo {
                 if (_caret > 0) {
                     _units.RemoveAt(--_caret);
                 }
-                _fresh = false;
                 return "\x7f";
             }
             if (pick < 55) {
@@ -68,14 +65,12 @@ namespace TuiDemo {
                 if (_caret < _units.Count) {
                     _units.RemoveAt(_caret);
                 }
-                _fresh = false;
                 return "\x1b[3~";
             }
             int key = r.Next(4);
             string[] names = { "Left", "Right", "Home", "End" };
             what = names[key];
             _caret = key == 0 ? Math.Max(0, _caret - 1) : key == 1 ? Math.Min(_units.Count, _caret + 1) : key == 2 ? 0 : _units.Count;
-            _fresh = false;
             return "\x1b[" + "DCHF"[key];
         }
 
