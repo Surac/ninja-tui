@@ -28,6 +28,8 @@ namespace NjTui {
         public SheetAlign Align;
         /// <summary>Drawn bold.</summary>
         public bool Bold;
+        /// <summary>Drawn italic.</summary>
+        public bool Italic;
         /// <summary>The colors are Attr, not the theme's.</summary>
         public bool Colored;
         /// <summary>Color attribute (Color.Attr) used when Colored is set and the cell is not selected.</summary>
@@ -517,7 +519,7 @@ namespace NjTui {
             for (int r = 0; r < rows; r++) {
                 SheetCell cell = Model.Cell(r, column);
                 string[] lines = (cell.Text ?? "").Split('\n');
-                BigFont big = cell.Rows >= 2 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold) : null;
+                BigFont big = cell.Rows >= 2 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold, cell.Italic) : null;
                 for (int i = 0; i < lines.Length; i++) {
                     int w = big != null ? big.Measure(lines[i]) : lines[i].Length;
                     longest = Math.Max(longest, cell.Seal.Mark == '\0' ? w : w + 1);
@@ -817,7 +819,7 @@ namespace NjTui {
                 if (string.IsNullOrEmpty(text)) {
                     continue;
                 }
-                BigFont big = BigFont.Fit(text, cell.Rows, cell.Bold, w);
+                BigFont big = BigFont.Fit(text, cell.Rows, cell.Bold, w, cell.Italic);
                 if (big != null) {
                     height = Math.Max(height, (cell.NoWrap ? 1 : big.Wrap(text, w).Count) * big.Rows);
                     continue;
@@ -1049,7 +1051,7 @@ namespace NjTui {
                     string all = cell.Text ?? "";
                     int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
                     int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
-                    BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap);
+                    BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap, cell.Italic);
                     List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
                     int count = starts == null ? 1 : Math.Min(high, starts.Count);
                     if (big != null) {
@@ -1088,9 +1090,9 @@ namespace NjTui {
                             tx = x + (room - text.Length) / 2;
                         }
                         s.Text(tx, sy + k, text, a);
-                        if (cell.Bold) {
+                        if (cell.Bold || cell.Italic) {
                             for (int i = 0; i < text.Length; i++) {
-                                s.SetStyle(tx + i, sy + k, Screen.StyleBold);
+                                s.SetStyle(tx + i, sy + k, (cell.Bold ? Screen.StyleBold : 0) | (cell.Italic ? Screen.StyleItalic : 0));
                             }
                         }
                     }

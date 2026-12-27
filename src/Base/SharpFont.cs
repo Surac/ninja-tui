@@ -1,5 +1,5 @@
-// The letters the big fonts are drawn from where real pixels are at hand (Sixel): Liberation Sans, normal and bold,
-// rendered with FreeType for text 1 to 5 screen rows high in cells of 10 x 20 pixels, 16 grey steps, in
+// The letters the big fonts are drawn from where real pixels are at hand (Sixel): Liberation Sans, normal, bold,
+// italic and bold italic, rendered with FreeType for text 1 to 5 screen rows high in cells of 10 x 20 pixels, 16 grey steps, in
 // src/Base/Resources/big-sixel.bin. A word takes the cells its block characters take; other cell sizes scale the letters. ASCII and the
 // German letters of 3 to 5 rows are not drawn from these: BigFont shows their sextant pixels.
 using System;
@@ -9,7 +9,7 @@ using System.IO.Compression;
 
 namespace NjTui {
 
-    /// <summary>The grey letters of one height and weight.</summary>
+    /// <summary>The grey letters of one height, weight and slant.</summary>
     sealed class SharpFont {
         /// <summary>The coverage of a pixel inside the glyph.</summary>
         public const int Full = 15;
@@ -29,12 +29,12 @@ namespace NjTui {
         readonly Dictionary<char, Letter> _letters = new Dictionary<char, Letter>();
         int _rows;                                  // screen rows of a line
         int _base;                                  // the base line, pixels from the top
-        static SharpFont[] _all;                    // 1 normal, 1 bold, 2 normal, ... 5 bold
+        static SharpFont[] _all;                    // 1 normal, bold, italic, bold italic, 2 normal, ... 5 bold italic
 
-        /// <summary>The letters of a height (1 to 5 rows) and weight, read once.</summary>
-        public static SharpFont Get(int rows, bool bold) {
+        /// <summary>The letters of a height (1 to 5 rows), weight and slant, read once.</summary>
+        public static SharpFont Get(int rows, bool bold, bool italic) {
             if (_all == null) {
-                SharpFont[] all = new SharpFont[10];
+                SharpFont[] all = new SharpFont[20];
                 MemoryStream data = new MemoryStream();
                 using (DeflateStream packed = new DeflateStream(UiData.Resource("big-sixel.bin"), CompressionMode.Decompress)) {
                     packed.CopyTo(data);
@@ -68,12 +68,12 @@ namespace NjTui {
                                 font._letters[(char)code] = letter;
                             }
                         }
-                        all[(font._rows - 1) * 2 + weight] = font;
+                        all[(font._rows - 1) * 4 + weight] = font;
                     }
                 }
                 _all = all;
             }
-            return _all[(rows - 1) * 2 + (bold ? 1 : 0)];
+            return _all[(rows - 1) * 4 + (italic ? 2 : 0) + (bold ? 1 : 0)];
         }
 
         /// <summary>True when the character has a letter.</summary>

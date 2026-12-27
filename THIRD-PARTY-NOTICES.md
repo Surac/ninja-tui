@@ -3622,7 +3622,7 @@ is provided "as is" without express or implied warranty.
 
 ## Letters of the big fonts in Sixel
 
-`BigFont` draws them from grey bitmaps rendered with FreeType from Liberation Sans 2, regular and bold
+`BigFont` draws them from grey bitmaps rendered with FreeType from Liberation Sans 2, regular, bold, italic and bold italic
 (`src/Base/Resources/big-sixel.bin`, a converted form, not under the name of the fonts). The original fonts are at
 <https://github.com/liberationfonts/liberation-fonts>.
 

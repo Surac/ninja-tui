@@ -323,7 +323,7 @@ namespace NjTui {
 
         /// <summary>The big font of a character (null: the terminal's font).</summary>
         static BigFont FontOf(RichPar p, int c) {
-            return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & RichDocument.Bold) != 0) : null;
+            return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & RichDocument.Bold) != 0, (p.Style[c] & RichDocument.Italic) != 0) : null;
         }
 
         /// <summary>The columns character c of a paragraph takes.</summary>
@@ -623,7 +623,7 @@ namespace NjTui {
                 }
                 return;
             }
-            // big: bold has its own face; underline and strike go on one row, italic has no big form
+            // big: bold and italic have their own faces; underline and strike go on one row
             for (int row = 0; row < font.Rows; row++) {
                 int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & RichDocument.Strike : 0);
                 for (int i = 0; i < advance; i++) {

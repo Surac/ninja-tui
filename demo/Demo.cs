@@ -130,7 +130,8 @@ namespace TuiDemo {
             for (int rows = 2; rows <= 5; rows++) {
                 for (int k = 0; k < kinds.Length; k++) {
                     s.Text(Inner.X + 1, y + 1, kinds[k].ToString(), BodyAttr);
-                    s.Big(Inner.X + 11, y, rows == 4 ? "Büro fett" : "Büro Ninja MW", BigFont.Get(rows, rows == 4), BodyAttr, Smooth, kinds[k]);
+                    string text = rows == 4 ? "Büro fett" : rows == 3 ? "Büro kursiv" : "Büro Ninja MW";
+                    s.Big(Inner.X + 11, y, text, BigFont.Get(rows, rows == 4, rows == 3), BodyAttr, Smooth, kinds[k]);
                     y += rows;
                 }
             }

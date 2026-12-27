@@ -19,6 +19,7 @@ namespace NjTui {
         public string Text { get; internal set; }
     }
 
+    /// <summary>The search commands of the editor: count, mark, incremental search, search in open files and folders, line commands.</summary>
     public sealed class SearchCommands {
         /// <summary>Larger files are left out of a search in a folder.</summary>
         public static long MaxSearchFileBytes = 20 * 1000 * 1000;
