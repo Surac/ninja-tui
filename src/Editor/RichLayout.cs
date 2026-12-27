@@ -475,7 +475,7 @@ namespace NjTui {
         }
 
         /// <summary>Draws one visual line with its mark and seal from screen row y; the text starts one column right of left.</summary>
-        internal void DrawLine(Screen s, Theme t, RichLine l, int left, int width, int y, int sealX, Seal seal, bool sel, int r0, int c0, int r1, int c1) {
+        internal void DrawLine(Screen s, Theme t, RichLine l, int left, int width, int y, int sealX, Seal seal, bool sel, int r0, int c0, int r1, int c1, List<SearchHit> marks = null) {
             byte field = t.Input;
             RichPar p = _doc.Pars[l.Par];
             bool first = l.At == 0;
@@ -544,7 +544,7 @@ namespace NjTui {
                 }
                 int x = left + 1 + l.Indent + l.X[i];
                 bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
-                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel);
+                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, !inSel && marks != null && RichMemo.Marks(marks, l.Par, c));
             }
             s.PutSeal(sealX, y, seal);
         }
@@ -595,8 +595,9 @@ namespace NjTui {
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel) {
-            byte a = inSel ? t.EditSel : t.Input;
+        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked) {
+            byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
+            inSel = inSel || marked;                // a marked character shows the mark's colors alone
             bool link = (p.Style[c] >> RichDocument.LinkShift) > 0;
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
             bool heading = p.Kind >= 1 && p.Kind <= 6;

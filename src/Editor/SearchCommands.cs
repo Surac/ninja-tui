@@ -97,9 +97,9 @@ namespace NjTui {
                 .Separator()
                 .Add("~T~rim Line Ends", "", "edit.trimends", "Remove blanks and tabs at the line ends").When(HasEditor, "No file is open")
                 .Add("Upper C~a~se", "", "edit.uppercase", "The selection or the word in upper case").When(HasEditor, "No file is open")
-                .Add("Lo~w~er Case", "", "edit.lowercase", "The selection or the word in lower case").When(HasEditor, "No file is open")
+                .Add("~L~ower Case", "", "edit.lowercase", "The selection or the word in lower case").When(HasEditor, "No file is open")
                 .Add("Ta~b~s to Spaces", "", "edit.tabstospaces", "Turn tabs into blanks").When(HasEditor, "No file is open")
-                .Add("Spaces to Tab~s~", "", "edit.spacestotabs", "Turn leading blanks into tabs").When(HasEditor, "No file is open");
+                .Add("Spaces t~o~ Tabs", "", "edit.spacestotabs", "Turn leading blanks into tabs").When(HasEditor, "No file is open");
         }
 
         /// <summary>Counts or marks every match of the last search; asks for one when there is none.</summary>

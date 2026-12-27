@@ -39,7 +39,7 @@ class Hello {
 }
 ```
 
-Searching (`SearchOptions`, `EditorBox.Find`, `FindAll`, `ReplaceAll`, `MarkAll`) takes plain text, `\n`/`\t` codes or
+Searching (`SearchOptions`, `EditorBox.Find`, `FindAll`, `ReplaceAll`, `MarkAll`; in Markdown and rich text `RichMemo.Find`, `FindAll`, `MarkAll`, `ReplaceAll`) takes plain text, `\n`/`\t` codes or
 regular expressions, also across lines; the editor kit adds incremental search, search in open files and folders and the
 commands on whole lines (`EditorKit.SearchMenu`; `SearchCommands` for programs without the kit).
 

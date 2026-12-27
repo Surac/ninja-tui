@@ -151,7 +151,7 @@ namespace NjTui {
     }
 
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
-    public sealed class RichMemo : Control, ISplittable {
+    public sealed partial class RichMemo : Control, ISplittable {
         const int Bold = RichDocument.Bold, Italic = RichDocument.Italic, Underline = RichDocument.Underline, Strike = RichDocument.Strike;
         const int BgShift = RichDocument.BgShift, BgMask = RichDocument.BgMask, LinkShift = RichDocument.LinkShift;
         const int CodeBg = RichDocument.CodeBg;
@@ -877,6 +877,7 @@ namespace NjTui {
 
         /// <summary>Tells the program that the document changed.</summary>
         void Changed() {
+            _marks = null;              // marked matches belong to the text as it was
             _doc.Touched();
             _wantX = -1;                // an edit moves the caret: up and down start from its new column
             Modified = true;
@@ -932,6 +933,13 @@ namespace NjTui {
                 _col = _pars[_row].Text.Length;
                 Split();                        // an image or a break holds no text: it goes into a paragraph behind it
             }
+            InsertAtCaret(text);
+            _doc.End(_row, _col);
+            Changed();
+        }
+
+        /// <summary>Puts text in at the caret with the pending attributes, within a step begun.</summary>
+        void InsertAtCaret(string text) {
             string[] lines = text.Replace("\r", "").Split('\n');
             for (int i = 0; i < lines.Length; i++) {
                 string line = Has(RichFeatures.TabStops) ? lines[i] : lines[i].Replace('\t', ' ');
@@ -945,8 +953,6 @@ namespace NjTui {
                 }
                 _col += line.Length;
             }
-            _doc.End(_row, _col);
-            Changed();
         }
 
         /// <summary>Splits the paragraph at the caret.</summary>
@@ -1885,7 +1891,7 @@ namespace NjTui {
                 if (PageSetup != null) {
                     _layout.DrawSheet(s, t, l, new Rect(Bounds.X, TextY, Width, Rows), PageX, TextY + y);
                 }
-                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Lead, SealX, seal, sel, r0, c0, r1, c1);
+                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Lead, SealX, seal, sel, r0, c0, r1, c1, _marks);
                 y += l.Rows;
             }
             s.Clip = clip;

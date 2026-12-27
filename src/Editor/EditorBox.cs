@@ -2897,23 +2897,28 @@ namespace NjTui {
 
         /// <summary>Regular expression for the search settings (null with a message when invalid).</summary>
         public Regex MakeRegex(SearchOptions o) {
+            try {
+                return Expression(o, ref _rx, ref _rxPattern, ref _rxOptions);
+            } catch (ArgumentException ex) {
+                App.MessageBox("Error", "Invalid regular expression:\n" + ex.Message, "O~K~");
+                return null;
+            }
+        }
+
+        /// <summary>The regular expression of the search settings, kept while pattern and options stay; an invalid one
+        /// throws ArgumentException.</summary>
+        internal static Regex Expression(SearchOptions o, ref Regex kept, ref string keptPattern, ref RegexOptions keptOptions) {
             string p = o.Regex ? o.Find : Regex.Escape(o.Find);
             if (o.WholeWords) {
                 p = "\\b(?:" + p + ")\\b";
             }
             RegexOptions ro = RegexOptions.Multiline | (o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
-            if (_rx != null && _rxPattern == p && _rxOptions == ro) {
-                return _rx;                     // Find and Replace all ask for it once per match
+            if (kept == null || keptPattern != p || keptOptions != ro) {
+                kept = new Regex(p, ro);         // Find and Replace all ask for it once per match
+                keptPattern = p;
+                keptOptions = ro;
             }
-            try {
-                _rx = new Regex(p, ro);
-                _rxPattern = p;
-                _rxOptions = ro;
-                return _rx;
-            } catch (ArgumentException ex) {
-                App.MessageBox("Error", "Invalid regular expression:\n" + ex.Message, "O~K~");
-                return null;
-            }
+            return kept;
         }
 
         Regex _rx;                              // the last search expression, with its pattern and options

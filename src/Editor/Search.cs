@@ -30,37 +30,52 @@ namespace NjTui {
         /// that can cross lines (\n in the text to find) looks at the whole text at once. Null: an invalid expression.
         /// </summary>
         public List<SearchHit> FindAll(SearchOptions o) {
-            List<SearchHit> hits = new List<SearchHit>();
             if (o.Find.Length == 0) {
-                return hits;
+                return new List<SearchHit>();
             }
             Regex re = o.Regex ? MakeRegex(o) : null;
             if (o.Regex && re == null) {
                 return null;
             }
+            List<SearchHit> hits = HitsIn(Lines, o, re);
+            if (o.InSelection && HasSelection) {
+                int sl1, sc1, sl2, sc2;
+                SelRange(out sl1, out sc1, out sl2, out sc2);
+                Within(hits, sl1, sc1, sl2, sc2);
+            }
+            return hits;
+        }
+
+        /// <summary>Takes away the matches that do not lie between (l1, c1) and (l2, c2).</summary>
+        internal static void Within(List<SearchHit> hits, int l1, int c1, int l2, int c2) {
+            hits.RemoveAll(delegate(SearchHit h) {
+                return h.Line < l1 || h.Line == l1 && h.Column < c1 || h.EndLine > l2 || h.EndLine == l2 && h.EndColumn > c2;
+            });
+        }
+
+        /// <summary>Every match in a list of lines, in order; re is the expression when the options ask for one.</summary>
+        internal static List<SearchHit> HitsIn(IList<string> lines, SearchOptions o, Regex re) {
+            List<SearchHit> hits = new List<SearchHit>();
             string find = o.Regex || !o.Extended ? o.Find : SearchOptions.Unescape(o.Find);
             string replace = o.Regex || o.Extended ? SearchOptions.Unescape(o.Replace) : o.Replace;
             StringBuilder sb = new StringBuilder();
-            int[] starts = new int[Lines.Count];
+            int[] starts = new int[lines.Count];
             bool across = o.SpansLines;
             if (across) {
-                for (int l = 0; l < Lines.Count; l++) {
+                for (int l = 0; l < lines.Count; l++) {
                     starts[l] = sb.Length;
-                    sb.Append(Lines[l]);
-                    if (l + 1 < Lines.Count) {
+                    sb.Append(lines[l]);
+                    if (l + 1 < lines.Count) {
                         sb.Append('\n');
                     }
                 }
             }
-            int sl1 = 0, sc1 = 0, sl2 = Lines.Count - 1, sc2 = int.MaxValue;
-            if (o.InSelection && HasSelection) {
-                SelRange(out sl1, out sc1, out sl2, out sc2);
-            }
-            int blocks = across ? 1 : Lines.Count;
+            string whole = across ? sb.ToString() : null;
+            int blocks = across ? 1 : lines.Count;
             List<int> at = new List<int>();
             List<int> len = new List<int>();
             for (int b = 0; b < blocks; b++) {
-                string s = across ? sb.ToString() : Lines[b];
+                string s = across ? whole : lines[b];
                 if (re != null) {
                     MatchCollection mc = re.Matches(s);
                     for (int i = 0; i < mc.Count; i++) {
@@ -73,16 +88,11 @@ namespace NjTui {
                     }
                 }
             }
-            if (o.InSelection && HasSelection) {
-                hits.RemoveAll(delegate(SearchHit h) {
-                    return h.Line < sl1 || h.Line == sl1 && h.Column < sc1 || h.EndLine > sl2 || h.EndLine == sl2 && h.EndColumn > sc2;
-                });
-            }
             return hits;
         }
 
         /// <summary>Adds the match at an offset of the whole text (across) or of line b.</summary>
-        void AddHit(List<SearchHit> hits, bool across, int[] starts, int b, int index, int length, string replacement) {
+        static void AddHit(List<SearchHit> hits, bool across, int[] starts, int b, int index, int length, string replacement) {
             SearchHit h = new SearchHit();
             h.Replacement = replacement;
             if (!across) {
