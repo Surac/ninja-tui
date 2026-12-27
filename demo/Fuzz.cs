@@ -48,7 +48,7 @@ namespace TuiDemo {
             o.MenuLetters = "fvsbdh";      // File, View, Show, Big Text, Dialogs, Help
             CommandWindow.NoProcesses = true;
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
-            o.Invariant = delegate(UiApp app) { return Windows(app) ?? Letters(app); };
+            o.Invariant = delegate(UiApp app) { return Windows(app) ?? Letters(app) ?? Buttons(app); };
             UiFuzzer f = new UiFuzzer(target, o);
             if (minimize != null) {
                 return f.Minimize(minimize) != null ? 0 : 1;
@@ -89,6 +89,39 @@ namespace TuiDemo {
                         }
                         taken[hot] = name;
                     }
+                }
+            }
+            return null;
+        }
+
+        static int _seenWidth, _seenHeight;
+
+        /// <summary>The buttons of the dialog in front lie inside its frame, at the smallest screen and above.</summary>
+        static string Buttons(UiApp app) {
+            bool resized = app.Screen.Width != _seenWidth || app.Screen.Height != _seenHeight;
+            _seenWidth = app.Screen.Width;
+            _seenHeight = app.Screen.Height;
+            if (resized) {
+                return null;                        // a new size is drawn with the next turn
+            }
+            Dialog d = app.Modal.Count > 0 ? app.Modal[app.Modal.Count - 1] as Dialog : null;
+            if (d == null || app.Screen.Width < 80 || app.Screen.Height < 24) {
+                return null;
+            }
+            Rect r = d.Bounds;
+            for (int i = 0; i < d.Controls.Count; i++) {
+                if (d.Controls[i].Top + d.Controls[i].Height > r.H - 1) {
+                    return null;                    // more rows than fit: the dialog scrolls them
+                }
+            }
+            for (int i = 0; i < d.Controls.Count; i++) {
+                Button b = d.Controls[i] as Button;
+                if (b == null || !b.Visible || b.Bounds.W == 0) {
+                    continue;
+                }
+                Rect c = b.Bounds;
+                if (c.X <= r.X || c.X + c.W > r.X + r.W - 1 || c.Y <= r.Y || c.Y >= r.Y + r.H - 1 || c.Y >= app.Screen.Height) {
+                    return "buttons: \"" + b.Text + "\" of \"" + d.Title + "\" at " + c.X + "," + c.Y + " outside the dialog " + r.X + "," + r.Y + " " + r.W + "x" + r.H + " on " + app.Screen.Width + "x" + app.Screen.Height;
                 }
             }
             return null;
