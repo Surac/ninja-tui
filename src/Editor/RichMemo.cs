@@ -1596,7 +1596,7 @@ namespace NjTui {
             Rewrap();
             k = Math.Max(0, Math.Min(_lines.Count - 1, k));
             _row = _lines[k].Par;
-            _col = _layout.ColumnAt(k, x);
+            _col = CharPairs.Snap(_pars[_row].Text, _layout.ColumnAt(k, x));
         }
 
         /// <summary>Scrolls a paragraph to the top of the view, as far as the text goes.</summary>
@@ -1881,7 +1881,7 @@ namespace NjTui {
                 _ar = -1;
             }
             _row = row;
-            _col = col;
+            _col = row >= 0 && row < _pars.Count ? CharPairs.Snap(_pars[row].Text, col) : col;
             if (!keepWant) {
                 _wantX = -1;
             }
@@ -2090,8 +2090,10 @@ namespace NjTui {
                         LeaveList();                            // at the start of an item it leaves the list first
                     } else if (_col > 0) {
                         _doc.Begin(_row, _col, "back");
-                        _doc.Remove(_row, _col - 1);
-                        _col--;
+                        int from = CharPairs.Step(p.Text, _col, -1);
+                        while (_col > from) {
+                            _doc.Remove(_row, --_col);
+                        }
                         _doc.End(_row, _col);
                         Changed();
                     } else if (_row > 0) {
@@ -2109,7 +2111,9 @@ namespace NjTui {
                     }
                     if (_col < p.Text.Length) {
                         _doc.Begin(_row, _col, "del");
-                        _doc.Remove(_row, _col);
+                        for (int i = CharPairs.Step(p.Text, _col, 1) - _col; i > 0; i--) {
+                            _doc.Remove(_row, _col);
+                        }
                         _doc.End(_row, _col);
                         Changed();
                     } else if (_row + 1 < _pars.Count) {
@@ -2126,7 +2130,7 @@ namespace NjTui {
                     } else if (e.Ctrl) {
                         Go(_row, WordLeft(p, _col), e.Shift, false);
                     } else if (_col > 0) {
-                        Go(_row, _col - 1, e.Shift, false);
+                        Go(_row, CharPairs.Step(p.Text, _col, -1), e.Shift, false);
                     } else if (_row > 0) {
                         Go(_row - 1, _pars[_row - 1].Text.Length, e.Shift, false);
                     }
@@ -2138,7 +2142,7 @@ namespace NjTui {
                     } else if (e.Ctrl) {
                         Go(_row, WordRight(p, _col), e.Shift, false);
                     } else if (_col < p.Text.Length) {
-                        Go(_row, _col + 1, e.Shift, false);
+                        Go(_row, CharPairs.Step(p.Text, _col, 1), e.Shift, false);
                     } else if (_row + 1 < _pars.Count) {
                         Go(_row + 1, 0, e.Shift, false);
                     }
@@ -2299,7 +2303,7 @@ namespace NjTui {
             int k = LineAtRow(e.Y - TextY);
             RichLine l = _lines[k];
             int x = e.X - FrameX - 1 - l.Indent;
-            int col = _layout.ColumnAt(k, x);
+            int col = CharPairs.Snap(_pars[l.Par].Text, _layout.ColumnAt(k, x));
             if (press && l.Target >= 0) {
                 App.Capture = null;
                 Go(l.Target, 0, false, false);

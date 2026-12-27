@@ -476,20 +476,6 @@ namespace NjTui {
             return col + Math.Max(0, idx - s.Length);
         }
 
-        /// <summary>True when index c of s falls between the two halves of a surrogate pair (an emoji).</summary>
-        static bool Inside(string s, int c) {
-            return c > 0 && c < s.Length && char.IsLowSurrogate(s[c]) && char.IsHighSurrogate(s[c - 1]);
-        }
-
-        /// <summary>The index one character on from c (dir 1) or back (-1), a surrogate pair counting as one.</summary>
-        static int Step(string s, int c, int dir) {
-            c += dir;
-            if (Inside(s, c)) {
-                c += dir;
-            }
-            return c;
-        }
-
         /// <summary>Character index at a screen column.</summary>
         public int IdxOf(string s, int col) {
             int c = 0;
@@ -862,7 +848,7 @@ namespace NjTui {
             if (c > Lines[l].Length) {
                 c = Lines[l].Length;
             }
-            if (Inside(Lines[l], c)) {
+            if (CharPairs.Inside(Lines[l], c)) {
                 c--;                            // not between the two halves of a character outside the BMP
             }
             CurL = l;
@@ -1636,8 +1622,8 @@ namespace NjTui {
                 switch (char.ToUpperInvariant(e.Ch)) {
                     case 'K': _prefix = 'K'; App.Hint = "^K"; return true;
                     case 'Q': _prefix = 'Q'; App.Hint = "^Q"; return true;
-                    case 'S': MoveTo(CurL, Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift); return true;
-                    case 'D': MoveTo(CurL, Step(Lines[CurL], CurC, 1), shift); return true;
+                    case 'S': MoveTo(CurL, CharPairs.Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift); return true;
+                    case 'D': MoveTo(CurL, CharPairs.Step(Lines[CurL], CurC, 1), shift); return true;
                     case 'E': VertMove(-1, shift); return true;
                     case 'X': Cut(); return true;                       // cut, copy, paste as in other programs
                     case 'C': Copy(); return true;
@@ -1663,7 +1649,7 @@ namespace NjTui {
                     } else if (e.Ctrl) {
                         WordMove(-1, shift);
                     } else if (CurC > 0) {
-                        MoveTo(CurL, Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift);
+                        MoveTo(CurL, CharPairs.Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift);
                     } else if (CurL > 0) {
                         MoveTo(CurL - 1, Lines[CurL - 1].Length, shift);
                     }
@@ -1675,7 +1661,7 @@ namespace NjTui {
                     } else if (e.Ctrl) {
                         WordMove(1, shift);
                     } else if (CurC < Lines[CurL].Length) {
-                        MoveTo(CurL, Step(Lines[CurL], CurC, 1), shift);
+                        MoveTo(CurL, CharPairs.Step(Lines[CurL], CurC, 1), shift);
                     } else if (CurL + 1 < Lines.Count) {
                         MoveTo(CurL + 1, 0, shift);
                     }
@@ -2311,7 +2297,7 @@ namespace NjTui {
             }
             if (Overwrite && CurC < Lines[CurL].Length) {
                 UndoGroup("type");
-                int n = Step(Lines[CurL], CurC, 1) - CurC;
+                int n = CharPairs.Step(Lines[CurL], CurC, 1) - CurC;
                 AddUndo(false, CurL, CurC, Lines[CurL].Substring(CurC, n));
                 RawDelete(CurL, CurC, CurL, CurC + n);
                 _lastKind = "type";
@@ -2497,7 +2483,7 @@ namespace NjTui {
                 return;
             }
             if (CurC < Lines[CurL].Length) {
-                Delete(CurL, CurC, CurL, Step(Lines[CurL], CurC, 1), "del");
+                Delete(CurL, CurC, CurL, CharPairs.Step(Lines[CurL], CurC, 1), "del");
             } else if (CurL + 1 < Lines.Count) {
                 Delete(CurL, Lines[CurL].Length, CurL + 1, 0, "del");
             }
@@ -2513,7 +2499,7 @@ namespace NjTui {
                 return;
             }
             if (CurC > 0) {
-                Delete(CurL, Step(Lines[CurL], CurC, -1), CurL, CurC, "back");
+                Delete(CurL, CharPairs.Step(Lines[CurL], CurC, -1), CurL, CurC, "back");
             } else if (CurL > 0) {
                 Delete(CurL - 1, Lines[CurL - 1].Length, CurL, 0, "back");
             }

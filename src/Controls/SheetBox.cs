@@ -1244,24 +1244,25 @@ namespace NjTui {
                 int to = at + (e.Code == KeyCode.Up ? -1 : 1);
                 if (to >= 0 && to < starts.Count) {
                     int end = to + 1 < starts.Count ? starts[to + 1] - 1 : _edit.Length;
-                    _caret = Math.Min(end, starts[to] + _caret - starts[at]);
+                    _caret = CharPairs.Snap(_edit, Math.Min(end, starts[to] + _caret - starts[at]));
                 }
             } else if (e.Code == KeyCode.Left) {
-                _caret = Math.Max(0, _caret - 1);
+                _caret = _caret > 0 ? CharPairs.Step(_edit, _caret, -1) : 0;
             } else if (e.Code == KeyCode.Right) {
-                _caret = Math.Min(_edit.Length, _caret + 1);
+                _caret = _caret < _edit.Length ? CharPairs.Step(_edit, _caret, 1) : _edit.Length;
             } else if (e.Code == KeyCode.Home) {
                 _caret = starts[at];
             } else if (e.Code == KeyCode.End) {
                 _caret = at + 1 < starts.Count ? starts[at + 1] - 1 : _edit.Length;
             } else if (e.Code == KeyCode.Backspace) {
                 if (_caret > 0) {
-                    _edit = _edit.Remove(_caret - 1, 1);
-                    _caret--;
+                    int from = CharPairs.Step(_edit, _caret, -1);
+                    _edit = _edit.Remove(from, _caret - from);
+                    _caret = from;
                 }
             } else if (e.Code == KeyCode.Del) {
                 if (_caret < _edit.Length) {
-                    _edit = _edit.Remove(_caret, 1);
+                    _edit = _edit.Remove(_caret, CharPairs.Step(_edit, _caret, 1) - _caret);
                 }
             } else if (e.Code == KeyCode.Paste || ctrlV) {
                 string raw = (ctrlV ? TextClipboard.Get() : e.Text) ?? "";

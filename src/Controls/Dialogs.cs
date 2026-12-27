@@ -1088,8 +1088,9 @@ namespace NjTui {
                     Text = "";
                     Pos = 0;
                 } else if (Pos > 0) {
-                    Text = Text.Remove(Pos - 1, 1);
-                    Pos--;
+                    int from = CharPairs.Step(Text, Pos, -1);
+                    Text = Text.Remove(from, Pos - from);
+                    Pos = from;
                 }
                 return true;
             }
@@ -1098,7 +1099,7 @@ namespace NjTui {
                     Text = "";
                     Pos = 0;
                 } else if (Pos < Text.Length) {
-                    Text = Text.Remove(Pos, 1);
+                    Text = Text.Remove(Pos, CharPairs.Step(Text, Pos, 1) - Pos);
                 }
                 return true;
             }
@@ -1109,13 +1110,13 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Left || e.Is('S', true, false)) {
                 if (Pos > 0) {
-                    Pos--;
+                    Pos = CharPairs.Step(Text, Pos, -1);
                 }
                 return true;
             }
             if (e.Code == KeyCode.Right || e.Is('D', true, false)) {
                 if (Pos < Text.Length) {
-                    Pos++;
+                    Pos = CharPairs.Step(Text, Pos, 1);
                 }
                 return true;
             }
@@ -1161,7 +1162,7 @@ namespace NjTui {
             }
             if (e.Mouse == MouseKind.Press) {
                 _selectAll = false;
-                Pos = Math.Max(0, Math.Min(Text.Length, e.X - Bounds.X - 1 + _scroll));
+                Pos = CharPairs.Snap(Text, Math.Max(0, Math.Min(Text.Length, e.X - Bounds.X - 1 + _scroll)));
             }
             return true;
         }
@@ -1225,7 +1226,7 @@ namespace NjTui {
                 Lines.Add("");
             }
             Row = Math.Max(0, Math.Min(Row, Lines.Count - 1));
-            Col = Math.Max(0, Math.Min(Col, Lines[Row].Length));
+            Col = CharPairs.Snap(Lines[Row], Math.Max(0, Math.Min(Col, Lines[Row].Length)));
         }
 
         /// <summary>Draws the visible rows and the cursor.</summary>
@@ -1280,6 +1281,7 @@ namespace NjTui {
         public override bool OnKey(KeyEvent e) {
             string before = HasTextChanged ? Text : null;
             bool used = EditKey(e);
+            ClampCursor();                      // Up, Down and the pages may end between the halves of an emoji
             if (before != null && before != Text) {
                 OnTextChanged();
             }
@@ -1315,8 +1317,9 @@ namespace NjTui {
                     return true;
                 case KeyCode.Backspace:
                     if (Col > 0) {
-                        Lines[Row] = Lines[Row].Remove(Col - 1, 1);
-                        Col--;
+                        int from = CharPairs.Step(Lines[Row], Col, -1);
+                        Lines[Row] = Lines[Row].Remove(from, Col - from);
+                        Col = from;
                     } else if (Row > 0) {
                         Col = Lines[Row - 1].Length;
                         Lines[Row - 1] += Lines[Row];
@@ -1326,7 +1329,7 @@ namespace NjTui {
                     return true;
                 case KeyCode.Del:
                     if (Col < Lines[Row].Length) {
-                        Lines[Row] = Lines[Row].Remove(Col, 1);
+                        Lines[Row] = Lines[Row].Remove(Col, CharPairs.Step(Lines[Row], Col, 1) - Col);
                     } else if (Row + 1 < Lines.Count) {
                         Lines[Row] += Lines[Row + 1];
                         Lines.RemoveAt(Row + 1);
@@ -1334,7 +1337,7 @@ namespace NjTui {
                     return true;
                 case KeyCode.Left:
                     if (Col > 0) {
-                        Col--;
+                        Col = CharPairs.Step(Lines[Row], Col, -1);
                     } else if (Row > 0) {
                         Row--;
                         Col = Lines[Row].Length;
@@ -1342,7 +1345,7 @@ namespace NjTui {
                     return true;
                 case KeyCode.Right:
                     if (Col < Lines[Row].Length) {
-                        Col++;
+                        Col = CharPairs.Step(Lines[Row], Col, 1);
                     } else if (Row + 1 < Lines.Count) {
                         Row++;
                         Col = 0;
@@ -1383,7 +1386,7 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && Bounds.Contains(e.X, e.Y)) {
                 ClampCursor();
                 Row = Math.Min(Lines.Count - 1, _top + e.Y - Bounds.Y);
-                Col = Math.Min(Lines[Row].Length, Math.Max(0, _left + e.X - Bounds.X - 1));
+                Col = CharPairs.Snap(Lines[Row], Math.Min(Lines[Row].Length, Math.Max(0, _left + e.X - Bounds.X - 1)));
                 return true;
             }
             return false;
