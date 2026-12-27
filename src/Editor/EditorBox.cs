@@ -1341,6 +1341,22 @@ namespace NjTui {
                     Bookmarks.Add(b > at ? b + delta : b);
                 }
             }
+            for (int i = 0; _views != null && i < _views.Count; i++) {
+                EditorBox v = _views[i];
+                if (v == this) {
+                    continue;
+                }
+                // the caret, the selection and the view of another view stay on their text
+                if (v.CurL > at) {
+                    v.CurL = Math.Max(at, v.CurL + delta);
+                }
+                if (v.AnchorL > at) {
+                    v.AnchorL = Math.Max(at, v.AnchorL + delta);
+                }
+                if (v.TopL > at) {
+                    v.TopL = Math.Max(at, v.TopL + delta);
+                }
+            }
             _foldLines = Lines.Count;
         }
 
