@@ -556,30 +556,54 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The frozen rows the view has room for: a few lines always stay for the rows that scroll.</summary>
+        int PinnedRows {
+            get {
+                int n = 0, lines = 0, room = Body - Math.Min(3, Body);
+                while (n < _frozenRows && lines + RowHeight(n) <= room) {
+                    lines += RowHeight(n);
+                    n++;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>The frozen columns the view has room for: a column's width always stays for the ones that scroll.</summary>
+        int PinnedColumns {
+            get {
+                int n = 0, cells = 0, room = Area - Math.Min(Math.Max(MinColumnWidth, DefaultColumnWidth), Area / 2);
+                while (n < _frozenColumns && cells + ColumnWidth(n) <= room) {
+                    cells += ColumnWidth(n);
+                    n++;
+                }
+                return n;
+            }
+        }
+
         /// <summary>The first row drawn.</summary>
         int FirstShownRow {
-            get { return _frozenRows > 0 ? 0 : _top; }
+            get { return PinnedRows > 0 ? 0 : _top; }
         }
 
         /// <summary>The row drawn under a row.</summary>
         int NextRow(int row) {
-            return row == _frozenRows - 1 ? Math.Max(_top, _frozenRows) : row + 1;
+            return row == PinnedRows - 1 ? Math.Max(_top, PinnedRows) : row + 1;
         }
 
         /// <summary>The first column drawn.</summary>
         int FirstShownColumn {
-            get { return _frozenColumns > 0 ? 0 : _left; }
+            get { return PinnedColumns > 0 ? 0 : _left; }
         }
 
         /// <summary>The column drawn right of a column.</summary>
         int NextColumn(int column) {
-            return column == _frozenColumns - 1 ? Math.Max(_left, _frozenColumns) : column + 1;
+            return column == PinnedColumns - 1 ? Math.Max(_left, PinnedColumns) : column + 1;
         }
 
         /// <summary>The screen lines the frozen rows take.</summary>
         int FrozenHeight() {
             int lines = 0;
-            for (int i = 0; i < _frozenRows && lines < Body; i++) {
+            for (int i = 0; i < PinnedRows && lines < Body; i++) {
                 lines += RowHeight(i);
             }
             return Math.Min(lines, Body - 1);
@@ -588,7 +612,7 @@ namespace NjTui {
         /// <summary>The screen columns the frozen columns take.</summary>
         int FrozenWidth() {
             int cells = 0;
-            for (int i = 0; i < _frozenColumns && cells < Area; i++) {
+            for (int i = 0; i < PinnedColumns && cells < Area; i++) {
                 cells += ColumnWidth(i);
             }
             return Math.Min(cells, Area - 1);
@@ -870,7 +894,7 @@ namespace NjTui {
 
         /// <summary>Scrolls a cell into view.</summary>
         void Show(int row, int column) {
-            if (row >= _frozenRows) {
+            if (row >= PinnedRows) {
                 if (row < _top) {
                     _top = row;
                 } else {
@@ -884,7 +908,7 @@ namespace NjTui {
                     _top = high;
                 }
             }
-            if (column < _frozenColumns) {
+            if (column < PinnedColumns) {
                 return;
             }
             if (column < _left) {
@@ -894,7 +918,7 @@ namespace NjTui {
             int first = column;           // the leftmost column that still leaves the cursor's column whole
             int sum = ColumnWidth(column);
             int wide = Area - FrozenWidth();
-            while (first > _frozenColumns && sum + ColumnWidth(first - 1) <= wide) {
+            while (first > PinnedColumns && sum + ColumnWidth(first - 1) <= wide) {
                 first--;
                 sum += ColumnWidth(first);
             }
@@ -977,7 +1001,7 @@ namespace NjTui {
                     s.SetStyle(x + k, r.Y, Screen.StyleBold);
                 }
                 if (x + w - 1 < r.X + r.W) {
-                    s.Put(x + w - 1, r.Y, c == _frozenColumns - 1 ? (s.Ascii ? '#' : '║') : line, t.ToolHot);
+                    s.Put(x + w - 1, r.Y, c == PinnedColumns - 1 ? (s.Ascii ? '#' : '║') : line, t.ToolHot);
                 }
                 x += w;
             }
@@ -1074,14 +1098,14 @@ namespace NjTui {
                         _handleY = sy + high - 1;
                         s.Put(_handleX, _handleY, s.Ascii ? '+' : '▪', t.Tool);
                     }
-                    if (c == _frozenColumns - 1 && x + w - 1 < r.X + r.W) {
+                    if (c == PinnedColumns - 1 && x + w - 1 < r.X + r.W) {
                         for (int k = 0; k < high; k++) {
                             s.Put(x + w - 1, sy + k, s.Ascii ? '#' : '║', t.ToolHot);     // where the frozen columns end
                         }
                     }
                     x += w;
                 }
-                if (row == _frozenRows - 1) {
+                if (row == PinnedRows - 1) {
                     for (int k = r.X; k < r.X + r.W; k++) {
                         s.SetStyle(k, sy + high - 1, Screen.StyleUnderline);             // and the frozen rows
                     }
@@ -1095,7 +1119,7 @@ namespace NjTui {
         /// <summary>Draws the edited text over the neighbours, as wide and high as it needs, with the caret.</summary>
         void DrawEditor(Screen s) {
             Rect r = Rectangle;
-            if (_row >= _frozenRows && _row < _top || _col >= _frozenColumns && _col < _left) {
+            if (_row >= PinnedRows && _row < _top || _col >= PinnedColumns && _col < _left) {
                 return;
             }
             int y = r.Y + 1;
@@ -1167,7 +1191,7 @@ namespace NjTui {
 
         /// <summary>Scrolls by a bar.</summary>
         public void SetVTop(int top) {
-            _top = Math.Max(_frozenRows, top);
+            _top = Math.Max(PinnedRows, top);
         }
 
         /// <summary>Horizontal scroll state, counted in columns.</summary>
@@ -1180,7 +1204,7 @@ namespace NjTui {
 
         /// <summary>Scrolls by a bar.</summary>
         public void SetHLeft(int left) {
-            _left = Math.Max(_frozenColumns, left);
+            _left = Math.Max(PinnedColumns, left);
         }
 
         /// <summary>While a cell is edited it takes every key before the program's bindings.</summary>
@@ -1447,11 +1471,11 @@ namespace NjTui {
                 return true;
             }
             if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown)) {
-                _top = Math.Max(_frozenRows, _top + (e.Mouse == MouseKind.WheelUp ? -3 : 3));
+                _top = Math.Max(PinnedRows, _top + (e.Mouse == MouseKind.WheelUp ? -3 : 3));
                 return true;
             }
             if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight)) {
-                _left = Math.Max(_frozenColumns, _left + (e.Mouse == MouseKind.WheelLeft ? -1 : 1));
+                _left = Math.Max(PinnedColumns, _left + (e.Mouse == MouseKind.WheelLeft ? -1 : 1));
                 return true;
             }
             if (e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y)) {
@@ -1536,8 +1560,8 @@ namespace NjTui {
             m.Separator();
             m.Add("Free~z~e Panes", "", null, "keep the rows above and the columns left of this cell in view").Do(delegate() {
                 Freeze(_row, _col);
-                _top = _frozenRows;
-                _left = _frozenColumns;
+                _top = PinnedRows;
+                _left = PinnedColumns;
             });
             m.Add("U~n~freeze", "", null, "every row and column scrolls again").Do(delegate() { Freeze(0, 0); }).When(delegate() { return _frozenRows > 0 || _frozenColumns > 0; });
             return m;
