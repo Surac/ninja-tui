@@ -156,6 +156,9 @@ namespace TuiDemo {
             if (_focus < _value.Length && place != _focus) {
                 Commit(_focus);
             }
+            if (place != _focus && place < _value.Length) {
+                _fresh[place] = true;       // coming back to a line selects its text again
+            }
             _focus = place;
         }
 

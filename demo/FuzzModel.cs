@@ -56,6 +56,7 @@ namespace TuiDemo {
         int _focus, _caret, _checkRow, _spinValue = 5, _slideValue = 50, _radioValue, _lastClick = -1;
         readonly bool[] _checked = new bool[3];
         string _text = "", _typed;
+        bool _all = true;               // the input line has all of its text selected
 
         public override string Name { get { return "form"; } }
 
@@ -95,6 +96,7 @@ namespace TuiDemo {
                     Commit();
                 }
                 _focus = (_focus + (back ? 4 : 1)) % 5;
+                _all = _all || _focus == 0;
                 _lastClick = -1;
                 return back ? "\x1b[Z" : "\t";
             }
@@ -170,14 +172,24 @@ namespace TuiDemo {
         }
 
         /// <summary>A key, click or paste into the input line.</summary>
+        /// <summary>Letters, digits, the underscore and $ make words, as in the editor.</summary>
+        static bool Wordy(char c) {
+            return char.IsLetterOrDigit(c) || c == '_' || c == '$';
+        }
+
         string InputStep(Random r, out string what) {
             int pick = r.Next(100);
+            if (_all && pick < 66) {                // typing, pasting and deleting replace the selection
+                _text = "";
+                _caret = 0;
+            }
             if (pick < 45 && _text.Length < 50) {
                 char c = Letter(r);
                 _text = _text.Insert(_caret, c.ToString());
                 _caret++;
                 what = "type " + c;
                 _lastClick = -1;
+                _all = false;
                 return c.ToString();
             }
             if (pick < 52 && _text.Length < 30) {
@@ -186,6 +198,7 @@ namespace TuiDemo {
                 _caret += s.Length;
                 what = "paste " + s;
                 _lastClick = -1;
+                _all = false;
                 return "\x1b[200~" + s + "\x1b[201~";
             }
             if (pick < 60) {
@@ -194,6 +207,7 @@ namespace TuiDemo {
                     _text = _text.Remove(--_caret, 1);
                 }
                 _lastClick = -1;
+                _all = false;
                 return "\x7f";
             }
             if (pick < 66) {
@@ -202,6 +216,7 @@ namespace TuiDemo {
                     _text = _text.Remove(_caret, 1);
                 }
                 _lastClick = -1;
+                _all = false;
                 return "\x1b[3~";
             }
             if (pick < 72) {
@@ -211,9 +226,32 @@ namespace TuiDemo {
                     return "";
                 }
                 _lastClick = x;
+                _all = false;
                 _caret = Math.Min(x, _text.Length);
                 what = "click at column " + x;
                 return Click(_input.Bounds.X + 1 + x, _input.Bounds.Y);       // the text starts one cell in
+            }
+            _all = false;
+            if (pick < 86) {
+                bool right = r.Next(2) == 0;
+                what = right ? "Ctrl+Right" : "Ctrl+Left";
+                _lastClick = -1;
+                if (right) {
+                    while (_caret < _text.Length && Wordy(_text[_caret])) {
+                        _caret++;
+                    }
+                    while (_caret < _text.Length && !Wordy(_text[_caret])) {
+                        _caret++;
+                    }
+                } else {
+                    while (_caret > 0 && !Wordy(_text[_caret - 1])) {
+                        _caret--;
+                    }
+                    while (_caret > 0 && Wordy(_text[_caret - 1])) {
+                        _caret--;
+                    }
+                }
+                return right ? "\x1b[1;5C" : "\x1b[1;5D";
             }
             int key = r.Next(4);
             bool shift = r.Next(3) == 0;            // the line has no partial selection: Shift changes nothing
@@ -849,7 +887,7 @@ namespace TuiDemo {
 
     /// <summary>Runs the subjects under random input.</summary>
     static class FuzzModel {
-        const int Kinds = 29;
+        const int Kinds = 30;
 
         /// <summary>The subject of a kind.</summary>
         static Subject Make(int kind, Random r) {
@@ -882,7 +920,8 @@ namespace TuiDemo {
                 case 25: return new TermSubject(r);
                 case 26: return new RangeSubject(r);
                 case 27: return new ChartSubject(r);
-                default: return new FlowSubject(r);
+                case 28: return new FlowSubject(r);
+                default: return new PageSubject(r);
             }
         }
 
