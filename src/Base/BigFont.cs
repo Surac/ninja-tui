@@ -154,6 +154,49 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The characters the face of a raster holds, in code order (Sixel: those of the half block face).</summary>
+        public char[] Characters(PixelRaster raster) {
+            List<char> all = new List<char>(raster == PixelRaster.Quadrant ? _quads.Lines.Keys
+                : raster == PixelRaster.Sextant ? _sexts.Lines.Keys : (IEnumerable<char>)_glyphs.Keys);
+            all.Sort();
+            return all.ToArray();
+        }
+
+        /// <summary>A copy of a character's pixels as a raster shows it, row by row from the top: grey steps 0 to FullLevel.
+        /// Half blocks have WidthOf x 2 Rows pixels, quadrants twice as many across, sextants also three rows a cell, Sixel
+        /// cells of 10 x 20 pixels (FullCoverage is full). Null when the face lacks the character.</summary>
+        public byte[][] Pixels(char c, PixelRaster raster) {
+            if (raster == PixelRaster.Sixel) {
+                if (!Has(c)) {
+                    return null;
+                }
+                byte[][] sharp = new byte[Rows * 20][];
+                for (int row = 0; row < Rows; row++) {
+                    byte[] cover = Coverage(c.ToString(), row, 10, 20);
+                    for (int y = 0; y < 20; y++) {
+                        sharp[row * 20 + y] = new byte[cover.Length / 20];
+                        Array.Copy(cover, y * sharp[row * 20 + y].Length, sharp[row * 20 + y], 0, sharp[row * 20 + y].Length);
+                    }
+                }
+                return sharp;
+            }
+            byte[][] kept;
+            if (raster == PixelRaster.Half) {
+                kept = Has(c) ? Glyph(c) : null;
+            } else {
+                Face face = raster == PixelRaster.Sextant ? _sexts : _quads;
+                kept = face.Has(c) ? face[c] : null;
+            }
+            if (kept == null) {
+                return null;
+            }
+            byte[][] copy = new byte[kept.Length][];
+            for (int y = 0; y < kept.Length; y++) {
+                copy[y] = (byte[])kept[y].Clone();
+            }
+            return copy;
+        }
+
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
             return _glyphs.ContainsKey(c) || (_taller != null && _taller.Has(c));

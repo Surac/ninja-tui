@@ -9,9 +9,45 @@ namespace NjTui {
     /// <summary>One visual line of a RichLayout: a stretch of a paragraph and the columns of its characters.</summary>
     internal sealed class RichLine {
         public int Par, At, Length, Indent;
-        public int Height;                              // screen rows
+        public int Height;                              // screen rows of the text
+        public int Lead, Tail;                          // rows of sheet above and below it (pages)
+        public int Page;                                // the sheet it stands on, from 0 (pages)
+        /// <summary>The rows the line takes, the sheet's around it included.</summary>
+        public int Rows {
+            get { return Lead + Height + Tail; }
+        }
         public int[] X;                                 // column of each character from the text's start, and of the end
         public int Target = -1;                         // of a line of a table of contents: the heading it names
+    }
+
+    /// <summary>The sheets a text is shown on: size and margins in cells, and the header and footer of every sheet.</summary>
+    public sealed class RichPageSetup {
+        /// <summary>Columns of the sheet, the margins included.</summary>
+        public int Columns { get; set; } = 80;
+        /// <summary>Rows of the sheet, the margins included.</summary>
+        public int Rows { get; set; } = 60;
+        /// <summary>The left margin in columns.</summary>
+        public int Left { get; set; } = 8;
+        /// <summary>The right margin in columns.</summary>
+        public int Right { get; set; } = 8;
+        /// <summary>The top margin in rows; the header stands in its middle row.</summary>
+        public int Top { get; set; } = 3;
+        /// <summary>The bottom margin in rows; the footer stands in its middle row.</summary>
+        public int Bottom { get; set; } = 3;
+        /// <summary>The text of every sheet's header; {page} and {pages} stand for the numbers.</summary>
+        public string Header { get; set; } = "";
+        /// <summary>The text of every sheet's footer; {page} and {pages} stand for the numbers.</summary>
+        public string Footer { get; set; } = "{page}";
+
+        /// <summary>Columns of the text between the margins.</summary>
+        internal int TextColumns {
+            get { return Math.Max(8, Columns - Left - Right); }
+        }
+
+        /// <summary>Rows of text on a sheet.</summary>
+        internal int TextRows {
+            get { return Math.Max(1, Rows - Top - Bottom); }
+        }
     }
 
     /// <summary>The lines of a paragraph at one width and what they were made from: an unchanged paragraph keeps them.</summary>
@@ -96,6 +132,93 @@ namespace NjTui {
             return Lines[k].Par;
         }
 
+        RichPageSetup _setup;
+        int _pageCount = 1;
+
+        /// <summary>The sheets the text is shown on; null: one endless page. Set it again after changing its values.</summary>
+        public RichPageSetup Pages {
+            get { return _setup; }
+            set {
+                _setup = value;
+                _version = -1;
+            }
+        }
+
+        /// <summary>The number of sheets of the last Wrap (1 without Pages).</summary>
+        public int PageCount {
+            get { return _pageCount; }
+        }
+
+        /// <summary>The sheet a paragraph starts on, from 1, as of the last Wrap.</summary>
+        public int PageOf(int paragraph) {
+            for (int k = 0; k < Lines.Count; k++) {
+                if (Lines[k].Par >= paragraph) {
+                    return Lines[k].Page + 1;
+                }
+            }
+            return _pageCount;
+        }
+
+        /// <summary>Shares the lines out on sheets: each gets the rows of sheet above and below it. A line that does not
+        /// fit starts the next sheet, a page break paragraph ends one.</summary>
+        void Paginate() {
+            _pageCount = 1;
+            for (int k = 0; k < Lines.Count; k++) {
+                Lines[k].Lead = 0;
+                Lines[k].Tail = 0;
+                Lines[k].Page = 0;
+            }
+            if (_setup == null || Lines.Count == 0) {
+                return;
+            }
+            int page = 0, used = 0;
+            Lines[0].Lead = _setup.Top;
+            for (int k = 0; k < Lines.Count; k++) {
+                RichLine line = Lines[k];
+                bool broken = k > 0 && _doc.Pars[Lines[k - 1].Par].Kind == (int)RichKind.Page;
+                if (used > 0 && (broken || used + line.Height > _setup.TextRows)) {
+                    Lines[k - 1].Tail = Math.Max(0, _setup.TextRows - used) + _setup.Bottom;
+                    line.Lead = 1 + _setup.Top;             // one row between the sheets
+                    page++;
+                    used = 0;
+                }
+                line.Page = page;
+                used += line.Height;
+            }
+            Lines[Lines.Count - 1].Tail = Math.Max(0, _setup.TextRows - used) + _setup.Bottom;
+            _pageCount = page + 1;
+        }
+
+        /// <summary>Draws the rows of sheet around a line that starts at screen row y: the sheet from column left, what lies
+        /// beside and between sheets shaded, the header and footer in the margins.</summary>
+        internal void DrawSheet(Screen s, Theme t, RichLine l, Rect area, int left, int y) {
+            for (int row = 0; row < l.Rows; row++) {
+                s.Fill(new Rect(area.X, y + row, area.W, 1), s.Ascii ? '.' : '░', t.Desktop);
+                if (row >= (l.Lead > _setup.Top ? l.Lead - _setup.Top : 0)) {
+                    s.Fill(new Rect(left, y + row, _setup.Columns, 1), ' ', t.Input);
+                }
+            }
+            if (l.Lead >= _setup.Top && _setup.Top > 0) {
+                DrawMargin(s, t, _setup.Header, l.Page, left, y + l.Lead - _setup.Top + _setup.Top / 2);
+            }
+            if (l.Tail >= _setup.Bottom && _setup.Bottom > 0) {
+                DrawMargin(s, t, _setup.Footer, l.Page, left, y + l.Rows - _setup.Bottom + _setup.Bottom / 2);
+            }
+        }
+
+        /// <summary>Draws a header or footer centred between the side margins of the sheet.</summary>
+        void DrawMargin(Screen s, Theme t, string text, int page, int left, int y) {
+            if (string.IsNullOrEmpty(text)) {
+                return;
+            }
+            string shown = text.Replace("{pages}", _pageCount.ToString()).Replace("{page}", (page + 1).ToString());
+            int room = _setup.TextColumns;
+            if (shown.Length > room) {
+                shown = Hot.Shorten(shown, room);
+            }
+            s.Text(left + _setup.Left + (room - shown.Length) / 2, y, shown, t.Input);
+        }
+
         /// <summary>Wraps each paragraph at blanks to a width (one column of margin on both sides included) and aligns it.</summary>
         public void Wrap(int width) {
             if (_width == width && _version == _doc.Version) {
@@ -141,19 +264,23 @@ namespace NjTui {
                 }
                 p.Wrapped = made;
             }
+            Paginate();
         }
 
         /// <summary>Wraps to the rectangle's width and draws the lines from firstLine on, as far as whole or part of them fit.</summary>
         public void Draw(Screen s, Theme t, Rect r, int firstLine) {
-            Wrap(r.W);
+            Wrap(_setup != null ? _setup.TextColumns + 2 : r.W);
             s.Fill(r, ' ', t.Input);
             Rect clip = s.Clip;
             int x = Math.Max(clip.X, r.X), y = Math.Max(clip.Y, r.Y);
             s.Clip = new Rect(x, y, Math.Max(0, Math.Min(clip.X + clip.W, r.X + r.W) - x), Math.Max(0, Math.Min(clip.Y + clip.H, r.Y + r.H) - y));
             int row = 0;
             for (int k = Math.Max(0, firstLine); k < Lines.Count && row < r.H; k++) {
-                DrawLine(s, t, Lines[k], r.X, r.W, r.Y + row, r.X, new Seal(), false, 0, 0, 0, 0);
-                row += Lines[k].Height;
+                if (_setup != null) {
+                    DrawSheet(s, t, Lines[k], r, r.X, r.Y + row);
+                }
+                DrawLine(s, t, Lines[k], r.X + (_setup != null ? _setup.Left - 1 : 0), _setup != null ? _setup.TextColumns + 2 : r.W, r.Y + row + Lines[k].Lead, r.X, new Seal(), false, 0, 0, 0, 0);
+                row += Lines[k].Rows;
             }
             s.Clip = clip;
         }
@@ -378,7 +505,7 @@ namespace NjTui {
                 return;
             }
             if (p.Kind == (int)RichKind.Contents) {
-                DrawEntry(s, t, l, left + 1, y, Math.Max(1, width - 2), null);
+                DrawEntry(s, t, l, left + 1, y, Math.Max(1, width - 2), _setup != null && l.Target >= 0 ? PageOf(l.Target).ToString() : null);
                 s.PutSeal(sealX, y, seal);
                 return;
             }

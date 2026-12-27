@@ -67,6 +67,29 @@ namespace NjTui {
             return -1;
         }
 
+        /// <summary>An icon as a picture of its half block pixels (Width x 2 Height; Clear where the background shows, the
+        /// 16 theme colours as xterm shows them); null when there is no such icon.</summary>
+        public static IconPicture Picture(int index) {
+            Load();
+            if (index < 0 || index >= Count || (index + 1) * Width * Height > _cells.Length) {
+                return null;
+            }
+            int[] pixels = new int[Width * Height * 2];
+            for (int r = 0; r < Height; r++) {
+                for (int c = 0; c < Width; c++) {
+                    uint v = _cells[(index * Height + r) * Width + c];
+                    int ch = (int)(v & 3);
+                    int fg = (int)((v >> 2) & 511) - 1;
+                    int bg = (int)((v >> 11) & 511) - 1;
+                    int front = fg < 0 ? IconPicture.Clear : ColorModels.Xterm(fg);
+                    int behind = bg < 0 ? IconPicture.Clear : ColorModels.Xterm(bg);
+                    pixels[2 * r * Width + c] = ch == 1 || ch == 3 ? front : behind;
+                    pixels[(2 * r + 1) * Width + c] = ch == 2 || ch == 3 ? front : behind;
+                }
+            }
+            return new IconPicture(Width, Height * 2, pixels);
+        }
+
         /// <summary>RGB (0xRRGGBB) of an xterm palette index 16-255: the 6x6x6 cube or the gray ramp.</summary>
         static int XtermRgb(int i) {
             if (i >= 232) {

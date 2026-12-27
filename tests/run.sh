@@ -36,6 +36,7 @@ script textshare share:demo/notes.md
 script dialogs demo/notes.md
 script list list:demo/layers.md
 script page md:demo/page.md
+script paper paper:demo/paper.md
 script big big:
 script wave wave:demo/wave.vcd
 script semantic demo/semantic.c

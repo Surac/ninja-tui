@@ -1,0 +1,17 @@
+# RichMemo on sheets: header, footer with page numbers, a sheet's end and the next one; typing goes on
+expect Head 1 of
+expect Line 1 of the text.
+keys \e[1;5F
+expect Line 30 of the text.
+absent Line 1 of the text.
+keys \r\rTHE END
+expect THE END
+keys \e[1;5H
+expect Head 1 of
+# down over the edge of the first sheet
+keys \e[6~
+expect  of 9
+absent Head 1 of
+expect ░
+dump
+keys \x11

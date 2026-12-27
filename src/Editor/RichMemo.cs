@@ -225,6 +225,40 @@ namespace NjTui {
 
         // ---- the page ----
 
+        /// <summary>Shows the text on sheets, as a word processor does: sheet size, margins, header and footer; null (the
+        /// default) is one endless page. Set it again after changing its values.</summary>
+        public RichPageSetup PageSetup {
+            get { return _layout.Pages; }
+            set {
+                _layout.Pages = value;
+                _followRow = -1;
+                _top = 0;
+                _scrollX = 0;
+            }
+        }
+
+        /// <summary>The number of sheets (1 without PageSetup).</summary>
+        public int PageCount {
+            get {
+                Rewrap();
+                return _layout.PageCount;
+            }
+        }
+
+        /// <summary>The sheet the caret is on, from 1.</summary>
+        public int CaretPage {
+            get {
+                int k = CaretLine();
+                return _lines.Count == 0 ? 1 : _lines[k].Page + 1;
+            }
+        }
+
+        /// <summary>The sheet a paragraph starts on, from 1.</summary>
+        public int PageOf(int paragraph) {
+            Rewrap();
+            return _layout.PageOf(paragraph);
+        }
+
         /// <summary>Which width setting the text follows (default: the page).</summary>
         public RichFit Fit { get; set; }
 
@@ -239,6 +273,9 @@ namespace NjTui {
         /// <summary>The width of the page with its margins (the TextWidths setting); 0: the text follows the control.</summary>
         int PageColumns {
             get {
+                if (PageSetup != null) {
+                    return PageSetup.Columns;
+                }
                 TextWidths w = App == null ? null : App.TextWidths;
                 return Fit != RichFit.Page || w == null || w.PageColumns <= 0 ? 0 : Math.Max(w.PageColumns, w.PageLeft + w.PageRight + 8);
             }
@@ -246,12 +283,15 @@ namespace NjTui {
 
         /// <summary>The page's left margin.</summary>
         int PageLeft {
-            get { return PageColumns == 0 ? 0 : App.TextWidths.PageLeft; }
+            get { return PageSetup != null ? PageSetup.Left : PageColumns == 0 ? 0 : App.TextWidths.PageLeft; }
         }
 
         /// <summary>The width the text is wrapped in, with the column left and right of it.</summary>
         int FrameWidth {
             get {
+                if (PageSetup != null) {
+                    return PageSetup.TextColumns + 2;
+                }
                 if (PageColumns > 0) {
                     return PageColumns - App.TextWidths.PageLeft - App.TextWidths.PageRight + 2;
                 }
@@ -1405,7 +1445,7 @@ namespace NjTui {
                     Rewrap();
                     int k = CaretLine();
                     if (k < _top || k > _top && k >= LineAtRow(Rows - 1)) {
-                        _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), k - Rows / 3 / _lines[k].Height));
+                        _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), k - Rows / 3 / _lines[k].Rows));
                     }
                     return true;
                 }
@@ -1635,12 +1675,13 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The first line from which everything up to line k still fits the control.</summary>
-        int FirstTopFor(int k) {
-            int height = _lines[k].Height;
-            while (k > 0 && height + _lines[k - 1].Height <= Rows) {
+        /// <summary>The first line from which everything up to line k still fits the control; withTail false leaves out
+        /// the sheet below line k (the caret's line needs only its text to show).</summary>
+        int FirstTopFor(int k, bool withTail = true) {
+            int height = withTail ? _lines[k].Rows : _lines[k].Lead + _lines[k].Height;
+            while (k > 0 && height + _lines[k - 1].Rows <= Rows) {
                 k--;
-                height += _lines[k].Height;
+                height += _lines[k].Rows;
             }
             return k;
         }
@@ -1648,8 +1689,8 @@ namespace NjTui {
         /// <summary>The visual line at screen row y of the text.</summary>
         int LineAtRow(int y) {
             int k = _top, bottom = 0;
-            while (k + 1 < _lines.Count && y >= bottom + _lines[k].Height) {
-                bottom += _lines[k].Height;
+            while (k + 1 < _lines.Count && y >= bottom + _lines[k].Rows) {
+                bottom += _lines[k].Rows;
                 k++;
             }
             return y < 0 ? Math.Max(0, k - 1) : k;
@@ -1666,7 +1707,7 @@ namespace NjTui {
             _followLines = _lines.Count;
             _followHeight = Rows;
             int k = CaretLine();
-            _top = Math.Max(Math.Min(_top, k), FirstTopFor(k));
+            _top = Math.Max(Math.Min(_top, k), FirstTopFor(k, false));
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
             if (MaxScrollX > 0) {
                 RichLine l = _lines[k];
@@ -1841,16 +1882,19 @@ namespace NjTui {
             for (int k = _top; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
-                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y, SealX, seal, sel, r0, c0, r1, c1);
-                y += l.Height;
+                if (PageSetup != null) {
+                    _layout.DrawSheet(s, t, l, new Rect(Bounds.X, TextY, Width, Rows), PageX, TextY + y);
+                }
+                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Lead, SealX, seal, sel, r0, c0, r1, c1);
+                y += l.Rows;
             }
             s.Clip = clip;
             if (Focused) {
                 int k = CaretLine();
                 RichLine l = _lines[k];
-                int row = l.Height - 1;
+                int row = l.Lead + l.Height - 1;
                 for (int i = _top; i < k; i++) {
-                    row += _lines[i].Height;
+                    row += _lines[i].Rows;
                 }
                 s.CursorX = Math.Max(Bounds.X, Math.Min(Bounds.X + Width - 2, FrameX + 1 + l.Indent + l.X[_col - l.At]));
                 s.CursorY = TextY + Math.Min(row, Rows - 1);

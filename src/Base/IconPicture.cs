@@ -117,6 +117,13 @@ namespace NjTui {
             return Math.Min(255, (v + 8) / 17 * 17);
         }
 
+        /// <summary>The symbol characters the library has a picture for, in code order.</summary>
+        public static char[] Drawn() {
+            List<char> all = new List<char>(Symbols.Keys);
+            all.Sort();
+            return all.ToArray();
+        }
+
         /// <summary>The library's picture for a symbol character it draws (null: none).</summary>
         public static IconPicture Of(char symbol) {
             IconPicture p;

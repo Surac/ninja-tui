@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -243,6 +243,20 @@ namespace TuiDemo {
                 app.AddWindow(shell);
                 app.DockWindow(shell, DockSite.Editor, 0);
                 shell.Box.Connect(new LoopbackLink());
+                return;
+            }
+            if (what.StartsWith("paper:", StringComparison.Ordinal)) {
+                RichTextWindow paper = new RichTextWindow(app, "Paper", RichFeatures.Lists | RichFeatures.Layout | RichFeatures.Breaks | RichFeatures.Contents | RichFeatures.Blocks);
+                paper.Memo.Load(what.Substring(6));
+                RichPageSetup sheet = new RichPageSetup();
+                sheet.Columns = 50;
+                sheet.Rows = 14;
+                sheet.Left = 5;
+                sheet.Right = 5;
+                sheet.Header = "Head {page} of {pages}";
+                paper.Memo.PageSetup = sheet;
+                app.AddWindow(paper);
+                app.DockWindow(paper, DockSite.Editor, 0);
                 return;
             }
             if (what.StartsWith("write:", StringComparison.Ordinal)) {
