@@ -849,7 +849,7 @@ namespace TuiDemo {
 
     /// <summary>Runs the subjects under random input.</summary>
     static class FuzzModel {
-        const int Kinds = 27;
+        const int Kinds = 28;
 
         /// <summary>The subject of a kind.</summary>
         static Subject Make(int kind, Random r) {
@@ -880,7 +880,8 @@ namespace TuiDemo {
                 case 23: return new HexFindSubject(r);
                 case 24: return new GridSubject(r);
                 case 25: return new TermSubject(r);
-                default: return new RangeSubject(r);
+                case 26: return new RangeSubject(r);
+                default: return new ChartSubject(r);
             }
         }
 

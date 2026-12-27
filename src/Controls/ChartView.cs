@@ -46,6 +46,9 @@ namespace NjTui {
         /// <summary>The series of values.</summary>
         public readonly List<ChartSeries> Series = new List<ChartSeries>();
 
+        /// <summary>The largest magnitude the axis takes: values beyond it stand at its end, so the ticks stay finite.</summary>
+        internal const double Largest = 1e300;
+
         /// <summary>The largest and smallest value over all series (min is at most 0: columns start at zero).</summary>
         public void Range(out double min, out double max) {
             min = 0;
@@ -54,13 +57,14 @@ namespace NjTui {
                 for (int k = 0; k < Series[i].Values.Count; k++) {
                     double v = Series[i].Values[k];
                     if (!double.IsFinite(v)) {
-                        continue;               // NaN or infinity has no place on the axis (an infinite range never ends the grid loop)
+                        continue;               // NaN or infinity has no place on the axis
                     }
+                    v = Math.Max(-Largest, Math.Min(Largest, v));
                     min = Math.Min(min, v);
                     max = Math.Max(max, v);
                 }
             }
-            if (max == min) {
+            if (max - min < 1 / Largest) {      // no range, or one too small to divide into ticks
                 max = min + 1;
             }
         }
@@ -139,6 +143,9 @@ namespace NjTui {
 
         /// <summary>A number as short text.</summary>
         static string Num(double v) {
+            if (Math.Abs(v) >= 1e12) {
+                return v.ToString("0.##E+0", CultureInfo.InvariantCulture);
+            }
             if (Math.Abs(v) >= 1e6) {
                 return (v / 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "M";
             }
@@ -195,7 +202,9 @@ namespace NjTui {
                 DrawPie(dw, dh);
             } else {
                 // grid lines at the ticks (dim dots on the cell rows, drawn first as text)
-                for (double v = bot2; v <= top2 + step / 2; v += step) {
+                int ticks = (int)Math.Min(1000, Math.Round((top2 - bot2) / step));
+                for (int i = 0; i <= ticks; i++) {
+                    double v = bot2 + i * step;
                     int row = (int)Math.Round((top2 - v) / (top2 - bot2) * (_ch - 1));
                     string lab = Num(v);
                     s.Text(b.X + labelW - 1 - lab.Length, py0 + row, lab, t.EditComment);
@@ -289,7 +298,7 @@ namespace NjTui {
                         int x0 = cs0 + pad + si * bw + Math.Max(0, (cs1 - cs0 - 2 * pad - bw * n) / 2);
                         double eighths = (v - bot) / span * _ch * 8;
                         for (int x = x0; x < x0 + bw && x < _cw; x++) {
-                            _bar[x] = (int)Math.Round(eighths);
+                            _bar[x] = double.IsNaN(eighths) ? 0 : (int)Math.Round(Math.Max(0, Math.Min(_ch * 8, eighths)));
                             _barWho[x] = si;
                         }
                     } else if (Kind == ChartKind.Scatter) {
@@ -327,7 +336,7 @@ namespace NjTui {
             ChartSeries se = Data.Series[0];
             double sum = 0;
             for (int k = 0; k < se.Values.Count; k++) {
-                sum += Math.Max(0, se.Values[k]);
+                sum += Share(se.Values[k]);
             }
             if (sum <= 0) {
                 return;
@@ -387,6 +396,11 @@ namespace NjTui {
             }
         }
 
+        /// <summary>What a value counts in a pie: nothing when negative or not finite.</summary>
+        static double Share(double v) {
+            return double.IsFinite(v) ? Math.Max(0, Math.Min(ChartData.Largest, v)) : 0;
+        }
+
         /// <summary>The slice under a point (dx, dy in cell widths from the middle), or -1 outside the pie of radius r.</summary>
         static int SliceAt(ChartSeries se, double sum, double dx, double dy, double r) {
             if (dx * dx + dy * dy > r * r) {
@@ -399,7 +413,7 @@ namespace NjTui {
             double acc = 0;
             int slice = 0;
             for (int k = 0; k < se.Values.Count; k++) {
-                acc += Math.Max(0, se.Values[k]) / sum * 2 * Math.PI;
+                acc += Share(se.Values[k]) / sum * 2 * Math.PI;
                 slice = k;
                 if (ang <= acc) {
                     break;
