@@ -1661,6 +1661,8 @@ namespace NjTui {
         sealed class Step {
             public RichPar[] Pars;
             public int Row, Col;
+            public RichHeadingScheme Scheme;
+            public string Word;
             public Action Back, Again;          // the program's own part of the step (AddUndo)
         }
 
@@ -1725,6 +1727,8 @@ namespace NjTui {
         Step Keep(int row, int col) {
             Step s = new Step();
             s.Pars = Pars.ToArray();
+            s.Scheme = _scheme;
+            s.Word = _chapterWord;
             s.Row = row;
             s.Col = col;
             return s;
@@ -1743,6 +1747,8 @@ namespace NjTui {
             to.Add(now);
             Pars.Clear();
             Pars.AddRange(s.Pars);
+            _scheme = s.Scheme;
+            _chapterWord = s.Word;
             row = s.Row;
             col = s.Col;
             _kind = "";

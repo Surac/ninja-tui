@@ -1109,6 +1109,7 @@ namespace NjTui {
             if (!Has(RichFeatures.HeadingNumbers) || scheme == _doc.HeadingScheme && chapterWord == _doc.ChapterWord) {
                 return;
             }
+            _doc.Begin(_row, _col, "");
             _doc.HeadingScheme = scheme;
             _doc.ChapterWord = chapterWord;
             Changed();
