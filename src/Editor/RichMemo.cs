@@ -1402,6 +1402,7 @@ namespace NjTui {
                     _ac = at;
                     _row = r;
                     _col = at + text.Length;
+                    _wantX = -1;                // Up and Down start from the found place
                     Rewrap();
                     int k = CaretLine();
                     if (k < _top || k > _top && k >= LineAtRow(Rows - 1)) {
@@ -2224,6 +2225,7 @@ namespace NjTui {
             _ac = 0;
             _row = _pars.Count - 1;
             _col = _pars[_row].Text.Length;
+            _wantX = -1;
         }
 
         string _find = "";              // the text asked for last

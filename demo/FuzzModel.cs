@@ -343,10 +343,37 @@ namespace TuiDemo {
             return send;
         }
 
+        /// <summary>Ctrl+F with one letter in the rich text (the next place after the caret, else from the top), then
+        /// Right: the caret stands behind what was found.</summary>
+        string FindStep(Random r, out string what) {
+            char c = "abcxy"[r.Next(5)];
+            what = "find " + c + ", Right";
+            bool found = false;
+            for (int step = 0; step <= _lines.Count && !found; step++) {
+                int line = (_line + step) % _lines.Count;
+                int at = _lines[line].IndexOf(c.ToString(), step == 0 ? _col : 0, StringComparison.OrdinalIgnoreCase);
+                if (at >= 0 && !(step == _lines.Count && at < _col)) {
+                    _line = line;
+                    _col = at + 1;
+                    found = true;
+                }
+            }
+            if (!found && _col < _lines[_line].Length) {
+                _col++;                             // nothing selected: Right moves one on
+            } else if (!found && _line + 1 < _lines.Count) {
+                _line++;
+                _col = 0;
+            }
+            return "\x06" + c + "\r\x1b[C";
+        }
+
         public override string Step(Random r, out string what) {
             int pick = r.Next(100);
             int want = _want;
             _want = -1;
+            if (_rich && r.Next(25) == 0) {
+                return FindStep(r, out what);
+            }
             if (pick >= 97 && r.Next(4) != 0) {
                 return SelectionStep(r, want, out what);
             }
