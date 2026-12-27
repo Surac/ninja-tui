@@ -1661,6 +1661,18 @@ namespace NjTui {
         sealed class Step {
             public RichPar[] Pars;
             public int Row, Col;
+            public Action Back, Again;          // the program's own part of the step (AddUndo)
+        }
+
+        /// <summary>Puts a program's own change into the newest step: Undo runs undo, Redo runs redo. Call it inside
+        /// RichMemo.ChangeParagraphs (or after Begin), so that both go back together with what the text changed.</summary>
+        public void AddUndo(Action undo, Action redo) {
+            if (_undo.Count == 0) {
+                return;
+            }
+            Step s = _undo[_undo.Count - 1];
+            s.Back = undo + s.Back;             // what was added last is taken back first
+            s.Again += redo;
         }
 
         /// <summary>The number of steps Undo can take back.</summary>
@@ -1725,7 +1737,10 @@ namespace NjTui {
             }
             Step s = from[from.Count - 1];
             from.RemoveAt(from.Count - 1);
-            to.Add(Keep(row, col));
+            Step now = Keep(row, col);
+            now.Back = s.Back;
+            now.Again = s.Again;
+            to.Add(now);
             Pars.Clear();
             Pars.AddRange(s.Pars);
             row = s.Row;
@@ -1733,6 +1748,10 @@ namespace NjTui {
             _kind = "";
             _epoch++;               // the paragraphs are shared with the steps: copy before the next change
             Version++;
+            Action own = from == _undo ? s.Back : s.Again;
+            if (own != null) {
+                own();
+            }
             return true;
         }
 
