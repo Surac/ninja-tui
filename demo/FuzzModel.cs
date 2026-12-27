@@ -507,6 +507,8 @@ namespace TuiDemo {
         readonly Dictionary<long, string> _want = new Dictionary<long, string>();
         int _row, _col, _caret, _tabStart = -1;
         string _edit;       // null: no cell is edited
+        int _ar, _ac;       // the other corner of the selection
+        string[,] _clip;    // what was copied
 
         public override string Name { get { return "table"; } }
 
@@ -523,7 +525,64 @@ namespace TuiDemo {
             _edit = null;
         }
 
+        /// <summary>Selection, copy, cut and paste outside of editing a cell.</summary>
+        string Clip(Random r, out string what) {
+            int pick = r.Next(4);
+            int top = Math.Min(_row, _ar), left = Math.Min(_col, _ac), bottom = Math.Max(_row, _ar), right = Math.Max(_col, _ac);
+            if (pick == 0) {
+                int key = r.Next(4);
+                string[] names = { "Up", "Down", "Left", "Right" };
+                what = "Shift+" + names[key];
+                _row = Math.Max(0, _row + (key == 0 ? -1 : key == 1 ? 1 : 0));
+                _col = Math.Max(0, _col + (key == 2 ? -1 : key == 3 ? 1 : 0));
+                _tabStart = -1;
+                return "\x1b[1;2" + "ABDC"[key];
+            }
+            if (pick == 3) {
+                if (_clip == null || _clip.Length == 1 && (top != bottom || left != right)) {
+                    what = "nothing";
+                    return "";
+                }
+                what = "Ctrl+V";
+                for (int y = 0; y < _clip.GetLength(0); y++) {
+                    for (int x = 0; x < _clip.GetLength(1); x++) {
+                        Put(top + y, left + x, _clip[y, x]);
+                    }
+                }
+                _ar = top;
+                _ac = left;
+                _row = top + _clip.GetLength(0) - 1;
+                _col = left + _clip.GetLength(1) - 1;
+                _tabStart = -1;
+                return "\x16";
+            }
+            what = pick == 1 ? "Ctrl+C" : "Ctrl+X";
+            _clip = new string[bottom - top + 1, right - left + 1];
+            for (int y = top; y <= bottom; y++) {
+                for (int x = left; x <= right; x++) {
+                    string text;
+                    _clip[y - top, x - left] = _want.TryGetValue((long)y << 32 | (uint)x, out text) ? text : "";
+                    if (pick == 2) {
+                        Put(y, x, "");
+                    }
+                }
+            }
+            return pick == 1 ? "\x03" : "\x18";
+        }
+
+        /// <summary>A cell's expected text.</summary>
+        void Put(int row, int column, string text) {
+            if (text.Length == 0) {
+                _want.Remove((long)row << 32 | (uint)column);
+            } else {
+                _want[(long)row << 32 | (uint)column] = text;
+            }
+        }
+
         public override string Step(Random r, out string what) {
+            if (_edit == null && r.Next(5) == 0) {
+                return Clip(r, out what);
+            }
             int pick = r.Next(100);
             if (pick < 40) {
                 char c = Letter(r);
@@ -550,6 +609,8 @@ namespace TuiDemo {
                     _col = _tabStart;
                     _tabStart = -1;
                 }
+                _ar = _row;
+                _ac = _col;
                 return "\r";
             }
             if (pick < 63) {
@@ -561,12 +622,18 @@ namespace TuiDemo {
                     _tabStart = _col;
                 }
                 _col++;
+                _ar = _row;
+                _ac = _col;
                 return "\t";
             }
             if (pick < 68) {
                 if (_edit == null) {
                     what = "Del";
-                    _want.Remove((long)_row << 32 | (uint)_col);
+                    for (int y = Math.Min(_row, _ar); y <= Math.Max(_row, _ar); y++) {
+                        for (int x = Math.Min(_col, _ac); x <= Math.Max(_col, _ac); x++) {
+                            Put(y, x, "");
+                        }
+                    }
                 } else {
                     what = "Del in the cell";
                     if (_caret < _edit.Length) {
@@ -597,6 +664,8 @@ namespace TuiDemo {
                 _tabStart = -1;
                 _row = Math.Max(0, _row + (key == 0 ? -1 : key == 1 ? 1 : 0));
                 _col = Math.Max(0, _col + (key == 2 ? -1 : key == 3 ? 1 : 0));
+                _ar = _row;
+                _ac = _col;
             }
             return "\x1b[" + "ABDC"[key];
         }
@@ -641,6 +710,7 @@ namespace TuiDemo {
         /// <summary>Runs --fuzz-model [--seconds N] [--seed N] [--only KIND]; every first mismatch of a subject and input kind is printed
         /// with the steps before it; exit status 1 when there was one.</summary>
         public static int Run(string[] args) {
+            Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
             double seconds = 60;
             int seed = 1, only = -1;
             for (int i = 1; i + 1 < args.Length; i += 2) {

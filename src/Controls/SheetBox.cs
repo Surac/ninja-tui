@@ -153,6 +153,7 @@ namespace NjTui {
         bool _selecting;                // the mouse drags a selection
         int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
         string _copied;                 // the last text Copy put on the clipboard, and the cell it starts at
+        string _taken;                  // what Copy or Cut took from here: its last row may be empty
         int _copiedRow, _copiedColumn;
 
         /// <summary>A sheet at a position with a size in cells; set Model before it is drawn.</summary>
@@ -618,9 +619,9 @@ namespace NjTui {
             if (Model == null || !CommitEdit()) {
                 return;
             }
-            // whole columns or rows are selected to their far ends: only the used part is taken
-            int lastRow = Math.Min(LastRow, Math.Max(FirstRow, Model.UsedRows - 1));
-            int lastColumn = Math.Min(LastColumn, Math.Max(FirstColumn, Model.UsedColumns - 1));
+            // whole columns or rows are selected to their far ends: only the used part is taken then
+            int lastRow = LastRow < int.MaxValue - 1 ? LastRow : Math.Max(FirstRow, Model.UsedRows - 1);
+            int lastColumn = LastColumn < int.MaxValue - 1 ? LastColumn : Math.Max(FirstColumn, Model.UsedColumns - 1);
             StringBuilder sb = new StringBuilder();
             for (int r = FirstRow; r <= lastRow; r++) {
                 for (int c = FirstColumn; c <= lastColumn; c++) {
@@ -641,6 +642,7 @@ namespace NjTui {
             _copied = sb.ToString();
             _copiedRow = FirstRow;
             _copiedColumn = FirstColumn;
+            _taken = _copied;
             TextClipboard.Set(_copied);
         }
 
@@ -661,12 +663,16 @@ namespace NjTui {
 
         /// <summary>Puts a text of cells (see Copy) in from the first selected one.</summary>
         void Paste(string text) {
-            if (Model == null || ReadOnly || _editing || string.IsNullOrEmpty(text)) {
+            // an empty text pastes only when it is what Copy took from an empty cell
+            if (Model == null || ReadOnly || _editing || text == null || text.Length == 0 && _taken != "") {
                 return;
             }
             text = text.Replace("\r\n", "\n").Replace('\r', '\n');
-            bool ours = text == _copied;
+            bool ours = text == _copied, mine = text == _taken;
             List<List<string>> cells = Cells(text);
+            if (mine && text.EndsWith("\n", StringComparison.Ordinal)) {
+                cells.Add(new List<string> { "" });     // Copy ends no line: an empty last row, not a terminator
+            }
             int top = FirstRow, left = FirstColumn, rows = cells.Count, columns = 0;
             for (int r = 0; r < cells.Count; r++) {
                 columns = Math.Max(columns, cells[r].Count);
