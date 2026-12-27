@@ -15,7 +15,6 @@ namespace TuiDemo {
         string _doc = "", _find = "", _replace = "", _expected = "", _case = "";
         bool _whole, _regex, _sensitive, _backward;
         int _open;                                          // 0 nothing, 1 the dialog, 2 the question
-        volatile bool _go;
         volatile int _done;
         int _asked;
         bool _prompt;                                       // asked before each replacement, else Replace All
