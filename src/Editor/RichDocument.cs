@@ -1880,6 +1880,14 @@ namespace NjTui {
                 }
             }
             q.Kind = p.Kind == (int)RichKind.Quote || p.Kind == (int)RichKind.Code ? p.Kind : 0;     // blocks go on
+            if (p.Kind >= 1 && p.Kind <= 6 && c < p.Text.Length) {
+                q.Kind = p.Kind;                                // the text that moves down stays a heading
+                q.Unnumbered = p.Unnumbered;
+                if (c == 0) {
+                    p.Kind = 0;                                 // Enter in front of it leaves a plain empty line
+                    p.Unnumbered = false;
+                }
+            }
             q.Left = p.Left;
             q.Right = p.Right;
             q.First = p.First;

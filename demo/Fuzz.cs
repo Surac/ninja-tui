@@ -48,7 +48,7 @@ namespace TuiDemo {
             o.MenuLetters = "fvsbdh";      // File, View, Show, Big Text, Dialogs, Help
             CommandWindow.NoProcesses = true;
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
-            o.Invariant = Windows;
+            o.Invariant = delegate(UiApp app) { return Windows(app) ?? Letters(app); };
             UiFuzzer f = new UiFuzzer(target, o);
             if (minimize != null) {
                 return f.Minimize(minimize) != null ? 0 : 1;
@@ -56,6 +56,42 @@ namespace TuiDemo {
             FuzzResult r = f.Run();
             Stdio.Out.WriteLine("events " + r.Events + ", sessions " + r.Sessions + ", quits " + r.Quits + ", findings " + r.Findings + (r.Hang ? " (stopped at a hang)" : ""));
             return r.Findings > 0 ? 1 : 0;
+        }
+
+        /// <summary>No two controls of an open dialog answer to the same Alt letter: the second one could not be reached.</summary>
+        static string Letters(UiApp app) {
+            for (int m = 0; m < app.Modal.Count; m++) {
+                Dialog d = app.Modal[m] as Dialog;
+                if (d == null) {
+                    continue;
+                }
+                Dictionary<char, string> taken = new Dictionary<char, string>();
+                for (int i = 0; i < d.Controls.Count; i++) {
+                    Control c = d.Controls[i];
+                    if (!c.Visible) {
+                        continue;
+                    }
+                    List<string> texts = new List<string>();
+                    CheckGroup g = c as CheckGroup;
+                    if (g != null) {
+                        texts.AddRange(g.Items);
+                    } else if (c.HotKey != '\0') {
+                        texts.Add(c.HotKey.ToString());
+                    }
+                    for (int k = 0; k < texts.Count; k++) {
+                        char hot = g != null ? Hot.Letter(texts[k]) : c.HotKey;
+                        if (hot == '\0') {
+                            continue;
+                        }
+                        string name = g != null ? texts[k] : c.GetType().Name + " \"" + c.Text + "\"";
+                        if (taken.ContainsKey(hot)) {
+                            return "letters: Alt+" + hot + " in \"" + d.Title + "\" for " + taken[hot] + " and " + name;
+                        }
+                        taken[hot] = name;
+                    }
+                }
+            }
+            return null;
         }
 
         /// <summary>What must hold for the windows after every input: a size of at least the minimum, the title row
