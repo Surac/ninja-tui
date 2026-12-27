@@ -94,6 +94,8 @@ def pack_grammar(data):
             result[key] = grammar[key]
     if "repository" in grammar:
         result["repository"] = {name: pack_rule(rule) for name, rule in grammar["repository"].items()}
+    if "injections" in grammar:
+        result["injections"] = {selector: pack_rule(rule) for selector, rule in grammar["injections"].items()}
     return json.dumps(result, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 

@@ -55,6 +55,10 @@ namespace NjTui {
         public bool Bol;
         /// <summary>Uses \G: its result depends on where the search starts, so it is never taken from an earlier search</summary>
         public bool WithG;
+        /// <summary>Starts with \A: matches on the first line of a document only</summary>
+        public bool FirstLineOnly;
+        /// <summary>Names a character beyond U+FFFF, so it searches the line as it is (see TextMate.Stand)</summary>
+        public bool Astral;
         /// <summary>The last search: on which text (TextMate's stamp), from where, and the match found (Index -1: none)</summary>
         public int Stamp;
         public int From;
@@ -91,6 +95,8 @@ namespace NjTui {
         public int Anchor;
         /// <summary>Colour of the region (-1: inherited)</summary>
         public int NameAttr;
+        /// <summary>Colour around the region: what its end match has when the region has no colour of its own</summary>
+        public int OuterAttr;
         /// <summary>Colour of the text inside</summary>
         public int ContentAttr;
         public string Key;
@@ -114,6 +120,8 @@ namespace NjTui {
         /// <summary>Set for a private grammar: loads the private copy of an included grammar; null: the shared grammars</summary>
         internal Func<string, TmGrammar> Load;
         internal TmRule Root = new TmRule();
+        /// <summary>The rules outside every region when the grammar has injections: Root's, then the injected; else null</summary>
+        internal TmRule Top;
         internal Dictionary<string, TmRule> Repository = new Dictionary<string, TmRule>(StringComparer.Ordinal);
         internal List<List<TmFrame>> Stacks = new List<List<TmFrame>>();
         internal Dictionary<string, int> StackIds = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -169,6 +177,31 @@ namespace NjTui {
                     }
                 }
                 g.Root = Rule(r);
+                JsonElement injections;
+                if (r.TryGetProperty("injections", out injections) && injections.ValueKind == JsonValueKind.Object) {
+                    ReadInjections(g, injections);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Takes the injections of low priority ("R:...", as HTML's lone '&lt;'): they join the rules outside every region,
+        /// where the grammar's own come first. Regions do not take them.
+        /// </summary>
+        static void ReadInjections(TmGrammar g, JsonElement injections) {
+            foreach (JsonProperty p in injections.EnumerateObject()) {
+                if (!p.Name.StartsWith("R:", StringComparison.Ordinal)) {
+                    continue;
+                }
+                if (g.Top == null) {
+                    TmRule self = new TmRule();
+                    self.Include = "$self";
+                    g.Top = new TmRule();
+                    g.Top.Patterns = new List<TmRule>();
+                    g.Top.Patterns.Add(self);
+                    g.Top.Owner = g;
+                }
+                g.Top.Patterns.Add(Rule(p.Value));
             }
         }
 
@@ -356,7 +389,7 @@ namespace NjTui {
                     SourceSymbol s = new SourceSymbol();
                     s.Line = _symbolLine;
                     s.Col = from;
-                    s.Name = text.Substring(from, to - from).Trim();
+                    s.Name = (_asIs ?? text).Substring(from, to - from).Trim();
                     s.Kind = seg.Length > 2 ? seg[2] : "";
                     // lines are scanned in order, so only the symbols at the end of the list can lie on this line
                     bool known = false;
@@ -548,7 +581,32 @@ namespace NjTui {
             return b.ToString();
         }
 
-        /// <summary>Replaces \g&lt;name&gt; (a call of a named group, recursive in Oniguruma) by the group's text, to a depth of 3.</summary>
+        /// <summary>Index of the '(' of the capturing group with this number; -1 when there is none.</summary>
+        static int GroupStart(string p, int number) {
+            bool cls = false;
+            int count = 0;
+            for (int i = 0; i < p.Length; i++) {
+                char c = p[i];
+                if (c == '\\') {
+                    i++;
+                } else if (cls) {
+                    cls = c != ']';
+                } else if (c == '[') {
+                    cls = true;
+                } else if (c == '(' && i + 1 < p.Length) {
+                    bool named = p[i + 1] == '?' && i + 3 < p.Length && p[i + 2] == '<' && p[i + 3] != '=' && p[i + 3] != '!';
+                    if (p[i + 1] != '?' || named) {
+                        count++;
+                        if (count == number) {
+                            return i;
+                        }
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Replaces \g&lt;name&gt; or \g&lt;number&gt; (a call of a group, recursive in Oniguruma) by the group's text, to a depth of 3.</summary>
         static string InlineCalls(string p) {
             for (int round = 0; round < 4 && p.IndexOf("\\g<", StringComparison.Ordinal) >= 0; round++) {
                 StringBuilder b = new StringBuilder();
@@ -558,6 +616,10 @@ namespace NjTui {
                         int gt = p.IndexOf('>', i);
                         string name = gt > 0 ? p.Substring(i + 3, gt - i - 3) : "";
                         int def = p.IndexOf("(?<" + name + ">", StringComparison.Ordinal);
+                        int number;
+                        if (def < 0 && int.TryParse(name, out number)) {
+                            def = GroupStart(p, number);
+                        }
                         int close = def >= 0 ? FindClose(p, def) : -1;
                         if (round == 3 || close < 0) {
                             b.Append("(?!)");
@@ -898,7 +960,7 @@ namespace NjTui {
 
         /// <summary>Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).</summary>
         static string Convert(string p) {
-            p = p.Replace("[[:^xdigit:]]", "[^0-9a-fA-F]").Replace("[[:^space:]]", "\\S").Replace("[[:^digit:]]", "\\D").Replace("[[:^alpha:]]", "[^a-zA-Z]");
+            p = p.Replace("[[:^xdigit:]]", "[^0-9a-fA-F]").Replace("[[:^space:]]", "\\S").Replace("[[:^digit:]]", "\\D").Replace("[[:^alpha:]]", "[^\\p{L}\\p{Nl}]");
             p = Regex.Replace(p, "\\{,(\\d+)\\}", "{0,$1}");           // {,n} is {0,n}; .NET would read the text "{,n}"
             p = Regex.Replace(p, "\\{(\\d+),0\\}", "{0,$1}");       // Oniguruma reads {n,0} as {0,n}
             p = Regex.Replace(p, "\\{(\\d+),(\\d+)\\}", delegate(Match q) {     // and {n,m} with n > m as {m,n}
@@ -942,15 +1004,17 @@ namespace NjTui {
                         string name = p.Substring(i + 2, end - i - 2);
                         string rep = null;
                         switch (name) {
-                            case "alpha": rep = "a-zA-Z"; break;
-                            case "digit": rep = "0-9"; break;
-                            case "alnum": rep = "a-zA-Z0-9"; break;
-                            case "upper": rep = "A-Z"; break;
-                            case "lower": rep = "a-z"; break;
+                            case "alpha": rep = "\\p{L}\\p{Nl}"; break;      // Unicode, as Oniguruma reads the POSIX names
+                            case "ascii": rep = "\\x00-\\x7F"; break;
+                            case "^ascii": rep = "\\x80-\\uFFFF"; break;
+                            case "digit": rep = "\\d"; break;
+                            case "alnum": rep = "\\p{L}\\p{Nl}\\d"; break;
+                            case "upper": rep = "\\p{Lu}"; break;
+                            case "lower": rep = "\\p{Ll}"; break;
                             case "space": rep = "\\s"; break;
                             case "xdigit": rep = "0-9a-fA-F"; break;
                             case "word": rep = "\\w"; break;
-                            case "punct": rep = "!-/:-@\\[-`{-~"; break;
+                            case "punct": rep = "\\p{P}"; break;
                         }
                         if (rep != null) {
                             b.Append(rep);
@@ -959,12 +1023,21 @@ namespace NjTui {
                         }
                     }
                 }
-                if (c == '+' && i > 0 && p[i - 1] == '}' && !(i > 1 && p[i - 2] == '\\')) {
-                    continue;       // {n,m}+ is a greedy repeat
+                if (c == '+' && i > 0 && p[i - 1] == '}' && EndsRepeat(p, i - 1)) {
+                    continue;       // {n,m}+ is a greedy repeat; in "\p{L}+" the plus repeats the class
                 }
                 b.Append(c);
             }
             return b.ToString();
+        }
+
+        /// <summary>True when the '}' at close ends a counted repeat such as {2} or {1,3}, not a property or a literal.</summary>
+        static bool EndsRepeat(string p, int close) {
+            int k = close - 1;
+            while (k >= 0 && (char.IsAsciiDigit(p[k]) || p[k] == ',')) {
+                k--;
+            }
+            return k >= 0 && k < close - 1 && p[k] == '{' && !(k > 0 && p[k - 1] == '\\');
         }
 
         /// <summary>
@@ -973,9 +1046,13 @@ namespace NjTui {
         /// </summary>
         static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
 
-        const int LongLine = 20000;     // a longer line may run out of time, so it hands on no regions: the next
-                                        // lines look the same every time (VS Code's editor.maxTokenizationLineLength)
+        const int LongLine = 20000;     // a line of this length or more is not tokenized: it stays uncoloured and
+                                        // the open regions go on (VS Code's editor.maxTokenizationLineLength)
         const long LineTime = 500;      // ms one line may take: many slow patterns add up; its rest then stays uncoloured
+        [ThreadStatic]
+        static string _asIs;            // the line at work before its stand-ins; null when it has none
+        [ThreadStatic]
+        static bool _firstLine;         // the line at work is the first of its document (state 0 comes in)
         [ThreadStatic]
         static long _deadline;          // when the line at work has to be done
 
@@ -991,6 +1068,10 @@ namespace NjTui {
         /// token. A pattern that runs out of time gives no match.
         /// </summary>
         static int Find(TmRx x, string text, int pos, int stamp, out int length) {
+            if (x.FirstLineOnly && !_firstLine) {
+                length = 0;
+                return -1;
+            }
             if (!x.WithG && x.Stamp == stamp && x.From <= pos && (x.Index < 0 || x.Index >= pos)) {
                 length = x.Length;
                 return x.Index;
@@ -1014,9 +1095,12 @@ namespace NjTui {
                 // second try; LineTime still bounds a line with really slow patterns
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {
-                        foreach (ValueMatch vm in x.Rx.EnumerateMatches(text.AsSpan(), from)) {
+                        foreach (ValueMatch vm in x.Rx.EnumerateMatches(Hay(x, text).AsSpan(0, text.Length), from)) {
                             index = vm.Index;
                             length = vm.Length;
+                            if (_asIs != null && index + length < text.Length && index + length > 0 && char.IsSurrogatePair(_asIs, index + length - 1)) {
+                                length++;       // a character beyond U+FFFF is never cut in two
+                            }
                             break;
                         }
                         break;
@@ -1051,7 +1135,7 @@ namespace NjTui {
         /// <summary>The Match object (with groups) of a pattern's last search, made only when groups are needed.</summary>
         static Match Groups(TmRx x, string text) {
             try {
-                return x.Rx.Match(text, x.WithG || x.Index < 0 ? x.From : x.Index);      // from the match itself: no second search
+                return x.Rx.Match(Hay(x, text), x.WithG || x.Index < 0 ? x.From : x.Index);      // from the match itself: no second search
             } catch (RegexMatchTimeoutException) {
                 return Match.Empty;
             }
@@ -1061,6 +1145,64 @@ namespace NjTui {
         const int MaxShared = 32768;
         static readonly Regex Never = new Regex("(?!)", RegexOptions.CultureInvariant, MatchTime);
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Compiled = new System.Collections.Concurrent.ConcurrentDictionary<string, Regex>(StringComparer.Ordinal);
+
+        /// <summary>True when a pattern holds half of a surrogate pair, as a character or as \uD8xx to \uDFxx.</summary>
+        static bool NamesAstral(string source) {
+            for (int i = 0; i < source.Length; i++) {
+                if (char.IsSurrogate(source[i])) {
+                    return true;
+                }
+                if (source[i] == 'u' && i > 0 && source[i - 1] == '\\' && i + 2 < source.Length && source[i + 1] == 'D' && "89ABCDEF".IndexOf(source[i + 2]) >= 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The text a pattern searches: the line with its stand-ins, or the line as it is (TmRx.Astral).</summary>
+        static string Hay(TmRx x, string text) {
+            return x.Astral && _asIs != null ? _asIs : text;
+        }
+
+        /// <summary>True for a spacing or enclosing mark.</summary>
+        static bool IsOtherMark(char c) {
+            System.Globalization.UnicodeCategory kind = char.GetUnicodeCategory(c);
+            return kind == System.Globalization.UnicodeCategory.SpacingCombiningMark || kind == System.Globalization.UnicodeCategory.EnclosingMark;
+        }
+
+        /// <summary>
+        /// Oniguruma takes a character beyond U+FFFF as one, .NET as two halves that no \p{..} knows. Both halves are
+        /// replaced by one BMP character of the same kind (letter, mark, number, symbol), so that the classes take the
+        /// pair as a whole. Positions stay as they are.
+        /// </summary>
+        static string Stand(string s) {
+            char[] c = null;
+            for (int i = 0; i + 1 < s.Length; i++) {      // the last character is the line end
+                if (!char.IsSurrogatePair(s[i], s[i + 1])) {
+                    if (s[i] >= '\u0900' && IsOtherMark(s[i])) {
+                        if (c == null) {
+                            c = s.ToCharArray();
+                        }
+                        c[i] = '\u0300';        // .NET's \w lacks the spacing and enclosing marks, Oniguruma's has them
+                    }
+                    continue;
+                }
+                System.Globalization.UnicodeCategory kind = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(s, i);
+                char stand = '\u2600';
+                if (kind <= System.Globalization.UnicodeCategory.LowercaseLetter || kind == System.Globalization.UnicodeCategory.ModifierLetter || kind == System.Globalization.UnicodeCategory.OtherLetter) {
+                    stand = '\u4E00';
+                } else if (kind >= System.Globalization.UnicodeCategory.NonSpacingMark && kind <= System.Globalization.UnicodeCategory.EnclosingMark) {
+                    stand = '\u0300';
+                }
+                if (c == null) {
+                    c = s.ToCharArray();
+                }
+                c[i] = stand;
+                c[i + 1] = stand;
+                i++;
+            }
+            return c == null ? s : new string(c);
+        }
 
         /// <summary>Makes a pattern's Regex when it first has to run; rules with the same pattern share it.</summary>
         static void Ready(TmRx x) {
@@ -1105,6 +1247,8 @@ namespace NjTui {
             x.Need = read.Need;
             x.Bol = read.Bol;
             x.WithG = withG;
+            x.FirstLineOnly = read.Source.StartsWith("\\A", StringComparison.Ordinal);
+            x.Astral = NamesAstral(read.Source);
             x.Stamp = -1;
             return x;
         }
@@ -1123,21 +1267,14 @@ namespace NjTui {
             return digit && k < p.Length && p[k] == '}';
         }
 
-        const int LongPattern = 2000;   // in patterns this long (C++ declarations) backtracking over blanks costs seconds
-
         /// <summary>
-        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones. Atomic groups instead
-        /// where greedy backtracking costs: blanks (\s*+) in very long patterns, and a repeated group that holds a repeat, as in (?:\w++|::)++,
-        /// which would try every way to split a word and take exponential time; and a repeated group without look-ahead.
+        /// Turns the possessive quantifiers (*+, ++, ?+), which .NET lacks, into atomic groups, and puts a group around a
+        /// repeat that is repeated again (x+{0,1}).
         /// </summary>
         static string Possessive(string p) {
-            List<int[]> found = new List<int[]>();          // atom start, the '+' of the quantifier, 1 when atomic
-            List<int> open = new List<int>();               // index into found at each open group
+            List<int[]> found = new List<int[]>();          // atom start, the '+' of the quantifier
             List<int> starts = new List<int>();             // where each open group starts
             int atom = -1;                                  // where the last atom starts
-            List<int> repeats = new List<int>();            // number of repeats before each open group
-            int repeatCount = 0;                            // '*' and '+' quantifiers read so far
-            int repeating = -1;                             // start of the last closed group that holds a repeat
             int repeated = -1;                              // where the last '*' or '+' was, and what it repeats
             int repeatedAtom = -1;
             List<int> opens = new List<int>();              // where to put groups around a repeat that is repeated again
@@ -1159,33 +1296,18 @@ namespace NjTui {
                     atom = i;
                     i = end;
                 } else if (c == '(') {
-                    open.Add(found.Count);
                     starts.Add(i);
-                    repeats.Add(repeatCount);
                     atom = -1;
-                } else if (c == ')' && open.Count > 0) {
-                    int first = open[open.Count - 1];
+                } else if (c == ')' && starts.Count > 0) {
                     atom = starts[starts.Count - 1];
-                    open.RemoveAt(open.Count - 1);
                     starts.RemoveAt(starts.Count - 1);
-                    repeating = repeatCount > repeats[repeats.Count - 1] ? atom : -1;
-                    repeats.RemoveAt(repeats.Count - 1);
-                    if (found.Count > first && i + 2 < p.Length && (p[i + 1] == '*' || p[i + 1] == '+') && p[i + 2] == '+') {
-                        for (int k = first; k < found.Count; k++) {
-                            found[k][2] = 1;
-                        }
-                        found.Add(new int[] { atom, i + 2, 1 });
-                        i += 2;
-                        atom = -1;
-                    }
                 } else if ((c == '*' || c == '+' || c == '?') && atom >= 0) {
                     if (c != '?') {
-                        repeatCount++;
                         repeated = i;
                         repeatedAtom = atom;
                     }
                     if (i + 1 < p.Length && p[i + 1] == '+') {
-                        found.Add(new int[] { atom, i + 1, p.Length > LongPattern && p[atom] == '\\' && p[atom + 1] == 's' || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
+                        found.Add(new int[] { atom, i + 1 });
                         i++;
                     } else if (i + 1 < p.Length && p[i + 1] == '?') {
                         i++;
@@ -1202,14 +1324,11 @@ namespace NjTui {
                 return p;
             }
             StringBuilder b = new StringBuilder(p.Length);
-            for (int i = 0; i <= p.Length; i++) {
+            for (int i = 0; i < p.Length; i++) {
                 for (int k = found.Count - 1; k >= 0; k--) {        // outer groups were found last: they open first
-                    if (found[k][0] == i && found[k][2] == 1) {
+                    if (found[k][0] == i) {
                         b.Append("(?>");
                     }
-                }
-                if (i == p.Length) {
-                    break;
                 }
                 for (int k = 0; k < closes.Count; k++) {
                     if (closes[k] == i) {
@@ -1223,9 +1342,7 @@ namespace NjTui {
                 for (int k = 0; k < found.Count; k++) {
                     if (found[k][1] == i) {
                         dropped = true;
-                        if (found[k][2] == 1) {
-                            b.Append(')');
-                        }
+                        b.Append(')');
                     }
                 }
                 if (!dropped) {
@@ -1430,7 +1547,7 @@ namespace NjTui {
             if (attr < 0) {
                 return;
             }
-            for (int i = from; i < to && i < len; i++) {
+            for (int i = from; i < to && i < len && i < a.Length; i++) {     // a capture can hold the added line end
                 a[i] = (byte)attr;
             }
         }
@@ -1439,7 +1556,7 @@ namespace NjTui {
         /// Most regions open at once; more (text that opens but never closes them) would make every line a new, longer
         /// interned stack and the memory grow with the square of the lines.
         /// </summary>
-        const int MaxOpenRegions = 32;
+        const int MaxOpenRegions = 200;     // nested JSON opens three regions a level
 
         /// <summary>Interns the stack of open regions as a number for the line state.</summary>
         static int StackId(TmGrammar g, List<TmFrame> st) {
@@ -1447,7 +1564,7 @@ namespace NjTui {
             for (int i = 0; i < st.Count; i++) {
                 k.Append(st[i].Key).Append('\u0001');
             }
-            string key = k.ToString();
+            string key = st.Count == 0 ? "\u0002" : k.ToString();    // no region open, yet not the first line: not 0
             int id;
             if (!g.StackIds.TryGetValue(key, out id)) {
                 id = g.Stacks.Count;
@@ -1519,8 +1636,14 @@ namespace NjTui {
         static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             int len = s.Length;
             string text = s + "\n";
+            string stood = Stand(text);
+            _asIs = ReferenceEquals(stood, text) ? null : text;
+            text = stood;
             for (int i = 0; i < len && i < attrs.Length; i++) {
                 attrs[i] = t.EditText;          // text no rule matches keeps the editor's text colour
+            }
+            if (len >= LongLine) {
+                return;
             }
             List<TmFrame> st = _lineStack;
             if (st == null) {
@@ -1534,6 +1657,7 @@ namespace NjTui {
                 st.AddRange(before);
             }
             int stamp = System.Threading.Interlocked.Increment(ref _stamp);
+            _firstLine = state == 0;    // after a line the state is never 0 again, also with no region open
             _deadline = Environment.TickCount64 + LineTime;
             int pos = 0;
             int anchor = st.Count > 0 && st[st.Count - 1].CapturedEol ? 0 : -1;
@@ -1553,9 +1677,19 @@ namespace NjTui {
                 }
             }
             Tokenize(g, text, pos, len, st, attrs, t, 0, anchor, stamp);
-            if (len <= LongLine && (before == null || !Same(before, st))) {
-                state = st.Count == 0 ? 0 : StackId(g, st);      // most lines leave the open regions as they were
+            if (before == null || !Same(before, st)) {
+                state = StackId(g, st);      // most lines leave the open regions as they were
             }
+        }
+
+        /// <summary>True when a region of this rule was already entered at this place: pushing it again would never end.</summary>
+        static bool EnteredHere(List<TmFrame> st, TmRule rule, int pos, int stamp) {
+            for (int i = st.Count - 1; i >= 0 && st[i].EnterStamp == stamp && st[i].Enter == pos; i--) {
+                if (st[i].Rule == rule) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
@@ -1563,7 +1697,7 @@ namespace NjTui {
             int guard = 0;
             while (pos <= text.Length && guard++ < 4 * (len + 8) && Environment.TickCount64 < _deadline) {
                 TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
-                TmRule scopeRule = top != null ? top.Rule : g.Root;
+                TmRule scopeRule = top != null ? top.Rule : g.Top ?? g.Root;
                 int baseAttr = top != null ? top.ContentAttr : -1;
                 // the earliest match among the end pattern and the rules of the region
                 TmRx best = null;
@@ -1625,28 +1759,29 @@ namespace NjTui {
                         Paint(attrs, pos, len, baseAttr, len);     // opened and closed without moving on: as VS Code, stop here
                         break;
                     }
-                    Paint(attrs, ms, Math.Min(me, len), top.NameAttr >= 0 ? top.NameAttr : baseAttr, len);
+                    Paint(attrs, ms, Math.Min(me, len), top.NameAttr >= 0 ? top.NameAttr : top.OuterAttr, len);
                     if (top.Rule.EndCaptures.Count > 0) {
-                        PaintCaptures(top.Rule.Owner ?? g, text, attrs, Groups(best, text), top.Rule.EndCaptures, t, len, depth);
+                        PaintCaptures(top.Rule.Owner ?? g, text, attrs, Groups(best, text), top.Rule.EndCaptures, t, len, depth, top.NameAttr >= 0 ? top.NameAttr : top.OuterAttr);
                     }
                     st.RemoveAt(st.Count - 1);
-                    anchor = top.Anchor;
+                    anchor = top.EnterStamp == stamp ? top.Anchor : -1;     // a region of an earlier line has no anchor here
                 } else if (bestRule.IsRegion) {
                     int parentAttr = baseAttr;
                     TmFrame f = new TmFrame();
                     f.Rule = bestRule;
                     f.NameAttr = AttrOf(bestRule.Name, t);
+                    f.OuterAttr = parentAttr;
                     int ca = AttrOf(bestRule.ContentName, t);
                     f.ContentAttr = ca >= 0 ? ca : (f.NameAttr >= 0 ? f.NameAttr : parentAttr);
                     f.IsWhile = bestRule.WhileSrc != null;
-                    string endSrc = bestRule.WhileSrc ?? bestRule.EndSrc ?? "$^";
+                    string endSrc = bestRule.WhileSrc ?? bestRule.EndSrc ?? "";     // no end: it ends at once, as in VS Code
                     // the groups are needed for the begin captures and for back references in the end pattern
                     Match bm = bestRule.BeginCaptures.Count > 0 || endSrc.IndexOf('\\') >= 0 ? Groups(best, text) : null;
                     string filled = bm != null ? FillBackrefs(endSrc, bm) : endSrc;
                     TmRx[] ends = EndRx(g, filled);
                     f.End = ends[0];
                     f.EndNoG = ends[1];
-                    if (me <= pos && top != null && top.Rule == bestRule) {
+                    if (me <= pos && EnteredHere(st, bestRule, pos, stamp)) {
                         Paint(attrs, pos, len, baseAttr, len);     // the same region again without moving on: as VS Code, stop
                         break;
                     }
@@ -1658,7 +1793,7 @@ namespace NjTui {
                     f.Key = RuleKey(bestRule) + "|" + (filled == endSrc ? "" : filled) + (f.CapturedEol ? "|eol" : "");
                     Paint(attrs, ms, Math.Min(me, len), f.NameAttr >= 0 ? f.NameAttr : parentAttr, len);
                     if (bestRule.BeginCaptures.Count > 0) {
-                        PaintCaptures(bestRule.Owner ?? g, text, attrs, bm, bestRule.BeginCaptures, t, len, depth);
+                        PaintCaptures(bestRule.Owner ?? g, text, attrs, bm, bestRule.BeginCaptures, t, len, depth, f.NameAttr >= 0 ? f.NameAttr : parentAttr);
                     }
                     if (st.Count >= MaxOpenRegions) {
                         st.RemoveAt(0);         // text that never closes its regions: the outermost one is forgotten
@@ -1669,7 +1804,7 @@ namespace NjTui {
                     Paint(attrs, ms, Math.Min(me, len), a >= 0 ? a : baseAttr, len);
                     NoteSymbol(bestRule.Name, text, ms, Math.Min(me, len));
                     if (bestRule.Captures.Count > 0) {
-                        PaintCaptures(bestRule.Owner ?? g, text, attrs, Groups(best, text), bestRule.Captures, t, len, depth);
+                        PaintCaptures(bestRule.Owner ?? g, text, attrs, Groups(best, text), bestRule.Captures, t, len, depth, a >= 0 ? a : baseAttr);
                     }
                     if (me <= pos) {
                         // a match that neither moves on nor opens or closes a region would repeat for ever: as VS Code,
@@ -1686,7 +1821,7 @@ namespace NjTui {
         }
 
         /// <summary>Paints the captured groups of a match with their scopes, and scans them with their own patterns.</summary>
-        static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, TmCaps caps, Theme t, int len, int depth) {
+        static void PaintCaptures(TmGrammar g, string text, byte[] attrs, Match m, TmCaps caps, Theme t, int len, int depth, int around) {
             if (caps.Count == 0) {
                 return;
             }
@@ -1701,7 +1836,11 @@ namespace NjTui {
                 }
                 TmCap cap = caps[i].Value;
                 int a = AttrOf(cap.Name, t);
-                Paint(attrs, gr.Index, gr.Index + gr.Length, a, len);
+                if (cap.Pseudo != null) {
+                    // VS Code scans such a group with its own name on the rule's scopes, not on those of an outer group
+                    a = a >= 0 ? a : (around >= 0 ? around : t.EditText);
+                }
+                Paint(attrs, Math.Max(gr.Index, m.Index), gr.Index + gr.Length, a, len);
                 NoteSymbol(cap.Name, text, gr.Index, Math.Min(gr.Index + gr.Length, len));
                 if (cap.Pseudo != null && depth < 4) {
                     List<TmFrame> sub = new List<TmFrame>();
@@ -1711,6 +1850,7 @@ namespace NjTui {
                     }
                     f.Rule = cap.Pseudo;
                     f.NameAttr = a;
+                    f.OuterAttr = a;
                     f.ContentAttr = a;
                     sub.Add(f);
                     int limit = gr.Index + gr.Length;
