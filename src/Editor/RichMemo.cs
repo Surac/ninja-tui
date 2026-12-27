@@ -8,7 +8,7 @@
 // list, as Alt+N always), Tab and Shift+Tab (list depth), Ctrl+Up/Down (paragraphs), Ctrl+Backspace/Del (words), and
 // gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
-// size (the terminal's font or 3 to 5 rows of the big font), an alignment and grey steps; the program stores those.
+// size (the terminal's font or 2 to 5 rows of the big font), an alignment and grey steps; the program stores those.
 // With Indent a paragraph has left, right and first line indents; with Breaks Shift+Enter starts a line inside the
 // paragraph and Ctrl+Enter a new page (RichFlow goes on in the next frame). With TabStops Tab puts a tab character in
 // (in a list item behind its start; Tab at the start still changes the depth) and each paragraph has its stops; with
@@ -344,7 +344,7 @@ namespace NjTui {
                 case 8: InsertTable(2, 2); break;
                 case 9: AlignTable(); break;
                 case 10: AskBack(); break;
-                case 11: SetSize(_pars[_row].Size == 1 ? 3 : _pars[_row].Size == 5 ? 1 : _pars[_row].Size + 1); break;
+                case 11: SetSize(_pars[_row].Size == 5 ? 1 : _pars[_row].Size + 1); break;
                 case 12: SetAlign((RichAlign)(((int)_pars[_row].Align + 1) % 4)); break;
                 case 13: SetSmooth(!_pars[_row].Smooth); break;
                 case 14: SetPixels((BigPixels)(((int)_pars[_row].Pixels + 1) % 4)); break;
@@ -1182,7 +1182,7 @@ namespace NjTui {
             Changed();
         }
 
-        /// <summary>The size of paragraph p: 1 (the terminal's font) or 3 to 5 rows of the big font.</summary>
+        /// <summary>The size of paragraph p: 1 (the terminal's font) or 2 to 5 rows of the big font.</summary>
         public int SizeOf(int p) {
             return _pars[p].Size;
         }
@@ -1202,7 +1202,7 @@ namespace NjTui {
             _doc.SetParagraph(p, size, align, smooth);
         }
 
-        /// <summary>Sets the size (1, 3, 4 or 5 rows) of the paragraphs of the selection, else of the caret's.</summary>
+        /// <summary>Sets the size (1 to 5 rows) of the paragraphs of the selection, else of the caret's.</summary>
         public void SetSize(int size) {
             LayoutSelected(size, null, null);
         }

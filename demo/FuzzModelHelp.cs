@@ -8,7 +8,7 @@ namespace TuiDemo {
 
     /// <summary>Pages of numbered lines that link to each other: Tab, Enter, clicks, scrolling and Back.</summary>
     sealed class HelpSubject : Subject {
-        const int Pages = 6, Rows = 12, Head = 6;
+        const int Pages = 6, Rows = 12, Head = 7;
         readonly HelpSystem _help = new HelpSystem();
         readonly List<string[]> _lines = new List<string[]>();     // per page: the target of each line's link, or null
         readonly List<int[]> _back = new List<int[]>();            // page, top, link

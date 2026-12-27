@@ -318,34 +318,45 @@ namespace NjTui {
                     SetFgRgb(x + i, y, color);
                 }
             }
-            if (quadrants || !smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
+            if (quadrants || font.Rows < 3 || !smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
                 return line.Length;
             }
             int fg = color >= 0 ? color : Rgb[a & 15];
             int bg = Rgb[(a >> 4) & 15];
-            int half = Rgb256(Index256((((fg >> 1) & 0x7F7F7F) + ((bg >> 1) & 0x7F7F7F)) & 0xFFFFFF));
             int column = x;
             for (int i = 0; i < text.Length; i++) {
                 int width = font.WidthOf(text[i]);
                 for (int k = 0; k < width; k++, column++) {
                     int upper = font.Level(text[i], k, 2 * row);
                     int lower = font.Level(text[i], k, 2 * row + 1);
-                    if ((upper != 1 && lower != 1) || column < Clip.X || y < Clip.Y || column >= Clip.X + Clip.W || y >= Clip.Y + Clip.H) {
+                    bool grey = upper > 0 && upper < BigFont.FullLevel || lower > 0 && lower < BigFont.FullLevel;
+                    if (!grey || column < Clip.X || y < Clip.Y || column >= Clip.X + Clip.W || y >= Clip.Y + Clip.H) {
                         continue;
                     }
-                    bool top = upper == 2 || (upper == 1 && lower != 2);    // the character shows the brighter half
+                    bool top = upper >= lower;                  // the character shows the brighter half
+                    int bright = top ? upper : lower, dim = top ? lower : upper;
                     Put(column, y, upper == lower ? '█' : top ? '▀' : '▄', a);
-                    if (upper != 2 && lower != 2) {
-                        SetFgRgb(column, y, half);
-                    } else {
-                        if (color >= 0) {
-                            SetFgRgb(column, y, color);
-                        }
-                        SetBgRgb(column, y, half);
+                    if (bright < BigFont.FullLevel) {
+                        SetFgRgb(column, y, Blend(fg, bg, bright));
+                    } else if (color >= 0) {
+                        SetFgRgb(column, y, color);
+                    }
+                    if (upper != lower && dim > 0) {
+                        SetBgRgb(column, y, Blend(fg, bg, dim));
                     }
                 }
             }
             return line.Length;
+        }
+
+        /// <summary>The 256 color nearest to a grey step between background and text color.</summary>
+        static int Blend(int fg, int bg, int level) {
+            int mixed = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                int f = (fg >> shift) & 255, b = (bg >> shift) & 255;
+                mixed |= ((f * level + b * (BigFont.FullLevel - level)) / BigFont.FullLevel) << shift;
+            }
+            return Rgb256(Index256(mixed));
         }
 
         /// <summary>The letters of a big text that fit into a width, ending in "..." when the text is longer and they fit

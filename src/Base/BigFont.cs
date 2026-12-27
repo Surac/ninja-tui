@@ -1,6 +1,7 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
 // half blocks, quadrant blocks or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
-// into the library.
+// into the library. Text 2 rows high has no block font of its own: Sixel draws it from the large letters in the
+// cells of the 3 row font made narrower; without Sixel each character is the terminal's, spread over those cells.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,41 +23,40 @@ namespace NjTui {
         Sixel
     }
 
-    /// <summary>A big block font of 3, 4 or 5 screen rows, normal or bold, with proportional widths.</summary>
+    /// <summary>A big font of 2 to 5 screen rows, normal or bold, with proportional widths.</summary>
     public sealed class BigFont {
         /// <summary>Screen rows of a line of text.</summary>
         public readonly int Rows;
         /// <summary>The bold face.</summary>
         public readonly bool Bold;
-        readonly Dictionary<char, uint[]> _glyphs;     // pixel rows from the top, bit 0 = left column
+        readonly Dictionary<char, byte[][]> _glyphs;   // pixel rows from the top, a grey step 0 to 15 per column
         readonly Dictionary<char, int> _widths;
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
-        readonly BigFont _plain;                        // bold only: where a glyph the bold face lacks comes from
-        static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, ... 5 bold
+        BigFont _taller;                                // 2 rows only: the 3 row face its cells come from
+        static BigFont[] _all;                          // 2 normal, 2 bold, 3 normal, ... 5 bold
 
         /// <summary>An empty face.</summary>
-        BigFont(int rows, bool bold, BigFont plain) {
+        BigFont(int rows, bool bold) {
             Rows = rows;
             Bold = bold;
-            _plain = plain;
-            _glyphs = new Dictionary<char, uint[]>();
+            _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
 
-        /// <summary>The face of a height in screen rows (3 to 5); null for other heights, which use the terminal's font.</summary>
+        /// <summary>The face of a height in screen rows (2 to 5); null for other heights, which use the terminal's font.</summary>
         public static BigFont Get(int rows, bool bold) {
-            if (rows < 3 || rows > 5) {
+            if (rows < 2 || rows > 5) {
                 return null;
             }
-            return Load()[(rows - 3) * 2 + (bold ? 1 : 0)];
+            return Load()[(rows - 2) * 2 + (bold ? 1 : 0)];
         }
 
         /// <summary>The largest face not taller than rows in which every word of the text fits the width; null when none does.</summary>
         public static BigFont Fit(string text, int rows, bool bold, int width) {
-            for (int r = Math.Min(rows, 5); r >= 3; r--) {
+            for (int r = Math.Min(rows, 5); r >= 2; r--) {
                 BigFont font = Get(r, bold);
                 string[] words = text.Split(' ', '\n');
                 int i = 0;
@@ -75,11 +75,13 @@ namespace NjTui {
             if (_all != null) {
                 return _all;
             }
-            BigFont[] all = new BigFont[6];
-            for (int i = 0; i < 3; i++) {
-                all[2 * i] = new BigFont(3 + i, false, null);
-                all[2 * i + 1] = new BigFont(3 + i, true, all[2 * i]);
+            BigFont[] all = new BigFont[8];
+            for (int i = 0; i < 4; i++) {
+                all[2 * i] = new BigFont(2 + i, false);
+                all[2 * i + 1] = new BigFont(2 + i, true);
             }
+            all[0]._taller = all[2];
+            all[1]._taller = all[3];
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
                 string line;
@@ -89,17 +91,17 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         int rows = line[1] - '0';
-                        font = all[(rows - 3) * 2 + (line.EndsWith("bold", StringComparison.Ordinal) ? 1 : 0)];
+                        font = all[(rows - 2) * 2 + (line.EndsWith("bold", StringComparison.Ordinal) ? 1 : 0)];
                         continue;
                     }
                     string[] parts = line.Split(' ');
                     char c = (char)int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                    uint[] pixels = new uint[parts.Length - 1];
+                    byte[][] pixels = new byte[parts.Length - 1][];
                     for (int y = 0; y < pixels.Length; y++) {
-                        for (int x = 0; x < parts[y + 1].Length; x++) {
-                            if (parts[y + 1][x] == '#') {
-                                pixels[y] |= 1u << x;
-                            }
+                        pixels[y] = new byte[parts[y + 1].Length];
+                        for (int x = 0; x < pixels[y].Length; x++) {
+                            char p = parts[y + 1][x];
+                            pixels[y][x] = (byte)(p == '.' ? 0 : p == '#' ? FullLevel : p <= '9' ? p - '0' : p - 'A' + 10);
                         }
                     }
                     font._glyphs[c] = pixels;
@@ -112,25 +114,39 @@ namespace NjTui {
 
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
-            return _glyphs.ContainsKey(c) || (_plain != null && _plain.Has(c));
+            return _glyphs.ContainsKey(c) || (_taller != null && _taller.Has(c));
         }
 
         /// <summary>The pixel rows of a character; '?' for one the font lacks.</summary>
-        uint[] Glyph(char c) {
-            uint[] pixels;
+        byte[][] Glyph(char c) {
+            byte[][] pixels;
             if (_glyphs.TryGetValue(c, out pixels)) {
                 return pixels;
             }
             if (!Has(c)) {
                 return Glyph('?');
             }
-            uint[] plain = _plain.Glyph(c);             // bold: the normal glyph, doubled one pixel to the right
-            pixels = new uint[plain.Length];
-            for (int y = 0; y < plain.Length; y++) {
-                pixels[y] = plain[y] | (plain[y] << 1);
+            return Shrunk(c);                           // only the 2 row face lacks glyphs it has
+        }
+
+        /// <summary>A 2 row glyph: two thirds of the 3 row one, each pixel the strongest of those it covers.</summary>
+        byte[][] Shrunk(char c) {
+            byte[][] tall = _taller.Glyph(c);
+            int from = _taller.WidthOf(c), width = Math.Max(2, (from * 2 + 2) / 3);
+            byte[][] pixels = new byte[2 * Rows][];
+            for (int y = 0; y < pixels.Length; y++) {
+                pixels[y] = new byte[width];
+            }
+            for (int y = 0; y < tall.Length; y++) {
+                for (int x = 0; x < from; x++) {
+                    int ty = y * pixels.Length / tall.Length, tx = x * (width - 1) / Math.Max(1, from - 1);
+                    if (tall[y][x] >= SetLevel) {
+                        pixels[ty][tx] = Math.Max(pixels[ty][tx], tall[y][x]);
+                    }
+                }
             }
             _glyphs[c] = pixels;
-            _widths[c] = _plain.WidthOf(c) + 1;
+            _widths[c] = width;
             return pixels;
         }
 
@@ -143,31 +159,21 @@ namespace NjTui {
             return _widths[c];
         }
 
+        /// <summary>The grey step of a full pixel.</summary>
+        public const int FullLevel = 15;
+
+        /// <summary>From this grey step on a pixel counts as set where no grey is shown.</summary>
+        public const int SetLevel = 8;
+
         /// <summary>True when the pixel of the character is set; y runs from 0 to 2 * Rows - 1.</summary>
         public bool Pixel(char c, int x, int y) {
-            uint[] pixels = Glyph(c);
-            return x >= 0 && x < 32 && y >= 0 && y < pixels.Length && (pixels[y] & (1u << x)) != 0;
+            return Level(c, x, y) >= SetLevel;
         }
 
-        /// <summary>
-        /// 2 for a set pixel, 1 for a pixel in the step of a slanted or round stroke (two set neighbours, the one between
-        /// them unset), else 0. The blank column after the character stays empty.
-        /// </summary>
+        /// <summary>The grey step of a pixel as the font holds it, 0 (empty) to FullLevel.</summary>
         public int Level(char c, int x, int y) {
-            if (Pixel(c, x, y)) {
-                return 2;
-            }
-            if (x < 0 || x >= WidthOf(c) - 1) {
-                return 0;
-            }
-            for (int dx = -1; dx <= 1; dx += 2) {
-                for (int dy = -1; dy <= 1; dy += 2) {
-                    if (Pixel(c, x + dx, y) && Pixel(c, x, y + dy) && !Pixel(c, x + dx, y + dy)) {
-                        return 1;
-                    }
-                }
-            }
-            return 0;
+            byte[][] pixels = Glyph(c);
+            return y >= 0 && y < pixels.Length && x >= 0 && x < pixels[y].Length ? pixels[y][x] : 0;
         }
 
         /// <summary>One screen row of a text as quadrant blocks: where a slanted or round stroke steps, the half of the empty
@@ -192,7 +198,9 @@ namespace NjTui {
             char[] line = new char[width];
             for (int row = 0; row < Rows; row++) {
                 for (int x = 0; x < width; x++) {
-                    if (quadrants) {
+                    if (_taller != null) {                  // the terminal's letter, on the lower row
+                        line[x] = row == Rows - 1 && x == (width - 2) / 2 ? c : ' ';
+                    } else if (quadrants) {
                         line[x] = BlockCells.Quadrant(Halves(c, x, 2 * row) | (Halves(c, x, 2 * row + 1) << 2));
                     } else {
                         bool upper = Pixel(c, x, 2 * row);
@@ -296,11 +304,11 @@ namespace NjTui {
             return top * (1 - fy) + bottom * fy;
         }
 
-        /// <summary>The two halves of a font pixel as bits (1 left, 2 right): both of a set pixel; of one in the step of a
-        /// slanted or round stroke the half beside the stroke.</summary>
+        /// <summary>The two halves of a font pixel as bits (1 left, 2 right): both of a set pixel; of a grey one in the step
+        /// of a slanted or round stroke the half beside the stroke.</summary>
         int Halves(char c, int x, int y) {
             int level = Level(c, x, y);
-            if (level == 2) {
+            if (level >= SetLevel) {
                 return 3;
             }
             if (level == 0) {

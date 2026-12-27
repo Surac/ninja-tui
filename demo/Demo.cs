@@ -123,11 +123,11 @@ namespace TuiDemo {
             UseTheme(app.Theme);
         }
 
-        // Draws 3, 4 and 5 rows with each kind of pixels.
+        // Draws 2 to 5 rows with each kind of pixels.
         public override void DrawContent(Screen s) {
             int y = Inner.Y;
             BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
-            for (int rows = 3; rows <= 5; rows++) {
+            for (int rows = 2; rows <= 5; rows++) {
                 for (int k = 0; k < kinds.Length; k++) {
                     s.Text(Inner.X + 1, y + 1, kinds[k].ToString(), BodyAttr);
                     s.Big(Inner.X + 11, y, rows == 4 ? "Büro fett" : "Büro Ninja MW", BigFont.Get(rows, rows == 4), BodyAttr, Smooth, kinds[k]);
