@@ -13,7 +13,13 @@ namespace NjTui {
     public sealed class MarkdownView : Control, ISplittable {
         readonly MarkdownPage _page = new MarkdownPage();
         HelpTopic _topic;
-        readonly List<HelpTopic> _history = new List<HelpTopic>();
+        readonly List<Visit> _history = new List<Visit>();
+
+        /// <summary>A page that was left: where Back returns to.</summary>
+        struct Visit {
+            public HelpTopic Topic;
+            public int Top, Left, Link;
+        }
         HelpTopic _liveTopic;           // the topic the live text goes to
         string _liveText;
 
@@ -139,7 +145,12 @@ namespace NjTui {
         /// <summary>Shows a topic; the one shown before goes to the history.</summary>
         public void Show(HelpTopic topic) {
             if (_topic != null && !string.Equals(_topic.Id, topic.Id, StringComparison.OrdinalIgnoreCase)) {
-                _history.Add(_topic);
+                Visit v = new Visit();
+                v.Topic = _topic;
+                v.Top = _page.Top;
+                v.Left = _page.Left;
+                v.Link = _page.Link;
+                _history.Add(v);
             }
             Display(topic);
         }
@@ -159,14 +170,17 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Goes back to the previous topic (Alt+F1).</summary>
+        /// <summary>Goes back to the previous topic (Alt+F1), scrolled as it was left and with the same link selected.</summary>
         public void Back() {
             if (_history.Count == 0) {
                 return;
             }
-            HelpTopic topic = _history[_history.Count - 1];
+            Visit v = _history[_history.Count - 1];
             _history.RemoveAt(_history.Count - 1);
-            Display(topic);
+            Display(v.Topic);
+            _page.Top = v.Top;
+            _page.Left = v.Left;
+            _page.Link = v.Link;
         }
 
         /// <summary>Makes this window a live preview of an edited Markdown text: the topic follows the text as it changes.</summary>
