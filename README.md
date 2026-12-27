@@ -40,6 +40,9 @@ class Hello {
 ```
 
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
+`TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest
+are cut first).
+
 Graphics are drawn with half blocks, quadrant blocks, sextants or Sixel pixels (`PixelRaster`): `UiApp.Raster` sets it
 for all (null: automatic, sextants where the terminal shows them, else quadrants; Sixel only when chosen), and a call, a
 sheet cell, a paragraph or a `PictureBox` follows it or chooses its own. All rasters take the same cells.
