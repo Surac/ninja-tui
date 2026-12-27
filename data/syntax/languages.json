@@ -16,6 +16,36 @@
       "offSide": false
     },
     {
+      "id": "abel",
+      "name": "ABEL",
+      "scope": "source.abel",
+      "extensions": [".abl"],
+      "filenames": [],
+      "patterns": [],
+      "firstLine": null,
+      "lineComment": "//",
+      "blockComment": null,
+      "brackets": "{}[]()",
+      "foldStart": null,
+      "foldEnd": null,
+      "offSide": false
+    },
+    {
+      "id": "cupl",
+      "name": "CUPL",
+      "scope": "source.cupl",
+      "extensions": [".cupl", ".pld"],
+      "filenames": [],
+      "patterns": [],
+      "firstLine": null,
+      "lineComment": null,
+      "blockComment": ["/*", "*/"],
+      "brackets": "{}[]()",
+      "foldStart": null,
+      "foldEnd": null,
+      "offSide": false
+    },
+    {
       "id": "clojure",
       "name": "Clojure",
       "scope": "source.clojure",
@@ -1871,6 +1901,8 @@
     }
   ],
   "grammars": [
+    { "scope": "source.abel", "file": "abel.tmLanguage.json" },
+    { "scope": "source.cupl", "file": "cupl.tmLanguage.json" },
     { "scope": "source.batchfile", "file": "batchfile.tmLanguage.json" },
     { "scope": "source.practice", "file": "practice.tmLanguage.json" },
     { "scope": "source.clojure", "file": "clojure.tmLanguage.json" },
