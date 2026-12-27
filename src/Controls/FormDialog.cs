@@ -224,7 +224,11 @@ namespace NjTui {
                 FormField f = fields[i];
                 Control c = Make(surface, app, f, cx, y, cw, live);
                 if (f.Kind != FormKind.Check) {
-                    surface.Add(new Label(2, y, f.Label, c));
+                    Control hot = c;            // the label's hot letter goes to the value, not to a button beside it
+                    if (f.Kind == FormKind.File || (f.Kind == FormKind.Color && f.AllowNone)) {
+                        hot = surface.Controls[surface.Controls.Count - 1];
+                    }
+                    surface.Add(new Label(2, y, f.Label, hot));
                 }
                 surface.Add(c);
                 y += f.Kind == FormKind.Lines ? f.Rows : 1;

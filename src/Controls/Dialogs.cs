@@ -447,6 +447,14 @@ namespace NjTui {
 
         /// <summary>Ends the dialog with a result.</summary>
         public void Close(DialogResult result) {
+            if (result != DialogResult.Cancelled) {             // digits typed into a number field count, drawn or not
+                for (int i = 0; i < Controls.Count; i++) {
+                    SpinBox spin = Controls[i] as SpinBox;
+                    if (spin != null) {
+                        spin.Commit();
+                    }
+                }
+            }
             Result = result;
             Done = true;
         }

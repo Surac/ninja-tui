@@ -32,7 +32,7 @@ namespace NjTui {
         }
 
         /// <summary>Takes the typed digits as the value.</summary>
-        void Commit() {
+        internal void Commit() {
             if (_typed == null) {
                 return;
             }
