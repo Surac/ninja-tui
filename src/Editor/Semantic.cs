@@ -156,7 +156,7 @@ namespace NjTui {
                 case SemanticType.Parameter: return t.EditParameter;
                 case SemanticType.Property:
                 case SemanticType.Event: return t.EditProperty;
-                case SemanticType.Variable: return (token.Modifiers & SemanticModifiers.Readonly) != 0 ? t.EditNumber : t.EditText;
+                case SemanticType.Variable: return (token.Modifiers & SemanticModifiers.Readonly) != 0 ? t.EditNumber : t.EditVariable;
                 case SemanticType.EnumMember:
                 case SemanticType.Number: return t.EditNumber;
                 case SemanticType.Macro:

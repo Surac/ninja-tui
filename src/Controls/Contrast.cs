@@ -120,6 +120,7 @@ namespace NjTui {
             Add(l, "EditFunction (semantic)", t.EditFunction, Text);
             Add(l, "EditParameter (semantic)", t.EditParameter, Text);
             Add(l, "EditProperty (semantic)", t.EditProperty, Text);
+            Add(l, "EditVariable (semantic)", t.EditVariable, Text);
             Add(l, "EditBreak", t.EditBreak, Text);
             Add(l, "EditExec", t.EditExec, Text);
             Add(l, "EditError", t.EditError, Text);

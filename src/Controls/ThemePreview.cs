@@ -28,6 +28,7 @@ namespace NjTui {
                 s.Text(x + 2, y + 3, "#define", t.EditDirective);
                 s.Text(x + 10, y + 3, "SIZE", t.EditText);
                 s.Text(x + 15, y + 3, "0x1000", t.EditNumber);
+                s.Text(x + 22, y + 3, "count", t.EditVariable);
             }
             if (Height > 4) {
                 s.Text(x + 2, y + 4, "return", t.EditKeyword);

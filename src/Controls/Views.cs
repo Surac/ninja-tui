@@ -31,7 +31,7 @@ namespace NjTui {
         /// <summary>RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette</summary>
         public int[] Rgb { get; set; } = {
             0x000000, 0x0000AF, 0x005F00, 0x00875F, 0x870000, 0xAF00AF, 0xAF5F00, 0xAFAFAF,
-            0x585858, 0x5F5FFF, 0x5FFF5F, 0x5FFFFF, 0xFF5F5F, 0xFF5FFF, 0xFFFF5F, 0xFFFFFF
+            0x585858, 0x5F5FFF, 0x5FFF5F, 0x5FFFFF, 0xFF8787, 0xFF5FFF, 0xFFFF5F, 0xFFFFFF
         };
         /// <summary>Desktop background behind the windows.</summary>
         public byte Desktop { get; set; } = Color.Attr(Color.Blue, Color.LightGray);
@@ -75,6 +75,8 @@ namespace NjTui {
         public byte EditParameter { get; set; } = Color.Attr(Color.LightGray, Color.Blue);
         /// <summary>Fields and properties in the editor (semantic colours).</summary>
         public byte EditProperty { get; set; } = Color.Attr(Color.LightCyan, Color.Blue);
+        /// <summary>A variable that can change (semantic highlighting).</summary>
+        public byte EditVariable { get; set; } = Color.Attr(Color.LightRed, Color.Blue);
         /// <summary>Line with a breakpoint.</summary>
         public byte EditBreak { get; set; } = Color.Attr(Color.White, Color.Red);
         /// <summary>Line where execution stands.</summary>
@@ -264,6 +266,7 @@ namespace NjTui {
             t.EditFunction = Color.Attr(Color.Yellow, bg);
             t.EditParameter = Color.Attr(Color.White, bg);
             t.EditProperty = Color.Attr(Color.White, bg);
+            t.EditVariable = Color.Attr(Color.LightRed, bg);
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);
@@ -373,6 +376,7 @@ namespace NjTui {
             t.EditFunction = Color.Attr(Color.Brown, bg);
             t.EditParameter = Color.Attr(Color.Blue, bg);
             t.EditProperty = Color.Attr(Color.DarkGray, bg);
+            t.EditVariable = Color.Attr(Color.Red, bg);
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);
@@ -513,7 +517,7 @@ namespace NjTui {
                 case "solarized-dark":      // Ethan Schoonover's Solarized (MIT), base03 page
                     return Palette(Dark(), name, new int[] {
                         0x002630, 0x1B5E8C, 0x91A319, 0x175E73, 0xA02523, 0x6C71C4, 0xB58900, 0x9DAAAA,
-                        0x183A42, 0x5FA8E1, 0x9EB43A, 0x2AA198, 0xCB4B16, 0xD3699E, 0xE7C86E, 0xFDF6E3 },
+                        0x183A42, 0x5FA8E1, 0x9EB43A, 0x2AA198, 0xDF5F30, 0xD3699E, 0xE7C86E, 0xFDF6E3 },
                         0x001E26, 0x001B22, 0x093540, 0x586E75, 0x073642, 0x073642, 0x2C5562, 0x657B83);
                 case "solarized-light":     // Solarized, base3 page
                     return Palette(Light(), name, new int[] {
@@ -523,7 +527,7 @@ namespace NjTui {
                 case "nord":                // Arctic Ice Studio's Nord (MIT)
                     return Palette(Dark(), name, new int[] {
                         0x2E3440, 0x2A5580, 0xA3BE8C, 0x46627F, 0x953C44, 0xB48EAD, 0xEBCB8B, 0xD8DEE9,
-                        0x404652, 0x93C6D4, 0xB6D39C, 0x8FBCBB, 0xD08770, 0xC8A2C2, 0xF2DBAC, 0xEDF0F5 },
+                        0x404652, 0x93C6D4, 0xB6D39C, 0x8FBCBB, 0xE0A890, 0xC8A2C2, 0xF2DBAC, 0xEDF0F5 },
                         0x2A2F3A, 0x242933, 0x353B49, 0x616E88, 0x353B49, 0x353B48, 0x4C566A, 0x7B88A1);
                 case "gruvbox":             // Pavel Pertsev's gruvbox dark (MIT)
                     return Palette(Dark(), name, new int[] {
@@ -533,7 +537,7 @@ namespace NjTui {
                 case "dracula":             // Zeno Rocha's Dracula (MIT)
                     return Palette(Dark(), name, new int[] {
                         0x282A36, 0x4B4F8A, 0x6CC87F, 0x44475A, 0x9E2B34, 0xC39DF9, 0xF1FA8C, 0xE6E6E6,
-                        0x3B3C47, 0xC39DF9, 0x8BE9A0, 0x8BE9FD, 0xFF6E6E, 0xFF79C6, 0xF1FA8C, 0xF8F8F3 },
+                        0x3B3C47, 0xC39DF9, 0x8BE9A0, 0x8BE9FD, 0xFF7575, 0xFF79C6, 0xF1FA8C, 0xF8F8F3 },
                         0x23252F, 0x1E1F29, 0x2E313F, 0x6272A4, 0x2E313F, 0x2F3140, 0x44475A, 0x7A86B8);
                 case "high-contrast":       // black page, pure colors (WCAG AAA where the slots allow)
                     return Palette(Dark(), name, new int[] {
@@ -553,7 +557,7 @@ namespace NjTui {
                 case "retro-blue":          // the 8-bit home computer look: light blue on blue
                     return Palette(Dark(), name, new int[] {
                         0x352879, 0x4C3FB0, 0x9AD284, 0x241A60, 0x8B2A2A, 0xB06AC8, 0xE0D870, 0xB1B1FF,
-                        0x1F1658, 0xD2D2FF, 0xB8EAA0, 0xA8E8EA, 0xE89A9A, 0xE0A8F0, 0xF2ECA5, 0xFFFFFF },
+                        0x1F1658, 0xD2D2FF, 0xB8EAA0, 0xA8E8EA, 0xF2A6A6, 0xE0A8F0, 0xF2ECA5, 0xFFFFFF },
                         0x2E2368, 0x281F5C, 0x382B81, 0x8C84E0, 0x382B81, 0x3A2E88, 0x6C5ED0, 0x9C94F0);
             }
             return null;
