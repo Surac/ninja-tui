@@ -1216,8 +1216,12 @@ namespace NjTui {
         void ColDelete(int before, int after) {
             int l1, l2, c1, c2;
             ColRect(out l1, out l2, out c1, out c2);
+            int caretLine = CurL;               // a deletion moves the caret; it is a corner of the rectangle
             for (int l = l2; l >= l1; l--) {
                 string s = Lines[l];
+                if (c1 == c2 && ColOf(s, s.Length) < c1) {
+                    continue;                   // the line ends before the column: nothing there to delete
+                }
                 int i1 = IdxOf(s, c1);
                 int i2 = IdxOf(s, c2);
                 if (c1 == c2) {
@@ -1229,6 +1233,7 @@ namespace NjTui {
                 }
             }
             int col = c1 == c2 ? Math.Max(0, c1 - before) : c1;
+            CurL = caretLine;
             _colAnchorCol = col;
             _colCur = col;
             CurC = IdxOf(Lines[CurL], col);
