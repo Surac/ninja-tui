@@ -14,6 +14,8 @@ namespace TuiDemo {
         RichFlow _flow;
         RichFrame[] _frames;
         string _wrong;
+        MarkdownView _view;             // the same text as a page of the help viewer
+        string _markdown = "";
 
         /// <summary>Documents and frames come from the random source.</summary>
         public FlowSubject(Random make) {
@@ -26,7 +28,18 @@ namespace TuiDemo {
             _app = app;
             Label l = new Label(2, 2, "flow", null);
             d.Add(l);
+            _view = new MarkdownView(1, 4, 40, 10);
+            _view.ShowLive(new HelpSystem().AddText("flow", "Flow", ""), delegate() { return _markdown; });
+            d.Add(_view);
+            d.FocusOn(_view);
             Lay(_make);
+        }
+
+        /// <summary>The same document wrapped to any width and drawn, as a memo does it.</summary>
+        void Wrap(Random r) {
+            RichLayout layout = new RichLayout(_doc);
+            layout.Wrap(r.Next(4) == 0 ? r.Next(6) : r.Next(90));
+            layout.Draw(_app.Screen, _app.Theme, new Rect(r.Next(20), r.Next(10), r.Next(70), r.Next(20)), r.Next(40) - 5);
         }
 
         /// <summary>A line of Markdown of some kind.</summary>
@@ -58,6 +71,9 @@ namespace TuiDemo {
                 }
             }
             _doc.SetMarkdown(md.ToString());
+            _markdown = md.ToString();
+            _view.Width = r.Next(4) == 0 ? 1 + r.Next(6) : 1 + r.Next(75);
+            _view.Height = 1 + r.Next(14);
             if (r.Next(2) == 0) {
                 _doc.SetParagraph(r.Next(_doc.ParagraphCount), 1 + r.Next(4), (RichAlign)r.Next(3), false);
             }
@@ -72,6 +88,7 @@ namespace TuiDemo {
             _flow = new RichFlow(_doc);
             _flow.Fill(delegate(int n) { return n < _frames.Length ? _frames[n] : null; });
             Judge(r);
+            Wrap(r);
         }
 
         /// <summary>Checks the layout through the flow's public face; what is wrong goes to _wrong.</summary>
@@ -128,7 +145,8 @@ namespace TuiDemo {
             } catch (Exception ex) {
                 _wrong = ex.GetType().Name + ": " + ex.Message;
             }
-            return "\x1b[C";
+            string[] keys = { "\x1b[C", "\x1b[B", "\x1b[6~", "\x1b[F", "\x1b[H", "\t", "\x1b[D" };
+            return keys[r.Next(keys.Length)];
         }
 
         public override string Check() {
