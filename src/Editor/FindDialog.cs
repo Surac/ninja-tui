@@ -36,6 +36,11 @@ namespace NjTui {
             if (words) {
                 names.Add("~W~hole Words Only");
                 names.Add("Regular E~x~pression");
+                names.Add("Backsla~s~h Codes");
+                names.Add("Wrap Aro~u~nd");
+                if (replace) {
+                    names.Add("~I~n Selection");
+                }
             }
             if (replace) {
                 names.Add("~P~rompt on Replace");
@@ -45,6 +50,11 @@ namespace NjTui {
             if (words) {
                 opts.Checked[1] = o.WholeWords;
                 opts.Checked[2] = o.Regex;
+                opts.Checked[3] = o.Extended;
+                opts.Checked[4] = o.Wrap;
+                if (replace) {
+                    opts.Checked[5] = o.InSelection;
+                }
             }
             if (replace) {
                 opts.Checked[names.Count - 1] = o.PromptOnReplace;
@@ -80,6 +90,9 @@ namespace NjTui {
             o.CaseSensitive = opts.Checked[0];
             o.WholeWords = words && opts.Checked[1];
             o.Regex = words && opts.Checked[2];
+            o.Extended = words && opts.Checked[3];
+            o.Wrap = words && opts.Checked[4];
+            o.InSelection = words && replace && opts.Checked[5];
             o.PromptOnReplace = replace && opts.Checked[names.Count - 1];
             o.Backward = dir.Value == 1;
             o.FromCursor = origin.Value == 0;

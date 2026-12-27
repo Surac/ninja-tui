@@ -141,6 +141,36 @@ namespace NjTui {
         public bool WholeWords { get; set; }
         /// <summary>Find is a regular expression.</summary>
         public bool Regex { get; set; }
+        /// <summary>\n, \t, \r and \\ in the text to find and in the new text stand for the character (without
+        /// Regex; an expression knows them by itself).</summary>
+        public bool Extended { get; set; }
+        /// <summary>Replace all, count and mark only look inside the selection.</summary>
+        public bool InSelection { get; set; }
+        /// <summary>A search that reaches the end of the text goes on at the start (backward: at the end).</summary>
+        public bool Wrap { get; set; }
+
+        /// <summary>True when a match can cross a line end: the text to find holds one.</summary>
+        public bool SpansLines {
+            get { return Find.IndexOf('\n') >= 0 || (Regex || Extended) && Find.IndexOf("\\n", System.StringComparison.Ordinal) >= 0; }
+        }
+
+        /// <summary>A text with \n, \t, \r and \\ turned into the characters; other backslashes stay.</summary>
+        public static string Unescape(string text) {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++) {
+                char c = text[i];
+                if (c == '\\' && i + 1 < text.Length) {
+                    char n = text[i + 1];
+                    if (n == 'n' || n == 't' || n == 'r' || n == '\\') {
+                        sb.Append(n == 'n' ? '\n' : n == 't' ? '\t' : n == 'r' ? '\r' : '\\');
+                        i++;
+                        continue;
+                    }
+                }
+                sb.Append(c);
+            }
+            return sb.ToString();
+        }
         /// <summary>Search towards the start.</summary>
         public bool Backward { get; set; }
         /// <summary>Start at the cursor (else at the start or end of the text).</summary>

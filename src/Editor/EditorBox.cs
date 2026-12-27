@@ -21,7 +21,7 @@ namespace NjTui {
     }
 
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
-    public sealed class EditorBox : Control, ISplittable {
+    public sealed partial class EditorBox : Control, ISplittable {
         TextMarks _marks = new TextMarks();
         /// <summary>Called when the box took a file name (load, save under a new name): a host can show it.</summary>
         public event Action Named;
@@ -2812,90 +2812,86 @@ namespace NjTui {
 
         // ---- search ----
 
-        /// <summary>Finds the next match from the cursor; selects it and returns true.</summary>
+        /// <summary>
+        /// Selects the next match (backward: the one before) from the cursor, or from the start or end of the text
+        /// (fromStart); with Wrap the search goes on at the other end. InSelection is not used here (the match becomes
+        /// the selection). False when there is none.
+        /// </summary>
         public bool Find(SearchOptions o, bool fromStart) {
             if (o.Find.Length == 0) {
                 return false;
             }
-            Regex re = null;
-            if (o.Regex) {
-                re = MakeRegex(o);
-                if (re == null) {
-                    return false;
-                }
+            bool inSelection = o.InSelection;
+            o.InSelection = false;
+            List<SearchHit> hits = FindAll(o);
+            o.InSelection = inSelection;
+            if (hits == null || hits.Count == 0) {
+                return false;
             }
-            List<int> at = new List<int>();
-            List<int> len = new List<int>();
-            int l = fromStart ? (o.Backward ? Lines.Count - 1 : 0) : CurL;
-            int c = fromStart ? (o.Backward ? int.MaxValue : -1) : CurC;      // -1: an empty match at column 0 counts
+            int l = CurL, c = CurC;
             if (!fromStart && o.Backward && HasSelection) {
                 int l1, c1, l2, c2;
                 SelRange(out l1, out c1, out l2, out c2);
                 l = l1;
                 c = c1;
             }
-            for (int n = 0; n < Lines.Count; n++) {
-                string s = Lines[l];
-                MatchesIn(s, o, re, at, len);
-                int best = -1;
-                for (int i = 0; i < at.Count; i++) {
-                    if (!o.Backward && at[i] >= c && (len[i] > 0 || at[i] > c)) {
-                        best = i;
-                        break;
-                    }
-                    if (o.Backward && at[i] + len[i] <= c && at[i] < c) {
-                        best = i;
+            SearchHit best = null;
+            if (fromStart) {
+                best = hits[o.Backward ? hits.Count - 1 : 0];
+            } else if (!o.Backward) {
+                for (int i = 0; i < hits.Count && best == null; i++) {
+                    SearchHit h = hits[i];
+                    bool empty = h.Line == h.EndLine && h.Column == h.EndColumn;
+                    if (h.Line > l || h.Line == l && (h.Column > c || h.Column == c && !empty)) {
+                        best = h;
                     }
                 }
-                if (best >= 0) {
-                    AnchorL = l;
-                    AnchorC = at[best];
-                    CurL = l;
-                    CurC = at[best] + len[best];
-                    Rect r = Inner;
-                    if (CurL < TopL || CurL >= TopL + r.H) {
-                        TopL = Math.Max(0, CurL - r.H / 2);
+            } else {
+                for (int i = hits.Count - 1; i >= 0 && best == null; i--) {
+                    SearchHit h = hits[i];
+                    if ((h.EndLine < l || h.EndLine == l && h.EndColumn <= c) && (h.Line < l || h.Line == l && h.Column < c)) {
+                        best = h;
                     }
-                    ScrollToCursor();
-                    return true;
                 }
-                l += o.Backward ? -1 : 1;
-                if (l < 0 || l >= Lines.Count) {
-                    return false;
-                }
-                c = o.Backward ? int.MaxValue : -1;
             }
-            return false;
+            if (best == null && o.Wrap) {
+                best = hits[o.Backward ? hits.Count - 1 : 0];
+            }
+            if (best == null) {
+                return false;
+            }
+            AnchorL = best.Line;
+            AnchorC = best.Column;
+            CurL = best.EndLine;
+            CurC = best.EndColumn;
+            Rect r = Inner;
+            if (CurL < TopL || CurL >= TopL + r.H) {
+                TopL = Math.Max(0, CurL - r.H / 2);
+            }
+            ScrollToCursor();
+            return true;
         }
 
         /// <summary>
-        /// The matches of the search in one line (start and length). A plain text is searched with IndexOf: the
-        /// regex parser takes quadratic time for a long escaped text.
+        /// The matches of a plain text in one line or in the whole text (start and length), with IndexOf: the regex
+        /// parser takes quadratic time for a long escaped text.
         /// </summary>
-        static void MatchesIn(string s, SearchOptions o, Regex re, List<int> at, List<int> len) {
+        static void MatchesIn(string s, string find, SearchOptions o, List<int> at, List<int> len) {
             at.Clear();
             len.Clear();
-            if (re != null) {
-                MatchCollection mc = re.Matches(s);
-                for (int i = 0; i < mc.Count; i++) {
-                    at.Add(mc[i].Index);
-                    len.Add(mc[i].Length);
-                }
-                return;
-            }
             StringComparison cmp = o.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            int k = s.IndexOf(o.Find, 0, cmp);
+            int k = s.IndexOf(find, 0, cmp);
             while (k >= 0) {
-                int e = k + o.Find.Length;
-                bool whole = !o.WholeWords || ((k == 0 || !IsWordChar(s[k - 1]) || !IsWordChar(o.Find[0]))
-                    && (e >= s.Length || !IsWordChar(s[e]) || !IsWordChar(o.Find[o.Find.Length - 1])));
+                int e = k + find.Length;
+                bool whole = !o.WholeWords || ((k == 0 || !IsWordChar(s[k - 1]) || !IsWordChar(find[0]))
+                    && (e >= s.Length || !IsWordChar(s[e]) || !IsWordChar(find[find.Length - 1])));
                 int next = k + 1;
                 if (whole) {
                     at.Add(k);
-                    len.Add(o.Find.Length);
+                    len.Add(find.Length);
                     next = e;                   // matches do not overlap (as with Regex.Matches)
                 }
-                k = next < s.Length ? s.IndexOf(o.Find, next, cmp) : -1;
+                k = next < s.Length ? s.IndexOf(find, next, cmp) : -1;
             }
         }
 
@@ -2905,7 +2901,7 @@ namespace NjTui {
             if (o.WholeWords) {
                 p = "\\b(?:" + p + ")\\b";
             }
-            RegexOptions ro = o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase;
+            RegexOptions ro = RegexOptions.Multiline | (o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
             if (_rx != null && _rxPattern == p && _rxOptions == ro) {
                 return _rx;                     // Find and Replace all ask for it once per match
             }
@@ -2933,12 +2929,14 @@ namespace NjTui {
             if (HasSelection) {
                 SelRange(out l1, out c1, out l2, out c2);
             }
-            string rep = o.Replace;
+            string rep = o.Regex || o.Extended ? SearchOptions.Unescape(o.Replace) : o.Replace;
             Regex re = o.Regex ? MakeRegex(o) : null;
-            if (re != null && l1 == l2 && c2 <= Lines[l1].Length) {
-                Match m = re.Match(Lines[l1], c1);          // in the line: look-arounds and anchors see their context
-                if (m.Success && m.Index == c1 && m.Length == c2 - c1) {
-                    rep = m.Result(o.Replace);
+            if (re != null) {
+                bool across = o.SpansLines;
+                string whole = across ? TextRange(l1, c1, l2, c2) : Lines[l1];      // a line: look-arounds see their context
+                Match m = re.Match(whole, across ? 0 : Math.Min(c1, whole.Length));
+                if (m.Success && m.Index == (across ? 0 : c1)) {
+                    rep = m.Result(rep);
                 }
             }
             _group++;
@@ -2973,73 +2971,68 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Replaces every match of the whole text (fromStart), else from the cursor to the end (backward: to the start), in one
-        /// undo step; the matches are those of the text as it was. Returns their number.
+        /// Replaces every match of the whole text (fromStart), else from the cursor to the end (backward: to the
+        /// start), with InSelection those in the selection, in one undo step; the matches are those of the text as it
+        /// was. Returns their number.
         /// </summary>
         public int ReplaceAll(SearchOptions o, bool fromStart) {
-            Regex re = o.Regex ? MakeRegex(o) : null;
-            if (ReadOnly || o.Find.Length == 0 || (o.Regex && re == null)) {
+            if (ReadOnly || o.Find.Length == 0) {
                 return 0;
             }
             int l1 = CurL, c1 = CurC, l2 = CurL, c2 = CurC;
             if (HasSelection) {
                 SelRange(out l1, out c1, out l2, out c2);
             }
+            List<SearchHit> hits = FindAll(o);
+            if (hits == null) {
+                return 0;
+            }
+            if (!fromStart && !(o.InSelection && HasSelection)) {
+                hits.RemoveAll(delegate(SearchHit h) {
+                    return o.Backward ? h.EndLine > l2 || h.EndLine == l2 && h.EndColumn > c2 : h.Line < l1 || h.Line == l1 && h.Column < c1;
+                });
+            }
+            if (hits.Count == 0) {
+                return 0;
+            }
             _group++;
+            _redo.Clear();
             _lastKind = "";
-            int count = 0, endL = -1, endC = 0;
-            List<int> at = new List<int>();
-            List<int> len = new List<int>();
-            List<string> rep = new List<string>();
-            int first = fromStart || o.Backward ? 0 : l1;
-            int last = fromStart || !o.Backward ? Lines.Count - 1 : l2;
-            for (int l = first; l <= last; l++) {
-                string s = Lines[l];
-                MatchesIn(s, o, re, at, len);
-                rep.Clear();
-                for (int i = 0; i < at.Count; i++) {
-                    bool outside = !fromStart && (o.Backward ? l == l2 && at[i] + len[i] > c2 : l == l1 && at[i] < c1);
-                    if (outside) {
-                        at.RemoveAt(i);
-                        len.RemoveAt(i);
-                        i--;
-                        continue;
-                    }
-                    rep.Add(re != null ? re.Match(s, at[i]).Result(o.Replace) : o.Replace);
+            int endL = -1, endC = 0;
+            for (int i = hits.Count - 1; i >= 0; i--) {             // from the end: the places before stay as they are
+                SearchHit h = hits[i];
+                int nl, nc;
+                EndOf(h.Line, h.Column, h.Replacement, out nl, out nc);
+                if (h.Line == h.EndLine) {
+                    Exchange(h.Line, h.Column, h.EndColumn - h.Column, h.Replacement);
+                } else {
+                    AddUndo(false, h.Line, h.Column, TextRange(h.Line, h.Column, h.EndLine, h.EndColumn));
+                    RawDelete(h.Line, h.Column, h.EndLine, h.EndColumn);
+                    Exchange(h.Line, h.Column, 0, h.Replacement);
                 }
-                if (at.Count == 0) {
-                    continue;
-                }
-                if (count == 0) {
-                    _redo.Clear();
-                }
-                count += at.Count;
-                int shift = 0;
-                for (int i = 0; i < at.Count - 1; i++) {
-                    shift += rep[i].Length - len[i];
-                }
-                for (int i = at.Count - 1; i >= 0; i--) {
-                    Exchange(l, at[i], len[i], rep[i]);
-                }
-                if (!o.Backward) {
-                    endL = l;
-                    endC = at[at.Count - 1] + shift + rep[at.Count - 1].Length;
-                } else if (endL < 0) {
-                    endL = l;
-                    endC = at[0];
+                if (endL < 0) {
+                    endL = nl;                                      // the cursor goes behind the last replacement
+                    endC = nc;
+                } else if (endL == h.EndLine) {
+                    endC = nc + endC - h.EndColumn;                 // which the ones before it push along
+                    endL = nl;
+                } else {
+                    endL += nl - h.EndLine;
                 }
             }
-            if (count > 0) {
-                CurL = endL;
-                CurC = endC;
-                AnchorL = -1;
-                Rect r = Inner;
-                if (CurL < TopL || CurL >= TopL + r.H) {
-                    TopL = Math.Max(0, CurL - r.H / 2);
-                }
-                ScrollToCursor();
+            if (o.Backward) {
+                endL = hits[0].Line;
+                endC = hits[0].Column;
             }
-            return count;
+            CurL = Math.Max(0, Math.Min(endL, Lines.Count - 1));
+            CurC = Math.Max(0, Math.Min(endC, Lines[CurL].Length));
+            AnchorL = -1;
+            Rect r = Inner;
+            if (CurL < TopL || CurL >= TopL + r.H) {
+                TopL = Math.Max(0, CurL - r.H / 2);
+            }
+            ScrollToCursor();
+            return hits.Count;
         }
 
         /// <summary>Cursor position, changed mark and read-only mark for the status bar.</summary>
@@ -3430,6 +3423,8 @@ namespace NjTui {
                     }
                     s.Fill(new Rect(r.X, r.Y + y, r.W, 1), ' ', lineAttr);
                     int col = ColOf(text, from);
+                    List<SearchHit> marks = Marked();
+                    int mark = 0;
                     for (int i = from; i <= to; i++) {
                         bool inSel = sl1 >= 0 && (l > sl1 || (l == sl1 && i >= sc1)) && (l < sl2 || (l == sl2 && i < sc2));
                         if (i == to) {
@@ -3448,6 +3443,9 @@ namespace NjTui {
                         char ch = text[i];
                         int w = ch == '\t' ? (col / Options.TabSize + 1) * Options.TabSize - col : 1;
                         byte a = inSel ? t.EditSel : marked ? lineAttr : attrs[i];
+                        if (marks != null && !inSel && InHit(marks, l, i, ref mark)) {
+                            a = t.EditExec;
+                        }
                         if (ColSel && l >= colL1 && l <= colL2 && ((colC1 == colC2 && col == colC1) || (col >= colC1 && col < colC2))) {
                             a = t.EditSel;
                         }

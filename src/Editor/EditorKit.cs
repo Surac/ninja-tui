@@ -81,6 +81,7 @@ namespace NjTui {
             App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(1); }); });
             App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(-1); }); });
             AddLanguageCommands();
+            AddSearchCommands();
             App.Command("search.find", delegate() { Find(false); });
             App.Command("search.replace", delegate() { Find(true); });
             App.Command("search.next", delegate() { FindAgain(false); });
@@ -203,6 +204,7 @@ namespace NjTui {
                 .Add("~I~ndent Lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
                 .Add("~O~utdent Lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
                 .Add("Toggle Co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
+                .Add("Mo~v~e and Sort Lines...", "", "edit.lines", "Duplicate, move, sort or remove lines; case and blanks").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("Complete ~W~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
                 .Add("Completion Li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
@@ -217,6 +219,12 @@ namespace NjTui {
                 .Add("Find ~N~ext", "F3", "search.next", "Find the next match").When(HasEditor, "No file is open")
                 .Add("Find ~P~revious", "Shift+F3", "search.prev", "Find the previous match").When(HasEditor, "No file is open")
                 .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text").When(HasEditor, "No file is open")
+                .Add("~I~ncremental Search...", "", "search.incremental", "Search while you type").When(HasEditor, "No file is open")
+                .Add("Coun~t~ Matches", "", "search.count", "How often the last search text stands in the text").When(HasEditor, "No file is open")
+                .Add("~M~ark All Matches", "", "search.markall", "Highlight every match until the text changes").When(HasEditor, "No file is open")
+                .Add("~U~nmark All", "", "search.unmark", "Remove the highlights").When(HasEditor, "No file is open")
+                .Add("Find in ~O~pen Files...", "", "search.findopen", "Search every open text").When(HasEditor, "No file is open")
+                .Add("Find in Fi~l~es...", "", "search.findfiles", "Search the files of a folder")
                 .Separator()
                 .Add("~G~o to Line...", "Ctrl+G", "search.goto", "Jump to a line number").When(HasEditor, "No file is open")
                 .Add("Go to ~D~efinition", "F12", "search.definition", "Jump to the definition of the name at the cursor in the open texts").When(HasEditor, "No file is open")
