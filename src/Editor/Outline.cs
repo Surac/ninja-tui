@@ -20,6 +20,9 @@ namespace NjTui {
 
         static readonly Regex TestCall = new Regex("^\\s*(describe|context|suite|it|test|specify)(?:\\.\\w+)?\\s*\\(\\s*(['\"`])(.*?)\\2");
 
+        // a line that closes a block: a closing bracket or an end word ("end", "endm", "fi", ...), not a label of that name
+        static readonly Regex Closing = new Regex("^\\s*([}\\])]|\\.?(end[a-z]*|fi|done|esac)\\b(?!\\s*:))", RegexOptions.IgnoreCase);
+
         /// <summary>
         /// The outline of a text: one node per named thing (Tag: its SourceSymbol), below the one whose block holds it; a
         /// single node with a note in parentheses when there is nothing to show.
@@ -73,7 +76,8 @@ namespace NjTui {
                 }
                 if (end > s.Line) {
                     stack.Add(n);
-                    ends.Add(end + 1);                  // the closing line belongs to the block too
+                    // the line that closes the block belongs to it ("} name;"); a sibling after an indented block does not
+                    ends.Add(end + 1 < e.Current.Lines.Count && Closing.IsMatch(e.Current.Lines[end + 1]) ? end + 1 : end);
                 }
             }
             if (roots.Count == 0) {

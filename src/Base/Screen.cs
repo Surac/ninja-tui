@@ -302,7 +302,7 @@ namespace NjTui {
         /// Draws one screen row of a text in a big font; returns its width in columns. smooth draws the font's grey
         /// steps (in block characters from the 256-color palette, two colors a cell; without 256 colors it changes nothing
         /// there), else black and white. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. raster
-        /// says what it is drawn with (null: Resolve).
+        /// says what it is drawn with (null: Resolve). Fonts of 3 rows and more take quadrants instead of half blocks.
         /// </summary>
         public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = true, int color = -1, PixelRaster? raster = null) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
@@ -319,6 +319,9 @@ namespace NjTui {
             }
             if (pixels == PixelRaster.Sextant && !font.HasSextants(text)) {
                 pixels = PixelRaster.Quadrant;
+            }
+            if (pixels == PixelRaster.Half && font.Rows >= 3 && !Ascii) {
+                pixels = PixelRaster.Quadrant;      // the letters of 3 to 5 rows are too narrow for half blocks
             }
             int[] codes = pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
             string line = codes != null ? null : pixels == PixelRaster.Half ? font.Row(text, row) : font.QuadrantRow(text, row);

@@ -46,6 +46,7 @@ are cut first).
 Graphics are drawn with half blocks, quadrant blocks, sextants or Sixel pixels (`PixelRaster`): `UiApp.Raster` sets it
 for all (null: automatic, sextants where the terminal shows them, else quadrants; Sixel only when chosen), and a call, a
 sheet cell, a paragraph or a `PictureBox` follows it or chooses its own. All rasters take the same cells.
+Big text of 3 rows and more is drawn with quadrants where half blocks are chosen (its letters are too narrow for them).
 `TextIcons` are 256 icons of 11 x 5 cells, drawn by hand for half blocks, quadrants and sextants (`data` in
 `src/Base/Resources/text-icons.txt`; Sixel shows the sextant picture, `TextIcons.Picture` gives the pixels).
 `UiApp.HasSextants` is guessed from the terminal (`NJTUI_SEXTANTS=on|off` says it). Environment variables are `NJTUI_*`.
