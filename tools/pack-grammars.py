@@ -4,6 +4,7 @@
 # To change a grammar: unzip grammars.zip into a folder, edit, pack the folder again.
 import json
 import os
+import plistlib
 import sys
 import zipfile
 
@@ -42,12 +43,12 @@ def pack_rule(rule):
     return result
 
 
-# Packs one grammar file; a file that is not JSON (a plist) stays as it is.
+# Packs one grammar file into JSON; an Apple property list (.tmLanguage) is read too.
 def pack_grammar(data):
-    try:
+    if data.lstrip().startswith(b"<"):
+        grammar = plistlib.loads(data)
+    else:
         grammar = json.loads(data.decode("utf-8-sig"))
-    except ValueError:
-        return data
     result = pack_rule(grammar)
     for key in ROOT_TEXT:
         if key in grammar:

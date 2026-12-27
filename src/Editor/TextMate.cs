@@ -678,6 +678,14 @@ namespace NjTui {
                                 case "digit": rep = "Nd"; break;
                                 case "space": case "whitespace": rep = "Zs"; break;
                                 case "print": case "graph": rep = "C"; neg = !neg; break;
+                                case "blank":
+                                    rep = null;
+                                    if (cls > 0) {
+                                        b.Append(neg ? "\\S" : "\\t\\p{Zs}");
+                                    } else {
+                                        b.Append(neg ? "[^\\t\\p{Zs}]" : "[\\t\\p{Zs}]");
+                                    }
+                                    break;
                                 case "word": rep = null; b.Append(neg ? "\\W" : "\\w"); break;
                                 case "alnum":
                                     rep = null;
@@ -838,6 +846,8 @@ namespace NjTui {
                         b.Append("[0-9a-fA-F]");
                     } else if (n == 'H') {
                         b.Append("[^0-9a-fA-F]");
+                    } else if ("EFIJLMQTUV".IndexOf(n) >= 0) {
+                        b.Append(n);            // a letter without a meaning is itself in Oniguruma
                     } else if (n == '_') {
                         b.Append('_');
                     } else if (n == 'z') {
@@ -922,17 +932,22 @@ namespace NjTui {
                 if (x.Runs < HotRuns && ++x.Runs == HotRuns) {
                     x.Rx = Hot(x);
                 }
-                try {
-                    foreach (ValueMatch vm in x.Rx.EnumerateMatches(text.AsSpan(), from)) {
-                        index = vm.Index;
-                        length = vm.Length;
+                // a quick pattern can run out of time too (first run, a busy machine, a garbage collection): it gets a
+                // second try; LineTime still bounds a line with really slow patterns
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        foreach (ValueMatch vm in x.Rx.EnumerateMatches(text.AsSpan(), from)) {
+                            index = vm.Index;
+                            length = vm.Length;
+                            break;
+                        }
                         break;
-                    }
-                } catch (RegexMatchTimeoutException) {
-                    if (Failures.Count < 1000) {
-                        string s = x.Rx.ToString();
-                        lock (Failures) {
-                            Failures.Add("timeout: " + s.Substring(0, Math.Min(s.Length, 300)));
+                    } catch (RegexMatchTimeoutException) {
+                        if (attempt == 1 && Failures.Count < 1000) {
+                            string s = x.Rx.ToString();
+                            lock (Failures) {
+                                Failures.Add("timeout: " + s.Substring(0, Math.Min(s.Length, 300)));
+                            }
                         }
                     }
                 }
@@ -1019,6 +1034,17 @@ namespace NjTui {
         /// <summary>Each pattern translated and read once; these entries hold no search state.</summary>
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, TmRx> Translated = new System.Collections.Concurrent.ConcurrentDictionary<string, TmRx>(StringComparer.Ordinal);
 
+        /// <summary>True when a counted quantifier {n}, {n,}, {,m} or {n,m} starts at i.</summary>
+        static bool RepeatsAt(string p, int i) {
+            int k = i + 1;
+            bool digit = false;
+            while (k < p.Length && (char.IsDigit(p[k]) || p[k] == ',')) {
+                digit |= p[k] != ',';
+                k++;
+            }
+            return digit && k < p.Length && p[k] == '}';
+        }
+
         const int LongPattern = 2000;   // in patterns this long (C++ declarations) backtracking over blanks costs seconds
 
         /// <summary>
@@ -1034,6 +1060,10 @@ namespace NjTui {
             List<int> repeats = new List<int>();            // number of repeats before each open group
             int repeatCount = 0;                            // '*' and '+' quantifiers read so far
             int repeating = -1;                             // start of the last closed group that holds a repeat
+            int repeated = -1;                              // where the last '*' or '+' was, and what it repeats
+            int repeatedAtom = -1;
+            List<int> opens = new List<int>();              // where to put groups around a repeat that is repeated again
+            List<int> closes = new List<int>();
             for (int i = 0; i < p.Length; i++) {
                 char c = p[i];
                 if (c == '\\' && i + 1 < p.Length) {
@@ -1073,6 +1103,8 @@ namespace NjTui {
                 } else if ((c == '*' || c == '+' || c == '?') && atom >= 0) {
                     if (c != '?') {
                         repeatCount++;
+                        repeated = i;
+                        repeatedAtom = atom;
                     }
                     if (i + 1 < p.Length && p[i + 1] == '+') {
                         found.Add(new int[] { atom, i + 1, p.Length > LongPattern && p[atom] == '\\' && p[atom + 1] == 's' || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
@@ -1081,11 +1113,14 @@ namespace NjTui {
                         i++;
                     }
                     atom = -1;
+                } else if (c == '{' && repeated == i - 1 && RepeatsAt(p, i)) {
+                    opens.Add(repeatedAtom);        // x+{0,1}: Oniguruma repeats the repeat, .NET needs a group
+                    closes.Add(i);
                 } else {
                     atom = i;
                 }
             }
-            if (found.Count == 0) {
+            if (found.Count == 0 && opens.Count == 0) {
                 return p;
             }
             StringBuilder b = new StringBuilder(p.Length);
@@ -1097,6 +1132,14 @@ namespace NjTui {
                 }
                 if (i == p.Length) {
                     break;
+                }
+                for (int k = 0; k < closes.Count; k++) {
+                    if (closes[k] == i) {
+                        b.Append(')');
+                    }
+                    if (opens[k] == i) {
+                        b.Append("(?:");
+                    }
                 }
                 bool dropped = false;
                 for (int k = 0; k < found.Count; k++) {
