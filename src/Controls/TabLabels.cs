@@ -1,5 +1,5 @@
 // The names on a row of tabs that has too little room: all stay as long as possible. The longest are cut first, all to
-// the same length; only when a few letters each no longer fit do the tabs but one lose their names.
+// the same length, the front name last; only when a few letters each no longer fit do the other tabs lose their names.
 using System;
 using System.Collections.Generic;
 
@@ -11,7 +11,7 @@ namespace NjTui {
         public const int Fewest = 3;
 
         /// <summary>The names to show in room columns: keep (the front tab) whole while the others still get Fewest
-        /// letters, the others cut to one common length; "" for a tab that keeps no name. extra is what each shown name
+        /// letters, the others cut to one common length; then keep is cut too; then only keep has a name. extra is what each shown name
         /// costs beside its letters (a blank before it).</summary>
         public static string[] Fit(IList<string> names, int keep, int room, int extra = 0) {
             int longest = 0;
@@ -26,6 +26,19 @@ namespace NjTui {
                     used += shown[i].Length + extra;
                 }
                 if (used <= room) {
+                    return shown;
+                }
+            }
+            if (keep >= 0 && keep < names.Count) {      // then the front tab gives way too, down to the same few letters
+                int rest = room - extra;
+                for (int i = 0; i < names.Count; i++) {
+                    if (i != keep) {
+                        shown[i] = Cut(names[i], Fewest);
+                        rest -= shown[i].Length + extra;
+                    }
+                }
+                if (rest >= Math.Min(Fewest, names[keep].Length)) {
+                    shown[keep] = Cut(names[keep], rest);
                     return shown;
                 }
             }
