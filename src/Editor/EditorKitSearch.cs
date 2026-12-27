@@ -256,10 +256,10 @@ namespace NjTui {
             list.SelectedIndex = 0;
             list.ItemActivate += delegate(object sender, EventArgs args) { d.Close(DialogResult.Ok); };
             d.Add(list);
-            Button go = new Button(3, h - 3, "~G~o to", DialogResult.Ok);
+            Button go = new Button(3, h - 3, "~G~o to Match", DialogResult.Ok);
             go.Default = true;
             d.Add(go);
-            d.Add(new Button(14, h - 3, "Close", 0));
+            d.Add(new Button(20, h - 3, "Close", 0));
             d.FocusOn(list);
             App.Message = found.Count + (found.Count >= MaxFound ? " matches, not all listed" : found.Count == 1 ? " match" : " matches");
             App.Exec(d);
