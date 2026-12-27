@@ -1,6 +1,7 @@
 // The layout of a RichDocument: paragraphs wrapped at blanks to a width, aligned (also justified, with big-font
 // characters of their own widths) and drawn into a rectangle from any line on.
 using System;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
 namespace NjTui {
@@ -11,6 +12,48 @@ namespace NjTui {
         public int Height;                              // screen rows
         public int[] X;                                 // column of each character from the text's start, and of the end
         public int Target = -1;                         // of a line of a table of contents: the heading it names
+    }
+
+    /// <summary>The lines of a paragraph at one width and what they were made from: an unchanged paragraph keeps them.</summary>
+    internal sealed class RichWrapped {
+        public readonly int Width;
+        readonly int _size, _left, _right, _first, _depth, _kind, _rows, _room;
+        readonly RichAlign _align;
+        readonly bool _bullet, _number, _table;
+        readonly string _text, _label, _image;
+        readonly int[] _style;
+        readonly RichTab[] _tabs;
+        public RichLine[] Lines;
+
+        /// <summary>Remembers what the lines are made from.</summary>
+        public RichWrapped(RichPar p, int width) {
+            Width = width;
+            _size = p.Size;
+            _align = p.Align;
+            _left = p.Left;
+            _right = p.Right;
+            _first = p.First;
+            _depth = p.Depth;
+            _kind = p.Kind;
+            _rows = p.ImageRows;
+            _room = p.LabelRoom;
+            _bullet = p.Bullet;
+            _number = p.Number;
+            _table = p.Table;
+            _label = p.Label;
+            _image = p.ImagePath;
+            _text = p.Text.ToString();
+            _style = p.Style.ToArray();
+            _tabs = p.Tabs;
+        }
+
+        /// <summary>True when the lines still fit the paragraph.</summary>
+        public bool Fits(RichPar p) {
+            return _size == p.Size && _align == p.Align && _left == p.Left && _right == p.Right && _first == p.First
+                && _depth == p.Depth && _kind == p.Kind && _rows == p.ImageRows && _room == p.LabelRoom && _bullet == p.Bullet && _number == p.Number
+                && _table == p.Table && _label == p.Label && _image == p.ImagePath && _tabs == p.Tabs
+                && p.Text.Equals(_text.AsSpan()) && CollectionsMarshal.AsSpan(p.Style).SequenceEqual(_style);
+        }
     }
 
     /// <summary>A RichDocument wrapped to a width: its visual lines, and drawing them into a rectangle from any line on.
@@ -74,6 +117,15 @@ namespace NjTui {
                     }
                     continue;
                 }
+                RichWrapped cached = p.Wrapped != null && p.Wrapped.Width == width ? p.Wrapped : p.Wrapped2 != null && p.Wrapped2.Width == width ? p.Wrapped2 : null;
+                if (cached != null && cached.Fits(p)) {
+                    for (int k = 0; k < cached.Lines.Length; k++) {
+                        cached.Lines[k].Par = i;            // paragraphs before it may have come or gone
+                        Lines.Add(cached.Lines[k]);
+                    }
+                    continue;
+                }
+                int from = Lines.Count;
                 do {
                     int indent, w;
                     Margins(p, at, width - 2, out indent, out w);
@@ -81,6 +133,13 @@ namespace NjTui {
                     Lines.Add(MakeLine(i, at, end - at, w, indent));
                     at = end;
                 } while (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && Lines[Lines.Count - 1].Length > 0);
+                RichWrapped made = new RichWrapped(p, width);
+                made.Lines = new RichLine[Lines.Count - from];
+                Lines.CopyTo(from, made.Lines, 0, made.Lines.Length);
+                if (p.Wrapped != null && p.Wrapped.Width != width) {
+                    p.Wrapped2 = p.Wrapped;
+                }
+                p.Wrapped = made;
             }
         }
 

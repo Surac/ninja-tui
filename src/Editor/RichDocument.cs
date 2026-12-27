@@ -103,6 +103,7 @@ namespace NjTui {
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
         public int ImageRows;                           // the rows it takes
         public int Epoch;                               // the undo step the paragraph was last copied for
+        public RichWrapped Wrapped, Wrapped2;           // the visual lines of the last two widths it was laid out in
 
         /// <summary>A copy with its own text and attributes.</summary>
         public RichPar Clone() {
@@ -110,6 +111,8 @@ namespace NjTui {
             q.Text = new StringBuilder(Text.ToString());
             q.Style = new List<int>(Style);
             q.Color = new List<int>(Color);
+            q.Wrapped = null;
+            q.Wrapped2 = null;
             return q;
         }
     }
