@@ -300,7 +300,7 @@ namespace NjTui {
         }
 
         /// <summary>The columns before the text of a paragraph: its bullet, number, quote bar or code margin.</summary>
-        static int MarkWidth(RichPar p) {
+        internal static int MarkWidth(RichPar p) {
             if (p.Bullet) {
                 return 2;
             }
@@ -579,7 +579,7 @@ namespace NjTui {
 
         /// <summary>Draws the number of a heading at (x, y) in the heading's font and color.</summary>
         static void DrawLabel(Screen s, Theme t, RichPar p, int x, int y) {
-            int fg = p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787;
+            int fg = HeadingColor(p.Kind);
             BigFont font = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
             if (font == null) {
                 s.Text(x, y, p.Label, t.Input);
@@ -594,6 +594,32 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The colors of character c of a paragraph, 0xRRGGBB; -1 the theme's.</summary>
+        internal static void Colors(RichPar p, int c, out int fg, out int bg) {
+            bool link = (p.Style[c] >> RichDocument.LinkShift) > 0;
+            int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
+            if (bgi == RichDocument.CodeBg) {
+                bg = 0x303030;
+                fg = p.Color[c] >= 0 ? p.Color[c] : 0xE0A070;
+            } else {
+                bg = bgi != 0 ? ColorModels.Xterm(bgi - 1) : -1;
+                bool heading = p.Kind >= 1 && p.Kind <= 6;
+                fg = p.Color[c] >= 0 ? p.Color[c] : link ? 0x5599FF : heading ? HeadingColor(p.Kind) : p.Kind == 9 ? 0xD0D0D0 : p.Kind == 7 ? 0xA8A8A8 : -1;
+            }
+        }
+
+        /// <summary>The color of a heading of a level.</summary>
+        internal static int HeadingColor(int kind) {
+            return kind == 1 ? 0xFFD75F : kind == 2 ? 0x87D7FF : 0xAFD787;
+        }
+
+        /// <summary>The text of a line of a table of contents: the number and the heading it names.</summary>
+        internal string EntryText(RichLine l, out int indent) {
+            RichPar h = _doc.Pars[l.Target];
+            indent = 2 * (h.Kind - 1);
+            return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace('\n', ' ').Replace('\t', ' ');
+        }
+
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
         static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked) {
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
@@ -602,12 +628,8 @@ namespace NjTui {
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
             bool heading = p.Kind >= 1 && p.Kind <= 6;
             int fg = -1, bg = -1;
-            if (!inSel && bgi == RichDocument.CodeBg) {
-                bg = 0x303030;
-                fg = p.Color[c] >= 0 ? p.Color[c] : 0xE0A070;
-            } else if (!inSel) {
-                bg = bgi != 0 ? ColorModels.Xterm(bgi - 1) : -1;
-                fg = p.Color[c] >= 0 ? p.Color[c] : link ? 0x5599FF : heading ? (p.Kind == 1 ? 0xFFD75F : p.Kind == 2 ? 0x87D7FF : 0xAFD787) : p.Kind == 9 ? 0xD0D0D0 : p.Kind == 7 ? 0xA8A8A8 : -1;
+            if (!inSel) {
+                Colors(p, c, out fg, out bg);
             }
             int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (link ? Screen.StyleUnderline : 0);
             BigFont font = FontOf(p, c);

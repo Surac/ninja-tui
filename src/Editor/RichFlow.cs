@@ -21,6 +21,54 @@ namespace NjTui {
         }
     }
 
+    /// <summary>One character of a placed line, or of what stands before its text.</summary>
+    public sealed class RichFlowChar {
+        /// <summary>Index in the paragraph; -1 for a bullet, number or heading number before the text.</summary>
+        public int Index { get; internal set; }
+        /// <summary>Column in the frame.</summary>
+        public int Column { get; internal set; }
+        /// <summary>Columns it takes.</summary>
+        public int Width { get; internal set; }
+        /// <summary>The character (a tab is a blank).</summary>
+        public char Ch { get; internal set; }
+        /// <summary>Screen rows of its font: 1 the terminal's, 2 to 5 the big font.</summary>
+        public int Size { get; internal set; }
+        /// <summary>Bold.</summary>
+        public bool Bold { get; internal set; }
+        /// <summary>Italic.</summary>
+        public bool Italic { get; internal set; }
+        /// <summary>Underlined.</summary>
+        public bool Underline { get; internal set; }
+        /// <summary>Struck through.</summary>
+        public bool Strike { get; internal set; }
+        /// <summary>Text color 0xRRGGBB; -1 the theme's.</summary>
+        public int Color { get; internal set; }
+        /// <summary>Background 0xRRGGBB; -1 the theme's.</summary>
+        public int Back { get; internal set; }
+    }
+
+    /// <summary>A line as a flow placed it, in cells of its frame.</summary>
+    public sealed class RichFlowLine {
+        /// <summary>The paragraph.</summary>
+        public int Paragraph { get; internal set; }
+        /// <summary>What the paragraph is (Rule and Page have no characters).</summary>
+        public RichKind Kind { get; internal set; }
+        /// <summary>Left column of the line's stretch.</summary>
+        public int X { get; internal set; }
+        /// <summary>Top row.</summary>
+        public int Y { get; internal set; }
+        /// <summary>Columns of the stretch.</summary>
+        public int Width { get; internal set; }
+        /// <summary>Rows.</summary>
+        public int Height { get; internal set; }
+        /// <summary>The characters, from left to right.</summary>
+        public List<RichFlowChar> Chars { get; } = new List<RichFlowChar>();
+        /// <summary>The picture of an image block (null: none); it fills X, Y, Width, Height.</summary>
+        public string ImagePath { get; internal set; }
+        /// <summary>The picture's text.</summary>
+        public string ImageAlt { get; internal set; }
+    }
+
     /// <summary>A RichDocument wrapped into frames one after the other. A line uses every free stretch of its rows, from
     /// left to right, that is MinStretch columns or wider.</summary>
     public sealed class RichFlow {
@@ -246,6 +294,106 @@ namespace NjTui {
                 _layout.DrawLine(s, t, l.Line, x + l.X - 1, l.Width + 2, y + l.Y - firstRow, x, new Seal(), false, 0, 0, 0, 0);
             }
             s.Clip = clip;
+        }
+
+        /// <summary>
+        /// The lines of a frame with their characters, for a program that draws them itself (at another scale). Every
+        /// position and size is in cells, so a layout in pixels of 12 x 24 a cell is the same layout. A line of a table of
+        /// contents holds its entry and page number as characters.
+        /// </summary>
+        public List<RichFlowLine> LinesOf(int frame) {
+            List<RichFlowLine> result = new List<RichFlowLine>();
+            if (frame < 0 || frame >= _frames.Count) {
+                return result;
+            }
+            RichDocument doc = _layout.Document;
+            List<Placed> lines = _lines[frame];
+            for (int i = 0; i < lines.Count; i++) {
+                Placed l = lines[i];
+                RichPar p = doc.Pars[l.Line.Par];
+                RichFlowLine o = new RichFlowLine();
+                o.Paragraph = l.Line.Par;
+                o.Kind = (RichKind)p.Kind;
+                o.X = l.X;
+                o.Y = l.Y;
+                o.Width = l.Width;
+                o.Height = l.Line.Height;
+                result.Add(o);
+                if (p.ImagePath != null) {
+                    o.ImagePath = p.ImagePath;
+                    o.ImageAlt = p.ImageAlt;
+                } else if (p.Kind == (int)RichKind.Contents) {
+                    Entry(o, l);
+                } else if (p.Kind != (int)RichKind.Rule && p.Kind != (int)RichKind.Page) {
+                    Characters(o, l, p);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>Puts a text of the terminal's font into a line from a column on.</summary>
+        static void Plain(RichFlowLine o, string text, int column, int color, bool bold) {
+            for (int i = 0; i < text.Length; i++) {
+                o.Chars.Add(new RichFlowChar { Index = -1, Column = column + i, Width = 1, Ch = text[i], Size = 1, Bold = bold, Color = color, Back = -1 });
+            }
+        }
+
+        /// <summary>The characters of a line of a table of contents, as Draw shows them.</summary>
+        void Entry(RichFlowLine o, Placed l) {
+            if (l.Line.Target < 0) {
+                Plain(o, "(no headings)", l.X, -1, false);
+                return;
+            }
+            int hf, hc, hr, indent;
+            string page = null;
+            if (CellOf(l.Line.Target, 0, out hf, out hc, out hr)) {
+                page = PageNumber != null ? PageNumber(hf) : (hf + 1).ToString();
+            }
+            string text = _layout.EntryText(l.Line, out indent);
+            indent = Math.Min(indent, l.Width / 2);
+            int room = l.Width - indent - (page == null ? 0 : page.Length + 3);
+            if (room < 1) {
+                return;
+            }
+            text = text.Length > room ? Hot.Shorten(text, room) : text;
+            Plain(o, text, l.X + indent, -1, false);
+            if (page != null) {
+                int dots = l.Width - page.Length - 1 - (indent + text.Length + 1);
+                Plain(o, new string('.', Math.Max(0, dots)), l.X + indent + text.Length + 1, -1, false);
+                Plain(o, page, l.X + l.Width - page.Length, -1, false);
+            }
+        }
+
+        /// <summary>The mark before the text and the characters of a line.</summary>
+        void Characters(RichFlowLine o, Placed l, RichPar p) {
+            RichLine line = l.Line;
+            int start = l.X + line.Indent;
+            if (p.Bullet && line.At == 0) {
+                Plain(o, p.Task == 1 ? "\u2610" : p.Task == 2 ? "\u2611" : "\u2022", start - 2, -1, false);
+            } else if (p.Number && line.At == 0) {
+                Plain(o, p.Label, start - RichLayout.MarkWidth(p), -1, false);
+            } else if (p.Label != null && line.At == 0) {
+                BigFont font = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
+                int column = start - RichLayout.MarkWidth(p);
+                for (int i = 0; i < p.Label.Length; i++) {
+                    int width = font == null ? 1 : font.WidthOf(p.Label[i]);
+                    o.Chars.Add(new RichFlowChar { Index = -1, Column = column, Width = width, Ch = p.Label[i], Size = p.Size, Bold = font == null, Color = RichLayout.HeadingColor(p.Kind), Back = -1 });
+                    column += width;
+                }
+            }
+            bool heading = p.Kind >= 1 && p.Kind <= 6;
+            for (int i = 0; i < line.Length; i++) {
+                int c = line.At + i;
+                if (p.Text[c] == '\n') {
+                    continue;
+                }
+                int fg, bg, style = p.Style[c];
+                RichLayout.Colors(p, c, out fg, out bg);
+                o.Chars.Add(new RichFlowChar {
+                    Index = c, Column = start + line.X[i], Width = line.X[i + 1] - line.X[i], Ch = p.Text[c] == '\t' ? ' ' : p.Text[c], Size = p.Size,
+                    Bold = (style & RichDocument.Bold) != 0 || heading && p.Size == 1, Italic = (style & RichDocument.Italic) != 0,
+                    Underline = (style & RichDocument.Underline) != 0 || (style >> RichDocument.LinkShift) > 0, Strike = (style & RichDocument.Strike) != 0, Color = fg, Back = bg });
+            }
         }
 
         /// <summary>The paragraph and character at a cell of a frame (the end of the line right of its text); false where
