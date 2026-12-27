@@ -305,7 +305,7 @@ namespace NjTui {
 
         /// <summary>The pin of a side bar or the panel: pinned it stays open, else it collapses when you work elsewhere.</summary>
         TitleButton PinButton(DockSite site, string command) {
-            return CommandButton(IsPinned(site) ? '◉' : '○', 'o', IsPinned(site) ? "pinned: stays open; click to unpin (it then collapses when you work elsewhere)" : "not pinned: collapses when you work elsewhere; click to pin it open", command, delegate() { return IsPinned(site); });
+            return CommandButton(IsPinned(site) ? IconPicture.PinnedSymbol : IconPicture.UnpinnedSymbol, IsPinned(site) ? '|' : '-', IsPinned(site) ? "pinned: stays open; click to unpin (it then collapses when you work elsewhere)" : "not pinned: collapses when you work elsewhere; click to pin it open", command, delegate() { return IsPinned(site); });
         }
 
         /// <summary>The standard switches of a window in its tab row: line numbers, word wrap and whitespace of editors; dock back for floating windows.</summary>

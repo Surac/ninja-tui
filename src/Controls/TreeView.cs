@@ -312,6 +312,9 @@ namespace NjTui {
                     if (_rows[k].Branch && mark < text.Length && mark + 1 < tw) {
                         s.Picture(Bounds.X + 1 + mark, Bounds.Y + i, 1, IconPicture.Of(text[mark]));
                     }
+                    if (_rows[k].Icon != '\0' && mark + 2 < text.Length && mark + 3 < tw) {
+                        s.Picture(Bounds.X + 3 + mark, Bounds.Y + i, 1, IconPicture.Of(_rows[k].Icon));
+                    }
                     int rgb = RowRgb != null && !(k == Nav.Selected && Focused) ? RowRgb(k) : -1;
                     for (int c = 0; rgb >= 0 && c < text.Length && c + 1 < tw; c++) {
                         s.SetFgRgb(Bounds.X + 1 + c, Bounds.Y + i, rgb);

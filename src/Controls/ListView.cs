@@ -23,7 +23,7 @@ namespace NjTui {
         /// <summary>The item's text (the first column).</summary>
         public string Text { get; set; }
         /// <summary>The one-cell icon of the list and details views (and of the icon view for items without TextIcon).</summary>
-        public char Icon { get; set; } = '☺';
+        public char Icon { get; set; } = IconPicture.FileSymbol;
         /// <summary>Name of a text icon (TextIcons.Names) for the icon view, drawn 11 x 5 cells large; null: the one-cell Icon.</summary>
         public string TextIcon { get; set; }
         /// <summary>The further cells of the details view.</summary>
@@ -504,6 +504,10 @@ namespace NjTui {
                 string text = Box(k) + _shown[k].Icon + " " + _shown[k].Text;
                 s.Fill(new Rect(x, y, Math.Min(cw - 1, Bounds.X + Width - x), 1), ' ', a);
                 s.Text(x + 1, y, Cut(text, Math.Min(cw - 2, Bounds.X + Width - x - 1)), a);
+                int at = x + 1 + Box(k).Length;
+                if (at + 1 < Bounds.X + Width && Box(k).Length + 2 < cw) {
+                    s.Picture(at, y, 1, IconPicture.Of(_shown[k].Icon));
+                }
             }
         }
 
@@ -530,6 +534,7 @@ namespace NjTui {
                     TextIcons.Draw(s, x + 1, y, icon, back);
                 } else {
                     s.Put(x + cell / 2 - 1, y + (cr - 2) / 2, _shown[k].Icon, k == SelectedIndex ? a : t.List);
+                    s.Picture(x + cell / 2 - 1, y + (cr - 2) / 2, 1, IconPicture.Of(_shown[k].Icon));
                 }
                 s.Fill(new Rect(x + 1, ty, cell - 2, 1), ' ', a);
                 s.Text(x + 1 + (cell - 2 - name.Length) / 2, ty, name, a);

@@ -123,6 +123,25 @@ namespace NjTui {
             return Symbols.TryGetValue(symbol, out p) ? p : null;
         }
 
+        /// <summary>The symbol of a file (tree and list icons, buttons).</summary>
+        public const char FileSymbol = '\u25a4';
+        /// <summary>The symbol of a folder.</summary>
+        public const char FolderSymbol = '\u25ac';
+        /// <summary>The symbol of a project.</summary>
+        public const char ProjectSymbol = '\u2302';
+        /// <summary>The symbol of a read-me or information file.</summary>
+        public const char ReadmeSymbol = '\u24d8';
+        /// <summary>The symbol of "open a folder".</summary>
+        public const char OpenFolderSymbol = '\u25d8';
+        /// <summary>The symbol of "save".</summary>
+        public const char SaveSymbol = '\u25d9';
+        /// <summary>The symbol of "find".</summary>
+        public const char SearchSymbol = '\u2640';
+        /// <summary>The pin of a pane that stays open (upright).</summary>
+        public const char PinnedSymbol = '\u2534';
+        /// <summary>The pin of a pane that collapses (lying).</summary>
+        public const char UnpinnedSymbol = '\u2524';
+
         /// <summary>A checked check box.</summary>
         public static readonly IconPicture BoxOn = new IconPicture(
             "############", "#..........#", "#........###", "#.......###.", "#......###.#", "###...###..#", "#.###.##...#", "#..#####...#",
@@ -195,6 +214,13 @@ namespace NjTui {
             d['ⓘ'] = new IconPicture("...######...", ".##......##.", ".#...##...#.", "#....##....#", "#..........#", "#...###....#", "#....##....#", "#....##....#", ".#..####..#.", ".##......##.", "...######...");
             d['⇅'] = new IconPicture("..#.....###.", ".###....###.", "#####...###.", "..#.....###.", "..#...#######", "..#....#####.", "..#.....###..", "..#......#...");
             d['⬡'] = new IconPicture(".....##.....", "...##..##...", ".##......##.", "##........##", "##........##", "##........##", "##........##", ".##......##.", "...##..##...", ".....##.....");
+            d[FolderSymbol] = new IconPicture(".####.......", "#....#......", "############", "#..........#", "#..........#", "#..........#", "#..........#", "#..........#", "############");
+            d[ProjectSymbol] = new IconPicture(".....##.....", "...##..##...", ".##......##.", "############", ".#........#.", ".#..####..#.", ".#..#..#..#.", ".#..#..#..#.", ".####..####.");
+            d[OpenFolderSymbol] = new IconPicture(".####.......", "#....#......", "##########..", "#.........#.", "#...########", "#..#......#.", "#.#......#..", "##......#...", "#########...");
+            d[SaveSymbol] = new IconPicture("##########..", "#.#.....#.#.", "#.#...#.#..#", "#.#.....#..#", "#.#######..#", "#..........#", "#..######..#", "#..#....#..#", "#..#....#..#", "############");
+            d[SearchSymbol] = new IconPicture("..####......", ".#....#.....", "#......#....", "#......#....", "#......#....", ".#....#.....", "..####.#....", "........#...", ".........#..", "..........#.");
+            d[PinnedSymbol] = new IconPicture("...######...", "....#..#....", "....#..#....", "....#..#....", "...#....#...", "..########..", ".....##.....", ".....##.....", ".....##.....");
+            d[UnpinnedSymbol] = new IconPicture("............", "........#...", "....#####.#.", "....#...###.", "########..#.", "....#...###.", "....#####.#.", "........#...");
             return d;
         }
     }
