@@ -214,8 +214,9 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow).</summary>
-        public bool SmoothHeadings { get; set; }
+        /// <summary>The application's one setting for Markdown pages: draw all big headings with grey steps (see BigRow),
+        /// else in black and white.</summary>
+        public bool SmoothHeadings { get; set; } = true;
 
         /// <summary>The kinds of Sixel pictures the program switched on (UiApp.SixelUses).</summary>
         public SixelUse SixelUses { get; set; }
@@ -284,7 +285,7 @@ namespace NjTui {
         /// <summary>
         /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.
         /// </summary>
-        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false, PixelRaster? raster = null) {
+        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = true, PixelRaster? raster = null) {
             int width = 0;
             for (int row = 0; row < font.Rows; row++) {
                 width = BigRow(x, y + row, text, font, row, a, smooth, -1, raster);
@@ -293,13 +294,12 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Draws one screen row of a text in a big font; returns its width in columns. smooth adds a grey step (half way
-        /// between text and background color, from the 256-color palette) in slanted and round strokes; without 256
-        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. raster
-        /// says what it is drawn with (null: Resolve); the grey steps belong to half blocks, Sixel pixels are always
-        /// anti-aliased.
+        /// Draws one screen row of a text in a big font; returns its width in columns. smooth draws the font's grey
+        /// steps (in block characters from the 256-color palette, two colors a cell; without 256 colors it changes nothing
+        /// there), else black and white. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. raster
+        /// says what it is drawn with (null: Resolve).
         /// </summary>
-        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1, PixelRaster? raster = null) {
+        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = true, int color = -1, PixelRaster? raster = null) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
             // whole letters only: a text that passes the right edge ends before the first letter that does not fit
             int room = Math.Min(Clip.X + Clip.W, Width) - x;
@@ -309,7 +309,7 @@ namespace NjTui {
                     return 0;
                 }
             }
-            if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color)) {
+            if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color, smooth)) {
                 return font.Measure(text);
             }
             if (pixels == PixelRaster.Sextant && !font.HasSextants(text)) {
@@ -411,7 +411,7 @@ namespace NjTui {
         /// <summary>One row of big text as a Sixel picture over its cells; false where no picture can be shown (no Sixel, a
         /// menu or dialog above, the last screen row: a picture there would scroll the screen). The cells are marked; the
         /// picture is made when the frame is complete, in the colors the cells have then.</summary>
-        bool BigSixel(int x, int y, string text, BigFont font, int row, byte a, int color) {
+        bool BigSixel(int x, int y, string text, BigFont font, int row, byte a, int color, bool smooth) {
             if (!HasSixel || !GraphicsAllowed || Rgb == null || Rgb.Length < 16 || y >= Height - 1) {
                 return false;
             }
@@ -424,20 +424,20 @@ namespace NjTui {
             for (int column = from; column < to; column++) {
                 Put(column, y, BigMark, a);
             }
-            _big.Add((x, y, from, to, text, font, row, color));
+            _big.Add((x, y, from, to, text, font, row, color, smooth));
             return true;
         }
 
         const char BigMark = '\uE000';                          // a cell that shows a part of a big text picture
-        readonly List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color)> _big = new List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color)>();
+        readonly List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color, bool Smooth)> _big = new List<(int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color, bool Smooth)>();
 
         /// <summary>The frame is drawn: the cells still marked get their pictures (what was drawn over them later shows),
         /// one picture for each stretch of cells in the same colors.</summary>
         void MakeBigPictures() {
             for (int k = 0; k < _big.Count; k++) {
-                (int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color) big = _big[k];
+                (int X, int Y, int From, int To, string Text, BigFont Font, int Row, int Color, bool Smooth) big = _big[k];
                 while (k + 1 < _big.Count && _big[k + 1].Y == big.Y && _big[k + 1].X == big.To && _big[k + 1].From == big.To
-                    && _big[k + 1].Font == big.Font && _big[k + 1].Row == big.Row && _big[k + 1].Color == big.Color) {
+                    && _big[k + 1].Font == big.Font && _big[k + 1].Row == big.Row && _big[k + 1].Color == big.Color && _big[k + 1].Smooth == big.Smooth) {
                     k++;
                     big.Text += _big[k].Text;
                     big.To = _big[k].To;
@@ -463,11 +463,11 @@ namespace NjTui {
                     for (int column = start; column < end; column++) {
                         _ch[big.Y * Width + column] = ' ';
                     }
-                    (string, BigFont, int, int, int, int, int, int) name = (big.Text, big.Font, big.Row, fore, back, start - big.X, end - start, CellPixelW * 4096 + CellPixelH);
+                    (string, BigFont, int, int, int, int, int, int) name = (big.Text, big.Font, big.Row, fore, back, start - big.X, end - start, (CellPixelW * 4096 + CellPixelH) * 2 + (big.Smooth ? 1 : 0));
                     (string Data, long Key) picture;
                     if (!_bigNow.TryGetValue(name, out picture)) {
                         if (!_bigBefore.TryGetValue(name, out picture)) {
-                            picture.Data = BigPicture(big.Text, big.Font, big.Row, fore, back, start - big.X, end - start);
+                            picture.Data = BigPicture(big.Text, big.Font, big.Row, fore, back, start - big.X, end - start, big.Smooth);
                             picture.Key = ++_bigKeys;
                         }
                         _bigNow[name] = picture;
@@ -481,7 +481,7 @@ namespace NjTui {
         }
 
         /// <summary>The Sixel data of columns skip to skip + columns of one row of a text.</summary>
-        string BigPicture(string text, BigFont font, int row, int fore, int back, int skip, int columns) {
+        string BigPicture(string text, BigFont font, int row, int fore, int back, int skip, int columns, bool smooth) {
             const int Full = BigFont.FullCoverage;
             int[] colors = new int[Full + 1];
             for (int step = 0; step <= Full; step++) {
@@ -496,7 +496,8 @@ namespace NjTui {
             byte[] steps = font.Coverage(text, row, CellPixelW, CellPixelH);
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w && skip * CellPixelW + x < wide; x++) {
-                    px[y * w + x] = colors[steps[y * wide + skip * CellPixelW + x]];
+                    int step = steps[y * wide + skip * CellPixelW + x];
+                    px[y * w + x] = colors[smooth ? step : step * 2 >= Full ? Full : 0];   // black and white: half or more counts
                 }
             }
             return SixelCodec.Encode(px, w, h, true);

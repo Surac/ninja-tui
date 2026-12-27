@@ -98,7 +98,7 @@ namespace NjTui {
         public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 2..5 the big font
         public RichAlign Align;
-        public bool Smooth;                             // grey steps in the big font
+        public bool Smooth = true;                      // grey steps in the big font
         public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
         public int ImageRows;                           // the rows it takes
@@ -184,7 +184,7 @@ namespace NjTui {
                     if (!Has(RichFeatures.Layout)) {
                         q.Size = 1;
                         q.Align = RichAlign.Left;
-                        q.Smooth = false;
+                        q.Smooth = true;
                         q.Pixels = null;
                     }
                     if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : RichFeatures.Blocks)) {

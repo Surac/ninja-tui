@@ -41,8 +41,12 @@ namespace NjTui {
         /// else is the terminal's font. A word wider than the column takes the next smaller size.
         /// </summary>
         public int Rows;
-        /// <summary>Big text with grey steps (256-color terminals).</summary>
-        public bool Smooth;
+        /// <summary>Big text with grey steps (256-color terminals; Sixel on every terminal), else black and white.</summary>
+        public bool Smooth {
+            get { return !_sharp; }
+            set { _sharp = !value; }
+        }
+        bool _sharp;                                // black and white: a new cell has grey steps
         /// <summary>What the big font is drawn with (Default: the screen's choice).</summary>
         public PixelRaster? Pixels;
     }
