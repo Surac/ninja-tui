@@ -290,11 +290,70 @@ namespace TuiDemo {
             _col += s.Length;
         }
 
+        /// <summary>A selection made with Shift+Left or Shift+Right in the line and then one key: Left and Right close it up
+        /// at its start or end, typing replaces it, Backspace and Del remove it.</summary>
+        string Selected(Random r, out string what) {
+            bool back = r.Next(2) == 0;
+            int room = back ? _col : _lines[_line].Length - _col, n = Math.Min(room, r.Next(1, 4));
+            if (n == 0) {
+                what = "nothing";
+                return "";
+            }
+            int from = back ? _col - n : _col, to = from + n;
+            StringBuilder send = new StringBuilder();
+            for (int i = 0; i < n; i++) {
+                send.Append(back ? "\x1b[1;2D" : "\x1b[1;2C");
+            }
+            what = "select " + n + (back ? " left, " : " right, ");
+            switch (r.Next(5)) {
+                case 0:
+                    what += "Left";
+                    _col = from;
+                    return send.Append("\x1b[D").ToString();
+                case 1:
+                    what += "Right";
+                    _col = to;
+                    return send.Append("\x1b[C").ToString();
+                case 2:
+                    what += "Backspace";
+                    _lines[_line] = _lines[_line].Remove(from, n);
+                    _col = from;
+                    return send.Append("\x7f").ToString();
+                case 3:
+                    what += "Del";
+                    _lines[_line] = _lines[_line].Remove(from, n);
+                    _col = from;
+                    return send.Append("\x1b[3~").ToString();
+                default:
+                    char c = Letter(r);
+                    what += "type " + c;
+                    _lines[_line] = _lines[_line].Remove(from, n);
+                    _col = from;
+                    Insert(c.ToString());
+                    return send.Append(c).ToString();
+            }
+        }
+
+        /// <summary>Selected, keeping the column of Up and Down when no key is sent.</summary>
+        string SelectionStep(Random r, int want, out string what) {
+            string send = Selected(r, out what);
+            if (send.Length == 0) {
+                _want = want;
+            }
+            return send;
+        }
+
         public override string Step(Random r, out string what) {
             int pick = r.Next(100);
             int want = _want;
             _want = -1;
-            if (pick < 45 && _lines[_line].Length < 40) {
+            if (pick >= 97 && r.Next(4) != 0) {
+                return SelectionStep(r, want, out what);
+            }
+            if (pick >= 40 && pick < 45) {
+                return SelectionStep(r, want, out what);
+            }
+            if (pick < 40 && _lines[_line].Length < 40) {
                 char c = Letter(r);
                 Insert(c.ToString());
                 what = "type " + c;
@@ -322,6 +381,7 @@ namespace TuiDemo {
                     _lines[_line - 1] += _lines[_line];
                     _lines.RemoveAt(_line--);
                 } else if (_line > 0) {
+                    _want = want;
                     what = "nothing";
                     return "";
                 }
@@ -335,6 +395,7 @@ namespace TuiDemo {
                     _lines[_line] += _lines[_line + 1];
                     _lines.RemoveAt(_line + 1);
                 } else if (_line + 1 < _lines.Count) {
+                    _want = want;
                     what = "nothing";
                     return "";
                 }

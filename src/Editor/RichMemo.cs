@@ -2075,6 +2075,7 @@ namespace NjTui {
                     InsertText("\n");
                     return true;
                 case KeyCode.Backspace:
+                    _wantX = -1;                        // any key but Up and Down forgets the column
                     if (Remove()) {
                         return true;
                     }
@@ -2095,6 +2096,7 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Del:
+                    _wantX = -1;                        // any key but Up and Down forgets the column
                     if (Remove()) {
                         return true;
                     }
@@ -2110,7 +2112,11 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Left:
-                    if (e.Ctrl) {
+                    _wantX = -1;                        // also at the text's end, where the caret stays
+                    int r0, c0, r1, c1;
+                    if (!e.Ctrl && !e.Shift && Selection(out r0, out c0, out r1, out c1)) {
+                        Go(r0, c0, false, false);       // a selection closes up at its start, as in Windows text boxes
+                    } else if (e.Ctrl) {
                         Go(_row, WordLeft(p, _col), e.Shift, false);
                     } else if (_col > 0) {
                         Go(_row, _col - 1, e.Shift, false);
@@ -2119,7 +2125,10 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Right:
-                    if (e.Ctrl) {
+                    _wantX = -1;                        // also at the text's end, where the caret stays
+                    if (!e.Ctrl && !e.Shift && Selection(out r0, out c0, out r1, out c1)) {
+                        Go(r1, c1, false, false);       // Right closes it up at its end
+                    } else if (e.Ctrl) {
                         Go(_row, WordRight(p, _col), e.Shift, false);
                     } else if (_col < p.Text.Length) {
                         Go(_row, _col + 1, e.Shift, false);
