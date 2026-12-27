@@ -976,7 +976,8 @@ namespace NjTui {
                 if (r.Contains(e.X, e.Y)) {
                     Menu m = CurrentMenu();
                     int idx = e.Y - r.Y - 1 + MenuTop(r, m);
-                    if (idx >= 0 && idx < m.Items.Count && m.Items[idx].Text != "-") {
+                    // the frame rows choose nothing: a menu that scrolls has entries behind them
+                    if (e.Y > r.Y && e.Y < r.Y + r.H - 1 && idx >= 0 && idx < m.Items.Count && m.Items[idx].Text != "-") {
                         _item = idx;
                         Choose();
                     }
