@@ -393,14 +393,14 @@ namespace TuiDemo {
             app.Menus.Add(Dialogs.DialogMenu(app));
             app.Menus.Add(Dialogs.HelpMenu(app));
             app.Open(term);
+            if (attach != null) {
+                attach(app);            // before the windows: one of them may open a box and wait in it
+            }
             if (args.Length == 0) {
                 Welcome(app);
             }
             for (int i = 0; i < args.Length; i++) {
                 Show(app, args[i]);
-            }
-            if (attach != null) {
-                attach(app);
             }
             app.Run();
             app.Close();

@@ -230,6 +230,8 @@ namespace NjTui {
             return rows;
         }
 
+        const double CapShare = 0.92;       // Sixel capitals: this share of the room above the base line
+
         /// <summary>The coverage of a Sixel pixel inside a glyph (Coverage).</summary>
         public const int FullCoverage = SharpFont.Full;
 
@@ -278,14 +280,15 @@ namespace NjTui {
             }
             int w = Measure(word) * cellW, h = Rows * cellH;
             if (Sharp(letters, word[0])) {
-                // the baseline and the capitals of the block font
-                double baseline = (2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0;
+                // the baseline and the capitals of the block font; the baseline higher where the descenders of the letters
+                // would not fit under it in their own shape
+                double baseline = Math.Min((2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0, h / (1 + CapShare * letters.Depth));
                 int top = 0;
                 while (top < 2 * Rows - 1 && !LitRow('H', top)) {
                     top++;
                 }
                 double cap = baseline - top * cellH / 2.0;
-                all = letters.Draw(word, w, h, baseline, 0.92 * cap, 0.5 * cellW);
+                all = letters.Draw(word, w, h, baseline, CapShare * cap, 0.5 * cellW);
             } else {
                 char c = Has(word[0]) ? word[0] : '?';
                 all = new byte[w * h];
