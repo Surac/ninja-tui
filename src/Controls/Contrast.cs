@@ -24,7 +24,7 @@ namespace NjTui {
         public const double Text = 4.5;
         /// <summary>Minimum contrast ratio for non-text parts such as frames and bars (WCAG 2.1 AA).</summary>
         public const double Graphics = 3.0;
-        /// <summary>Minimum contrast ratio for large text, such as the 3 to 5 row headings (WCAG 2 AA, SC 1.4.3).</summary>
+        /// <summary>Minimum contrast ratio for large text, such as the 2 to 5 row headings (WCAG 2 AA, SC 1.4.3).</summary>
         public const double LargeText = 3.0;
 
         /// <summary>Relative luminance of an sRGB color (WCAG 2 definition).</summary>

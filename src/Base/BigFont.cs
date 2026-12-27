@@ -1,6 +1,7 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
 // half blocks, quadrant blocks or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
-// into the library.
+// into the library. Text 2 rows high has no block font of its own: Sixel draws it from the large letters in the
+// cells of the 3 row font made narrower; without Sixel each character is the terminal's, spread over those cells.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,7 +23,7 @@ namespace NjTui {
         Sixel
     }
 
-    /// <summary>A big block font of 3, 4 or 5 screen rows, normal or bold, with proportional widths.</summary>
+    /// <summary>A big font of 2 to 5 screen rows, normal or bold, with proportional widths.</summary>
     public sealed class BigFont {
         /// <summary>Screen rows of a line of text.</summary>
         public readonly int Rows;
@@ -35,7 +36,8 @@ namespace NjTui {
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         readonly BigFont _plain;                        // bold only: where a glyph the bold face lacks comes from
-        static BigFont[] _all;                          // 3 normal, 3 bold, 4 normal, ... 5 bold
+        BigFont _taller;                                // 2 rows only: the 3 row face its cells come from
+        static BigFont[] _all;                          // 2 normal, 2 bold, 3 normal, ... 5 bold
 
         /// <summary>An empty face.</summary>
         BigFont(int rows, bool bold, BigFont plain) {
@@ -46,17 +48,17 @@ namespace NjTui {
             _widths = new Dictionary<char, int>();
         }
 
-        /// <summary>The face of a height in screen rows (3 to 5); null for other heights, which use the terminal's font.</summary>
+        /// <summary>The face of a height in screen rows (2 to 5); null for other heights, which use the terminal's font.</summary>
         public static BigFont Get(int rows, bool bold) {
-            if (rows < 3 || rows > 5) {
+            if (rows < 2 || rows > 5) {
                 return null;
             }
-            return Load()[(rows - 3) * 2 + (bold ? 1 : 0)];
+            return Load()[(rows - 2) * 2 + (bold ? 1 : 0)];
         }
 
         /// <summary>The largest face not taller than rows in which every word of the text fits the width; null when none does.</summary>
         public static BigFont Fit(string text, int rows, bool bold, int width) {
-            for (int r = Math.Min(rows, 5); r >= 3; r--) {
+            for (int r = Math.Min(rows, 5); r >= 2; r--) {
                 BigFont font = Get(r, bold);
                 string[] words = text.Split(' ', '\n');
                 int i = 0;
@@ -75,11 +77,15 @@ namespace NjTui {
             if (_all != null) {
                 return _all;
             }
-            BigFont[] all = new BigFont[6];
-            for (int i = 0; i < 3; i++) {
-                all[2 * i] = new BigFont(3 + i, false, null);
-                all[2 * i + 1] = new BigFont(3 + i, true, all[2 * i]);
+            BigFont[] all = new BigFont[8];
+            all[0] = new BigFont(2, false, null);
+            all[1] = new BigFont(2, true, null);
+            for (int i = 1; i < 4; i++) {
+                all[2 * i] = new BigFont(2 + i, false, null);
+                all[2 * i + 1] = new BigFont(2 + i, true, all[2 * i]);
             }
+            all[0]._taller = all[2];
+            all[1]._taller = all[3];
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
                 string line;
@@ -89,7 +95,7 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         int rows = line[1] - '0';
-                        font = all[(rows - 3) * 2 + (line.EndsWith("bold", StringComparison.Ordinal) ? 1 : 0)];
+                        font = all[(rows - 2) * 2 + (line.EndsWith("bold", StringComparison.Ordinal) ? 1 : 0)];
                         continue;
                     }
                     string[] parts = line.Split(' ');
@@ -112,7 +118,7 @@ namespace NjTui {
 
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
-            return _glyphs.ContainsKey(c) || (_plain != null && _plain.Has(c));
+            return _glyphs.ContainsKey(c) || (_plain != null && _plain.Has(c)) || (_taller != null && _taller.Has(c));
         }
 
         /// <summary>The pixel rows of a character; '?' for one the font lacks.</summary>
@@ -124,6 +130,9 @@ namespace NjTui {
             if (!Has(c)) {
                 return Glyph('?');
             }
+            if (_taller != null) {
+                return Shrunk(c);
+            }
             uint[] plain = _plain.Glyph(c);             // bold: the normal glyph, doubled one pixel to the right
             pixels = new uint[plain.Length];
             for (int y = 0; y < plain.Length; y++) {
@@ -131,6 +140,23 @@ namespace NjTui {
             }
             _glyphs[c] = pixels;
             _widths[c] = _plain.WidthOf(c) + 1;
+            return pixels;
+        }
+
+        /// <summary>A 2 row glyph: two thirds of the 3 row one, a pixel set where one of those it covers is.</summary>
+        uint[] Shrunk(char c) {
+            uint[] tall = _taller.Glyph(c);
+            int from = _taller.WidthOf(c), width = Math.Max(2, (from * 2 + 2) / 3);
+            uint[] pixels = new uint[2 * Rows];
+            for (int y = 0; y < tall.Length; y++) {
+                for (int x = 0; x < from && x < 32; x++) {
+                    if ((tall[y] & (1u << x)) != 0) {
+                        pixels[y * pixels.Length / tall.Length] |= 1u << (x * (width - 1) / Math.Max(1, from - 1));
+                    }
+                }
+            }
+            _glyphs[c] = pixels;
+            _widths[c] = width;
             return pixels;
         }
 
@@ -192,7 +218,9 @@ namespace NjTui {
             char[] line = new char[width];
             for (int row = 0; row < Rows; row++) {
                 for (int x = 0; x < width; x++) {
-                    if (quadrants) {
+                    if (_taller != null) {                  // the terminal's letter, on the lower row
+                        line[x] = row == Rows - 1 && x == (width - 2) / 2 ? c : ' ';
+                    } else if (quadrants) {
                         line[x] = BlockCells.Quadrant(Halves(c, x, 2 * row) | (Halves(c, x, 2 * row + 1) << 2));
                     } else {
                         bool upper = Pixel(c, x, 2 * row);

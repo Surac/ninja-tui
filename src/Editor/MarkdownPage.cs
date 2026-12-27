@@ -282,7 +282,7 @@ namespace NjTui {
                     continue;
                 }
                 PageLine hl = _lines[k];
-                if (hl.Font != null && Left == 0 && (s.SmoothHeadings || s.BigKind() != BigPixels.Half)) {
+                if (hl.Font != null && Left == 0 && (s.BigKind() == BigPixels.Sixel || hl.Font.Rows > 2 && (s.SmoothHeadings || s.BigKind() != BigPixels.Half))) {
                     // headings are wrapped to the page, so a row never passes its right edge
                     s.BigRow(r.X + 1, r.Y + y, hl.Heading, hl.Font, hl.Row, hl.Attr.Count > 0 ? hl.Attr[0] : t.Tool, s.SmoothHeadings);
                     continue;
@@ -806,13 +806,13 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// A heading of the big look: "#" and "##" 4 rows high, "###" and "####" 3, the rest bold, each level in its own
+        /// A heading of the big look: "#" 5 rows high, "##" 4, "###" 3, "####" 2, the rest bold, each level in its own
         /// color. A word too wide for the page takes the next smaller size. A blank line follows a big one.
         /// </summary>
         void BigHeading(string title, int level, int width) {
             byte[] colors = { Th.Heading1, Th.Heading2, Th.Heading3, Th.Heading4, Th.Heading5, Th.Heading6 };
             byte attr = colors[Math.Min(level, 6) - 1];
-            BigFont font = BigFont.Fit(title, level <= 2 ? 4 : level <= 4 ? 3 : 1, false, width);
+            BigFont font = BigFont.Fit(title, level <= 4 ? 6 - level : 1, false, width);
             if (font == null) {
                 PageLine hl = new PageLine();
                 Append(hl, title, attr, Screen.StyleBold);
@@ -825,7 +825,7 @@ namespace NjTui {
                 string part = title.Substring(starts[i], end - starts[i]).TrimEnd(' ');
                 for (int row = 0; row < font.Rows; row++) {
                     PageLine hl = new PageLine();
-                    Append(hl, font.Row(part, row).TrimEnd(' '), attr);
+                    Append(hl, font.Row(part, row).TrimEnd(' '), attr, font.Rows == 2 ? Screen.StyleBold : 0);
                     hl.Font = font;
                     hl.Heading = part;
                     hl.Row = row;

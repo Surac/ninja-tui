@@ -37,7 +37,7 @@ namespace NjTui {
         /// <summary>The seal in the cell's top right corner; it keeps its colors when the cell is selected.</summary>
         public Seal Seal;
         /// <summary>
-        /// Screen rows of a line of text: 3 to 5 draw it in the big font (BigFont), with Bold in its bold face; anything
+        /// Screen rows of a line of text: 2 to 5 draw it in the big font (BigFont), with Bold in its bold face; anything
         /// else is the terminal's font. A word wider than the column takes the next smaller size.
         /// </summary>
         public int Rows;
@@ -513,7 +513,7 @@ namespace NjTui {
             for (int r = 0; r < rows; r++) {
                 SheetCell cell = Model.Cell(r, column);
                 string[] lines = (cell.Text ?? "").Split('\n');
-                BigFont big = cell.Rows >= 3 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold) : null;
+                BigFont big = cell.Rows >= 2 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold) : null;
                 for (int i = 0; i < lines.Length; i++) {
                     int w = big != null ? big.Measure(lines[i]) : lines[i].Length;
                     longest = Math.Max(longest, cell.Seal.Mark == '\0' ? w : w + 1);
