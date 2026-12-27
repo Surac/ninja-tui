@@ -3622,13 +3622,14 @@ is provided "as is" without express or implied warranty.
 
 ## Letters of the big fonts in Sixel
 
-`BigFont` draws them from large bitmaps made from TeX Gyre Heros, regular and bold (`src/Base/Resources/big-sharp.bin`,
-a converted form, not under the name of the fonts).
+`BigFont` draws them from grey bitmaps rendered with FreeType from Liberation Sans 2, regular and bold
+(`src/Base/Resources/big-sixel.bin`, a converted form, not under the name of the fonts). The original fonts are at
+<https://github.com/liberationfonts/liberation-fonts>.
 
-Copyright (C) 2006-2018 Boguslaw Jackowski and Janusz M. Nowacki (on behalf of TeX users groups). Licensed under the
-GUST Font License, an instance of the LaTeX Project Public License 1.3c or later:
-<https://www.gust.org.pl/projects/e-foundry/licenses/GUST-FONT-LICENSE.txt>. The original fonts are at
-<https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros>.
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
+Licensed under the SIL Open Font License, Version 1.1; its text follows in the next section.
 
 ## Bitmap fonts (PixelFont)
 

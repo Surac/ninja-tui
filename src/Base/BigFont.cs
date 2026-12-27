@@ -1,7 +1,7 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
 // half blocks, quadrant blocks, sextants or Sixel pixels (PixelRaster), Sextants use their own face (quadrants where it lacks a character). The glyphs are in src/Base/Resources/big-fonts.txt, built
-// into the library. Text 2 rows high has no block font of its own: Sixel draws it from the large letters in the
-// cells of the 3 row font made narrower; without Sixel each character is the terminal's, spread over those cells.
+// into the library. The 2 row faces hold the common characters; the others are the 3 row ones made narrower in Sixel,
+// else the terminal's, spread over those cells. Sixel letters come from SharpFont.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -315,21 +315,19 @@ namespace NjTui {
             return rows;
         }
 
-        const double CapShare = 0.92;       // Sixel capitals: this share of the room above the base line
-
         /// <summary>The coverage of a Sixel pixel inside a glyph (Coverage).</summary>
         public const int FullCoverage = SharpFont.Full;
 
         /// <summary>
         /// The Sixel pixels of one screen row of a text in cells of cellW x cellH pixels, row by row of pixels: each is 0
         /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; each word is
-        /// set from large Heros letters with the same gap between them. A character without such a letter is its block
+        /// set from Liberation Sans letters with the same gap between them. A character without such a letter is its block
         /// character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
             int width = Measure(text) * cellW;
             byte[] pixels = new byte[width * cellH];
-            SharpFont letters = SharpFont.Get(Bold);
+            SharpFont letters = SharpFont.Get(Rows, Bold);
             int left = 0;
             for (int i = 0; i < text.Length;) {
                 int end = i + 1;
@@ -365,15 +363,7 @@ namespace NjTui {
             }
             int w = Measure(word) * cellW, h = Rows * cellH;
             if (Sharp(letters, word[0])) {
-                // the baseline and the capitals of the block font; the baseline higher where the descenders of the letters
-                // would not fit under it in their own shape
-                double baseline = Math.Min((2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0, h / (1 + CapShare * letters.Depth));
-                int top = 0;
-                while (top < 2 * Rows - 1 && !LitRow('H', top)) {
-                    top++;
-                }
-                double cap = baseline - top * cellH / 2.0;
-                all = letters.Draw(word, w, h, baseline, CapShare * cap, 0.5 * cellW);
+                all = letters.Draw(word, w, h, cellW, cellH);
             } else {
                 char c = Has(word[0]) ? word[0] : '?';
                 all = new byte[w * h];
@@ -387,16 +377,6 @@ namespace NjTui {
             }
             _coverage[key] = all;
             return all;
-        }
-
-        /// <summary>True when a pixel row of a character has a set pixel.</summary>
-        bool LitRow(char c, int y) {
-            for (int x = 0; x < WidthOf(c); x++) {
-                if (Pixel(c, x, y)) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         /// <summary>How much of the glyph lies at a point between pixel centres (bilinear, 0 to 1).</summary>

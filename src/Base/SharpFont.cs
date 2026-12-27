@@ -1,6 +1,6 @@
-// The letters the big fonts are drawn from where more than block resolution is at hand (Sixel): TeX
-// Gyre Heros (the look of Helvetica), normal and bold, as large bitmaps in src/Base/Resources/big-sharp.bin. A glyph
-// is scaled down, a word at a time into the cells the block characters take; each pixel takes the share of it that the letter covers.
+// The letters the big fonts are drawn from where real pixels are at hand (Sixel): Liberation Sans, normal and bold,
+// rendered with FreeType for text 1 to 5 screen rows high in cells of 10 x 20 pixels, 16 grey steps, in
+// src/Base/Resources/big-sixel.bin. A word takes the cells its block characters take; other cell sizes scale the letters.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,124 +8,131 @@ using System.IO.Compression;
 
 namespace NjTui {
 
-    /// <summary>The bitmap letters of one weight and their smooth scaling.</summary>
+    /// <summary>The grey letters of one height and weight.</summary>
     sealed class SharpFont {
         /// <summary>The coverage of a pixel inside the glyph.</summary>
-        public const int Full = 8;
+        public const int Full = 15;
 
-        /// <summary>One letter: its left edge, rows above the base line and pixels (bits, rows padded to bytes).</summary>
+        /// <summary>The width of the cell the letters are drawn for, in pixels.</summary>
+        const double CellW = 10;
+
+        /// <summary>The height of the cell the letters are drawn for, in pixels.</summary>
+        const double CellH = 20;
+
+        /// <summary>One letter: its advance, left edge, rows above the base line and grey steps, row by row.</summary>
         sealed class Letter {
-            public int Left, Above, Width, Height;
-            public byte[] Bits;
+            public int Advance, Left, Above, Width, Height;
+            public byte[] Levels;
         }
 
         readonly Dictionary<char, Letter> _letters = new Dictionary<char, Letter>();
-        int _cap;                                   // rows of a capital
-        static SharpFont[] _all;                    // normal, bold
+        int _rows;                                  // screen rows of a line
+        int _base;                                  // the base line, pixels from the top
+        static SharpFont[] _all;                    // 1 normal, 1 bold, 2 normal, ... 5 bold
 
-        /// <summary>The normal or bold letters, read once.</summary>
-        public static SharpFont Get(bool bold) {
+        /// <summary>The letters of a height (1 to 5 rows) and weight, read once.</summary>
+        public static SharpFont Get(int rows, bool bold) {
             if (_all == null) {
-                SharpFont[] all = new SharpFont[] { new SharpFont(), new SharpFont() };
-                using (BinaryReader reader = new BinaryReader(new DeflateStream(UiData.Resource("big-sharp.bin"), CompressionMode.Decompress))) {
-                    for (int face = 0; face < 2; face++) {
-                        all[face]._cap = reader.ReadUInt16();
-                        int count = reader.ReadUInt16();
+                SharpFont[] all = new SharpFont[10];
+                MemoryStream data = new MemoryStream();
+                using (DeflateStream packed = new DeflateStream(UiData.Resource("big-sixel.bin"), CompressionMode.Decompress)) {
+                    packed.CopyTo(data);
+                }
+                data.Position = 0;
+                using (BinaryReader reader = new BinaryReader(data)) {
+                    while (data.Position < data.Length) {
+                        SharpFont font = new SharpFont();
+                        font._rows = reader.ReadByte();
+                        int weight = reader.ReadByte();
+                        reader.ReadUInt16();                    // the capital height: the glyphs have it
+                        font._base = reader.ReadUInt16();
+                        int count = (int)reader.ReadUInt32();
                         for (int i = 0; i < count; i++) {
-                            char c = (char)reader.ReadUInt16();
+                            uint code = reader.ReadUInt32();
                             Letter letter = new Letter();
-                            reader.ReadInt16();                 // the advance: the block character gives the box
+                            letter.Advance = reader.ReadInt16();
                             letter.Left = reader.ReadInt16();
                             letter.Above = reader.ReadInt16();
                             letter.Width = reader.ReadInt16();
                             letter.Height = reader.ReadInt16();
-                            letter.Bits = reader.ReadBytes((letter.Width + 7) / 8 * letter.Height);
-                            all[face]._letters[c] = letter;
+                            letter.Levels = new byte[letter.Width * letter.Height];
+                            byte[] row = new byte[(letter.Width + 1) / 2];
+                            for (int y = 0; y < letter.Height; y++) {
+                                reader.BaseStream.ReadExactly(row);
+                                for (int x = 0; x < letter.Width; x++) {
+                                    letter.Levels[y * letter.Width + x] = (byte)(x % 2 == 0 ? row[x / 2] >> 4 : row[x / 2] & 15);
+                                }
+                            }
+                            if (code <= char.MaxValue) {
+                                font._letters[(char)code] = letter;
+                            }
                         }
+                        all[(font._rows - 1) * 2 + weight] = font;
                     }
                 }
                 _all = all;
             }
-            return _all[bold ? 1 : 0];
+            return _all[(rows - 1) * 2 + (bold ? 1 : 0)];
         }
 
-        /// <summary>How far the descenders reach below the base line, as a share of the height of a capital.</summary>
-        public double Depth {
-            get {
-                const string deep = "gjpqy()\u00e7";
-                int under = 0;
-                for (int i = 0; i < deep.Length; i++) {
-                    Letter letter;
-                    if (_letters.TryGetValue(deep[i], out letter)) {
-                        under = Math.Max(under, letter.Height - letter.Above);
-                    }
-                }
-                return (double)under / _cap;
-            }
-        }
-
-        /// <summary>True when the character has a letter (box drawing and block characters stay blocks: they must meet).</summary>
+        /// <summary>True when the character has a letter.</summary>
         public bool Has(char c) {
             return _letters.ContainsKey(c);
         }
 
         /// <summary>
-        /// A word in a box of w x h pixels: coverage 0 to Full per pixel, row by row. baseline and cap (the height of a
-        /// capital) are in pixels. The letters fill the box with the same gap between all of them and half of it at both
-        /// ends; they are made narrower when the gap would get below gap. Accents and descenders that do not fit are
-        /// pressed into the box.
+        /// A word in a box of w x h pixels (h is all rows of the line, cells of cellW x cellH): coverage 0 to Full per
+        /// pixel, row by row. The letters keep their advance, the spare room is spread evenly (at most 2 pixels a row of
+        /// height a letter); a word wider than the box is made narrower.
         /// </summary>
-        public byte[] Draw(string word, int w, int h, double baseline, double cap, double gap) {
+        public byte[] Draw(string word, int w, int h, int cellW, int cellH) {
             byte[] pixels = new byte[w * h];
-            double sy = cap / _cap;
-            int ink = 0;
+            double sy = cellH / CellH;
+            int total = 0;
             for (int k = 0; k < word.Length; k++) {
-                ink += _letters[word[k]].Width;
+                total += _letters[word[k]].Advance;
             }
-            if (ink == 0) {
+            if (total <= 0) {
                 return pixels;
             }
-            // as wide as the box allows, at most a quarter wider than the letters are
-            double sx = Math.Min(1.25 * sy, Math.Max(0, w - gap * word.Length) / ink);
-            double space = (w - ink * sx) / word.Length;
-            double left = space / 2;
+            double sx = Math.Min(sy, (double)w / total);
+            double space = Math.Min(_rows * 2 * cellW / CellW, (w - total * sx) / word.Length);
+            double left = (w - total * sx - space * word.Length) / 2 + space / 2;
             for (int k = 0; k < word.Length; k++) {
                 Letter letter = _letters[word[k]];
-                Paint(pixels, w, h, letter, left, sx, sy, baseline);
-                left += letter.Width * sx + space;
+                Paint(pixels, w, h, letter, left + letter.Left * sx, (_base - letter.Above) * sy, sx, sy);
+                left += letter.Advance * sx + space;
             }
             return pixels;
         }
 
-        /// <summary>Adds one letter with its left edge at a pixel position.</summary>
-        static void Paint(byte[] pixels, int w, int h, Letter letter, double left, double sx, double sy, double baseline) {
+        /// <summary>Adds one letter with its top left corner at a pixel position: each pixel takes the mean of the letter
+        /// pixels it covers.</summary>
+        static void Paint(byte[] pixels, int w, int h, Letter letter, double left, double top, double sx, double sy) {
             if (letter.Width == 0 || letter.Height == 0) {
                 return;
             }
-            // rows above and below the base line, pressed where they would leave the box
-            double above = letter.Above * sy > baseline ? baseline / (letter.Above * sy) : 1;
-            int under = letter.Height - letter.Above;
-            double below = under * sy > h - baseline ? (h - baseline) / (under * sy) : 1;
-            // samples per pixel and direction: one for about every letter pixel a screen pixel covers
-            int n = Math.Max(2, Math.Min(12, (int)Math.Ceiling(1 / Math.Min(sx, sy))));
-            int from = Math.Max(0, (int)left), to = Math.Min(w, (int)Math.Ceiling(left + letter.Width * sx));
-            for (int py = 0; py < h; py++) {
-                for (int px = from; px < to; px++) {
-                    int lit = 0;
+            left = Math.Round(left);                    // whole pixels: hinted stems stay sharp
+            top = Math.Round(top);
+            int n = sx == 1 && sy == 1 ? 1 : 4;         // samples per pixel and direction
+            int fromX = Math.Max(0, (int)left), toX = Math.Min(w, (int)Math.Ceiling(left + letter.Width * sx));
+            int fromY = Math.Max(0, (int)top), toY = Math.Min(h, (int)Math.Ceiling(top + letter.Height * sy));
+            for (int py = fromY; py < toY; py++) {
+                for (int px = fromX; px < toX; px++) {
+                    int sum = 0;
                     for (int j = 0; j < n; j++) {
-                        double fromBase = py + (j + 0.5) / n - baseline;
-                        int y = (int)Math.Floor(letter.Above + fromBase / (sy * (fromBase < 0 ? above : below)));
+                        int y = (int)Math.Floor((py + (j + 0.5) / n - top) / sy);
                         if (y < 0 || y >= letter.Height) {
                             continue;
                         }
                         for (int i = 0; i < n; i++) {
                             int x = (int)Math.Floor((px + (i + 0.5) / n - left) / sx);
-                            if (x >= 0 && x < letter.Width && (letter.Bits[y * ((letter.Width + 7) / 8) + x / 8] & (0x80 >> (x % 8))) != 0) {
-                                lit++;
+                            if (x >= 0 && x < letter.Width) {
+                                sum += letter.Levels[y * letter.Width + x];
                             }
                         }
                     }
-                    pixels[py * w + px] = (byte)Math.Min(Full, pixels[py * w + px] + (int)Math.Round(lit * (double)Full / (n * n)));
+                    pixels[py * w + px] = (byte)Math.Min(Full, pixels[py * w + px] + (sum + n * n / 2) / (n * n));
                 }
             }
         }
