@@ -61,7 +61,9 @@ namespace NjTui {
         /// before each paint; keys and mouse use it first, so they work before the first paint).
         /// </summary>
         public void Arrange() {
-            VBar = ContentRows() > Bounds.H - 2;
+            if (Controls.Count > 0) {
+                VBar = ContentRows() > Bounds.H - 2;       // a window that draws itself decides about its bar
+            }
             LayoutControls();
             for (int i = 0; i < Controls.Count; i++) {
                 Controls[i].Layout();
