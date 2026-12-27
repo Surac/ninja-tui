@@ -13,6 +13,8 @@ namespace TuiDemo {
         readonly List<string> _text = new List<string>();
         readonly List<List<int>> _style = new List<List<int>>();
         int _row, _col, _ar = -1, _ac, _pend;
+        List<string> _clip;                         // what was copied, a line per paragraph, with its styles
+        List<List<int>> _clipStyle;
 
         public override string Name { get { return "styles"; } }
 
@@ -85,8 +87,72 @@ namespace TuiDemo {
             }
         }
 
+        /// <summary>Takes the selection into the model's clipboard; true when there was one.</summary>
+        bool Copy() {
+            int r0, c0, r1, c1;
+            if (!Selection(out r0, out c0, out r1, out c1)) {
+                return false;
+            }
+            _clip = new List<string>();
+            _clipStyle = new List<List<int>>();
+            for (int p = r0; p <= r1; p++) {
+                int from = p == r0 ? c0 : 0, to = p == r1 ? c1 : _text[p].Length;
+                _clip.Add(_text[p].Substring(from, to - from));
+                _clipStyle.Add(_style[p].GetRange(from, to - from));
+            }
+            return true;
+        }
+
+        /// <summary>True when the paste would keep the text small enough to stay unwrapped.</summary>
+        bool Fits() {
+            int length = 0;
+            for (int i = 0; i < _clip.Count; i++) {
+                length += _clip[i].Length;
+            }
+            int longest = 0;
+            for (int i = 0; i < _text.Count; i++) {
+                longest = Math.Max(longest, _text[i].Length);
+            }
+            return _text.Count + _clip.Count <= 10 && longest + length <= 30;
+        }
+
         public override string Step(Random r, out string what) {
             int pick = r.Next(100);
+            if (pick >= 93 && pick < 100 && r.Next(2) == 0) {
+                int which = r.Next(3);
+                if (which == 0) {
+                    what = "Ctrl+C";
+                    Copy();
+                    return "\x03";
+                }
+                if (which == 1) {
+                    what = "Ctrl+X";
+                    if (Copy()) {
+                        Remove();
+                    }
+                    return "\x18";
+                }
+                if (_clip == null || !Fits()) {
+                    what = "nothing";
+                    return "";
+                }
+                what = "Ctrl+V";
+                Remove();
+                for (int i = 0; i < _clip.Count; i++) {
+                    if (i > 0) {
+                        _text.Insert(_row + 1, _text[_row].Substring(_col));
+                        _style.Insert(_row + 1, _style[_row].GetRange(_col, _style[_row].Count - _col));
+                        _text[_row] = _text[_row].Substring(0, _col);
+                        _style[_row].RemoveRange(_col, _style[_row].Count - _col);
+                        _row++;
+                        _col = 0;
+                    }
+                    _text[_row] = _text[_row].Insert(_col, _clip[i]);
+                    _style[_row].InsertRange(_col, _clipStyle[i]);
+                    _col += _clip[i].Length;
+                }
+                return "\x16";
+            }
             int r0, c0, r1, c1;
             if (pick < 35) {
                 if (_text[_row].Length >= 24) {
