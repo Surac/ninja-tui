@@ -5,6 +5,7 @@ art=$(mktemp -d)
 trap 'rm -rf "$art"' EXIT
 dotnet build ninja-tui.slnx -c Release -nologo -v quiet --artifacts-path "$art" || exit 1
 fail=0
+python3 tools/caps/check.py || fail=1        # UI text in Chicago title case
 # script NAME [FILE]: runs demo/NAME.txt against the demo (opened with FILE), at 80x25 and at 160x45
 script() {
     for size in "80 25" "160 45"; do
