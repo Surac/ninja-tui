@@ -139,7 +139,7 @@ namespace NjTui {
         /// <summary>New lines for the page; the view stays.</summary>
         void ChangeSource(List<string> lines) {
             _page.Source = lines;
-            _page.Width = -1;
+            _page.Changed = true;
         }
 
         /// <summary>Shows a topic; the one shown before goes to the history.</summary>
@@ -221,7 +221,7 @@ namespace NjTui {
             _history.Clear();
             _page.Source = new List<string>((markdown ?? "").Replace("\r", "").Split('\n'));
             _page.TaskLinks = true;
-            _page.Width = -1;
+            _page.Changed = true;
         }
 
         /// <summary>The Markdown text shown, with the boxes as they are ticked.</summary>

@@ -282,8 +282,14 @@ namespace TuiDemo {
                 MarkdownWindow page = new MarkdownWindow(app);
                 page.Current.ShowLive(topic, w.Current.GetText);
                 page.View.SealsRight = true;
+                string split = null;                    // the lines are cut once per text, not once per row
+                string[] source = null;
                 page.View.LineSeal = delegate(int line) {
-                    string[] source = w.Current.GetText().Split('\n');
+                    string text = w.Current.GetText();
+                    if (!string.Equals(text, split, StringComparison.Ordinal)) {
+                        split = text;
+                        source = text.Split('\n');
+                    }
                     bool head = line < source.Length && source[line].StartsWith("#", StringComparison.Ordinal);
                     return head ? new Seal('*', Color.Attr(Color.White, Color.Magenta), false) : new Seal();
                 };

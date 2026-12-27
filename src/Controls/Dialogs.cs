@@ -290,6 +290,7 @@ namespace NjTui {
 
         /// <summary>Keys: the hook, the focused control, Tab, Escape, Enter, then hot letters.</summary>
         public override bool OnKey(KeyEvent e) {
+            SyncFocus();                    // the first focus is entered before its first key, not after it
             bool used = SurfaceKey(e);
             SyncFocus();
             return used;
@@ -1044,6 +1045,12 @@ namespace NjTui {
             }
         }
 
+        /// <inheritdoc/>
+        protected internal override void OnEnterFocus() {
+            _selectAll = true;          // coming back to a field selects its text, as the first visit does
+            base.OnEnterFocus();
+        }
+
         /// <summary>Editing keys; TextChanged once when the text changed; a filter line gives the list keys to its list.</summary>
         public override bool OnKey(KeyEvent e) {
             string before = Text;
@@ -1150,6 +1157,10 @@ namespace NjTui {
                 Pos = 0;
                 return true;
             }
+            if (e.Ctrl && !e.Alt && (e.Code == KeyCode.Left || e.Code == KeyCode.Right)) {
+                Pos = e.Code == KeyCode.Left ? WordStart(Pos) : NextWord(Pos);
+                return true;
+            }
             if (e.Code == KeyCode.Left || e.Is('S', true, false)) {
                 if (Pos > 0) {
                     Pos = CharPairs.Step(Text, Pos, -1);
@@ -1179,6 +1190,34 @@ namespace NjTui {
             }
             _selectAll = sel;
             return false;
+        }
+
+        /// <summary>The start of the word before a position (a password has no words: the start of the line).</summary>
+        int WordStart(int at) {
+            if (Password) {
+                return 0;
+            }
+            while (at > 0 && !EditorBox.IsWordChar(Text[at - 1])) {
+                at--;
+            }
+            while (at > 0 && EditorBox.IsWordChar(Text[at - 1])) {
+                at--;
+            }
+            return at;
+        }
+
+        /// <summary>The start of the word after a position (a password: the end of the line).</summary>
+        int NextWord(int at) {
+            if (Password) {
+                return Text.Length;
+            }
+            while (at < Text.Length && EditorBox.IsWordChar(Text[at])) {
+                at++;
+            }
+            while (at < Text.Length && !EditorBox.IsWordChar(Text[at])) {
+                at++;
+            }
+            return at;
         }
 
         /// <summary>A key that would change the text (read-only lines refuse it).</summary>

@@ -151,6 +151,7 @@ namespace TuiDemo {
                 bool back = r.Next(3) == 0;
                 what = back ? "Shift+Tab" : "Tab";
                 _focus = (_focus + (back ? 5 : 1)) % 6;
+                _fresh = _fresh || _focus == AtName;     // coming back to the name selects it
                 return back ? "\x1b[Z" : "\t";
             }
             if (pick < 22) {
@@ -187,9 +188,12 @@ namespace TuiDemo {
                         return "";
                     }
                     what = "type " + c;
-                    _name = _fresh ? c.ToString() : _name + c;
+                    string typed = _fresh ? c.ToString() : _name + c;
                     _fresh = false;
-                    Follow();
+                    if (typed != _name) {       // the same name typed over a selected one changes nothing
+                        _name = typed;
+                        Follow();
+                    }
                     return c.ToString();
                 }
                 what = "Backspace";

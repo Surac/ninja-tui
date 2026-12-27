@@ -98,6 +98,7 @@ namespace TuiDemo {
                 bool back = r.Next(3) == 0;
                 what = back ? "Shift+Tab" : "Tab";
                 _focus = (_focus + (back ? count - 1 : 1)) % count;
+                _fresh = _fresh || buttons == null && _focus == 0;   // coming back to the line selects its text
                 return back ? "\x1b[Z" : "\t";
             }
             if (pick < 29) {

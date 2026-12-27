@@ -27,6 +27,20 @@ namespace NjTui {
         public string Target;
     }
 
+    /// <summary>What one block of the source rendered to: its lines, what it took for it and what it starts with.</summary>
+    sealed class PageBlock {
+        public int Source;              // its first source line
+        public int Next;                // the source line after it
+        public int Line;                // its first page line
+        public int Link;                // its first link
+        public int Widest;              // its longest page line
+        public string Heading;          // "level text" of a heading (else null)
+        public string Anchor;           // and the name links reach it by
+        public bool Fence;              // inside a code block before it
+        public SourceKind Language;     // the code block's language
+        public int State;               // and the colouring state before it
+    }
+
     /// <summary>A laid out Markdown page with its view: scroll position, selected link, last search match.</summary>
     sealed class MarkdownPage {
         public const int FgShift = 8, BgShift = 17;    // a style value: 8 style bits, the xterm colour + 1, the background + 1
@@ -38,6 +52,14 @@ namespace NjTui {
         public int Left;                // first shown column (wide code blocks and tables)
         public int Link = -1;           // the selected link
         public int Width = -1;          // the width of the layout (-1: not laid out)
+        public bool Changed;            // Source has another text than the layout: only what differs is rendered
+        List<PageBlock> _blocks = new List<PageBlock>();
+        string[] _laid = new string[0];         // the source lines of the layout
+        bool _laidTasks, _laidBig;
+        bool _fence;                            // the state the next block starts in
+        SourceKind _language = SourceKinds.Plain;
+        int _state;
+        RichDocument _inline;                   // reads the inline marks of one paragraph after the other
         public string PendingAnchor;    // heading to scroll to once the page is laid out
         public int HitLine = -1, HitX, HitLen;      // the last match on the page (shown selected)
         List<PageLine> _lines = new List<PageLine>();
@@ -81,22 +103,18 @@ namespace NjTui {
         /// <summary>Lays the page out when the width, the theme or the text (Width -1) changed.</summary>
         public void Layout(Theme theme, int width) {
             width = Math.Max(1, width);
-            if (Width == width && Th == theme) {
+            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings;
+            if (same && !Changed) {
                 return;
             }
             Th = theme;
             Width = width;
-            _lines = new List<PageLine>();
-            _links = new List<PageLink>();
-            _anchors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            _headings.Clear();
-            _sources.Clear();
+            _laidTasks = TaskLinks;
+            _laidBig = BigHeadings;
+            Changed = false;
             HitLine = -1;
-            RenderLines(width);
-            _widest = 0;
-            for (int i = 0; i < _lines.Count; i++) {
-                _widest = Math.Max(_widest, _lines[i].Text.Length);
-            }
+            Render(width, same);
+            Index();
             if (PendingAnchor != null) {
                 int at;
                 if (_anchors.TryGetValue(PendingAnchor, out at)) {
@@ -106,6 +124,134 @@ namespace NjTui {
             }
             if (Link >= _links.Count) {
                 Link = -1;
+            }
+        }
+
+        /// <summary>
+        /// Renders the source block by block. With keep the blocks of the layout before stay where their lines and the
+        /// state they start in are unchanged, so that typing renders only the block around the change.
+        /// </summary>
+        void Render(int width, bool keep) {
+            string[] now = Source.ToArray();
+            List<PageLine> oldLines = _lines;
+            List<PageLink> oldLinks = _links;
+            List<PageBlock> oldBlocks = _blocks;
+            string[] old = _laid;
+            _laid = now;
+            _lines = new List<PageLine>(keep ? oldLines.Count + 16 : 16);
+            _links = new List<PageLink>();
+            _blocks = new List<PageBlock>(keep ? oldBlocks.Count + 16 : 16);
+            _fence = false;
+            _language = SourceKinds.Plain;
+            _state = 0;
+            int same = 0, tail = 0;             // equal lines at the start and at the end
+            if (keep) {
+                for (int k = 0; k < now.Length; k++) {
+                    keep = keep && !now[k].StartsWith("```njart", StringComparison.Ordinal);    // a picture reads far ahead
+                }
+            }
+            if (keep) {
+                int most = Math.Min(now.Length, old.Length);
+                while (same < most && now[same] == old[same]) {
+                    same++;
+                }
+                while (tail < most - same && now[now.Length - 1 - tail] == old[old.Length - 1 - tail]) {
+                    tail++;
+                }
+            }
+            int i = 0, first = 0;
+            while (first < oldBlocks.Count && oldBlocks[first].Next < same) {   // the line after a block ends it: it has to be the same too
+                first++;
+            }
+            if (keep && first > 0) {
+                PageBlock stop = first < oldBlocks.Count ? oldBlocks[first] : null;
+                int lines = stop != null ? stop.Line : oldLines.Count;
+                int links = stop != null ? stop.Link : oldLinks.Count;
+                for (int k = 0; k < lines; k++) {
+                    _lines.Add(oldLines[k]);
+                }
+                for (int k = 0; k < links; k++) {
+                    _links.Add(oldLinks[k]);
+                }
+                for (int k = 0; k < first; k++) {
+                    _blocks.Add(oldBlocks[k]);
+                }
+                i = oldBlocks[first - 1].Next;
+                if (stop != null) {
+                    _fence = stop.Fence;
+                    _language = stop.Language;
+                    _state = stop.State;
+                }
+            }
+            int moved = now.Length - old.Length, other = first;
+            while (i < now.Length) {
+                if (keep && i >= now.Length - tail) {
+                    while (other < oldBlocks.Count && oldBlocks[other].Source < i - moved) {
+                        other++;
+                    }
+                    PageBlock b = other < oldBlocks.Count ? oldBlocks[other] : null;
+                    if (b != null && b.Source == i - moved && b.Fence == _fence && (!_fence || b.Language == _language && b.State == _state)) {
+                        Splice(oldLines, oldLinks, oldBlocks, other, moved);
+                        break;
+                    }
+                }
+                PageBlock block = new PageBlock();
+                block.Source = i;
+                block.Line = _lines.Count;
+                block.Link = _links.Count;
+                block.Fence = _fence;
+                block.Language = _language;
+                block.State = _state;
+                _blocks.Add(block);
+                i = RenderBlock(Source, i, width, block);
+                block.Next = i;
+                for (int k = block.Line; k < _lines.Count; k++) {
+                    block.Widest = Math.Max(block.Widest, _lines[k].Text.Length);
+                }
+            }
+        }
+
+        /// <summary>Takes over the blocks behind a change, from block from on, moved by moved source lines.</summary>
+        void Splice(List<PageLine> lines, List<PageLink> links, List<PageBlock> blocks, int from, int moved) {
+            PageBlock start = blocks[from];
+            int down = _lines.Count - start.Line, more = _links.Count - start.Link;
+            for (int k = start.Line; k < lines.Count; k++) {
+                _lines.Add(lines[k]);
+            }
+            for (int k = start.Link; k < links.Count; k++) {
+                PageLink link = links[k];
+                link.Line += down;
+                if (moved != 0 && TaskLinks && link.Target.StartsWith("task:", StringComparison.Ordinal)) {
+                    link.Target = "task:" + (int.Parse(link.Target.Substring(5)) + moved);
+                }
+                _links.Add(link);
+            }
+            for (int k = from; k < blocks.Count; k++) {
+                PageBlock b = blocks[k];
+                b.Source += moved;
+                b.Next += moved;
+                b.Line += down;
+                b.Link += more;
+                _blocks.Add(b);
+            }
+        }
+
+        /// <summary>The headings, anchors, source lines and widest line of the blocks.</summary>
+        void Index() {
+            _anchors.Clear();
+            _headings.Clear();
+            _sources.Clear();
+            _widest = 0;
+            for (int i = 0; i < _blocks.Count; i++) {
+                PageBlock b = _blocks[i];
+                _sources[b.Line] = b.Source;        // a line that renders nothing leaves the place to the next one
+                _widest = Math.Max(_widest, b.Widest);
+                if (b.Heading != null) {
+                    _headings.Add(b.Heading);
+                    if (!_anchors.ContainsKey(b.Anchor)) {
+                        _anchors[b.Anchor] = b.Line;
+                    }
+                }
             }
         }
 
@@ -339,141 +485,124 @@ namespace NjTui {
             return starts[best];
         }
 
-        /// <summary>Lays out the Markdown source into lines.</summary>
-        void RenderLines(int width) {
+        /// <summary>Renders the block that starts at source line i; returns the line after it.</summary>
+        int RenderBlock(List<string> src, int i, int width, PageBlock block) {
             width = Math.Max(1, width);         // a window squeezed to nothing still renders (one column)
             Theme t = Th;
-            List<string> src = Source;
-            bool fence = false;
-            SourceKind codeLang = SourceKinds.Plain;
-            int codeState = 0;
-            int i = 0;
-            while (i < src.Count) {
-                string l = src[i];
-                _sources[_lines.Count] = i;        // a line that renders nothing leaves the place to the next one
-                if (!fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim() == "njart") {
-                    int after = Picture(src, i);
-                    if (after > i) {
-                        i = after;
-                        continue;
-                    }
+            string l = src[i];
+            if (!_fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim() == "njart") {
+                int after = Picture(src, i);
+                if (after > i) {
+                    return after;
                 }
-                if (l.StartsWith("```", StringComparison.Ordinal)) {
-                    fence = !fence;
-                    if (fence) {
-                        codeLang = SourceKinds.Named(l.Substring(3).Trim());
-                        codeState = LanguageServices.For(codeLang).StartState(null);   // a program's own start state (an assembler's CPU)
-                    }
-                    i++;
-                    continue;
-                }
-                if (fence) {
-                    _lines.Add(CodeLine(l, codeLang, ref codeState, width));
-                    i++;
-                    continue;
-                }
-                if (l.StartsWith("#", StringComparison.Ordinal)) {
-                    int level = 0;
-                    while (level < l.Length && l[level] == '#') {
-                        level++;
-                    }
-                    string title = l.TrimStart('#').Trim();
-                    string slug = HelpSystem.Slug(HelpSystem.StripMarks(title));
-                    _headings.Add(level + " " + HelpSystem.StripMarks(title));
-                    if (!_anchors.ContainsKey(slug)) {
-                        _anchors[slug] = _lines.Count;
-                    }
-                    if (BigHeadings) {
-                        BigHeading(HelpSystem.StripMarks(title), level, width);
-                        i++;
-                        continue;
-                    }
-                    PageLine hl = new PageLine();
-                    if (level >= 3) {
-                        Append(hl, "▸ ", t.HelpHeading);
-                    }
-                    Inline(hl, title, t.HelpHeading, width, false);
-                    _lines.Add(hl);
-                    if (level <= 2) {
-                        PageLine ul = new PageLine();
-                        Append(ul, new string(level == 1 ? '═' : '─', Math.Min(width, HelpSystem.StripMarks(title).Length)), t.HelpHeading);
-                        _lines.Add(ul);
-                    }
-                    i++;
-                    continue;
-                }
-                string tl = l.Trim();
-                if (tl.Length >= 3 && (tl.Replace("-", "").Length == 0 || tl.Replace("*", "").Length == 0 || tl.Replace("_", "").Length == 0)) {
-                    PageLine hr = new PageLine();
-                    Append(hr, new string('─', Math.Max(1, width)), t.HelpQuote);
-                    _lines.Add(hr);
-                    i++;
-                    continue;
-                }
-                if (l.StartsWith(">", StringComparison.Ordinal)) {
-                    i = Quote(src, i, width);
-                    continue;
-                }
-                if (l.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
-                    // a table (also indented, for example inside a list item)
-                    List<string[]> rows = new List<string[]>();
-                    string[] align = null;
-                    while (i < src.Count && src[i].TrimStart().StartsWith("|", StringComparison.Ordinal)) {
-                        string r = src[i].Trim();
-                        string inner = r.Substring(1, Math.Max(0, r.Length - (r.EndsWith("|", StringComparison.Ordinal) && r.Length > 1 ? 2 : 1)));
-                        string[] cells = SplitCells(inner);
-                        if (IsAlignRow(cells)) {
-                            align = cells;
-                        } else {
-                            rows.Add(cells);
-                        }
-                        i++;
-                    }
-                    Table(rows, align, align != null, width);
-                    continue;
-                }
-                if (l.Trim().Length == 0) {
-                    _lines.Add(new PageLine());
-                    i++;
-                    continue;
-                }
-                // paragraph or list item (continuation lines join)
-                string indent = "";
-                string text = l.Trim();
-                string bullet = "";
-                if (text.StartsWith("- ", StringComparison.Ordinal) || text.StartsWith("* ", StringComparison.Ordinal)) {
-                    int lead = l.Length - l.TrimStart().Length;
-                    string mark = lead >= 4 ? "▪ " : lead >= 2 ? "◦ " : "• ";
-                    text = text.Substring(2);
-                    if (text.StartsWith("[ ] ", StringComparison.Ordinal)) {
-                        mark = "☐ ";
-                        text = text.Substring(4);
-                    } else if (text.StartsWith("[x] ", StringComparison.OrdinalIgnoreCase)) {
-                        mark = "☑ ";
-                        text = text.Substring(4);
-                    }
-                    if (TaskLinks && (mark == "☐ " || mark == "☑ ")) {
-                        AddLink(_lines.Count, lead, 1, "task:" + i);
-                    }
-                    bullet = new string(' ', lead) + mark;
-                    indent = new string(' ', lead + 2);
-                } else if (text.Length > 2 && char.IsDigit(text[0]) && (text.IndexOf(". ", StringComparison.Ordinal) > 0 && text.IndexOf(". ", StringComparison.Ordinal) < 4)) {
-                    int dot = text.IndexOf(". ", StringComparison.Ordinal);
-                    int lead = l.Length - l.TrimStart().Length;
-                    bullet = new string(' ', lead) + text.Substring(0, dot + 2);
-                    indent = new string(' ', bullet.Length);
-                    text = text.Substring(dot + 2);
-                }
-                i++;
-                StringBuilder joined = new StringBuilder(text);    // a paragraph of thousands of lines joins in one pass
-                while (i < src.Count && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
-                       && !src[i].TrimStart().StartsWith("- ", StringComparison.Ordinal) && !src[i].TrimStart().StartsWith("* ", StringComparison.Ordinal)
-                       && !src[i].StartsWith("```", StringComparison.Ordinal) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
-                    joined.Append(' ').Append(src[i].Trim());
-                    i++;
-                }
-                Paragraph(bullet, indent, joined.ToString(), width);
             }
+            if (l.StartsWith("```", StringComparison.Ordinal)) {
+                _fence = !_fence;
+                if (_fence) {
+                    _language = SourceKinds.Named(l.Substring(3).Trim());
+                    _state = LanguageServices.For(_language).StartState(null);   // a program's own start state (an assembler's CPU)
+                }
+                return i + 1;
+            }
+            if (_fence) {
+                _lines.Add(CodeLine(l, _language, ref _state, width));
+                return i + 1;
+            }
+            if (l.StartsWith("#", StringComparison.Ordinal)) {
+                int level = 0;
+                while (level < l.Length && l[level] == '#') {
+                    level++;
+                }
+                string title = l.TrimStart('#').Trim();
+                string slug = HelpSystem.Slug(HelpSystem.StripMarks(title));
+                block.Heading = level + " " + HelpSystem.StripMarks(title);
+                block.Anchor = slug;
+                if (BigHeadings) {
+                    BigHeading(HelpSystem.StripMarks(title), level, width);
+                    return i + 1;
+                }
+                PageLine hl = new PageLine();
+                if (level >= 3) {
+                    Append(hl, "▸ ", t.HelpHeading);
+                }
+                Inline(hl, title, t.HelpHeading, width, false);
+                _lines.Add(hl);
+                if (level <= 2) {
+                    PageLine ul = new PageLine();
+                    Append(ul, new string(level == 1 ? '═' : '─', Math.Min(width, HelpSystem.StripMarks(title).Length)), t.HelpHeading);
+                    _lines.Add(ul);
+                }
+                return i + 1;
+            }
+            string tl = l.Trim();
+            if (tl.Length >= 3 && (tl.Replace("-", "").Length == 0 || tl.Replace("*", "").Length == 0 || tl.Replace("_", "").Length == 0)) {
+                PageLine hr = new PageLine();
+                Append(hr, new string('─', Math.Max(1, width)), t.HelpQuote);
+                _lines.Add(hr);
+                return i + 1;
+            }
+            if (l.StartsWith(">", StringComparison.Ordinal)) {
+                return Quote(src, i, width);
+            }
+            if (l.TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                // a table (also indented, for example inside a list item)
+                List<string[]> rows = new List<string[]>();
+                string[] align = null;
+                while (i < src.Count && src[i].TrimStart().StartsWith("|", StringComparison.Ordinal)) {
+                    string r = src[i].Trim();
+                    string inner = r.Substring(1, Math.Max(0, r.Length - (r.EndsWith("|", StringComparison.Ordinal) && r.Length > 1 ? 2 : 1)));
+                    string[] cells = SplitCells(inner);
+                    if (IsAlignRow(cells)) {
+                        align = cells;
+                    } else {
+                        rows.Add(cells);
+                    }
+                    i++;
+                }
+                Table(rows, align, align != null, width);
+                return i;
+            }
+            if (l.Trim().Length == 0) {
+                _lines.Add(new PageLine());
+                return i + 1;
+            }
+            // paragraph or list item (continuation lines join)
+            string indent = "";
+            string text = l.Trim();
+            string bullet = "";
+            if (text.StartsWith("- ", StringComparison.Ordinal) || text.StartsWith("* ", StringComparison.Ordinal)) {
+                int lead = l.Length - l.TrimStart().Length;
+                string mark = lead >= 4 ? "▪ " : lead >= 2 ? "◦ " : "• ";
+                text = text.Substring(2);
+                if (text.StartsWith("[ ] ", StringComparison.Ordinal)) {
+                    mark = "☐ ";
+                    text = text.Substring(4);
+                } else if (text.StartsWith("[x] ", StringComparison.OrdinalIgnoreCase)) {
+                    mark = "☑ ";
+                    text = text.Substring(4);
+                }
+                if (TaskLinks && (mark == "☐ " || mark == "☑ ")) {
+                    AddLink(_lines.Count, lead, 1, "task:" + i);
+                }
+                bullet = new string(' ', lead) + mark;
+                indent = new string(' ', lead + 2);
+            } else if (text.Length > 2 && char.IsDigit(text[0]) && (text.IndexOf(". ", StringComparison.Ordinal) > 0 && text.IndexOf(". ", StringComparison.Ordinal) < 4)) {
+                int dot = text.IndexOf(". ", StringComparison.Ordinal);
+                int lead = l.Length - l.TrimStart().Length;
+                bullet = new string(' ', lead) + text.Substring(0, dot + 2);
+                indent = new string(' ', bullet.Length);
+                text = text.Substring(dot + 2);
+            }
+            i++;
+            StringBuilder joined = new StringBuilder(text);    // a paragraph of thousands of lines joins in one pass
+            while (i < src.Count && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
+                   && !src[i].TrimStart().StartsWith("- ", StringComparison.Ordinal) && !src[i].TrimStart().StartsWith("* ", StringComparison.Ordinal)
+                   && !src[i].StartsWith("```", StringComparison.Ordinal) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
+                joined.Append(' ').Append(src[i].Trim());
+                i++;
+            }
+            Paragraph(bullet, indent, joined.ToString(), width);
+            return i;
         }
 
         /// <summary>One line of a code block in the editor's colors, syntax colored when the block names a language.</summary>
@@ -635,8 +764,12 @@ namespace NjTui {
         /// <summary>The runs of inline Markdown (read as rich text does): their text, colour attribute, link and style
         /// bits.</summary>
         void Tokens(string s, byte normal, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
-            RichDocument d = new RichDocument();
-            d.Features = (RichFeatures)~0;
+            if (_inline == null) {
+                _inline = new RichDocument();
+                _inline.Features = (RichFeatures)~0;
+            }
+            RichDocument d = _inline;
+            d.Pars[0] = new RichPar();
             d.Inline(d.Pars[0], s, 0, null, -1, ' ', ' ');
             Theme t = Th;
             List<RichRun> runs = d.Runs(0);
