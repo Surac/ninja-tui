@@ -43,12 +43,51 @@ def pack_rule(rule):
     return result
 
 
+# Points the "#name" includes below a node at the new names.
+def rename_includes(node, names):
+    if isinstance(node, dict):
+        include = node.get("include")
+        if isinstance(include, str) and include.startswith("#") and include[1:] in names:
+            node["include"] = "#" + names[include[1:]]
+        for value in node.values():
+            rename_includes(value, names)
+    elif isinstance(node, list):
+        for value in node:
+            rename_includes(value, names)
+
+
+# Moves the repositories of single rules (the engine reads the root one only) to the root under names of their own.
+def hoist(node, root):
+    if isinstance(node, list):
+        for value in node:
+            hoist(value, root)
+    if not isinstance(node, dict):
+        return
+    local = node.pop("repository", None)
+    if local is not None:
+        names = {name: "%s@%d" % (name, len(root)) for name in local}
+        rename_includes(node, names)
+        rename_includes(local, names)
+        for name, rule in local.items():
+            root[names[name]] = rule
+        for rule in local.values():
+            hoist(rule, root)
+    for value in node.values():
+        hoist(value, root)
+
+
 # Packs one grammar file into JSON; an Apple property list (.tmLanguage) is read too.
 def pack_grammar(data):
     if data.lstrip().startswith(b"<"):
         grammar = plistlib.loads(data)
     else:
         grammar = json.loads(data.decode("utf-8-sig"))
+    root = grammar.pop("repository", {})
+    for name in list(root):
+        hoist(root[name], root)
+    hoist(grammar, root)
+    if root:
+        grammar["repository"] = root
     result = pack_rule(grammar)
     for key in ROOT_TEXT:
         if key in grammar:

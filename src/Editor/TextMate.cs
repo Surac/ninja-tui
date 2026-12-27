@@ -94,6 +94,9 @@ namespace NjTui {
         /// <summary>Colour of the text inside</summary>
         public int ContentAttr;
         public string Key;
+        /// <summary>The search stamp of the line that opened the region, and where on it</summary>
+        public int EnterStamp;
+        public int Enter;
     }
 
     /// <summary>A loaded grammar: scope name, file types and the rules.</summary>
@@ -260,10 +263,15 @@ namespace NjTui {
                 }
                 todo.AddRange(r.Patterns);
                 string pat = r.MatchSrc ?? r.BeginSrc;
+                int limit = 100;                                        // a short pattern holds the keyword
                 if (pat != null) {
-                    pat = Regex.Replace(pat, "\\(\\?<\\d+>", "(");     // numbered groups read like plain ones
+                    string plain = Regex.Replace(pat, "\\(\\?<\\d+>", "(");     // numbered groups read like plain ones
+                    if (plain != pat) {
+                        limit = 130;                                    // numbered groups stand once per quote variant
+                        pat = plain;
+                    }
                 }
-                if (pat != null && (KeywordScope(r.Name) && r.MatchSrc != null || pat.Length <= 130 && (KeywordCapture(r.Captures) || KeywordCapture(r.BeginCaptures)))) {
+                if (pat != null && (KeywordScope(r.Name) && r.MatchSrc != null || pat.Length <= limit && (KeywordCapture(r.Captures) || KeywordCapture(r.BeginCaptures)))) {
                     PlainWords(pat, words, seen);
                 }
                 if (r.EndSrc != null && r.EndSrc.Length <= 100 && KeywordCapture(r.EndCaptures)) {
@@ -442,6 +450,12 @@ namespace NjTui {
             r.EndSrc = Shared(Str(e, "end"));
             r.WhileSrc = Shared(Str(e, "while"));
             r.Include = Shared(Str(e, "include"));
+            if (r.MatchSrc != null && r.MatchSrc.Length == 0) {
+                r.MatchSrc = null;          // an empty "match" or "begin" is no pattern, as in VS Code
+            }
+            if (r.BeginSrc != null && r.BeginSrc.Length == 0) {
+                r.BeginSrc = null;
+            }
             JsonElement v;
             if (e.TryGetProperty("applyEndPatternLast", out v) && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.Number && v.GetInt32() == 1))) {
                 r.ApplyEndLast = true;
@@ -729,7 +743,7 @@ namespace NjTui {
             return b.ToString();
         }
 
-        /// <summary>Oniguruma class unions ("[[a-z][^\x00-\x7F]]", "[x[^y]]") as alternations of plain classes.</summary>
+        /// <summary>Oniguruma class unions ("[[a-z][^\x00-\x7F]]", "[x[^y]]") as alternations of plain classes, intersections ("[a&amp;&amp;[^b]]") as subtractions.</summary>
         static string Unions(string p) {
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < p.Length; i++) {
@@ -749,6 +763,12 @@ namespace NjTui {
                     break;
                 }
                 string body = p.Substring(i + 1, end - i - 1);
+                int and = TopAnd(body);
+                if (and >= 0) {
+                    b.Append(Intersection(body.Substring(0, and), body.Substring(and + 2)));
+                    i = end;
+                    continue;
+                }
                 if (!HasNested(body) || body.StartsWith("^")) {
                     b.Append(p, i, end - i + 1);
                     i = end;
@@ -784,6 +804,52 @@ namespace NjTui {
                 i = end;
             }
             return b.ToString();
+        }
+
+        /// <summary>Index of the "&amp;&amp;" of a class body outside its nested classes; -1 when none.</summary>
+        static int TopAnd(string body) {
+            for (int k = 0; k + 1 < body.Length; k++) {
+                if (body[k] == '\\') {
+                    k++;
+                } else if (body[k] == '[') {
+                    int e = ClassEnd(body, k);
+                    if (e < 0) {
+                        return -1;
+                    }
+                    k = e;
+                } else if (body[k] == '&' && body[k + 1] == '&') {
+                    return k;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The intersection of two class operands as a .NET subtraction: A and B is A without (not B).</summary>
+        static string Intersection(string left, string right) {
+            bool notLeft;
+            bool notRight;
+            string a = Operand(left, out notLeft);
+            string c = Operand(right, out notRight);
+            if (notLeft && !notRight) {
+                return "[" + c + "-[" + a + "]]";         // (not A) and B is B without A
+            }
+            return "[" + (notLeft ? "^" : "") + a + "-[" + (notRight ? "" : "^") + c + "]]";
+        }
+
+        /// <summary>The characters of one side of an intersection: the body of a lone nested class, or the text itself.</summary>
+        static string Operand(string text, out bool negated) {
+            negated = false;
+            if (text.Length >= 2 && text[0] == '[' && ClassEnd(text, 0) == text.Length - 1) {
+                text = text.Substring(1, text.Length - 2);
+                if (text.StartsWith("^")) {
+                    negated = true;
+                    text = text.Substring(1);
+                }
+            }
+            if (text.StartsWith("]")) {
+                text = "\\" + text;
+            }
+            return text;
         }
 
         /// <summary>True when a class body holds another class (not a POSIX [:name:]).</summary>
@@ -833,6 +899,7 @@ namespace NjTui {
         /// <summary>Converts an Oniguruma pattern to a .NET pattern (POSIX classes, \h, possessive quantifiers, \z).</summary>
         static string Convert(string p) {
             p = p.Replace("[[:^xdigit:]]", "[^0-9a-fA-F]").Replace("[[:^space:]]", "\\S").Replace("[[:^digit:]]", "\\D").Replace("[[:^alpha:]]", "[^a-zA-Z]");
+            p = Regex.Replace(p, "\\{,(\\d+)\\}", "{0,$1}");           // {,n} is {0,n}; .NET would read the text "{,n}"
             p = Regex.Replace(p, "\\{(\\d+),0\\}", "{0,$1}");       // Oniguruma reads {n,0} as {0,n}
             p = Regex.Replace(p, "\\{(\\d+),(\\d+)\\}", delegate(Match q) {     // and {n,m} with n > m as {m,n}
                 int lo = int.Parse(q.Groups[1].Value);
@@ -841,12 +908,18 @@ namespace NjTui {
             });
             p = Unions(Unicode(Unname(AbsenceOps(InlineCalls(p)))));
             StringBuilder b = new StringBuilder();
+            int classEnd = -1;          // the ']' of the class at work
             for (int i = 0; i < p.Length; i++) {
                 char c = p[i];
+                if (c == '[' && i > classEnd) {
+                    classEnd = ClassEnd(p, i);
+                }
                 if (c == '\\' && i + 1 < p.Length) {
                     char n = p[i + 1];
-                    if (n == 'h') {
-                        b.Append("[0-9a-fA-F]");
+                    if (n == '-' && i < classEnd && i + 3 < p.Length && p[i + 2] == '-' && p[i + 3] != ']') {
+                        b.Append("\\x2D");       // .NET reads "\--z" as two characters, not as a range
+                    } else if (n == 'h') {
+                        b.Append(i < classEnd ? "0-9a-fA-F" : "[0-9a-fA-F]");
                     } else if (n == 'H') {
                         b.Append("[^0-9a-fA-F]");
                     } else if ("EFIJLMQTUV".IndexOf(n) >= 0) {
@@ -900,6 +973,8 @@ namespace NjTui {
         /// </summary>
         static readonly TimeSpan MatchTime = TimeSpan.FromMilliseconds(50);
 
+        const int LongLine = 20000;     // a longer line may run out of time, so it hands on no regions: the next
+                                        // lines look the same every time (VS Code's editor.maxTokenizationLineLength)
         const long LineTime = 500;      // ms one line may take: many slow patterns add up; its rest then stays uncoloured
         [ThreadStatic]
         static long _deadline;          // when the line at work has to be done
@@ -1478,7 +1553,7 @@ namespace NjTui {
                 }
             }
             Tokenize(g, text, pos, len, st, attrs, t, 0, anchor, stamp);
-            if (before == null || !Same(before, st)) {
+            if (len <= LongLine && (before == null || !Same(before, st))) {
                 state = st.Count == 0 ? 0 : StackId(g, st);      // most lines leave the open regions as they were
             }
         }
@@ -1486,7 +1561,7 @@ namespace NjTui {
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
         static void Tokenize(TmGrammar g, string text, int pos, int len, List<TmFrame> st, byte[] attrs, Theme t, int depth, int anchor, int stamp) {
             int guard = 0;
-            while (pos <= len && guard++ < 4 * (len + 8) && Environment.TickCount64 < _deadline) {
+            while (pos <= text.Length && guard++ < 4 * (len + 8) && Environment.TickCount64 < _deadline) {
                 TmFrame top = st.Count > 0 ? st[st.Count - 1] : null;
                 TmRule scopeRule = top != null ? top.Rule : g.Root;
                 int baseAttr = top != null ? top.ContentAttr : -1;
@@ -1546,6 +1621,10 @@ namespace NjTui {
                 int me = bi + bl;
                 Paint(attrs, pos, Math.Min(ms, len), baseAttr, len);
                 if (bestIsEnd) {
+                    if (me <= pos && top.EnterStamp == stamp && top.Enter == pos) {
+                        Paint(attrs, pos, len, baseAttr, len);     // opened and closed without moving on: as VS Code, stop here
+                        break;
+                    }
                     Paint(attrs, ms, Math.Min(me, len), top.NameAttr >= 0 ? top.NameAttr : baseAttr, len);
                     if (top.Rule.EndCaptures.Count > 0) {
                         PaintCaptures(top.Rule.Owner ?? g, text, attrs, Groups(best, text), top.Rule.EndCaptures, t, len, depth);
@@ -1567,6 +1646,12 @@ namespace NjTui {
                     TmRx[] ends = EndRx(g, filled);
                     f.End = ends[0];
                     f.EndNoG = ends[1];
+                    if (me <= pos && top != null && top.Rule == bestRule) {
+                        Paint(attrs, pos, len, baseAttr, len);     // the same region again without moving on: as VS Code, stop
+                        break;
+                    }
+                    f.EnterStamp = stamp;
+                    f.Enter = pos;
                     f.CapturedEol = me >= text.Length;
                     f.Anchor = anchor;
                     anchor = me;
@@ -1586,13 +1671,17 @@ namespace NjTui {
                     if (bestRule.Captures.Count > 0) {
                         PaintCaptures(bestRule.Owner ?? g, text, attrs, Groups(best, text), bestRule.Captures, t, len, depth);
                     }
+                    if (me <= pos) {
+                        // a match that neither moves on nor opens or closes a region would repeat for ever: as VS Code,
+                        // close the region it is in and leave the rest of the line
+                        if (st.Count > 0) {
+                            st.RemoveAt(st.Count - 1);
+                        }
+                        Paint(attrs, pos, len, st.Count > 0 ? st[st.Count - 1].ContentAttr : -1, len);
+                        break;
+                    }
                 }
-                // an empty match that leaves the stack as it was must move on, or the line would loop for ever
-                if (me > pos || st.Count != depthBefore) {
-                    pos = me;
-                } else {
-                    pos = me + 1;
-                }
+                pos = me;
             }
         }
 
