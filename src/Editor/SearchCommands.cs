@@ -114,8 +114,8 @@ namespace NjTui {
             App.Message = n + (n == 1 ? " match" : " matches") + " of \"" + Search.Find + "\"" + (mark ? " marked" : "");
         }
 
-        /// <summary>A line at the foot of the screen: the text is searched while the search text is typed; Enter goes on
-        /// to the next match, Esc returns to where the cursor was.</summary>
+        /// <summary>A small dialog at the foot of the screen: the text is searched while the search text is typed; Enter
+        /// keeps the place, Next goes to the next match, Esc returns to where the cursor was.</summary>
         void FindAsTyped(EditorWindow e) {
             EditorBox b = e.Current;
             int line = b.CurL, column = b.CurC;
@@ -133,7 +133,9 @@ namespace NjTui {
             Button next = new Button(3, 4, "~N~ext", 0);
             next.Click += delegate(object sender, EventArgs args) { b.Find(o, false); };
             d.Add(next);
-            d.Add(new Button(13, 4, "OK", DialogResult.Ok));
+            Button ok = new Button(13, 4, "OK", DialogResult.Ok);
+            ok.Default = true;
+            d.Add(ok);
             d.Add(new Button(21, 4, "Cancel", 0));
             find.TextChanged += delegate(object sender, EventArgs args) {
                 o.Find = find.Text;
