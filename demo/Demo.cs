@@ -419,6 +419,12 @@ namespace TuiDemo {
             view.Add("Split ~T~op and Bottom", "", "view.panes.rows", "Two views of the document, one above the other");
             view.Add("~O~ne View", "", "view.panes.off", "Join the split view");
             app.Menus.Add(view);
+            new SearchCommands(app, new SearchOptions(), new List<string>()).Register();
+            Menu search = new Menu("Sea~r~ch");
+            search.Add("~I~ncremental Search...", "", "search.incremental", "Search while typing");
+            search.Add("Coun~t~ Matches", "", "search.count", "How often the text occurs");
+            search.Add("~M~ark All Matches", "", "search.markall", "Mark every match");
+            app.Menus.Add(search);
             app.Menus.Add(ShowMenu(app));
             app.Menus.Add(PixelMenu(app));
             app.Menus.Add(Dialogs.DialogMenu(app));

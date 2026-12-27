@@ -122,6 +122,7 @@ namespace NjTui {
             int line = b.CurL, column = b.CurC;
             Dialog d = new Dialog("Incremental Search", 0, 0);
             int width = Math.Min(60, App.Screen.Width - 2);
+            d.Center(width, 7, App);             // the controls take App and theme from the dialog; then it moves down
             d.Bounds = new Rect(App.Screen.Width - width - 1, Math.Max(1, App.Screen.Height - 9), width, 7);
             d.HelpContext = "menu:Find";
             InputLine find = new InputLine(3, 2, width - 6, "");

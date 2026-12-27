@@ -43,6 +43,7 @@ script wave wave:demo/wave.vcd
 script semantic demo/semantic.c
 script term term:
 script keys
+script find demo/Demo.cs
 script paste rich:demo/empty.txt
 script dots dots:
 script frames frames:

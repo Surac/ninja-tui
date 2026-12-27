@@ -1,0 +1,13 @@
+# Search > Incremental Search: the dialog stands at the foot, searches while typing, Enter keeps the place
+wait 500
+keys \er
+wait 200
+keys i
+wait 300
+expect Incremental Search
+expect [ Next ]
+keys SharpFont
+wait 300
+keys \r
+wait 300
+absent Incremental Search
