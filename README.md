@@ -41,7 +41,7 @@ class Hello {
 
 Searching (`SearchOptions`, `EditorBox.Find`, `FindAll`, `ReplaceAll`, `MarkAll`) takes plain text, `\n`/`\t` codes or
 regular expressions, also across lines; the editor kit adds incremental search, search in open files and folders and the
-commands on whole lines (`EditorKit.SearchMenu`, `LinesMenu`).
+commands on whole lines (`EditorKit.SearchMenu`; `SearchCommands` for programs without the kit).
 
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest

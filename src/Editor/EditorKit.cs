@@ -81,7 +81,8 @@ namespace NjTui {
             App.Command("edit.indent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(1); }); });
             App.Command("edit.outdent", delegate() { With(delegate(EditorWindow e) { e.Current.ShiftLines(-1); }); });
             AddLanguageCommands();
-            AddSearchCommands();
+            Matches.OpenPath = delegate(string path) { return OpenPath != null ? OpenPath(path) : null; };
+            Matches.Register();
             App.Command("search.find", delegate() { Find(false); });
             App.Command("search.replace", delegate() { Find(true); });
             App.Command("search.next", delegate() { FindAgain(false); });
@@ -210,6 +211,18 @@ namespace NjTui {
                 .Add("Completion Li~s~t", "Ctrl+Space", "edit.completelist", "Snippets, keywords, symbols and words that complete the word before the cursor").When(HasEditor, "No file is open")
                 .Add("Insert C~h~aracter...", "", "edit.insertchar", "Pick special characters from the Unicode blocks and insert them").When(HasEditor, "No file is open")
                 .Add("Insert Snipp~e~t...", "", "edit.snippets", "The snippets of the text's language; Tab after a prefix expands one too").When(HasEditor, "No file is open");
+        }
+
+        SearchCommands _matches;
+
+        /// <summary>Counting, marking, incremental search, search in files and the line commands.</summary>
+        public SearchCommands Matches {
+            get {
+                if (_matches == null) {
+                    _matches = new SearchCommands(App, Search, SearchHistory);
+                }
+                return _matches;
+            }
         }
 
         /// <summary>The Search menu: find, find next and previous, replace, go to line, bookmarks.</summary>
@@ -438,6 +451,9 @@ namespace NjTui {
         void Replace(EditorWindow e, bool all) {
             int count = 0;
             bool fromStart = !Search.FromCursor;
+            if (Search.InSelection && e.Current.HasSelection) {
+                all = true;                         // the selection is the scope: finding would move it
+            }
             while (!all && e.Current.Find(Search, fromStart)) {
                 fromStart = false;
                 if (Search.PromptOnReplace) {

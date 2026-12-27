@@ -1,5 +1,5 @@
-// The editor kit's searching beyond the next match (all matches, marks, typing to find, open files and folders) and
-// the commands on whole lines.
+// Searching beyond the next match (all matches, marks, typing to find, open files and folders) and the commands on
+// whole lines, for any program with editor windows.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,13 +19,41 @@ namespace NjTui {
         public string Text { get; internal set; }
     }
 
-    public sealed partial class EditorKit {
+    public sealed class SearchCommands {
         /// <summary>Larger files are left out of a search in a folder.</summary>
         public static long MaxSearchFileBytes = 20 * 1000 * 1000;
         const int MaxFound = 10000;             // matches listed by one search in files
 
-        /// <summary>Registers the commands of this file.</summary>
-        void AddSearchCommands() {
+        readonly UiApp App;
+        readonly SearchOptions Search;
+        readonly List<string> SearchHistory;
+
+        /// <summary>Opens the file of a match that is not open yet; the editor window, or null.</summary>
+        public Func<string, EditorWindow> OpenPath { get; set; }
+
+        /// <summary>The commands for an app, with the search settings and history it keeps.</summary>
+        public SearchCommands(UiApp app, SearchOptions search, List<string> history) {
+            App = app;
+            Search = search;
+            SearchHistory = history;
+        }
+
+        /// <summary>True when an editor window is active.</summary>
+        bool HasEditor() {
+            return App.ActiveEditor() != null;
+        }
+
+        /// <summary>Runs on the active editor, when there is one.</summary>
+        void With(Action<EditorWindow> run) {
+            EditorWindow e = App.ActiveEditor();
+            if (e != null) {
+                run(e);
+            }
+        }
+
+        /// <summary>Registers the commands search.count, search.markall, search.unmark, search.incremental,
+        /// search.findopen, search.findfiles, edit.lines and one per entry of LinesMenu.</summary>
+        public void Register() {
             App.Command("search.count", delegate() { AllMatches(false); });
             App.Command("search.markall", delegate() { AllMatches(true); });
             App.Command("search.unmark", delegate() { With(delegate(EditorWindow e) { e.Current.ClearMarks(); }); });
@@ -150,7 +178,7 @@ namespace NjTui {
             }
             Stack<string> folders = new Stack<string>();
             folders.Push(folder);
-            EditorBox box = new EditorBox(App, Options);
+            EditorBox box = new EditorBox(App, new EditorOptions());
             while (folders.Count > 0 && found.Count < MaxFound) {
                 string at = folders.Pop();
                 try {
