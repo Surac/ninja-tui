@@ -1908,6 +1908,10 @@ namespace NjTui {
                 Pars.RemoveAt(r + 1);
                 return;
             }
+            if (Pars[r].Text.Length == 0 && Pars[r + 1].Text.Length > 0) {
+                Pars.RemoveAt(r);               // an empty line goes: what follows keeps its own look
+                return;
+            }
             RichPar a = Own(r), b = Pars[r + 1];
             a.Text.Append(b.Text.ToString());
             a.Style.AddRange(b.Style);
