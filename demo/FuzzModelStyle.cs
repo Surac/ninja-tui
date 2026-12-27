@@ -89,7 +89,6 @@ namespace TuiDemo {
             int pick = r.Next(100);
             int r0, c0, r1, c1;
             if (pick < 35) {
-                int before, after;
                 if (_text[_row].Length >= 24) {
                     what = "nothing";
                     return "";
