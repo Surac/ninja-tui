@@ -5,6 +5,11 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 art=${NINJA_TUI_BUILD_DIR:-$(dirname "$here")/test/publish-tui}
 out="$here/output"
+# UI text is in Chicago title case (tools/caps/check.py): warns only, and is left out without Python 3
+if command -v python3 >/dev/null 2>&1 && ! python3 "$here/tools/caps/check.py"; then
+    echo "warning: UI text is not in title case (see the lines above)" >&2
+fi
+git -C "$here" config core.hooksPath tools/githooks
 dotnet build "$here/ninja-tui.slnx" -c Release --artifacts-path "$art" -nologo -v quiet
 rm -rf "$out"
 mkdir -p "$out"

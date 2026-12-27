@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuses a push while a UI text is not in title case (tools/caps/check.py). The build sets core.hooksPath to this folder.
+# the first Python 3 that runs (on Windows "python3" can be the Store's stub); without one nothing is checked
+for p in python3 python py; do
+    if "$p" -c 'import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)' >/dev/null 2>&1; then
+        top=$(git rev-parse --show-toplevel) || exit 0
+        "$p" "$top/tools/caps/check.py" >&2 || exit 1
+        exit 0
+    fi
+done
+exit 0

@@ -1647,7 +1647,11 @@ namespace NjTui {
             }
             switch (e.Code) {
                 case KeyCode.Left:
-                    if (e.Ctrl) {
+                    int l1, c1, l2, c2;
+                    if (!e.Ctrl && !shift && HasSelection) {
+                        SelRange(out l1, out c1, out l2, out c2);
+                        MoveTo(l1, c1, false);          // a selection closes up at its start, as in Windows text boxes
+                    } else if (e.Ctrl) {
                         WordMove(-1, shift);
                     } else if (CurC > 0) {
                         MoveTo(CurL, Step(Lines[CurL], Math.Min(CurC, Lines[CurL].Length), -1), shift);
@@ -1656,7 +1660,10 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Right:
-                    if (e.Ctrl) {
+                    if (!e.Ctrl && !shift && HasSelection) {
+                        SelRange(out l1, out c1, out l2, out c2);
+                        MoveTo(l2, c2, false);          // Right closes it up at its end
+                    } else if (e.Ctrl) {
                         WordMove(1, shift);
                     } else if (CurC < Lines[CurL].Length) {
                         MoveTo(CurL, Step(Lines[CurL], CurC, 1), shift);

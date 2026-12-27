@@ -8,6 +8,25 @@ if (-not $art) {
     $art = Join-Path (Split-Path $root -Parent) 'test\publish-tui'
 }
 $out = Join-Path $root 'output'
+# UI text is in Chicago title case (tools/caps/check.py): warns only, and is left out without a Python that runs
+$ErrorActionPreference = 'Continue'
+foreach ($name in 'python3', 'python', 'py') {
+    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+        continue
+    }
+    & $name -c 'import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)' 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        continue
+    }
+    & $name (Join-Path $root 'tools\caps\check.py')
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'UI text is not in title case (see the lines above)'
+    }
+    break
+}
+& git -C $root config core.hooksPath tools/githooks
+$global:LASTEXITCODE = 0
+$ErrorActionPreference = 'Stop'
 & dotnet build (Join-Path $root 'ninja-tui.slnx') -c Release --artifacts-path $art -nologo
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet build failed ($LASTEXITCODE)"

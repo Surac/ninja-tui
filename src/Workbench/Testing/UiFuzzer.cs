@@ -74,6 +74,8 @@ namespace NjTui.Testing {
         public string StackTool { get; set; }
         /// <summary>Extra text for a finding (for example where the session's files are)</summary>
         public Func<string> Context { get; set; }
+        /// <summary>Asked after every input what must hold in the program's state; a text is a finding.</summary>
+        public Func<UiApp, string> Invariant { get; set; }
     }
 
     /// <summary>Counts of a fuzz run.</summary>
@@ -465,6 +467,12 @@ namespace NjTui.Testing {
                         _result.Quits++;
                     }
                     return true;
+                }
+                if (app != null && _o.Invariant != null) {
+                    string broken = _o.Invariant(app);
+                    if (broken != null && _seen.Add("invariant " + broken.Split(':')[0])) {
+                        Finding("invariant", broken, trace, args);
+                    }
                 }
                 if (steps % 50 == 0 && GC.GetTotalMemory(false) > _o.MaxMemory) {
                     GC.Collect();

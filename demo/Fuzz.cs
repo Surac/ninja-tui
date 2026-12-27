@@ -48,6 +48,7 @@ namespace TuiDemo {
             o.MenuLetters = "fvsbdh";      // File, View, Show, Big Text, Dialogs, Help
             CommandWindow.NoProcesses = true;
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
+            o.Invariant = Windows;
             UiFuzzer f = new UiFuzzer(target, o);
             if (minimize != null) {
                 return f.Minimize(minimize) != null ? 0 : 1;
@@ -55,6 +56,31 @@ namespace TuiDemo {
             FuzzResult r = f.Run();
             Stdio.Out.WriteLine("events " + r.Events + ", sessions " + r.Sessions + ", quits " + r.Quits + ", findings " + r.Findings + (r.Hang ? " (stopped at a hang)" : ""));
             return r.Findings > 0 ? 1 : 0;
+        }
+
+        /// <summary>What must hold for the windows after every input: a size of at least the minimum, the title row
+        /// reachable on the desktop, numbers that differ.</summary>
+        static string Windows(UiApp app) {
+            Rect desk = app.DesktopArea;
+            HashSet<int> numbers = new HashSet<int>();
+            for (int i = 0; i < app.Windows.Count; i++) {
+                Window w = app.Windows[i];
+                Rect b = w.Bounds;
+                string where = " \"" + w.Title + "\" at " + b.X + "," + b.Y + " size " + b.W + "x" + b.H + " on " + desk.W + "x" + desk.H + " dock " + w.Dock + (w.Zoomed ? " zoomed" : "");
+                if (w.Number > 0 && !numbers.Add(w.Number)) {
+                    return "number: two windows have " + w.Number + where;
+                }
+                if (b.W < 1 || b.H < 1) {
+                    return "size: empty window" + where;
+                }
+                if (w.Dock == DockSite.Float && (b.Y < desk.Y || b.Y >= desk.Y + desk.H || b.X >= desk.X + desk.W || b.X + b.W <= desk.X)) {
+                    return "place: title row out of reach" + where;
+                }
+                if (w.Dock == DockSite.Float && desk.W >= 80 && desk.H >= 20 && (b.W < Math.Min(w.MinW, desk.W) || b.H < Math.Min(w.MinH, desk.H))) {
+                    return "minimum: smaller than its minimum" + where;
+                }
+            }
+            return null;
         }
     }
 }

@@ -586,6 +586,7 @@ namespace NjTui {
 
         /// <summary>Overwrites the cursor byte (appends at the end) with a new value.</summary>
         void SetByte(byte v) {
+            SelAnchor = -1;                     // typing ends a selection
             HexEdit h = new HexEdit();
             h.Pos = Pos;
             h.New = v;
@@ -604,7 +605,7 @@ namespace NjTui {
         /// <summary>Ctrl+F (Search → Find in a hex view): asks for bytes or text (Find dialog of the library) and finds them.</summary>
         public void Find() {
             string word = HasSelection ? HexOf(Math.Min(SelAnchor, Pos), Math.Abs(Pos - SelAnchor) + 1) : "";
-            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (Hex: 4E 49 4E) or \"text\"") == DialogResult.Cancelled) {
+            if (FindDialog.Ask(App, HexSearch, false, word, HexHistory, false, "~B~ytes (Hex: 4E 49 4E) or \"Text\"") == DialogResult.Cancelled) {
                 return;
             }
             FindNext(!HexSearch.FromCursor);
@@ -819,6 +820,7 @@ namespace NjTui {
                     Low = false;
                     return true;
                 case KeyCode.Ins: {
+                    SelAnchor = -1;
                     HexEdit h = new HexEdit();
                     h.Kind = 1;
                     h.Pos = Pos;
@@ -874,6 +876,7 @@ namespace NjTui {
                     _undo.RemoveAt(_undo.Count - 1);
                     Revert(h);
                     _redo.Add(h);
+                    SelAnchor = -1;             // it points at bytes that may have moved
                     MoveTo(h.Pos);
                     return true;
                 }
@@ -882,6 +885,7 @@ namespace NjTui {
                     _redo.RemoveAt(_redo.Count - 1);
                     Apply(h, false);
                     _undo.Add(h);
+                    SelAnchor = -1;
                     MoveTo(h.Pos);
                     return true;
                 }

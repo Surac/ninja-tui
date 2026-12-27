@@ -8,6 +8,9 @@ The text user interface library of the ninja IDE, usable on its own (README.md h
 - C style, explicit statements, no LINQ; the opening brace on the same line as its statement.
 - One English `/// <summary>...</summary>` line at the head of every type and function (escape `<`, `>`, `&`). Every
   public member has one; overrides take `/// <inheritdoc/>`. No helper functions that are not needed.
+- Text the user sees in menus, headings, buttons, labels and titles is in Chicago title case; sentences, questions and
+  hints stay in sentence case. `python3 tools/caps/check.py` checks it (build, `tests/run.sh`, pre-push hook); a text
+  that is right as it stands goes into `tools/caps/allow.txt`.
 - Keep things small and well documented; docs describe the current state only (no history).
 - The UI must work at 80x24: dialogs and tabs shrink, long labels get "..." cut. Dialogs take at most 75 % x 85 % of the
   main window (below 100 columns or 30 rows: the full room). No shadows; dialog buttons look like `[ OK ]`; scroll lanes
