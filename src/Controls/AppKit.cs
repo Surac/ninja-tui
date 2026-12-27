@@ -495,24 +495,33 @@ namespace NjTui {
                 string[] parts = alias.Split('|');
                 string all = "";
                 for (int i = 0; i < parts.Length; i++) {
-                    MenuItem m = _app.MainItem(parts[i]);
-                    string one = m != null ? m.Text.Replace("~", "").TrimEnd('.') : Words(parts[i]);
+                    MenuItem m = _app.AnyItem(parts[i]);
+                    string one = m != null ? m.Text.Replace("~", "").TrimEnd('.') : Named(parts[i]);
                     all += (i == 0 ? "" : i == 1 ? " (else: " : ", ") + one;
                 }
                 return parts.Length > 1 ? all + ")" : all;
             }
-            MenuItem it = _app.MainItem(command);
+            MenuItem it = _app.AnyItem(command);
             if (it == null) {
-                return Words(command);
+                return Named(command);
             }
             string text = it.Text.Replace("~", "").TrimEnd('.');
             return it.Hint != null && it.Hint.Length > 0 ? text + ": " + it.Hint : text;
         }
 
-        /// <summary>A command's name in words ("window.close": "Window close").</summary>
-        static string Words(string command) {
-            string w = command.Replace('.', ' ').Replace('-', ' ');
-            return w.Length > 0 ? char.ToUpperInvariant(w[0]) + w.Substring(1) : w;
+        /// <summary>The title of a command without a menu entry: the program's (CommandTitles), else its name in words ("window.close": "Window Close").</summary>
+        string Named(string command) {
+            string title;
+            if (_app.CommandTitles.TryGetValue(command, out title)) {
+                return title;
+            }
+            char[] w = command.Replace('.', ' ').Replace('-', ' ').ToCharArray();
+            for (int i = 0; i < w.Length; i++) {
+                if (i == 0 || w[i - 1] == ' ') {
+                    w[i] = char.ToUpperInvariant(w[i]);
+                }
+            }
+            return new string(w);
         }
 
         /// <summary>Help &gt; About: name, version and AboutText.</summary>

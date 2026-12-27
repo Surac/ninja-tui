@@ -39,6 +39,7 @@ script page md:demo/page.md
 script big big:
 script wave wave:demo/wave.vcd
 script term term:
+script keys
 script dots dots:
 script frames frames:
 exit $fail

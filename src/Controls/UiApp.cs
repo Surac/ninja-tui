@@ -195,6 +195,8 @@ namespace NjTui {
 
         /// <summary>Commands that run others: the name, then the commands it may run, joined by '|' (lists of keys show their texts).</summary>
         public readonly Dictionary<string, string> CommandAlias = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Names of commands no menu of the bar holds (in title case), shown in lists of keys.</summary>
+        public readonly Dictionary<string, string> CommandTitles = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>A copy of the key bindings (the newest last).</summary>
         public List<KeyBinding> Bindings() {
@@ -1306,6 +1308,22 @@ namespace NjTui {
                 for (int k = 0; k < Menus[i].All.Count; k++) {
                     if (Menus[i].All[k].Command == command) {
                         return Menus[i].All[k];
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The entry of a command in any menu of the bar, also one hidden right now (null: none).</summary>
+        internal MenuItem AnyItem(string command) {
+            MenuItem found = MainItem(command);
+            if (found != null || _menuMaster == null) {
+                return found;
+            }
+            for (int i = 0; i < _menuMaster.Count; i++) {
+                for (int k = 0; k < _menuMaster[i].All.Count; k++) {
+                    if (_menuMaster[i].All[k].Command == command) {
+                        return _menuMaster[i].All[k];
                     }
                 }
             }

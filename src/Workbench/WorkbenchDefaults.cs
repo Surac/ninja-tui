@@ -71,6 +71,10 @@ namespace NjTui {
             Command("window.tile", TileEditorGroups);
             Command("window.cascade", JoinEditorGroups);
             Bind("Ctrl+B", "view.sidebar");
+            CommandTitles["window.next"] = "Next Window";
+            CommandTitles["window.prev"] = "Previous Window";
+            CommandTitles["view.panel"] = "Panel";
+            CommandTitles["view.sidebar"] = "Side Bar";
             Bind("Alt+J", "view.panel");
             Bind("Alt+Z", "window.zoom");
             Bind("Ctrl+\\", "view.split");

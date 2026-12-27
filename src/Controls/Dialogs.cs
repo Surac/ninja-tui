@@ -641,6 +641,19 @@ namespace NjTui {
                     tall = null;
                 }
             }
+            int shrink = 0;                                     // a terminal grown too low: the biggest list gives up rows
+            Control low = null;
+            if (App != null && App.Screen != null && _baseH > MaxHeight(App.Screen)) {
+                for (int i = 0; i < Controls.Count; i++) {
+                    Control c = Controls[i];
+                    if ((c is ListBox || c is ListView || c is TreeView) && c.BaseH > 3 && (low == null || c.BaseH > low.BaseH)) {
+                        low = c;
+                    }
+                }
+                if (low != null) {
+                    shrink = Math.Min(_baseH - MaxHeight(App.Screen), low.BaseH - 3);
+                }
+            }
             int[] grow = new int[Controls.Count];
             int[] last = new int[Controls.Count];               // the last column each control covers
             for (int i = 0; i < Controls.Count; i++) {
@@ -657,7 +670,7 @@ namespace NjTui {
                     need = Math.Max(need, c.BaseH + extraRows);
                 }
                 grow[i] = Math.Max(0, need - c.BaseH);
-                c.Height = Math.Max(c.BaseH, need);
+                c.Height = c == low ? c.BaseH - shrink : Math.Max(c.BaseH, need);
                 last[i] = grow[i] > 0 ? right : c.Left + Math.Max(1, c.Width) - 1;
             }
             bool[] done = new bool[Controls.Count];
@@ -685,7 +698,16 @@ namespace NjTui {
                 c.FlowRY = c.Top;
                 c.FlowH = c.Height;
             }
-            int h = _baseH + Math.Max(0, newBottom - oldBottom);
+            int h = _baseH - shrink + Math.Max(0, newBottom - oldBottom);
+            if (shrink > 0) {                                   // what lies below the shrunk list moves up with its end
+                for (int i = 0; i < Controls.Count; i++) {
+                    Control c = Controls[i];
+                    if (c != low && c.BaseRY >= low.BaseRY + low.BaseH) {
+                        c.Top -= shrink;
+                        c.FlowRY = c.Top;
+                    }
+                }
+            }
             if (App != null && App.Screen != null) {
                 h = Math.Min(h, MaxHeight(App.Screen));          // at most 85 % of the screen, between the menu bar and the footer line; more content scrolls
             }

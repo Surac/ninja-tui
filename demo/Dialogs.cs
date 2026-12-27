@@ -80,6 +80,8 @@ namespace TuiDemo {
                 app.AddWindow(page);
                 app.DockWindow(page, DockSite.Editor, 0);
             });
+            AppKit kit = new AppKit(app);
+            Add(menu, "~K~eyboard Shortcuts...", kit.ShowKeys);
             return menu;
         }
 

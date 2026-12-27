@@ -1,0 +1,17 @@
+# Help > Keyboard Shortcuts: after the terminal grows lower, the list gives up rows and the buttons stay
+resize 160 45
+keys \eh
+wait 200
+keys k
+wait 200
+expect Defaults
+resize 80 14
+wait 900
+expect Defaults
+expect Remove
+resize 80 25
+wait 900
+expect Defaults
+keys \e
+wait 300
+absent Defaults
