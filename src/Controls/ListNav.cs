@@ -170,6 +170,7 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && row >= 0 && row < Rows) {
                 int k = Top + row;
                 if (k >= Count) {
+                    _lastClickItem = -1;        // the next click on an item is a first one
                     return true;
                 }
                 bool dbl = ClickActivates || k == _lastClickItem && e.Clicks >= 2;

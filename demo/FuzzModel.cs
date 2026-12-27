@@ -875,13 +875,16 @@ namespace TuiDemo {
             }
         }
 
-        /// <summary>Runs --fuzz-model [--seconds N] [--seed N] [--only KIND]; every first mismatch of a subject and input kind is printed
+        /// <summary>Runs --fuzz-model [--seconds N] [--seed N] [--only KIND] [--session N]; every first mismatch of a subject and input kind is printed
         /// with the steps before it; exit status 1 when there was one.</summary>
         public static int Run(string[] args) {
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
             double seconds = 60;
-            int seed = 1, only = -1;
+            int seed = 1, only = -1, one = -1;
             for (int i = 1; i + 1 < args.Length; i += 2) {
+                if (args[i] == "--session") {       // replays one session of a report
+                    one = int.Parse(args[i + 1], CultureInfo.InvariantCulture);
+                }
                 if (args[i] == "--only") {
                     only = int.Parse(args[i + 1], CultureInfo.InvariantCulture);
                 }
@@ -894,9 +897,9 @@ namespace TuiDemo {
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
             HashSet<string> seen = new HashSet<string>();
             long end = Environment.TickCount64 + (long)(seconds * 1000);
-            int session = 0;
+            int session = one >= 0 ? one : 0;
             long steps = 0;
-            while (Environment.TickCount64 < end) {
+            while (Environment.TickCount64 < end && (one < 0 || session == one)) {
                 Random r = new Random(unchecked(seed * 1000003 + session));
                 Subject subject = Make(only >= 0 ? only : session % Kinds, r);
                 VirtualTerminal term = new VirtualTerminal(session / Kinds % 2 == 0 ? 80 : 160, session / Kinds % 2 == 0 ? 25 : 45);
@@ -949,7 +952,7 @@ namespace TuiDemo {
                     if (wrong != null) {
                         string key = subject.Name + " " + what.Split(' ')[0] + " " + wrong.Split(':')[0];
                         if (seen.Add(key)) {
-                            int first = Math.Max(0, log.Count - 12);
+                            int first = one >= 0 ? 0 : Math.Max(0, log.Count - 12);
                             Stdio.Out.WriteLine("MISMATCH " + subject.Name + " (seed " + seed + " session " + session + " step " + k + "): " + wrong
                                 + "\n  last inputs: " + string.Join(", ", log.GetRange(first, log.Count - first).ToArray()));
                         }

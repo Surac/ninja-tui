@@ -12,7 +12,7 @@ namespace TuiDemo {
         const int AtName = 0, AtList = 1, AtTree = 2, AtOk = 3, AtUp = 4, AtCancel = 5;
 
         /// <summary>The folder all fuzzed dialogs live in.</summary>
-        public static readonly string Base = Path.Combine(Path.GetTempPath(), "tui-fuzz-files");
+        public static readonly string Base = Path.Combine(Path.GetTempPath(), "tui-fuzz-files-" + Environment.ProcessId);
 
         readonly bool _save;
         UiApp _app;

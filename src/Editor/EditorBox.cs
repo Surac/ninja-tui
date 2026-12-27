@@ -603,6 +603,7 @@ namespace NjTui {
 
         /// <summary>Inserts text (may contain LF) at a position; returns the end position.</summary>
         void RawInsert(int l, int c, string text, out int el, out int ec) {
+            _wantCol = -1;              // after a change, Up and Down start from the caret again
             string[] parts = text.Split('\n');
             string line = Lines[l];
             if (c > line.Length) {
@@ -630,6 +631,7 @@ namespace NjTui {
 
         /// <summary>Removes the text between two positions and returns it.</summary>
         string RawDelete(int l1, int c1, int l2, int c2) {
+            _wantCol = -1;              // after a change, Up and Down start from the caret again
             string removed = TextRange(l1, c1, l2, c2);
             string head = Lines[l1].Substring(0, c1);
             string tail = Lines[l2].Substring(c2);
