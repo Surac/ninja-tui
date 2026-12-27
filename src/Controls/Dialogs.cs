@@ -399,6 +399,17 @@ namespace NjTui {
         public bool GrowWide { get; set; } = true;
         /// <summary>Set by DialogBuilder: sizes and arranges the dialog again for the terminal</summary>
         public Action<Dialog> Relayout { get; set; }
+        internal Action Rearrange;      // places the controls anew when the terminal has another size
+        int _arrangedW, _arrangedH;     // the screen size Rearrange ran for
+
+        /// <summary>Runs Rearrange when the screen has another size than the last time.</summary>
+        internal void ArrangeForScreen() {
+            if (Rearrange != null && (App.Screen.Width != _arrangedW || App.Screen.Height != _arrangedH)) {
+                _arrangedW = App.Screen.Width;
+                _arrangedH = App.Screen.Height;
+                Rearrange();
+            }
+        }
         /// <summary>
         /// Name of a text icon (TextIcons.Names) shown at the left under the title; the dialog grows by its width and
         /// the controls move right (a dialog that gets too wide narrows as usual, its controls stay right of the icon).
@@ -605,6 +616,7 @@ namespace NjTui {
         /// frame) and moves what lies below a grown control down; the dialog grows with them, within the screen.
         /// </summary>
         public void Flow() {
+            ArrangeForScreen();
             if (Relayout != null) {             // a dialog built by the layouter arranges itself
                 Relayout(this);
                 return;

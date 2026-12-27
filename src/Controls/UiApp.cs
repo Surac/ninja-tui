@@ -1818,60 +1818,62 @@ namespace NjTui {
         int Ask(string title, string text, int chosen, string[] buttons) {
             Dialog d = new Dialog(title, 0, 0);
             string[] lines = text.Split('\n');
-            int w = 30;
-            for (int i = 0; i < lines.Length; i++) {
-                if (lines[i].Length + 6 > w) {
-                    w = lines[i].Length + 6;
-                }
-            }
-            int bw = 0;
-            for (int i = 0; i < buttons.Length; i++) {
-                bw += Hot.Length(buttons[i]) + 6;
-            }
-            if (bw + 4 > w) {
-                w = bw + 4;
-            }
-            if (w > Screen.Width - 4) {
-                w = Screen.Width - 4;
-            }
-            // the buttons go into as many rows as the dialog's width needs
-            List<int> rowOf = new List<int>();
-            List<int> rowWidth = new List<int>();
-            int row = 0;
-            int used = 0;
-            for (int i = 0; i < buttons.Length; i++) {
-                int bwi = Hot.Length(buttons[i]) + 6;
-                if (used > 0 && used + bwi > w - 2) {
-                    rowWidth.Add(used);
-                    row++;
-                    used = 0;
-                }
-                rowOf.Add(row);
-                used += bwi;
-            }
-            rowWidth.Add(used);
-            int h = lines.Length + 5 + rowWidth.Count;
-            d.Center(w, h, this);
+            d.Center(30, lines.Length + 6, this);       // the dialog knows the program before controls come in
             for (int i = 0; i < lines.Length; i++) {
                 d.Add(new Label(2, 2 + i, lines[i], null));
             }
-            int bx = 0;
-            int lastRow = -1;
+            List<Button> all = new List<Button>();
             for (int i = 0; i < buttons.Length; i++) {
-                if (rowOf[i] != lastRow) {
-                    lastRow = rowOf[i];
-                    bx = Math.Max(1, (w - rowWidth[lastRow]) / 2);
-                }
-                Button b = new Button(bx, h - 2 - rowWidth.Count + rowOf[i], buttons[i], DialogResult.Ok);
+                Button b = new Button(1, 0, buttons[i], DialogResult.Ok);
                 int index = i;
                 b.Click += delegate(object sender, EventArgs args) { d.Choose(index); };
                 b.Default = i == chosen;
                 d.Add(b);
+                all.Add(b);
                 if (i == chosen) {
                     d.FocusOn(b);
                 }
-                bx += Hot.Length(buttons[i]) + 6;
             }
+            d.Rearrange = delegate() {                  // also for another terminal size: the buttons take the rows they need
+                int w = 30;
+                for (int i = 0; i < lines.Length; i++) {
+                    w = Math.Max(w, lines[i].Length + 6);
+                }
+                int bw = 0;
+                for (int i = 0; i < buttons.Length; i++) {
+                    bw += Hot.Length(buttons[i]) + 6;
+                }
+                w = Math.Min(Math.Max(w, bw + 4), Screen.Width - 4);
+                List<int> rowOf = new List<int>();
+                List<int> rowWidth = new List<int>();
+                int row = 0;
+                int used = 0;
+                for (int i = 0; i < buttons.Length; i++) {
+                    int bwi = Hot.Length(buttons[i]) + 6;
+                    if (used > 0 && used + bwi > w - 2) {
+                        rowWidth.Add(used);
+                        row++;
+                        used = 0;
+                    }
+                    rowOf.Add(row);
+                    used += bwi;
+                }
+                rowWidth.Add(used);
+                int h = lines.Length + 5 + rowWidth.Count;
+                d.Center(w, h, this);
+                int bx = 0;
+                int lastRow = -1;
+                for (int i = 0; i < buttons.Length; i++) {
+                    if (rowOf[i] != lastRow) {
+                        lastRow = rowOf[i];
+                        bx = Math.Max(1, (w - rowWidth[lastRow]) / 2);
+                    }
+                    all[i].Left = bx;
+                    all[i].Top = h - 2 - rowWidth.Count + rowOf[i];
+                    bx += Hot.Length(buttons[i]) + 6;
+                }
+            };
+            d.ArrangeForScreen();
             Exec(d);
             return d.Choice;
         }
