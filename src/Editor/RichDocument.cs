@@ -1869,6 +1869,13 @@ namespace NjTui {
             q.Bullet = p.Bullet;
             q.Number = p.Number;
             q.Table = p.Table;
+            if (p.Bullet || p.Number) {
+                q.Depth = p.Depth;                              // the new item stands on the same level
+                if (p.Task > 0) {
+                    q.Task = c == 0 ? p.Task : 1;               // the text keeps its tick, a new item is open
+                    p.Task = c == 0 ? 1 : p.Task;
+                }
+            }
             q.Kind = p.Kind == (int)RichKind.Quote || p.Kind == (int)RichKind.Code ? p.Kind : 0;     // blocks go on
             q.Left = p.Left;
             q.Right = p.Right;
