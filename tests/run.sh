@@ -40,6 +40,7 @@ script big big:
 script wave wave:demo/wave.vcd
 script term term:
 script keys
+script paste rich:demo/empty.txt
 script dots dots:
 script frames frames:
 exit $fail

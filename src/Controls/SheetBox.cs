@@ -77,8 +77,8 @@ namespace NjTui {
     /// it from a blank). Typing replaces a cell, Backspace empties it and starts typing, F2 edits it, Enter moves down
     /// (Shift+Enter up). While editing, Enter/Tab take the text and move on, Esc drops it; after typing, Up/Down take it
     /// too (else they move between its lines); F4 switches the reference at the caret between A1, $A$1, A$1 and $A1.
-    /// Alt+Enter or Ctrl+J start a new line in the cell; Ctrl+Enter writes the text into every selected cell (in one cell
-    /// it starts a new line; terminals without enhanced keys send Ctrl+J and Ctrl+Enter alike). Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
+    /// Alt+Enter or Ctrl+J start a new line in the cell; Ctrl+Enter writes the text into every selected cell, also into
+    /// a single one (terminals without enhanced keys send Ctrl+J and Ctrl+Enter alike: in one cell that starts a new line). Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
     /// goes back to the column the row began in. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
     /// select a column or row, the line after a column head drags its width
     /// (a double click fits it to the texts), the mark at the selection's lower right corner drags to fill the cells
@@ -1222,7 +1222,8 @@ namespace NjTui {
             bool ctrlEnter = (e.Code == KeyCode.Enter && !e.Alt && (e.Ctrl || e.LineFeed))
                 || (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'j' || e.Ch == 'J'));
             bool several = _row != _anchorRow || _col != _anchorCol;
-            bool newLine = (e.Code == KeyCode.Enter && e.Alt) || (ctrlEnter && !several);
+            bool fill = ctrlEnter && (several || (e.Code == KeyCode.Enter && !e.LineFeed));     // a LineFeed may be Ctrl+J
+            bool newLine = (e.Code == KeyCode.Enter && e.Alt) || (ctrlEnter && !fill);
             if (e.Code == KeyCode.F4 && !e.Ctrl && !e.Alt) {
                 CycleReference();
                 return;
@@ -1247,7 +1248,7 @@ namespace NjTui {
             _refStart = -1;
             if (e.Code == KeyCode.Esc) {
                 CancelEdit();
-            } else if (ctrlEnter && several) {
+            } else if (fill) {
                 FillSelection();
             } else if (newLine) {
                 _edit = _edit.Insert(_caret, "\n");

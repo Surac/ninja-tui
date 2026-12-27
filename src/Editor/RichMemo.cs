@@ -1592,7 +1592,9 @@ namespace NjTui {
                 Changed();
                 return;
             }
+            _doc.Break();                       // a paste is a step of its own, also of a single character
             InsertText(text);
+            _doc.Break();
         }
 
         // ---- layout ----

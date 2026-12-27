@@ -1,0 +1,12 @@
+# a paste is an undo step of its own, also of a single character; typing around it stays apart
+wait 300
+keys MlNY
+keys \e[200~d\e[201~
+keys \x1a
+expect MlNY
+absent MlNYd
+keys \e[200~e\e[201~
+keys fg
+keys \x1a
+expect MlNYe
+absent MlNYef
