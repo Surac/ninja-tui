@@ -199,6 +199,7 @@ namespace NjTui {
             }
             if (a.Length > 0) {
                 Emu.Feed(a);
+                FollowSelection();
             }
             if (b.Length > 0) {
                 Lower.Feed(b);
@@ -404,6 +405,7 @@ namespace NjTui {
             for (int i = 0; i < n; i++) {
                 Emu.Feed(chars[i]);
             }
+            FollowSelection();
         }
 
         /// <summary>Sends bytes to the host (shown too when LocalEcho is on).</summary>
@@ -663,6 +665,33 @@ namespace NjTui {
 
         int _selL = -1, _selC, _endL, _endC;   // the selection: absolute rows (scrollback first) and columns
         bool _selecting;
+        long _selDropped;                      // Emu.DroppedRows the selection's rows are counted from
+
+        /// <summary>Moves the selection with its rows when the oldest leave the scrollback; gone when all of it has left.</summary>
+        void FollowSelection() {
+            long gone = Emu.DroppedRows - _selDropped;
+            _selDropped = Emu.DroppedRows;
+            if (_selL < 0 || gone <= 0) {
+                return;
+            }
+            if (_selL < gone && _endL < gone) {
+                _selL = -1;
+                _selecting = false;
+                return;
+            }
+            if (_selL < gone) {
+                _selL = 0;
+                _selC = 0;
+            } else {
+                _selL -= (int)gone;
+            }
+            if (_endL < gone) {
+                _endL = 0;
+                _endC = 0;
+            } else {
+                _endL -= (int)gone;
+            }
+        }
 
         /// <summary>True when a cell of an absolute row lies in the selection.</summary>
         bool Selected(int line, int col) {
@@ -868,6 +897,7 @@ namespace NjTui {
                         return false;
                     }
                     _selL = line;
+                    _selDropped = Emu.DroppedRows;
                     _selC = col;
                     _endL = line;
                     _endC = col;

@@ -168,6 +168,8 @@ namespace NjTui {
         public TermRow[] Rows { get; set; }
         /// <summary>Rows that scrolled off the top of the main screen, oldest first.</summary>
         public readonly List<TermRow> Scrollback = new List<TermRow>();
+        /// <summary>Rows that left the front of Scrollback so far; a row's index plus this stays the same while it is kept.</summary>
+        public long DroppedRows { get; private set; }
         /// <summary>The most rows Scrollback keeps.</summary>
         public int MaxScrollback { get; set; } = 2000;
         /// <summary>Columns.</summary>
@@ -349,6 +351,7 @@ namespace NjTui {
             TermRow stored = r.Trimmed();
             Scrollback.Add(stored);
             if (Scrollback.Count > MaxScrollback) {
+                DroppedRows += Scrollback.Count - MaxScrollback;
                 Scrollback.RemoveRange(0, Scrollback.Count - MaxScrollback);
             }
             return stored;
@@ -914,6 +917,7 @@ namespace NjTui {
                 }
             }
             if (how == 3 && _emu == "xterm") {
+                DroppedRows += Scrollback.Count;
                 Scrollback.Clear();
             }
         }
