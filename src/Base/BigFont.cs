@@ -1,5 +1,5 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
-// half blocks, quadrant blocks or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
+// half blocks, quadrant blocks (a face of their own) or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
 // into the library. Text 2 rows high has no block font of its own: Sixel draws it from the large letters in the
 // cells of the 3 row font made narrower; without Sixel each character is the terminal's, spread over those cells.
 using System;
@@ -31,6 +31,7 @@ namespace NjTui {
         public readonly bool Bold;
         readonly Dictionary<char, byte[][]> _glyphs;   // pixel rows from the top, a grey step 0 to 15 per column
         readonly Dictionary<char, int> _widths;
+        readonly Dictionary<char, ulong[]> _quads = new Dictionary<char, ulong[]>();   // quadrant face: two bits per column, bit 0 = left
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
@@ -84,6 +85,7 @@ namespace NjTui {
             all[1]._taller = all[3];
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
+                bool quads = false;
                 string line;
                 while ((line = reader.ReadLine()) != null) {
                     if (line.Length == 0 || (font == null && line[0] == '#')) {
@@ -91,11 +93,24 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         int rows = line[1] - '0';
-                        font = all[(rows - 2) * 2 + (line.EndsWith("bold", StringComparison.Ordinal) ? 1 : 0)];
+                        quads = line.EndsWith(" quadrant", StringComparison.Ordinal);
+                        font = all[(rows - 2) * 2 + (line.Contains(" bold") ? 1 : 0)];
                         continue;
                     }
                     string[] parts = line.Split(' ');
                     char c = (char)int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    if (quads) {
+                        ulong[] bits = new ulong[parts.Length - 1];
+                        for (int y = 0; y < bits.Length; y++) {
+                            for (int x = 0; x < parts[y + 1].Length; x++) {
+                                if (parts[y + 1][x] == '#') {
+                                    bits[y] |= 1UL << x;
+                                }
+                            }
+                        }
+                        font._quads[c] = bits;
+                        continue;
+                    }
                     byte[][] pixels = new byte[parts.Length - 1][];
                     for (int y = 0; y < pixels.Length; y++) {
                         pixels[y] = new byte[parts[y + 1].Length];
@@ -176,8 +191,8 @@ namespace NjTui {
             return y >= 0 && y < pixels.Length && x >= 0 && x < pixels[y].Length ? pixels[y][x] : 0;
         }
 
-        /// <summary>One screen row of a text as quadrant blocks: where a slanted or round stroke steps, the half of the empty
-        /// pixel beside the stroke is filled; row runs from 0 to Rows - 1.</summary>
+        /// <summary>One screen row of a text as quadrant blocks, from the font's quadrant face; row runs from 0 to
+        /// Rows - 1.</summary>
         public string QuadrantRow(string text, int row) {
             StringBuilder line = new StringBuilder();
             for (int i = 0; i < text.Length; i++) {
@@ -201,7 +216,8 @@ namespace NjTui {
                     if (_taller != null) {                  // the terminal's letter, on the lower row
                         line[x] = row == Rows - 1 && x == (width - 2) / 2 ? c : ' ';
                     } else if (quadrants) {
-                        line[x] = BlockCells.Quadrant(Halves(c, x, 2 * row) | (Halves(c, x, 2 * row + 1) << 2));
+                        ulong[] bits = _quads[Has(c) ? c : '?'];
+                        line[x] = BlockCells.Quadrant((int)(bits[2 * row] >> (2 * x) & 3) | (int)(bits[2 * row + 1] >> (2 * x) & 3) << 2);
                     } else {
                         bool upper = Pixel(c, x, 2 * row);
                         bool lower = Pixel(c, x, 2 * row + 1);
@@ -302,28 +318,6 @@ namespace NjTui {
             double top = (Pixel(c, x0, y0) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0) ? fx : 0);
             double bottom = (Pixel(c, x0, y0 + 1) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0 + 1) ? fx : 0);
             return top * (1 - fy) + bottom * fy;
-        }
-
-        /// <summary>The two halves of a font pixel as bits (1 left, 2 right): both of a set pixel; of a grey one in the step
-        /// of a slanted or round stroke the half beside the stroke.</summary>
-        int Halves(char c, int x, int y) {
-            int level = Level(c, x, y);
-            if (level >= SetLevel) {
-                return 3;
-            }
-            if (level == 0) {
-                return 0;
-            }
-            int halves = 0;
-            for (int dy = -1; dy <= 1; dy += 2) {
-                if (Pixel(c, x - 1, y) && Pixel(c, x, y + dy) && !Pixel(c, x - 1, y + dy)) {
-                    halves |= 1;
-                }
-                if (Pixel(c, x + 1, y) && Pixel(c, x, y + dy) && !Pixel(c, x + 1, y + dy)) {
-                    halves |= 2;
-                }
-            }
-            return halves;
         }
 
         /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>
