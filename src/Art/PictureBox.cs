@@ -96,7 +96,7 @@ namespace NjTui {
             return kind == PixelRaster.Sextant ? 3 : 2;
         }
 
-        /// <summary>Draws one cell from its pixels (row by row); a cell has two colours, the two farthest apart.</summary>
+        /// <summary>Draws one cell from its pixels (row by row); a cell has two colours, the pair of its own colours with the smallest error.</summary>
         public static void Draw(Screen s, int x, int y, int[] q, PixelRaster kind, byte attr) {
             if (kind == PixelRaster.Half) {
                 s.Put(x, y, s.Ascii ? ' ' : '▀', attr);
@@ -105,12 +105,16 @@ namespace NjTui {
                 return;
             }
             int n = 2 * Down(kind);
-            int a = q[0], b = q[0], best = -1;
+            int a = q[0], b = q[0];
+            long best = long.MaxValue;
             for (int i = 0; i < n; i++) {
                 for (int j = i + 1; j < n; j++) {
-                    int d = Distance(q[i], q[j]);
-                    if (d > best) {
-                        best = d;
+                    long error = 0;
+                    for (int k = 0; k < n && error < best; k++) {
+                        error += Math.Min(Distance(q[k], q[i]), Distance(q[k], q[j]));
+                    }
+                    if (error < best) {
+                        best = error;
                         a = q[i];
                         b = q[j];
                     }
