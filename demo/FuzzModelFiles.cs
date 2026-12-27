@@ -21,7 +21,6 @@ namespace TuiDemo {
         int _selected, _focus;
         bool _box;                          // a message box lies on the dialog
         bool _fresh = true;                 // the name line was not edited: a key replaces all of it
-        bool _waiting;                      // the dialog gave an answer and the next one has not been looked at
         readonly List<string> _expected = new List<string>(), _results = new List<string>();
 
         /// <summary>Open or save comes from the random source; the folder tree is made once.</summary>
