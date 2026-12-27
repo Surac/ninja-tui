@@ -260,7 +260,10 @@ namespace NjTui {
                 }
                 todo.AddRange(r.Patterns);
                 string pat = r.MatchSrc ?? r.BeginSrc;
-                if (pat != null && (KeywordScope(r.Name) && r.MatchSrc != null || pat.Length <= 100 && (KeywordCapture(r.Captures) || KeywordCapture(r.BeginCaptures)))) {
+                if (pat != null) {
+                    pat = Regex.Replace(pat, "\\(\\?<\\d+>", "(");     // numbered groups read like plain ones
+                }
+                if (pat != null && (KeywordScope(r.Name) && r.MatchSrc != null || pat.Length <= 130 && (KeywordCapture(r.Captures) || KeywordCapture(r.BeginCaptures)))) {
                     PlainWords(pat, words, seen);
                 }
                 if (r.EndSrc != null && r.EndSrc.Length <= 100 && KeywordCapture(r.EndCaptures)) {
@@ -596,7 +599,7 @@ namespace NjTui {
                     }
                 } else if (c == '[') {
                     cls = true;
-                } else if (c == '(' && i + 3 < p.Length && p[i + 1] == '?' && p[i + 2] == '<' && p[i + 3] != '=' && p[i + 3] != '!') {
+                } else if (c == '(' && i + 3 < p.Length && p[i + 1] == '?' && p[i + 2] == '<' && p[i + 3] != '=' && p[i + 3] != '!' && !char.IsAsciiDigit(p[i + 3])) {   // (?<2>...) keeps its number
                     int gt = p.IndexOf('>', i);
                     if (gt > 0) {
                         b.Append('(');
