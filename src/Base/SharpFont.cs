@@ -49,6 +49,21 @@ namespace NjTui {
             return _all[bold ? 1 : 0];
         }
 
+        /// <summary>How far the descenders reach below the base line, as a share of the height of a capital.</summary>
+        public double Depth {
+            get {
+                const string deep = "gjpqy()\u00e7";
+                int under = 0;
+                for (int i = 0; i < deep.Length; i++) {
+                    Letter letter;
+                    if (_letters.TryGetValue(deep[i], out letter)) {
+                        under = Math.Max(under, letter.Height - letter.Above);
+                    }
+                }
+                return (double)under / _cap;
+            }
+        }
+
         /// <summary>True when the character has a letter (box drawing and block characters stay blocks: they must meet).</summary>
         public bool Has(char c) {
             return _letters.ContainsKey(c);
