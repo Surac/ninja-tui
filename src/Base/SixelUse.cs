@@ -17,7 +17,7 @@ namespace NjTui {
         TabEdges = 4,
         /// <summary>Big text (headings, big cells and paragraphs) with real pixels.</summary>
         BigText = 8,
-        /// <summary>Picture views (PictureMode.Auto).</summary>
+        /// <summary>Picture views (Raster automatic).</summary>
         Pictures = 16,
         /// <summary>Every kind.</summary>
         All = Symbols | Seals | TabEdges | BigText | Pictures

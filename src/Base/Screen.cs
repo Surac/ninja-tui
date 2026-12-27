@@ -103,9 +103,9 @@ namespace NjTui {
         public int Width { get; set; }
         /// <summary>Rows.</summary>
         public int Height { get; set; }
-        char[] _ch;
+        int[] _ch;                     // per cell: the Unicode code point shown
         byte[] _at;
-        char[] _oldCh;
+        int[] _oldCh;
         byte[] _oldAt;
         byte[] _st;                     // per cell: text style bits (StyleBold ...), 0 = plain
         byte[] _oldSt;
@@ -122,7 +122,6 @@ namespace NjTui {
         List<ScreenGraphic> _shown = new List<ScreenGraphic>();                 // those sent last
         long[] _hNew = new long[0], _hOld = new long[0];                        // the work arrays of ScrollRows
         int[] _votes, _gain, _sameRows;
-        readonly StringBuilder _gone = new StringBuilder();                     // removals of kitty images to send
         /// <summary>Check mode (UI fuzzer): where a drawn character fell outside the clip</summary>
         public HashSet<string> Overflows { get; set; }
         /// <summary>What is drawing now, for Overflows (null: not recorded)</summary>
@@ -164,9 +163,9 @@ namespace NjTui {
         public void Resize(int w, int h) {
             Width = w;
             Height = h;
-            _ch = new char[w * h];
+            _ch = new int[w * h];
             _at = new byte[w * h];
-            _oldCh = new char[w * h];
+            _oldCh = new int[w * h];
             _oldAt = new byte[w * h];
             _st = new byte[w * h];
             _oldSt = new byte[w * h];
@@ -188,8 +187,8 @@ namespace NjTui {
             _lastShape = -1;
         }
 
-        /// <summary>Sets one cell (clipped).</summary>
-        public void Put(int x, int y, char c, byte a) {
+        /// <summary>Sets one cell (clipped) to a character or a code point above U+FFFF (sextant blocks).</summary>
+        public void Put(int x, int y, int c, byte a) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 if (!RowsScroll || x < Clip.X || x >= Clip.X + Clip.W) {
                     Overflow(c);
@@ -207,7 +206,7 @@ namespace NjTui {
         }
 
         /// <summary>Check mode: notes that a visible character of the current Context was cut by the clip.</summary>
-        void Overflow(char c) {
+        void Overflow(int c) {
             if (Overflows != null && Context != null && c != ' ') {
                 lock (Overflows) {
                     Overflows.Add(Context);
@@ -260,16 +259,20 @@ namespace NjTui {
             return Sixel == SixelChoice.On || Sixel == SixelChoice.Setting && (SixelUses & ~SixelDropped & use) != 0;
         }
 
-        /// <summary>What big text that does not choose itself is drawn with here (never Default).</summary>
-        public BigPixels BigKind() {
-            if (Uses(SixelUse.BigText)) {
-                return BigPixels.Sixel;
-            }
-            return Sixel == SixelChoice.Off && DefaultBigPixels == BigPixels.Sixel ? BigPixels.Quadrant : DefaultBigPixels;
-        }
+        /// <summary>The user's graphics raster; null is automatic (Sixel where the terminal has it and the Sixel switch of
+        /// the use is on, else quadrants).</summary>
+        public PixelRaster? Raster { get; set; }
 
-        /// <summary>What big text is drawn with where it does not choose itself (never Default).</summary>
-        public BigPixels DefaultBigPixels { get; set; } = BigPixels.Half;
+        /// <summary>What graphics of a use are drawn with here: the control's own choice, else the user's Raster, else
+        /// automatic. Sixel without a terminal that shows it falls back to quadrants, an ASCII screen to half blocks.</summary>
+        public PixelRaster Resolve(SixelUse use, PixelRaster? choice = null) {
+            PixelRaster? wanted = choice ?? (Sixel == SixelChoice.On ? PixelRaster.Sixel : Raster);
+            PixelRaster raster = wanted ?? (Uses(use) ? PixelRaster.Sixel : PixelRaster.Quadrant);
+            if (raster == PixelRaster.Sixel && (!HasSixel || Sixel == SixelChoice.Off)) {
+                raster = PixelRaster.Quadrant;
+            }
+            return Ascii ? PixelRaster.Half : raster;
+        }
 
         /// <summary>The terminal shows Sixel pictures.</summary>
         public bool HasSixel { get; set; }
@@ -281,10 +284,10 @@ namespace NjTui {
         /// <summary>
         /// Draws a text in a big font from (x, y) over the font's rows, clipped; returns its width in columns.
         /// </summary>
-        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false, BigPixels pixels = BigPixels.Default) {
+        public int Big(int x, int y, string text, BigFont font, byte a, bool smooth = false, PixelRaster? raster = null) {
             int width = 0;
             for (int row = 0; row < font.Rows; row++) {
-                width = BigRow(x, y + row, text, font, row, a, smooth, -1, pixels);
+                width = BigRow(x, y + row, text, font, row, a, smooth, -1, raster);
             }
             return width;
         }
@@ -292,13 +295,12 @@ namespace NjTui {
         /// <summary>
         /// Draws one screen row of a text in a big font; returns its width in columns. smooth adds a grey step (half way
         /// between text and background color, from the 256-color palette) in slanted and round strokes; without 256
-        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. pixels
-        /// says what it is drawn with; the grey steps belong to half blocks, Sixel pixels are always anti-aliased.
+        /// colors it changes nothing. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. raster
+        /// says what it is drawn with (null: Resolve); the grey steps belong to half blocks, Sixel pixels are always
+        /// anti-aliased.
         /// </summary>
-        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1, BigPixels pixels = BigPixels.Default) {
-            if (pixels == BigPixels.Default) {
-                pixels = BigKind();
-            }
+        public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = false, int color = -1, PixelRaster? raster = null) {
+            PixelRaster pixels = Resolve(SixelUse.BigText, raster);
             // whole letters only: a text that passes the right edge ends before the first letter that does not fit
             int room = Math.Min(Clip.X + Clip.W, Width) - x;
             if (y >= Clip.Y && y < Clip.Y + Clip.H && font.Measure(text) - 1 > room) {      // the blank column after the last letter may miss
@@ -307,46 +309,74 @@ namespace NjTui {
                     return 0;
                 }
             }
-            if (pixels == BigPixels.Sixel && BigSixel(x, y, text, font, row, a, color)) {
+            if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color)) {
                 return font.Measure(text);
             }
-            bool quadrants = pixels != BigPixels.Half && !Ascii;
-            string line = quadrants ? font.QuadrantRow(text, row) : font.Row(text, row);
-            for (int i = 0; i < line.Length; i++) {
-                Put(x + i, y, line[i], a);
-                if (color >= 0 && line[i] != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
+            if (pixels == PixelRaster.Sextant && !font.HasSextants(text)) {
+                pixels = PixelRaster.Quadrant;
+            }
+            int[] codes = pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
+            string line = codes != null ? null : pixels == PixelRaster.Half ? font.Row(text, row) : font.QuadrantRow(text, row);
+            int length = codes != null ? codes.Length : line.Length;
+            for (int i = 0; i < length; i++) {
+                int code = codes != null ? codes[i] : line[i];
+                Put(x + i, y, code, a);
+                if (color >= 0 && code != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
                     SetFgRgb(x + i, y, color);
                 }
             }
-            if (quadrants || font.Rows < 3 || !smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
-                return line.Length;
+            if (!smooth || !Color256 || Rgb == null || Rgb.Length < 16) {
+                return length;
             }
-            int fg = color >= 0 ? color : Rgb[a & 15];
-            int bg = Rgb[(a >> 4) & 15];
+            int[] levels = new int[pixels == PixelRaster.Half ? 2 : pixels == PixelRaster.Quadrant ? 4 : 6];
             int column = x;
             for (int i = 0; i < text.Length; i++) {
                 int width = font.WidthOf(text[i]);
                 for (int k = 0; k < width; k++, column++) {
-                    int upper = font.Level(text[i], k, 2 * row);
-                    int lower = font.Level(text[i], k, 2 * row + 1);
-                    bool grey = upper > 0 && upper < BigFont.FullLevel || lower > 0 && lower < BigFont.FullLevel;
-                    if (!grey || column < Clip.X || y < Clip.Y || column >= Clip.X + Clip.W || y >= Clip.Y + Clip.H) {
-                        continue;
-                    }
-                    bool top = upper >= lower;                  // the character shows the brighter half
-                    int bright = top ? upper : lower, dim = top ? lower : upper;
-                    Put(column, y, upper == lower ? '█' : top ? '▀' : '▄', a);
-                    if (bright < BigFont.FullLevel) {
-                        SetFgRgb(column, y, Blend(fg, bg, bright));
-                    } else if (color >= 0) {
-                        SetFgRgb(column, y, color);
-                    }
-                    if (upper != lower && dim > 0) {
-                        SetBgRgb(column, y, Blend(fg, bg, dim));
+                    if (column >= Clip.X && y >= Clip.Y && column < Clip.X + Clip.W && y < Clip.Y + Clip.H && font.CellLevels(text[i], k, row, pixels, levels)) {
+                        GreyCell(column, y, pixels, levels, a, color);
                     }
                 }
             }
-            return line.Length;
+            return length;
+        }
+
+        /// <summary>Draws one cell of grey steps again where two colors show them: the darkest and the brightest step of
+        /// the cell are its colors, every pixel takes the nearer one. Cells of full and empty pixels only stay.</summary>
+        void GreyCell(int x, int y, PixelRaster raster, int[] levels, byte a, int color) {
+            int low = BigFont.FullLevel, high = 0;
+            bool grey = false;
+            for (int k = 0; k < levels.Length; k++) {
+                low = Math.Min(low, levels[k]);
+                high = Math.Max(high, levels[k]);
+                grey = grey || levels[k] > 0 && levels[k] < BigFont.FullLevel;
+            }
+            if (!grey) {
+                return;
+            }
+            int mask = 0;
+            for (int k = 0; k < levels.Length; k++) {
+                if (levels[k] - low >= high - levels[k]) {
+                    mask |= 1 << k;
+                }
+            }
+            int code;
+            if (raster == PixelRaster.Half) {
+                code = mask == 3 ? '█' : mask == 1 ? '▀' : '▄';
+            } else {
+                code = raster == PixelRaster.Sextant ? BlockCells.Sextant(mask) : BlockCells.Quadrant(mask);
+            }
+            Put(x, y, code, a);
+            int fore = color >= 0 ? color : Rgb[a & 15];
+            int back = Rgb[(a >> 4) & 15];
+            if (high < BigFont.FullLevel) {
+                SetFgRgb(x, y, Blend(fore, back, high));
+            } else if (color >= 0) {
+                SetFgRgb(x, y, color);
+            }
+            if (low > 0 && low < high) {
+                SetBgRgb(x, y, Blend(fore, back, low));
+            }
         }
 
         /// <summary>The 256 color nearest to a grey step between background and text color.</summary>
@@ -515,17 +545,17 @@ namespace NjTui {
                 || y >= Math.Min(Clip.Y + Clip.H, Height - 1)) {
                 return;
             }
-            _icons.Add((x, y, columns, picture, new string(_ch, y * Width + x, columns), around < Width ? around : -1, use));
+            _icons.Add((x, y, columns, picture, _ch.AsSpan(y * Width + x, columns).ToArray(), around < Width ? around : -1, use));
         }
 
-        readonly List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use)>();
+        readonly List<(int X, int Y, int Columns, IconPicture Picture, int[] Drawn, int Around, SixelUse Use)> _icons = new List<(int X, int Y, int Columns, IconPicture Picture, int[] Drawn, int Around, SixelUse Use)>();
         // the pictures made so far, by look: one that stays is encoded once
         readonly Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)> _iconData = new Dictionary<(IconPicture, int, int, int, int, int), (string Data, long Key)>();
 
         /// <summary>The frame is drawn: cells that still show the text form of a small picture become blank and get the picture.</summary>
         void MakeIconPictures() {
             for (int k = 0; k < _icons.Count; k++) {
-                (int X, int Y, int Columns, IconPicture Picture, string Drawn, int Around, SixelUse Use) icon = _icons[k];
+                (int X, int Y, int Columns, IconPicture Picture, int[] Drawn, int Around, SixelUse Use) icon = _icons[k];
                 if (icon.Y >= Height || icon.X + icon.Columns > Width) {
                     continue;
                 }
@@ -576,7 +606,7 @@ namespace NjTui {
             _ends.Add((x, y, left, tabX, backX, front, _ch[y * Width + x]));
         }
 
-        readonly List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn)> _ends = new List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn)>();
+        readonly List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, int Drawn)> _ends = new List<(int X, int Y, bool Left, int TabX, int BackX, bool Front, int Drawn)>();
         readonly Dictionary<(bool, int, int, int, int, int, int), (string Data, long Key)> _endData = new Dictionary<(bool, int, int, int, int, int, int), (string Data, long Key)>();
 
         /// <summary>The background of cell i as shown with 256 colors.</summary>
@@ -594,7 +624,7 @@ namespace NjTui {
             // the colors first: an end may be the neighbor another one reads
             (bool, int, int, int, int, int, int)[] looks = new (bool, int, int, int, int, int, int)[_ends.Count];
             for (int k = 0; k < _ends.Count; k++) {
-                (int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn) end = _ends[k];
+                (int X, int Y, bool Left, int TabX, int BackX, bool Front, int Drawn) end = _ends[k];
                 if (end.Y >= Height || end.X >= Width || end.TabX >= Width || end.BackX >= Width || _ch[end.Y * Width + end.X] != end.Drawn) {
                     continue;                                   // drawn over
                 }
@@ -609,7 +639,7 @@ namespace NjTui {
                 if (looks[k] == default) {
                     continue;
                 }
-                (int X, int Y, bool Left, int TabX, int BackX, bool Front, char Drawn) end = _ends[k];
+                (int X, int Y, bool Left, int TabX, int BackX, bool Front, int Drawn) end = _ends[k];
                 int i = end.Y * Width + end.X;
                 (string Data, long Key) made;
                 if (!_endData.TryGetValue(looks[k], out made)) {
@@ -742,7 +772,7 @@ namespace NjTui {
         }
 
         /// <summary>Sets one cell with its own RGB colors (0xRRGGBB); a terminal without 256 colors gets the attribute.</summary>
-        public void PutRgb(int x, int y, char c, int fg, int bg, byte fallback) {
+        public void PutRgb(int x, int y, int c, int fg, int bg, byte fallback) {
             if (x < Clip.X || y < Clip.Y || x >= Clip.X + Clip.W || y >= Clip.Y + Clip.H || x >= Width || y >= Height || x < 0 || y < 0) {
                 Overflow(c);
                 return;
@@ -774,12 +804,27 @@ namespace NjTui {
             _rgbB[y * Width + x] = rgb & 0xFFFFFF;
         }
 
-        /// <summary>Character of a cell; a blank outside the screen.</summary>
+        /// <summary>Character of a cell; a blank outside the screen, U+FFFD for a code point above U+FFFF.</summary>
         public char CharAt(int x, int y) {
+            int c = CodeAt(x, y);
+            return c > 0xFFFF ? '\uFFFD' : (char)c;
+        }
+
+        /// <summary>Code point of a cell; a blank outside the screen.</summary>
+        public int CodeAt(int x, int y) {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {
                 return ' ';
             }
             return _ch[y * Width + x];
+        }
+
+        /// <summary>Appends a code point as UTF-16 (a pair above U+FFFF); 0 is a blank.</summary>
+        static void AppendCode(StringBuilder sb, int c) {
+            if (c > 0xFFFF) {
+                sb.Append(char.ConvertFromUtf32(c));
+            } else {
+                sb.Append(c == 0 ? ' ' : (char)c);
+            }
         }
 
         /// <summary>The characters of the whole screen, one line per row, trailing blanks removed (for tests).</summary>
@@ -791,7 +836,7 @@ namespace NjTui {
                     end--;
                 }
                 for (int x = 0; x < end; x++) {
-                    sb.Append(_ch[y * Width + x]);
+                    AppendCode(sb, _ch[y * Width + x]);
                 }
                 sb.Append('\n');
             }
@@ -839,7 +884,7 @@ namespace NjTui {
         }
 
         /// <summary>Fills a rectangle.</summary>
-        public void Fill(Rect r, char c, byte a) {
+        public void Fill(Rect r, int c, byte a) {
             if (Overflows == null) {
                 // the rectangle cut to the clip and the screen once, then whole row pieces
                 int x0 = Math.Max(Math.Max(r.X, Clip.X), 0);
@@ -1018,7 +1063,7 @@ namespace NjTui {
                     } else {
                         Sgr(sb, FgKey(i), BgKey(i), _st[i]);
                     }
-                    sb.Append(_ch[i] == '\0' ? ' ' : _ch[i]);
+                    AppendCode(sb, _ch[i]);
                     Keep(i);
                     TouchGraphics(x, y);
                     _curX = x + 1;
@@ -1293,7 +1338,7 @@ namespace NjTui {
                     bool plain = true;
                     for (int k = _curX; k < x; k++) {
                         int i = y * Width + k;
-                        char c = _ch[i];
+                        int c = _ch[i];
                         bool blank = Blank(i) && (_curS & Lines) == 0;
                         if (c >= 0x80 || UnderPicture(k, y) || BgKey(i) != _curB || (!blank && (FgKey(i) != _curF || _st[i] != _curS))) {
                             plain = false;
@@ -1301,8 +1346,7 @@ namespace NjTui {
                     }
                     if (plain) {
                         for (int k = _curX; k < x; k++) {
-                            char c = _ch[y * Width + k];
-                            sb.Append(c == '\0' ? ' ' : c);
+                            AppendCode(sb, _ch[y * Width + k]);
                             TouchGraphics(k, y);
                         }
                         _curX = x;
@@ -1388,13 +1432,7 @@ namespace NjTui {
         /// or text was drawn into its cells.
         /// </summary>
         public void AddGraphic(int x, int y, int cols, int rows, string data, long key) {
-            AddGraphic(x, y, cols, rows, data, key, null);
-        }
-
-        /// <summary>AddGraphic for pictures that text does not erase: gone is sent when the picture leaves its place.</summary>
-        public void AddGraphic(int x, int y, int cols, int rows, string data, long key, string gone) {
             ScreenGraphic g = new ScreenGraphic();
-            g.Gone = gone;
             g.X = x;
             g.Y = y;
             g.Cols = cols;
@@ -1411,16 +1449,12 @@ namespace NjTui {
                 bool kept = false;
                 for (int k = 0; k < _graphics.Count; k++) {
                     ScreenGraphic g = _graphics[k];
-                    // a kitty image is its id (in Gone), and one at the same place with another id does not replace it
-                    if (g.X == old.X && g.Y == old.Y && g.Cols == old.Cols && g.Rows == old.Rows && g.Gone == old.Gone) {
+                    if (g.X == old.X && g.Y == old.Y && g.Cols == old.Cols && g.Rows == old.Rows) {
                         kept = true;
                     }
                 }
                 if (kept) {
                     continue;
-                }
-                if (old.Gone != null) {
-                    _gone.Append(old.Gone);
                 }
                 for (int y = old.Y; y < old.Y + old.Rows && y < Height; y++) {
                     for (int x = old.X; x < old.X + old.Cols && x < Width; x++) {
@@ -1444,9 +1478,7 @@ namespace NjTui {
 
         /// <summary>Sends the pictures that are new, changed, moved or drawn over (true when it sent one); then the list starts empty for the next frame.</summary>
         bool AppendGraphics(StringBuilder sb, bool full) {
-            bool sent = _gone.Length > 0;
-            sb.Append(_gone);
-            _gone.Clear();
+            bool sent = false;
             for (int i = 0; i < _graphics.Count; i++) {
                 ScreenGraphic g = _graphics[i];
                 bool same = false;
@@ -1540,7 +1572,6 @@ namespace NjTui {
         public int X, Y, Cols, Rows;
         public string Data;
         public long Key;
-        public string Gone;
         public bool Touched;
     }
 }

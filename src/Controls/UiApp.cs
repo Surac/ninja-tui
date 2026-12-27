@@ -453,9 +453,12 @@ namespace NjTui {
             set { _sixel = value ? 1 : 0; }
         }
 
+        /// <summary>The user's graphics raster (Screen.Raster); null is automatic.</summary>
+        public PixelRaster? Raster { get; set; }
+
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
-        public SixelUse SixelUses { get; set; }
+        public SixelUse SixelUses { get; set; } = SixelUse.BigText | SixelUse.Pictures;
         /// <summary>The time a full redraw with Sixel pictures may take, for Auto detect (100 ms still feels instantaneous,
         /// Nielsen's response time limits).</summary>
         public int SixelBudgetMs { get; set; } = 100;
@@ -723,6 +726,7 @@ namespace NjTui {
                 s.Invalidate();
             }
             s.SixelUses = SixelUses;
+            s.Raster = Raster;
             SixelUse before = SixelAutomatic ? s.SixelDropped : SixelUse.None;
             s.SixelDropped = SixelUse.None;         // draw with everything wanted first: what was left out may fit now
             s.SmallPictures = CanShowIcons;
@@ -731,7 +735,7 @@ namespace NjTui {
             s.CellPixelW = CellPixelW;
             s.CellPixelH = CellPixelH;
             DrawFrame(s);
-            if (SixelAutomatic && SixelUses != SixelUse.None && s.HasSixel) {
+            if (SixelAutomatic && (SixelUses != SixelUse.None || s.Raster == PixelRaster.Sixel) && s.HasSixel) {
                 KeepSixelBudget(s, before);
             }
             string d = s.Diff();
@@ -752,7 +756,7 @@ namespace NjTui {
             for (int i = 0; i < bytes.Length; i++) {
                 bytes[i] = s.SixelBytes(SixelProbe.Order[i]);
             }
-            SixelUse drop = SixelProbe.Drop(SixelUses, before, bytes, _sixelSlow, SixelBudgetMs);
+            SixelUse drop = SixelProbe.Drop(s.Raster == PixelRaster.Sixel ? SixelUses | SixelUse.BigText | SixelUse.Pictures : SixelUses, before, bytes, _sixelSlow, SixelBudgetMs);
             if (drop != SixelUse.None) {
                 if (drop != before) {
                     Message = "Over the redraw budget, no Sixel for: " + drop;

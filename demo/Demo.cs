@@ -126,7 +126,7 @@ namespace TuiDemo {
         // Draws 2 to 5 rows with each kind of pixels.
         public override void DrawContent(Screen s) {
             int y = Inner.Y;
-            BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
+            PixelRaster[] kinds = new PixelRaster[] { PixelRaster.Half, PixelRaster.Quadrant, PixelRaster.Sextant, PixelRaster.Sixel };
             for (int rows = 2; rows <= 5; rows++) {
                 for (int k = 0; k < kinds.Length; k++) {
                     s.Text(Inner.X + 1, y + 1, kinds[k].ToString(), BodyAttr);
@@ -231,8 +231,7 @@ namespace TuiDemo {
                     dots.Line(639, k * 479 / 16, 639 - k * 639 / 16, 0);
                 }
                 PictureWindow picture = new PictureWindow(app, "Dots");
-                picture.Picture.Mode = app.HasSixel ? PictureMode.Sixel : PictureMode.Blocks;
-                picture.Picture.Cells = PictureCells.Quadrant;
+                picture.Picture.Raster = app.HasSixel ? PixelRaster.Sixel : PixelRaster.Quadrant;
                 picture.Picture.KeepLit = true;
                 picture.Picture.SetPicture(dots.Pixels(640, 480, 0x40FF40, 0x000000), 640, 480, 1.0);
                 app.AddWindow(picture);
@@ -344,19 +343,9 @@ namespace TuiDemo {
             return menu;
         }
 
-        // The menu that chooses what big text is drawn with where it follows the default.
+        // The menu that chooses the graphics raster where nothing chooses its own.
         static Menu PixelMenu(WorkbenchApp app) {
-            Menu menu = new Menu("~B~ig Text");
-            BigPixels[] kinds = new BigPixels[] { BigPixels.Half, BigPixels.Quadrant, BigPixels.Sixel };
-            string[] texts = new string[] { "~H~alf Blocks", "~Q~uadrant Blocks", "~S~ixel" };
-            for (int i = 0; i < kinds.Length; i++) {
-                BigPixels kind = kinds[i];
-                MenuItem item = new MenuItem(texts[i], "", null, "");
-                item.Run = delegate() { app.Screen.DefaultBigPixels = kind; };
-                item.Checked = delegate() { return app.Screen.DefaultBigPixels == kind; };
-                menu.Add(item);
-            }
-            return menu;
+            return BlockCells.KindMenu("~G~raphics", delegate() { return app.Raster; }, delegate(PixelRaster? raster) { app.Raster = raster; });
         }
 
         // Builds the workbench with a File menu and a window per file, runs it until it quits.

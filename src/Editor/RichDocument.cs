@@ -99,7 +99,7 @@ namespace NjTui {
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 2..5 the big font
         public RichAlign Align;
         public bool Smooth;                             // grey steps in the big font
-        public BigPixels Pixels;                        // what the big font is drawn with
+        public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
         public int ImageRows;                           // the rows it takes
         public int Epoch;                               // the undo step the paragraph was last copied for
@@ -185,7 +185,7 @@ namespace NjTui {
                         q.Size = 1;
                         q.Align = RichAlign.Left;
                         q.Smooth = false;
-                        q.Pixels = BigPixels.Default;
+                        q.Pixels = null;
                     }
                     if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : RichFeatures.Blocks)) {
                         q.Kind = 0;
@@ -2155,7 +2155,7 @@ namespace NjTui {
         }
 
         /// <summary>Sets what the big text of a paragraph is drawn with.</summary>
-        internal void SetPixels(int r, BigPixels pixels) {
+        internal void SetPixels(int r, PixelRaster? pixels) {
             Own(r).Pixels = pixels;
         }
 

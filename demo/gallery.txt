@@ -37,8 +37,8 @@ keys \esd
 expect Dots
 keys \esh
 expect Hex
-keys \eb
-expect Quadrant Blocks
+keys \eg
+expect Quadrants (2 x 2)
 keys \e
 wait 300
 keys \x11

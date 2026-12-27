@@ -1,25 +1,26 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
-// half blocks, quadrant blocks (a face of their own) or Sixel pixels (BigPixels). The glyphs are in src/Base/Resources/big-fonts.txt, built
+// half blocks, quadrant blocks, sextants or Sixel pixels (PixelRaster), each a face of its own. The glyphs are in src/Base/Resources/big-fonts.txt and src/Base/Faces/big-faces.txt, built
 // into the library. Text 2 rows high has no block font of its own: Sixel draws it from the large letters in the
 // cells of the 3 row font made narrower; without Sixel each character is the terminal's, spread over those cells.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 
 namespace NjTui {
 
-    /// <summary>What big text is drawn with. Every kind takes the same cells.</summary>
-    public enum BigPixels {
-        /// <summary>The screen's choice (Screen.DefaultBigPixels).</summary>
-        Default,
-        /// <summary>Half blocks: the font's pixels as they are, on every terminal.</summary>
+    /// <summary>What graphics are drawn with. Every raster takes the same cells.</summary>
+    public enum PixelRaster {
+        /// <summary>Half blocks: 1 x 2 pixels a cell, on every terminal.</summary>
         Half,
-        /// <summary>Quadrant blocks: the steps of slanted and round strokes are cut in half.</summary>
+        /// <summary>Quadrant blocks: 2 x 2 pixels a cell.</summary>
         Quadrant,
-        /// <summary>Sixel graphics: real pixels with round strokes; quadrant blocks where the terminal has no Sixel or a
-        /// menu or dialog lies over the screen.</summary>
+        /// <summary>Sextant blocks (U+1FB00): 2 x 3 pixels a cell; only where the user chose them, as it depends on the
+        /// terminal or its font.</summary>
+        Sextant,
+        /// <summary>Sixel graphics: real pixels; quadrant blocks where the terminal has no Sixel.</summary>
         Sixel
     }
 
@@ -31,11 +32,12 @@ namespace NjTui {
         public readonly bool Bold;
         readonly Dictionary<char, byte[][]> _glyphs;   // pixel rows from the top, a grey step 0 to 15 per column
         readonly Dictionary<char, int> _widths;
-        readonly Dictionary<char, ulong[]> _quads = new Dictionary<char, ulong[]>();   // quadrant face: two bits per column, bit 0 = left
+        readonly Face _quads = new Face();             // quadrant face: 2 x 2 pixels a cell
+        readonly Face _sexts = new Face();             // sextant face: 2 x 3 pixels a cell
+        readonly Face _sixels = new Face();            // Sixel face: 4 x 8 pixels a cell
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
-        readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         BigFont _taller;                                // 2 rows only: the 3 row face its cells come from
         static BigFont[] _all;                          // 2 normal, 2 bold, 3 normal, ... 5 bold
 
@@ -85,46 +87,81 @@ namespace NjTui {
             all[1]._taller = all[3];
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
-                bool quads = false;
                 string line;
                 while ((line = reader.ReadLine()) != null) {
                     if (line.Length == 0 || (font == null && line[0] == '#')) {
                         continue;
                     }
                     if (line[0] == '@') {
-                        int rows = line[1] - '0';
-                        quads = line.EndsWith(" quadrant", StringComparison.Ordinal);
-                        font = all[(rows - 2) * 2 + (line.Contains(" bold") ? 1 : 0)];
+                        font = all[Index(line)];
                         continue;
                     }
                     string[] parts = line.Split(' ');
                     char c = (char)int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                    if (quads) {
-                        ulong[] bits = new ulong[parts.Length - 1];
-                        for (int y = 0; y < bits.Length; y++) {
-                            for (int x = 0; x < parts[y + 1].Length; x++) {
-                                if (parts[y + 1][x] == '#') {
-                                    bits[y] |= 1UL << x;
-                                }
-                            }
-                        }
-                        font._quads[c] = bits;
+                    font._glyphs[c] = Steps(parts);
+                    font._widths[c] = parts[1].Length;
+                }
+            }
+            using (StreamReader reader = new StreamReader(new GZipStream(UiData.Resource("big-faces.txt.gz"), CompressionMode.Decompress))) {
+                Face face = null;
+                string line;
+                while ((line = reader.ReadLine()) != null) {
+                    if (line.Length == 0 || (face == null && line[0] == '#')) {
                         continue;
                     }
-                    byte[][] pixels = new byte[parts.Length - 1][];
-                    for (int y = 0; y < pixels.Length; y++) {
-                        pixels[y] = new byte[parts[y + 1].Length];
-                        for (int x = 0; x < pixels[y].Length; x++) {
-                            char p = parts[y + 1][x];
-                            pixels[y][x] = (byte)(p == '.' ? 0 : p == '#' ? FullLevel : p <= '9' ? p - '0' : p - 'A' + 10);
-                        }
+                    if (line[0] == '@') {
+                        BigFont font = all[Index(line)];
+                        face = line.EndsWith(" quadrant", StringComparison.Ordinal) ? font._quads
+                            : line.EndsWith(" sextant", StringComparison.Ordinal) ? font._sexts : font._sixels;
+                        continue;
                     }
-                    font._glyphs[c] = pixels;
-                    font._widths[c] = parts[1].Length;
+                    face.Lines[(char)int.Parse(line.AsSpan(0, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture)] = line;
                 }
             }
             _all = all;
             return all;
+        }
+
+        /// <summary>The face a section header "@ROWS normal|bold ..." names.</summary>
+        static int Index(string header) {
+            return (header[1] - '0' - 2) * 2 + (header.Contains(" bold") ? 1 : 0);
+        }
+
+        /// <summary>The pixel rows of a glyph line split at its blanks: grey steps 0 to FullLevel.</summary>
+        static byte[][] Steps(string[] parts) {
+            byte[][] pixels = new byte[parts.Length - 1][];
+            for (int y = 0; y < pixels.Length; y++) {
+                pixels[y] = new byte[parts[y + 1].Length];
+                for (int x = 0; x < pixels[y].Length; x++) {
+                    char p = parts[y + 1][x];
+                    pixels[y][x] = (byte)(p == '.' ? 0 : p == '#' ? FullLevel : p <= '9' ? p - '0' : p - 'A' + 10);
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>One face of block or Sixel pixels: its glyph lines as read, each decoded when first drawn.</summary>
+        sealed class Face {
+            /// <summary>The lines of the data file by character.</summary>
+            public readonly Dictionary<char, string> Lines = new Dictionary<char, string>();
+            readonly Dictionary<char, byte[][]> _pixels = new Dictionary<char, byte[][]>();
+
+            /// <summary>True when the face has the character.</summary>
+            public bool Has(char c) {
+                return Lines.ContainsKey(c);
+            }
+
+            /// <summary>The pixel rows of a character the face has.</summary>
+            public byte[][] this[char c] {
+                get {
+                    byte[][] pixels;
+                    if (!_pixels.TryGetValue(c, out pixels)) {
+                        pixels = Steps(Lines[c].Split(' '));
+                        _pixels[c] = pixels;
+                    }
+                    return pixels;
+                }
+            }
         }
 
         /// <summary>True when the font has the character.</summary>
@@ -201,6 +238,65 @@ namespace NjTui {
             return line.ToString();
         }
 
+        /// <summary>True when the sextant face has every character of a text.</summary>
+        public bool HasSextants(string text) {
+            for (int i = 0; i < text.Length; i++) {
+                if (!_sexts.Has(text[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>One screen row of a text as sextant code points, from the font's sextant face (HasSextants).</summary>
+        public int[] SextantRow(string text, int row) {
+            int[] line = new int[Measure(text)];
+            int at = 0;
+            for (int i = 0; i < text.Length; i++) {
+                int width = WidthOf(text[i]);
+                for (int x = 0; x < width; x++, at++) {
+                    line[at] = BlockCells.Sextant(Pattern(_sexts[text[i]], x, row, 3));
+                }
+            }
+            return line;
+        }
+
+        /// <summary>The set pixels of one cell of a face with per pixel rows a cell: bit 2 * row + column.</summary>
+        static int Pattern(byte[][] face, int x, int row, int per) {
+            int pattern = 0;
+            for (int y = 0; y < per; y++) {
+                for (int k = 0; k < 2; k++) {
+                    if (face[per * row + y][2 * x + k] >= SetLevel) {
+                        pattern |= 1 << (2 * y + k);
+                    }
+                }
+            }
+            return pattern;
+        }
+
+        /// <summary>The grey steps of one cell of a character in a block raster, row by row of pixels (2 for half blocks,
+        /// 4 for quadrants, 6 for sextants); false where the cell shows a terminal letter instead.</summary>
+        internal bool CellLevels(char c, int x, int row, PixelRaster raster, int[] levels) {
+            if (_taller != null && !_glyphs.ContainsKey(c)) {
+                return false;
+            }
+            if (raster == PixelRaster.Half) {
+                levels[0] = Level(c, x, 2 * row);
+                levels[1] = Level(c, x, 2 * row + 1);
+                return true;
+            }
+            int per = raster == PixelRaster.Sextant ? 3 : 2;
+            Face kept = per == 3 ? _sexts : _quads;
+            if (!kept.Has(c)) {
+                return false;
+            }
+            byte[][] face = kept[c];
+            for (int k = 0; k < 2 * per; k++) {
+                levels[k] = face[per * row + k / 2][2 * x + k % 2];
+            }
+            return true;
+        }
+
         /// <summary>The block characters of a character, row by row; each is drawn once and kept.</summary>
         string[] Cells(char c, bool quadrants) {
             Dictionary<char, string[]> kept = quadrants ? _quadrantCells : _halfCells;
@@ -213,11 +309,10 @@ namespace NjTui {
             char[] line = new char[width];
             for (int row = 0; row < Rows; row++) {
                 for (int x = 0; x < width; x++) {
-                    if (_taller != null) {                  // the terminal's letter, on the lower row
+                    if (_taller != null && !_glyphs.ContainsKey(c)) {      // the terminal's letter, on the lower row
                         line[x] = row == Rows - 1 && x == (width - 2) / 2 ? c : ' ';
                     } else if (quadrants) {
-                        ulong[] bits = _quads[Has(c) ? c : '?'];
-                        line[x] = BlockCells.Quadrant((int)(bits[2 * row] >> (2 * x) & 3) | (int)(bits[2 * row + 1] >> (2 * x) & 3) << 2);
+                        line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : '?'], x, row, 2));
                     } else {
                         bool upper = Pixel(c, x, 2 * row);
                         bool lower = Pixel(c, x, 2 * row + 1);
@@ -230,97 +325,52 @@ namespace NjTui {
             return rows;
         }
 
-        const double CapShare = 0.92;       // Sixel capitals: this share of the room above the base line
-
         /// <summary>The coverage of a Sixel pixel inside a glyph (Coverage).</summary>
-        public const int FullCoverage = SharpFont.Full;
+        public const int FullCoverage = FullLevel;
 
         /// <summary>
         /// The Sixel pixels of one screen row of a text in cells of cellW x cellH pixels, row by row of pixels: each is 0
-        /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; each word is
-        /// set from large Heros letters with the same gap between them. A character without such a letter is its block
-        /// character with round strokes. Each word is computed once and kept.
+        /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; the Sixel face of
+        /// every character is scaled to them.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
             int width = Measure(text) * cellW;
             byte[] pixels = new byte[width * cellH];
-            SharpFont letters = SharpFont.Get(Bold);
             int left = 0;
-            for (int i = 0; i < text.Length;) {
-                int end = i + 1;
-                if (Sharp(letters, text[i])) {
-                    while (end < text.Length && Sharp(letters, text[end])) {
-                        end++;
+            for (int i = 0; i < text.Length; i++) {
+                int wide = WidthOf(text[i]) * cellW;
+                byte[][] face = SixelGlyph(text[i]);
+                double stepX = (double)face[0].Length / wide, stepY = (double)face.Length / (Rows * cellH);
+                for (int y = 0; y < cellH; y++) {
+                    double sy = (row * cellH + y + 0.5) * stepY - 0.5;
+                    for (int x = 0; x < wide; x++) {
+                        pixels[y * width + left + x] = Between(face, (x + 0.5) * stepX - 0.5, sy);
                     }
                 }
-                string word = text.Substring(i, end - i);
-                int wide = Measure(word) * cellW;
-                byte[] all = Word(letters, word, cellW, cellH);
-                for (int y = 0; y < cellH; y++) {
-                    Array.Copy(all, (row * cellH + y) * wide, pixels, y * width + left, wide);
-                }
                 left += wide;
-                i = end;
             }
             return pixels;
         }
 
-        /// <summary>True when a character is set from a large letter as part of a word (box drawing stays blocks: it must
-        /// meet).</summary>
-        static bool Sharp(SharpFont letters, char c) {
-            return c != ' ' && (c < '\u2500' || c >= '\u25A0') && letters.Has(c);
+        /// <summary>The Sixel face of a character; a 2 row face takes what it lacks from the 3 row one.</summary>
+        byte[][] SixelGlyph(char c) {
+            if (_sixels.Has(c)) {
+                return _sixels[c];
+            }
+            if (_taller != null && _taller.Has(c)) {
+                return _taller.SixelGlyph(c);
+            }
+            return SixelGlyph('?');
         }
 
-        /// <summary>The pixels of a whole word (or of one other character), all its rows.</summary>
-        byte[] Word(SharpFont letters, string word, int cellW, int cellH) {
-            (string, int, int) key = (word, cellW, cellH);
-            byte[] all;
-            if (_coverage.TryGetValue(key, out all)) {
-                return all;
-            }
-            int w = Measure(word) * cellW, h = Rows * cellH;
-            if (Sharp(letters, word[0])) {
-                // the baseline and the capitals of the block font; the baseline higher where the descenders of the letters
-                // would not fit under it in their own shape
-                double baseline = Math.Min((2 * Rows - (Rows == 5 ? 2 : 1)) * cellH / 2.0, h / (1 + CapShare * letters.Depth));
-                int top = 0;
-                while (top < 2 * Rows - 1 && !LitRow('H', top)) {
-                    top++;
-                }
-                double cap = baseline - top * cellH / 2.0;
-                all = letters.Draw(word, w, h, baseline, CapShare * cap, 0.5 * cellW);
-            } else {
-                char c = Has(word[0]) ? word[0] : '?';
-                all = new byte[w * h];
-                for (int py = 0; py < h; py++) {
-                    double y = 2 * (py + 0.5) / cellH - 0.5;                    // two font pixels per cell row
-                    for (int px = 0; px < w; px++) {
-                        double cover = Cover(c, (px + 0.5) / cellW - 0.5, y);   // one font pixel per column
-                        all[py * w + px] = (byte)Math.Round(Math.Max(0, Math.Min(1, (cover - 0.5) * 3 + 0.5)) * FullCoverage);
-                    }
-                }
-            }
-            _coverage[key] = all;
-            return all;
-        }
-
-        /// <summary>True when a pixel row of a character has a set pixel.</summary>
-        bool LitRow(char c, int y) {
-            for (int x = 0; x < WidthOf(c); x++) {
-                if (Pixel(c, x, y)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>How much of the glyph lies at a point between pixel centres (bilinear, 0 to 1).</summary>
-        double Cover(char c, double x, double y) {
-            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
-            double fx = x - x0, fy = y - y0;
-            double top = (Pixel(c, x0, y0) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0) ? fx : 0);
-            double bottom = (Pixel(c, x0, y0 + 1) ? 1 - fx : 0) + (Pixel(c, x0 + 1, y0 + 1) ? fx : 0);
-            return top * (1 - fy) + bottom * fy;
+        /// <summary>The grey step at a point between the centres of a face's pixels (bilinear).</summary>
+        static byte Between(byte[][] face, double x, double y) {
+            int x0 = Math.Clamp((int)Math.Floor(x), 0, face[0].Length - 1), y0 = Math.Clamp((int)Math.Floor(y), 0, face.Length - 1);
+            int x1 = Math.Min(x0 + 1, face[0].Length - 1), y1 = Math.Min(y0 + 1, face.Length - 1);
+            double fx = Math.Clamp(x - x0, 0, 1), fy = Math.Clamp(y - y0, 0, 1);
+            double top = face[y0][x0] * (1 - fx) + face[y0][x1] * fx;
+            double bottom = face[y1][x0] * (1 - fx) + face[y1][x1] * fx;
+            return (byte)Math.Round(top * (1 - fy) + bottom * fy);
         }
 
         /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>

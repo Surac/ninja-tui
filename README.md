@@ -40,12 +40,13 @@ class Hello {
 ```
 
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
-Big text is drawn with half blocks, quadrant blocks or Sixel pixels: `Screen.DefaultBigPixels` sets it for all, and
-`BigPixels` of a call, a sheet cell or a paragraph follows that default or chooses its own. Environment variables are `NJTUI_*`.
+Graphics are drawn with half blocks, quadrant blocks, sextants or Sixel pixels (`PixelRaster`): `UiApp.Raster` sets it
+for all (null: automatic, Sixel where the terminal has it, else quadrants), and a call, a sheet cell, a paragraph or a
+`PictureBox` follows it or chooses its own. All rasters take the same cells. Environment variables are `NJTUI_*`.
 
-Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures; none by default).
+Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures; big text and pictures by default).
 A control, window or dialog overrides that for what it draws (`Sixel` = `On`, `Off` or `Setting`); an explicit
-`PictureBox.Mode` or `BigPixels` still says more exactly. `SixelDialog.Show` lets the user choose, and its Auto detect
+`Raster` still says more exactly. `SixelDialog.Show` lets the user choose, and its Auto detect
 measures the terminal (test pictures, each followed by a cursor position request) and proposes what stays within
 `UiApp.SixelBudgetMs` for a full redraw. While the program runs, the budget stays in force (`UiApp.SixelAutomatic`, on by default): a frame whose pictures
 would take longer for a full redraw is drawn again without the dearest kinds (pictures and big text go first, symbols
@@ -108,7 +109,7 @@ there.
 | `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, left, right and first line indents with `Indent`, line and page breaks with `Breaks`, tab characters and stops with `TabStops`, a ruler with `Ruler`, heading numbers with `HeadingNumbers`, list letters and roman numbers with `ListStyles`, a table of contents with `Contents` (with page numbers in a `RichFlow`), a style name per paragraph with `StyleNames`, undo, page width and margins with sideways scrolling, `Fit` picks page, Markdown share or the whole control; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), text widths of rich text, Markdown and help (`TextWidths`, tabs of the settings dialog), line seals in rich text and line lists (`TextWindow`), help viewer, a document set into a chain of frames with text flowing around free parts (`RichFlow`) |
 | `src/Debug/` | debugger windows, waveforms, device views |
 | `src/Term/` | terminal emulator and windows, pty, serial links |
-| `src/Art/` | picture display (blocks, Sixel, kitty), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |
+| `src/Art/` | picture display (half, quadrant, sextant blocks and Sixel), dot bitmaps for point and vector screens (`DotBitmap`), pixel art |
 | `src/Workbench/` | `WorkbenchApp`, the standard workbench look; `Testing/` holds the input driver and fuzzer |
 | `data/syntax/` | TextMate grammars (`grammars.zip`, packed by `tools/pack-grammars.py`; a file in a `grammars/` folder wins over the packed one), languages, snippets, word lists |
 

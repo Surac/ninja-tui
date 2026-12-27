@@ -44,7 +44,7 @@ namespace NjTui {
         /// <summary>Big text with grey steps (256-color terminals).</summary>
         public bool Smooth;
         /// <summary>What the big font is drawn with (Default: the screen's choice).</summary>
-        public BigPixels Pixels;
+        public PixelRaster? Pixels;
     }
 
     /// <summary>The data behind a SheetWindow. Rows and columns are counted from 0 and have no upper limit of their own.</summary>

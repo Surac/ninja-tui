@@ -34,27 +34,7 @@ namespace NjTui {
     }
 
 
-    /// <summary>How a picture box draws.</summary>
-    public enum PictureMode {
-        /// <summary>The default: Sixel where picture views are switched to it (SixelUse.Pictures), else half blocks.</summary>
-        Auto,
-        /// <summary>Block characters with colors.</summary>
-        Blocks,
-        /// <summary>Sixel graphics.</summary>
-        Sixel,
-        /// <summary>The kitty graphics protocol (PictureBox only; kitty, Ghostty and others that know it).</summary>
-        Kitty
-    }
-
-    /// <summary>The characters of block mode.</summary>
-    public enum PictureCells {
-        /// <summary>Half blocks: two pixels per cell, one above the other.</summary>
-        Half,
-        /// <summary>Quadrant blocks: four pixels per cell.</summary>
-        Quadrant
-    }
-
-    /// <summary>A grid of pixels drawn with block characters: 1 x 2 or 2 x 2 pixels per cell.</summary>
+    /// <summary>A grid of pixels drawn with block characters: 1 x 2, 2 x 2 or 2 x 3 pixels per cell.</summary>
     public static class BlockCells {
         static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
 
@@ -63,47 +43,53 @@ namespace NjTui {
             return QuadChars[bits & 15];
         }
 
-        static readonly string[] Texts = { "~A~utomatic", "~H~alf Blocks", "~Q~uadrants (2 x 2)", "~S~ixel" };
+        static readonly string[] Texts = { "~A~utomatic", "~H~alf Blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
 
-        /// <summary>The kind of a mode and its blocks: 0 Auto, 1 half, 2 quadrant, 3 Sixel.</summary>
-        public static int Kind(PictureMode mode, PictureCells cells) {
-            return mode == PictureMode.Auto ? 0 : mode == PictureMode.Sixel ? 3 : 1 + (int)cells;
-        }
-
-        /// <summary>Sets mode and blocks of a kind (Auto is half blocks; the blocks stay for Sixel).</summary>
-        public static void SetKind(int kind, ref PictureMode mode, ref PictureCells cells) {
-            mode = kind == 0 ? PictureMode.Auto : kind == 3 ? PictureMode.Sixel : PictureMode.Blocks;
-            if (kind < 3) {
-                cells = (PictureCells)Math.Max(0, kind - 1);
+        /// <summary>The block character of a 2 x 3 pattern (bit 0 top left, 1 top right, ... 5 bottom right): U+1FB00 to
+        /// U+1FB3B, and the space, half and full blocks that Unicode already had.</summary>
+        public static int Sextant(int bits) {
+            bits &= 63;
+            if (bits == 0) {
+                return ' ';
             }
+            if (bits == 21) {
+                return '▌';
+            }
+            if (bits == 42) {
+                return '▐';
+            }
+            if (bits == 63) {
+                return '█';
+            }
+            return 0x1FB00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0);
         }
 
-        /// <summary>A menu with one checked entry per kind.</summary>
-        public static Menu KindMenu(string title, Func<int> get, Action<int> set) {
+        /// <summary>A menu with one checked entry per raster, and Automatic (null).</summary>
+        public static Menu KindMenu(string title, Func<PixelRaster?> get, Action<PixelRaster?> set) {
             Menu m = new Menu(title);
             for (int i = 0; i < Texts.Length; i++) {
-                int kind = i;
+                PixelRaster? raster = i == 0 ? null : (PixelRaster)(i - 1);
                 m.Add(Texts[i], "", null, "");
                 MenuItem it = m.All[m.All.Count - 1];
-                it.Run = delegate() { set(kind); };
-                it.Checked = delegate() { return get() == kind; };
+                it.Run = delegate() { set(raster); };
+                it.Checked = delegate() { return get() == raster; };
             }
             return m;
         }
 
-        /// <summary>Pixels per cell, side by side.</summary>
-        public static int Across(PictureCells kind) {
-            return kind == PictureCells.Half ? 1 : 2;
+        /// <summary>Pixels per cell, side by side (Sixel counts as quadrants, its block form).</summary>
+        public static int Across(PixelRaster kind) {
+            return kind == PixelRaster.Half ? 1 : 2;
         }
 
         /// <summary>Pixels per cell, one above the other.</summary>
-        public static int Down(PictureCells kind) {
-            return 2;
+        public static int Down(PixelRaster kind) {
+            return kind == PixelRaster.Sextant ? 3 : 2;
         }
 
         /// <summary>Draws one cell from its pixels (row by row); a cell has two colours, the two farthest apart.</summary>
-        public static void Draw(Screen s, int x, int y, int[] q, PictureCells kind, byte attr) {
-            if (kind == PictureCells.Half) {
+        public static void Draw(Screen s, int x, int y, int[] q, PixelRaster kind, byte attr) {
+            if (kind == PixelRaster.Half) {
                 s.Put(x, y, s.Ascii ? ' ' : '▀', attr);
                 s.SetFgRgb(x, y, q[0]);
                 s.SetBgRgb(x, y, s.Ascii ? q[0] : q[1]);
@@ -131,7 +117,7 @@ namespace NjTui {
                 s.Put(x, y, ' ', attr);
                 b = a;
             } else {
-                s.Put(x, y, QuadChars[bits], attr);
+                s.Put(x, y, kind == PixelRaster.Sextant ? Sextant(bits) : QuadChars[bits], attr);
             }
             s.SetFgRgb(x, y, a);
             s.SetBgRgb(x, y, b);
@@ -148,17 +134,15 @@ namespace NjTui {
 
     /// <summary>A control that shows a picture.</summary>
     public sealed class PictureBox : Control {
-        /// <summary>How the picture is drawn.</summary>
-        public PictureMode Mode { get; set; } = PictureMode.Auto;
+        /// <summary>The picture's own raster; null follows the program (Screen.Resolve with SixelUse.Pictures).</summary>
+        public PixelRaster? Raster { get; set; }
         /// <summary>Shown while there is no picture</summary>
         public string EmptyText { get; set; } = "";
-        /// <summary>The block characters in block mode.</summary>
-        public PictureCells Cells { get; set; } = PictureCells.Half;
         /// <summary>Fill the control, aspect ignored</summary>
         public bool Stretch { get; set; }
         /// <summary>The colour around the picture</summary>
         public int Background { get; set; } = 0x000000;
-        /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel and kitty, half cells in half
+        /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel, half cells in half
         /// blocks); a picture too big for that is fitted as usual.</summary>
         public bool WholeScale { get; set; }
         /// <summary>For line drawings and dot screens: where the picture shrinks, a cell or pixel takes the brightest of the
@@ -196,17 +180,14 @@ namespace NjTui {
         volatile bool _woken;               // a redraw is asked for and not yet run
         readonly object _lock = new object();
         Rect _drawn;                        // the cells the picture took when last drawn
-        readonly List<Strip> _strips = new List<Strip>();   // the Sixel or kitty data by rows of cells
-        (long, int, int, bool) _stripsOf;                   // picture version, pixel size and protocol of the strips
+        readonly List<Strip> _strips = new List<Strip>();   // the Sixel data by rows of cells
+        (long, int, int) _stripsOf;                         // picture version and pixel size of the strips
         int[] _work = new int[0];                           // the pixels of one strip
-        static int _lastImage = 0x4E4A00;                  // kitty image ids of this program's strips
 
         /// <summary>One strip of the graphics picture: what it shows and its data.</summary>
         sealed class Strip {
             public long Key;
             public string Data;
-            public int Image;
-            public string Gone;
         }
 
         /// <summary>Picture box at a position with a size in cells.</summary>
@@ -247,13 +228,16 @@ namespace NjTui {
             SetPicture(px, image.W, image.H, 1.0);
         }
 
-        /// <summary>True when the picture is drawn with Sixel: Mode Sixel, or Mode Auto where the control or the program's
-        /// switch asks for it and the terminal has Sixel.</summary>
+        /// <summary>True when the picture is drawn with Sixel: its raster resolves to Sixel and nothing lies over the
+        /// screen.</summary>
         public bool UsesSixel(Screen s) {
-            if (!s.GraphicsAllowed) {
-                return false;
-            }
-            return Mode == PictureMode.Sixel || Mode == PictureMode.Auto && s.HasSixel && s.Uses(SixelUse.Pictures);
+            return s.GraphicsAllowed && s.Resolve(SixelUse.Pictures, Raster) == PixelRaster.Sixel;
+        }
+
+        /// <summary>The raster of the block characters: Sixel that cannot be shown here becomes quadrants.</summary>
+        PixelRaster BlockRaster(Screen s) {
+            PixelRaster raster = s.Resolve(SixelUse.Pictures, Raster);
+            return raster == PixelRaster.Sixel ? PixelRaster.Quadrant : raster;
         }
 
         /// <summary>The cells the picture takes inside the bounds (centred, aspect kept unless Stretch).</summary>
@@ -265,7 +249,7 @@ namespace NjTui {
             if (Stretch) {
                 return b;
             }
-            if (WholeScale && !sixel && Mode != PictureMode.Kitty) {
+            if (WholeScale && !sixel) {
                 int k = Factor(b.W, b.H * 2, w, h, aspect);
                 if (k > 0) {
                     int cw2 = Math.Min(b.W, (int)Math.Round(w * k * aspect)), ch2 = Math.Min(b.H, (h * k + 1) / 2);
@@ -288,13 +272,9 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Picture");
-            Entry(m, "~A~utomatic", delegate() { Mode = PictureMode.Auto; }, delegate() { return Mode == PictureMode.Auto; });
-            Entry(m, "~B~lock Graphics", delegate() { Mode = PictureMode.Blocks; }, delegate() { return Mode == PictureMode.Blocks; });
-            Entry(m, "~S~ixel", delegate() { Mode = PictureMode.Sixel; }, delegate() { return Mode == PictureMode.Sixel; });
-            Entry(m, "~K~itty Graphics", delegate() { Mode = PictureMode.Kitty; }, delegate() { return Mode == PictureMode.Kitty; });
-            m.Separator();
-            Entry(m, "~H~alf Blocks", delegate() { Cells = PictureCells.Half; }, delegate() { return Cells == PictureCells.Half; });
-            Entry(m, "~Q~uadrants", delegate() { Cells = PictureCells.Quadrant; }, delegate() { return Cells == PictureCells.Quadrant; });
+            foreach (MenuItem kind in BlockCells.KindMenu("Picture", delegate() { return Raster; }, delegate(PixelRaster? r) { Raster = r; }).All) {
+                m.Add(kind);
+            }
             m.Separator();
             Entry(m, "~W~hole-Number Scaling", delegate() { WholeScale = !WholeScale; }, delegate() { return WholeScale; });
             return m;
@@ -338,9 +318,7 @@ namespace NjTui {
                 return;
             }
             if (UsesSixel(s)) {
-                DrawGraphics(s, r, px, w, h, version, false);
-            } else if (Mode == PictureMode.Kitty && s.GraphicsAllowed) {
-                DrawGraphics(s, r, px, w, h, version, true);
+                DrawGraphics(s, r, px, w, h, version);
             } else {
                 DrawBlocks(s, r, px, w, h);
             }
@@ -372,11 +350,12 @@ namespace NjTui {
             return best;
         }
 
-        /// <summary>Block characters as Cells says, each pixel part the nearest picture pixel.</summary>
+        /// <summary>Block characters of the raster, each pixel part the nearest picture pixel.</summary>
         void DrawBlocks(Screen s, Rect r, int[] px, int w, int h) {
-            int nx = BlockCells.Across(Cells), ny = BlockCells.Down(Cells);
+            PixelRaster raster = BlockRaster(s);
+            int nx = BlockCells.Across(raster), ny = BlockCells.Down(raster);
             // an odd number of pixel rows in whole scaling: the last half cell keeps the background
-            int whole = WholeScale && Cells == PictureCells.Half && !Stretch ? Factor(Bounds.W, Bounds.H * 2, w, h, _aspect) : 0;
+            int whole = WholeScale && raster == PixelRaster.Half && !Stretch ? Factor(Bounds.W, Bounds.H * 2, w, h, _aspect) : 0;
             int[] q = new int[6];
             for (int y = 0; y < r.H; y++) {
                 for (int x = 0; x < r.W; x++) {
@@ -386,7 +365,7 @@ namespace NjTui {
                             : KeepLit ? Brightest(px, w, h, nx * x + k % nx, gy, nx * r.W, ny * r.H)
                             : Sample(px, w, h, nx * x + k % nx, gy, nx * r.W, ny * r.H);
                     }
-                    BlockCells.Draw(s, r.X + x, r.Y + y, q, Cells, App.Theme.Dialog);
+                    BlockCells.Draw(s, r.X + x, r.Y + y, q, raster, App.Theme.Dialog);
                 }
             }
         }
@@ -397,10 +376,10 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Sixel or kitty: the picture in screen pixels (CellPixelW x CellPixelH each cell), sent in strips of cell rows so
+        /// Sixel: the picture in screen pixels (CellPixelW x CellPixelH each cell), sent in strips of cell rows so
         /// that only the strips that changed go to the terminal again.
         /// </summary>
-        void DrawGraphics(Screen s, Rect r, int[] px, int w, int h, long version, bool kitty) {
+        void DrawGraphics(Screen s, Rect r, int[] px, int w, int h, long version) {
             int cellW = Math.Max(1, App.CellPixelW), cellH = Math.Max(1, App.CellPixelH);
             int areaW = r.W * cellW, areaH = r.H * cellH;
             int pw = areaW, ph = areaH;
@@ -413,11 +392,11 @@ namespace NjTui {
                 _drawn = r;
             }
             int step = 1;                       // cell rows of a strip: Sixel bands are 6 pixels high
-            while (!kitty && step < 6 && step * cellH % 6 != 0) {
+            while (step < 6 && step * cellH % 6 != 0) {
                 step++;
             }
             // the same picture at the same size as the last time: the strips are still right
-            (long, int, int, bool) shape = (version, pw, ph, kitty);
+            (long, int, int) shape = (version, pw, ph);
             bool same = shape == _stripsOf;
             _stripsOf = shape;
             int count = 0;
@@ -426,17 +405,15 @@ namespace NjTui {
                 int high = Math.Min(rows * cellH, ph - row * cellH);
                 if (same && count < _strips.Count) {
                     Strip kept = _strips[count];
-                    if (!kitty) {
-                        s.Spend(SixelUse.Pictures, kept.Data.Length);
-                    }
-                    s.AddGraphic(r.X, r.Y + row, r.W, rows, kept.Data, kept.Key, kept.Gone);
+                    s.Spend(SixelUse.Pictures, kept.Data.Length);
+                    s.AddGraphic(r.X, r.Y + row, r.W, rows, kept.Data, kept.Key);
                     continue;
                 }
                 if (_work.Length != pw * high) {
                     _work = new int[pw * high];
                 }
                 int[] q = _work;
-                long key = unchecked(pw * 31L + high * 7919L + (kitty ? 1 : 0));
+                long key = unchecked(pw * 31L + high * 7919L);
                 for (int y = 0; y < high; y++) {
                     for (int x = 0; x < pw; x++) {
                         int c = KeepLit ? Brightest(px, w, h, x, row * cellH + y, pw, ph) : Sample(px, w, h, x, row * cellH + y, pw, ph);
@@ -449,17 +426,11 @@ namespace NjTui {
                 }
                 Strip st = _strips[count];
                 if (st.Data == null || st.Key != key) {
-                    if (kitty && st.Image == 0) {
-                        st.Image = ++_lastImage;
-                    }
-                    st.Data = kitty ? KittyCodec.Encode(q, pw, high, st.Image) : SixelCodec.Encode(q, pw, high);
+                    st.Data = SixelCodec.Encode(q, pw, high);
                     st.Key = key;
-                    st.Gone = kitty ? KittyCodec.Delete(st.Image) : null;
                 }
-                if (!kitty) {
-                    s.Spend(SixelUse.Pictures, st.Data.Length);
-                }
-                s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key, st.Gone);
+                s.Spend(SixelUse.Pictures, st.Data.Length);
+                s.AddGraphic(r.X, r.Y + row, r.W, rows, st.Data, st.Key);
             }
         }
 
@@ -515,41 +486,6 @@ namespace NjTui {
                 return true;
             }
             return false;
-        }
-    }
-
-    /// <summary>The kitty graphics protocol (https://sw.kovidgoyal.net/kitty/graphics-protocol/): RGB data, zlib compressed.</summary>
-    public static class KittyCodec {
-
-        /// <summary>The APC sequences that show w x h pixels (0xRRGGBB, row by row) at the cursor under an image id; the
-        /// cursor stays (C=1), the terminal does not answer (q=2). An image of the same id is replaced.</summary>
-        public static string Encode(int[] px, int w, int h, int image) {
-            byte[] rgb = new byte[w * h * 3];
-            for (int i = 0; i < w * h; i++) {
-                rgb[3 * i] = (byte)(px[i] >> 16);
-                rgb[3 * i + 1] = (byte)(px[i] >> 8);
-                rgb[3 * i + 2] = (byte)px[i];
-            }
-            MemoryStream packed = new MemoryStream();
-            using (ZLibStream z = new ZLibStream(packed, CompressionLevel.Fastest, true)) {
-                z.Write(rgb, 0, rgb.Length);
-            }
-            string data = Convert.ToBase64String(packed.ToArray());
-            StringBuilder s = new StringBuilder();
-            for (int at = 0; at < data.Length; at += 4096) {
-                bool more = at + 4096 < data.Length;
-                s.Append("\u001b_G");
-                if (at == 0) {
-                    s.Append("a=T,f=24,o=z,C=1,q=2,i=").Append(image).Append(",s=").Append(w).Append(",v=").Append(h).Append(',');
-                }
-                s.Append("m=").Append(more ? '1' : '0').Append(';').Append(data, at, Math.Min(4096, data.Length - at)).Append("\u001b\\");
-            }
-            return s.ToString();
-        }
-
-        /// <summary>The sequence that removes an image and frees its data.</summary>
-        public static string Delete(int image) {
-            return "\u001b_Ga=d,d=I,q=2,i=" + image + "\u001b\\";
         }
     }
 

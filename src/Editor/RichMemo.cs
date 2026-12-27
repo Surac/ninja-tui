@@ -320,7 +320,7 @@ namespace NjTui {
             }
             if (Has(RichFeatures.Layout)) {
                 RichPar p = _pars[_row];
-                string[] layout = { "Size " + p.Size, p.Align.ToString(), "Grey", p.Pixels == BigPixels.Default ? "Pixels" : p.Pixels.ToString() };
+                string[] layout = { "Size " + p.Size, p.Align.ToString(), "Grey", p.Pixels == null ? "Pixels" : p.Pixels.ToString() };
                 for (int i = 0; i < layout.Length; i++) {
                     n.Add(layout[i]);
                     l.Add(new int[] { 11 + i, layout[i].Length + 2 });
@@ -347,7 +347,7 @@ namespace NjTui {
                 case 11: SetSize(_pars[_row].Size == 5 ? 1 : _pars[_row].Size + 1); break;
                 case 12: SetAlign((RichAlign)(((int)_pars[_row].Align + 1) % 4)); break;
                 case 13: SetSmooth(!_pars[_row].Smooth); break;
-                case 14: SetPixels((BigPixels)(((int)_pars[_row].Pixels + 1) % 4)); break;
+                case 14: SetPixels(_pars[_row].Pixels == null ? PixelRaster.Half : _pars[_row].Pixels == PixelRaster.Sixel ? null : _pars[_row].Pixels + 1); break;
                 case 15: MoveIndent(-IndentStep); break;
                 case 16: MoveIndent(IndentStep); break;
             }
@@ -396,7 +396,7 @@ namespace NjTui {
                 case 7: return LinkAtCaret() != null;
                 case 10: return (_pendStyle & BgMask) != 0;
                 case 13: return p.Smooth;
-                case 14: return p.Pixels != BigPixels.Default;
+                case 14: return p.Pixels != null;
             }
             return false;
         }
@@ -1218,13 +1218,13 @@ namespace NjTui {
         }
 
         /// <summary>What the big text of paragraph p is drawn with (Default: the screen's choice).</summary>
-        public BigPixels PixelsOf(int p) {
+        public PixelRaster? PixelsOf(int p) {
             return _pars[p].Pixels;
         }
 
         /// <summary>Chooses half blocks, quadrant blocks or Sixel (or the screen's choice) for the big text of the paragraphs
         /// of the selection, else of the caret's; needs the Layout feature.</summary>
-        public void SetPixels(BigPixels pixels) {
+        public void SetPixels(PixelRaster? pixels) {
             if (!Has(RichFeatures.Layout)) {
                 return;
             }

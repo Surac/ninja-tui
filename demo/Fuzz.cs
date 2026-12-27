@@ -45,7 +45,7 @@ namespace TuiDemo {
                 }
             }
             o.Args = what.ToArray();
-            o.MenuLetters = "fvsbdh";      // File, View, Show, Big Text, Dialogs, Help
+            o.MenuLetters = "fvsgdh";      // File, View, Show, Graphics, Dialogs, Help
             CommandWindow.NoProcesses = true;
             Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
             o.Invariant = delegate(UiApp app) { return Windows(app) ?? Letters(app) ?? Buttons(app); };

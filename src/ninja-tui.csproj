@@ -7,10 +7,36 @@
     <OutputType>Library</OutputType>
     <RootNamespace>NjTui</RootNamespace>
     <AssemblyName>ninja-tui</AssemblyName>
-    <Version>0.6.56</Version>
+    <Version>0.7.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Base/Resources/*" LogicalName="NjTui.%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- The block and Sixel faces of the big fonts are kept as text and embedded packed. -->
+  <UsingTask TaskName="GzipFile" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source Required="true" />
+      <Target Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        using (var input = System.IO.File.OpenRead(Source))
+        using (var output = System.IO.File.Create(Target))
+        using (var packed = new System.IO.Compression.GZipStream(output, System.IO.Compression.CompressionLevel.Optimal)) {
+            input.CopyTo(packed);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="PackFaces" Inputs="Base/Faces/big-faces.txt" Outputs="$(IntermediateOutputPath)big-faces.txt.gz">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <GzipFile Source="Base/Faces/big-faces.txt" Target="$(IntermediateOutputPath)big-faces.txt.gz" />
+  </Target>
+  <Target Name="EmbedFaces" BeforeTargets="AssignTargetPaths" DependsOnTargets="PackFaces">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)big-faces.txt.gz" LogicalName="NjTui.big-faces.txt.gz" />
+    </ItemGroup>
+  </Target>
 </Project>
