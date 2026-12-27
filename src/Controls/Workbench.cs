@@ -387,21 +387,28 @@ namespace NjTui {
                 x1 -= w + 1;
             }
             int edH = h;
-            if (Shows(DockSite.Bottom)) {
-                int bh = BottomCollapsed ? 1 : PanelMaximized ? Math.Max(4, h - 2) : Math.Max(4, Math.Min(BottomHeight, h - 6));
-                list.Add(MakeArea(DockSite.Bottom, 0, new Rect(x0, top + h - bh, x1 - x0, bh)));
-                edH = h - bh - 1;   // one row of gap: the splitter above the panel
-            }
             int g = Math.Max(1, EditorGroups);
             SyncColumns();
             int cols = _groupCol[g - 1] + 1;
+            if (Shows(DockSite.Bottom)) {
+                int stacked = 1;                    // the groups of the fullest column need a row each and the gaps
+                for (int k = 1, n = 1; k < g; k++) {
+                    n = _groupCol[k] == _groupCol[k - 1] ? n + 1 : 1;
+                    stacked = Math.Max(stacked, n);
+                }
+                int bh = BottomCollapsed ? 1 : PanelMaximized ? Math.Max(4, h - 2) : Math.Max(4, Math.Min(BottomHeight, h - 6));
+                bh = Math.Max(1, Math.Min(bh, h - 2 * stacked));
+                list.Add(MakeArea(DockSite.Bottom, 0, new Rect(x0, top + h - bh, x1 - x0, bh)));
+                edH = h - bh - 1;   // one row of gap: the splitter above the panel
+            }
             int total = x1 - x0 - (cols - 1);
+            int narrow = Math.Max(1, Math.Min(10, total / cols));   // many columns in little room get narrower than 10
             int x = x0;
             bool dragged = _groupW.Count >= cols - 1 && cols > 1;
             int first = 0;
             for (int c = 0; c < cols; c++) {
                 int w = c == cols - 1 ? x1 - x : dragged ? _groupW[c] : total / cols;
-                w = Math.Max(10, Math.Min(w, x1 - x - (cols - 1 - c) * 11));
+                w = Math.Max(narrow, Math.Min(w, x1 - x - (cols - 1 - c) * (narrow + 1)));
                 int last = first;
                 while (last + 1 < g && _groupCol[last + 1] == c) {
                     last++;
@@ -422,10 +429,11 @@ namespace NjTui {
             int rows = last - first + 1;
             int totalH = h - (rows - 1);
             int y = top;
+            int low = Math.Max(1, Math.Min(4, totalH / rows));      // many rows in little room get lower than 4
             for (int k = first; k <= last; k++) {
                 // groups without windows in a side bar take no room
                 int hh = k == last ? top + h - y : (k < heights.Count && heights[k] > 0 ? heights[k] : totalH / rows);
-                hh = Math.Max(4, Math.Min(hh, top + h - y - (last - k) * 5));
+                hh = Math.Max(low, Math.Min(hh, top + h - y - (last - k) * (low + 1)));
                 list.Add(MakeArea(site, k, new Rect(x, y, w, hh)));
                 y += hh + 1;
             }
