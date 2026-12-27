@@ -89,6 +89,9 @@ namespace NjTui {
                     }
                     if (p.Kind == (int)RichKind.Contents) {
                         // the entries go on over frames; at counts those already placed
+                        if (row >= f.Height) {
+                            break;                  // the frame is full: the next one
+                        }
                         List<int> headings = doc.ContentsOf(p.Depth);
                         foreach (Rect free in Free(f, row, 1)) {
                             Placed entry = new Placed();
