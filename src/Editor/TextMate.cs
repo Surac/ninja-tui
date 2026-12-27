@@ -1000,16 +1000,21 @@ namespace NjTui {
             return x;
         }
 
+        const int LongPattern = 2000;   // in patterns this long (C++ declarations) backtracking over blanks costs seconds
+
         /// <summary>
-        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones, except where one repeats
-        /// a group that holds another, as in (?:\w++|::)++. Those become atomic groups, or the pattern tries every way to
-        /// split a word and takes exponential time.
+        /// Takes the possessive quantifiers (*+, ++, ?+), which .NET lacks: they become greedy ones. Atomic groups instead
+        /// where greedy backtracking costs: blanks (\s*+) in very long patterns, and a repeated group that holds a repeat, as in (?:\w++|::)++,
+        /// which would try every way to split a word and take exponential time; and a repeated group without look-ahead.
         /// </summary>
         static string Possessive(string p) {
             List<int[]> found = new List<int[]>();          // atom start, the '+' of the quantifier, 1 when atomic
             List<int> open = new List<int>();               // index into found at each open group
             List<int> starts = new List<int>();             // where each open group starts
             int atom = -1;                                  // where the last atom starts
+            List<int> repeats = new List<int>();            // number of repeats before each open group
+            int repeatCount = 0;                            // '*' and '+' quantifiers read so far
+            int repeating = -1;                             // start of the last closed group that holds a repeat
             for (int i = 0; i < p.Length; i++) {
                 char c = p[i];
                 if (c == '\\' && i + 1 < p.Length) {
@@ -1029,12 +1034,15 @@ namespace NjTui {
                 } else if (c == '(') {
                     open.Add(found.Count);
                     starts.Add(i);
+                    repeats.Add(repeatCount);
                     atom = -1;
                 } else if (c == ')' && open.Count > 0) {
                     int first = open[open.Count - 1];
                     atom = starts[starts.Count - 1];
                     open.RemoveAt(open.Count - 1);
                     starts.RemoveAt(starts.Count - 1);
+                    repeating = repeatCount > repeats[repeats.Count - 1] ? atom : -1;
+                    repeats.RemoveAt(repeats.Count - 1);
                     if (found.Count > first && i + 2 < p.Length && (p[i + 1] == '*' || p[i + 1] == '+') && p[i + 2] == '+') {
                         for (int k = first; k < found.Count; k++) {
                             found[k][2] = 1;
@@ -1044,8 +1052,11 @@ namespace NjTui {
                         atom = -1;
                     }
                 } else if ((c == '*' || c == '+' || c == '?') && atom >= 0) {
+                    if (c != '?') {
+                        repeatCount++;
+                    }
                     if (i + 1 < p.Length && p[i + 1] == '+') {
-                        found.Add(new int[] { atom, i + 1, 0 });
+                        found.Add(new int[] { atom, i + 1, p.Length > LongPattern && p[atom] == '\\' && p[atom + 1] == 's' || atom == repeating || p[atom] == '(' && c != '?' && p.IndexOf("(?!", atom, i - atom, StringComparison.Ordinal) < 0 ? 1 : 0 });
                         i++;
                     } else if (i + 1 < p.Length && p[i + 1] == '?') {
                         i++;
@@ -1348,6 +1359,22 @@ namespace NjTui {
             }
         }
 
+        [ThreadStatic]
+        static List<TmFrame> _lineStack;    // the open regions of the line at work, reused from line to line
+
+        /// <summary>True when two stacks hold the same frames.</summary>
+        static bool Same(List<TmFrame> a, List<TmFrame> b) {
+            if (a.Count != b.Count) {
+                return false;
+            }
+            for (int i = 0; i < a.Count; i++) {
+                if (a[i] != b[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>The work of Line.</summary>
         static void LineLocked(TmGrammar g, string s, byte[] attrs, Theme t, ref int state) {
             int len = s.Length;
@@ -1355,9 +1382,16 @@ namespace NjTui {
             for (int i = 0; i < len && i < attrs.Length; i++) {
                 attrs[i] = t.EditText;          // text no rule matches keeps the editor's text colour
             }
-            List<TmFrame> st = new List<TmFrame>();
+            List<TmFrame> st = _lineStack;
+            if (st == null) {
+                st = new List<TmFrame>();
+                _lineStack = st;
+            }
+            st.Clear();
+            List<TmFrame> before = null;
             if (state > 0 && state < g.Stacks.Count) {
-                st.AddRange(g.Stacks[state]);
+                before = g.Stacks[state];
+                st.AddRange(before);
             }
             int stamp = System.Threading.Interlocked.Increment(ref _stamp);
             _deadline = Environment.TickCount64 + LineTime;
@@ -1379,7 +1413,9 @@ namespace NjTui {
                 }
             }
             Tokenize(g, text, pos, len, st, attrs, t, 0, anchor, stamp);
-            state = st.Count == 0 ? 0 : StackId(g, st);
+            if (before == null || !Same(before, st)) {
+                state = st.Count == 0 ? 0 : StackId(g, st);      // most lines leave the open regions as they were
+            }
         }
 
         /// <summary>Scans text from pos to paintLen with the stack of open regions, colouring attrs; depth counts nested capture scans.</summary>
