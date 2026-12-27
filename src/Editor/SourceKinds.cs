@@ -82,6 +82,9 @@ namespace NjTui {
         /// <summary>Characters that belong to a word of this language besides letters, digits, _ and $ (CSS and Lisp: "-").</summary>
         public string WordChars { get; set; } = "";
 
+        /// <summary>The second colour layer: what names mean (a program sets it; null: syntax colours only).</summary>
+        public SemanticProvider Semantics { get; set; }
+
         /// <summary>Makes a scanner that shares nothing with other threads; null: Paint may run on several threads</summary>
         public Func<LineScanner> NewScanner { get; set; }
 

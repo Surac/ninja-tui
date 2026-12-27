@@ -248,6 +248,11 @@ namespace NjTui {
             get { return Kind.Paint != null; }
         }
 
+        /// <summary>Who names the semantic tokens of the module's texts; null: nobody.</summary>
+        public virtual SemanticProvider Semantics {
+            get { return Kind.Semantics; }
+        }
+
         /// <summary>A line's colours depend on the lines above: Paint carries a state from line to line.</summary>
         public virtual bool Stateful {
             get { return Kind.Stateful; }

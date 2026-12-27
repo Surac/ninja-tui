@@ -62,6 +62,8 @@ namespace NjTui {
         public bool AutoIndent { get; set; } = true;
         /// <summary>Syntax colors on.</summary>
         public bool Highlight { get; set; } = true;
+        /// <summary>Semantic colours over the syntax colours, where a program provides them.</summary>
+        public bool Semantic { get; set; } = true;
         /// <summary>Undo takes back a run of edits of the same kind in one step.</summary>
         public bool GroupUndo { get; set; } = true;
         /// <summary>The selection stays when the cursor moves (Borland persistent blocks).</summary>

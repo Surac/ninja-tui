@@ -58,6 +58,17 @@ Sixel is found by asking the terminal (in a Windows console: Windows Terminal by
 `on`, the whole way to the screen has to pass Sixel on; a part that drops it leaves the big text empty. The console
 of Windows 11 drops it over SSH, so leave it unset there.
 
+## Semantic colouring
+
+A second colour layer lies over the syntax colours, after VS Code's semantic highlighting: a program that knows what a
+name means (from its compiler or index) derives from `SemanticProvider` and sets it as `SourceKind.Semantics`, or
+overrides `LanguageService.Semantics`. `Provide` runs on a worker thread and returns tokens (line, column, length,
+`SemanticType`, `SemanticModifiers`; the types and modifiers are VS Code's standard ones). The editor asks again when
+the text has rested for `Delay` milliseconds, or the shown lines changed when `RangeOnly` is set, and moves the old
+tokens with edits until the answer is there; `Invalidate` asks again when the program's knowledge changed. `Attribute`
+maps a token to the theme's colours. `EditorOptions.Semantic` switches the layer off. `demo/DemoNames.cs` is a small
+example.
+
 ## Gestures
 
 The same in every control, window and dialog:

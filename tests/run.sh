@@ -38,6 +38,7 @@ script list list:demo/layers.md
 script page md:demo/page.md
 script big big:
 script wave wave:demo/wave.vcd
+script semantic demo/semantic.c
 script term term:
 script keys
 script paste rich:demo/empty.txt

@@ -67,6 +67,14 @@ namespace NjTui {
         public byte EditDirective { get; set; } = Color.Attr(Color.LightMagenta, Color.Blue);
         /// <summary>Registers in the editor.</summary>
         public byte EditRegister { get; set; } = Color.Attr(Color.LightCyan, Color.Blue);
+        /// <summary>Type names in the editor (semantic colours).</summary>
+        public byte EditType { get; set; } = Color.Attr(Color.LightGreen, Color.Blue);
+        /// <summary>Function names in the editor (semantic colours).</summary>
+        public byte EditFunction { get; set; } = Color.Attr(Color.White, Color.Blue);
+        /// <summary>Parameters in the editor (semantic colours).</summary>
+        public byte EditParameter { get; set; } = Color.Attr(Color.LightGray, Color.Blue);
+        /// <summary>Fields and properties in the editor (semantic colours).</summary>
+        public byte EditProperty { get; set; } = Color.Attr(Color.LightCyan, Color.Blue);
         /// <summary>Line with a breakpoint.</summary>
         public byte EditBreak { get; set; } = Color.Attr(Color.White, Color.Red);
         /// <summary>Line where execution stands.</summary>
@@ -252,6 +260,10 @@ namespace NjTui {
             t.EditString = Color.Attr(Color.Brown, bg);
             t.EditDirective = Color.Attr(Color.LightMagenta, bg);
             t.EditRegister = Color.Attr(Color.LightCyan, bg);
+            t.EditType = Color.Attr(Color.LightCyan, bg);
+            t.EditFunction = Color.Attr(Color.Yellow, bg);
+            t.EditParameter = Color.Attr(Color.White, bg);
+            t.EditProperty = Color.Attr(Color.White, bg);
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);
@@ -357,6 +369,10 @@ namespace NjTui {
             t.EditString = Color.Attr(Color.LightRed, bg);
             t.EditDirective = Color.Attr(Color.LightMagenta, bg);
             t.EditRegister = Color.Attr(Color.LightCyan, bg);
+            t.EditType = Color.Attr(Color.Cyan, bg);
+            t.EditFunction = Color.Attr(Color.Brown, bg);
+            t.EditParameter = Color.Attr(Color.Blue, bg);
+            t.EditProperty = Color.Attr(Color.DarkGray, bg);
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);

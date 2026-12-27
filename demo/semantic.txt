@@ -1,0 +1,17 @@
+# the second colour layer: types and functions named by a provider (the demo's DemoNames)
+wait 500
+fg point  96
+fg total 93
+fg return 94
+# the tokens move with an edit, before the provider answers again: a new first line, then one removed
+keys \r
+fg point  96
+fg total 93
+keys \e[A\e[3~
+fg point  96
+fg total 93
+# the provider is asked again after the text rests: a new function gets its colour
+keys \e[B\e[B\e[B\e[B\e[Bint more(void);
+wait 800
+fg more 93
+keys \x11

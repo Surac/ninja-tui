@@ -1315,6 +1315,7 @@ namespace NjTui {
         /// bookmarks follow; a fold whose header was edited or whose lines went is dropped.
         /// </summary>
         void MarksChanged(int at, int delta) {
+            SemanticLayer.Find(Lines)?.Moved(at, delta, Lines);
             if (_folds.Count > 0) {
                 List<KeyValuePair<int, int>> old = new List<KeyValuePair<int, int>>(_folds);
                 _folds.Clear();
@@ -3336,6 +3337,12 @@ namespace NjTui {
                     mtL = -1;
                 }
             }
+            SemanticLayer semantic = null;
+            SemanticProvider names = Options.Highlight && Options.Semantic ? svc.Semantics : null;
+            if (names != null) {
+                semantic = SemanticLayer.Of(Lines);
+                semantic.Look(this, names, TopL, TopL + r.H);
+            }
             byte[] attrs = _rowAttrs;
             int cursorY = -1;
             int cursorX = 0;
@@ -3374,6 +3381,9 @@ namespace NjTui {
                     for (int i = 0; i < text.Length; i++) {
                         attrs[i] = t.EditText;
                     }
+                }
+                if (semantic != null) {
+                    semantic.Paint(l, text, attrs, t);
                 }
                 byte lineAttr = t.EditText;
                 bool marked = false;

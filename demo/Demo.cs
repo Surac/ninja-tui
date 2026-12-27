@@ -362,6 +362,9 @@ namespace TuiDemo {
         // Builds the workbench with a File menu and a window per file, runs it until it quits.
         public void Run(VirtualTerminal term, string[] args, Action<UiApp> attach) {
             Languages.RegisterBuiltIn();
+            DemoNames names = new DemoNames();          // the second colour layer, for C and C# texts
+            SourceKinds.Of("a.c").Semantics = names;
+            SourceKinds.Of("a.cs").Semantics = names;
             using WorkbenchApp app = new WorkbenchApp();
             Menu file = new Menu("~F~ile");
             file.Add("Se~t~tings...", "", null, "Editor options and the text widths on tabs")
