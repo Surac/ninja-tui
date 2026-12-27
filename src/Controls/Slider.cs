@@ -20,7 +20,7 @@ namespace NjTui {
         /// <summary>The column of the knob within the slider.</summary>
         int KnobAt() {
             int range = Math.Max(1, Maximum - Minimum);
-            return (int)((long)(Current - Minimum) * (Width - 1) / range);
+            return (int)Math.Round((double)(Current - Minimum) * (Width - 1) / range);      // the column a click there gave
         }
 
         /// <summary>The value at a column within the slider.</summary>
