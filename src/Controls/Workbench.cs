@@ -981,7 +981,7 @@ namespace NjTui {
             Rect all = ar.All;
             s.Fill(all, ' ', Theme.TabRow);
             DockSite site = ar.Site;
-            char icon = site == DockSite.Left ? '►' : site == DockSite.Right ? '◄' : '▲';
+            char icon = site == DockSite.Left ? '»' : site == DockSite.Right ? '«' : '▲';
             char ascii = site == DockSite.Left ? '>' : site == DockSite.Right ? '<' : '^';
             TitleButton open = new TitleButton(icon, ascii, "open the area again", delegate() { SetCollapsed(site, false); }, null);
             bool vertical = site != DockSite.Bottom;

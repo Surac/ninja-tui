@@ -337,10 +337,10 @@ namespace NjTui {
             }
             if (site == DockSite.Left) {
                 list.Add(PinButton(site, "view.pinleft"));
-                list.Add(CommandButton('◄', '<', "side bar collapsed; click the strip to open it", "view.collapseleft", null));
+                list.Add(CommandButton('«', '<', "side bar collapsed; click the strip to open it", "view.collapseleft", null));
             } else if (site == DockSite.Right) {
                 list.Add(PinButton(site, "view.pinright"));
-                list.Add(CommandButton('►', '>', "side bar collapsed; click the strip to open it", "view.collapseright", null));
+                list.Add(CommandButton('»', '>', "side bar collapsed; click the strip to open it", "view.collapseright", null));
             } else if (site == DockSite.Bottom) {
                 list.Add(PinButton(site, "view.pinpanel"));
                 list.Add(CommandButton('▼', 'v', "panel collapsed; click its row to open it", "view.collapsepanel", null));
