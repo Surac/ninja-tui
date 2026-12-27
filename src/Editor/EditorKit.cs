@@ -430,9 +430,9 @@ namespace NjTui {
         void Replace(EditorWindow e, bool all) {
             int count = 0;
             bool fromStart = !Search.FromCursor;
-            while (e.Current.Find(Search, fromStart)) {
+            while (!all && e.Current.Find(Search, fromStart)) {
                 fromStart = false;
-                if (!all && Search.PromptOnReplace) {
+                if (Search.PromptOnReplace) {
                     int a = App.MessageBox("Replace", "Replace this match?", "~Y~es", "~N~o", "~A~ll", "Cancel");
                     if (a == 3 || a < 0) {
                         break;
@@ -441,7 +441,8 @@ namespace NjTui {
                         continue;
                     }
                     if (a == 2) {
-                        all = true;
+                        all = true;                 // this one and the rest, in one step
+                        break;
                     }
                 }
                 int l1, c1, l2, c2;
@@ -453,12 +454,15 @@ namespace NjTui {
                     e.Current.AnchorL = -1;
                 }
                 count++;
-                if (!all && !Search.PromptOnReplace) {
+                if (!Search.PromptOnReplace) {
                     break;
                 }
                 if (count > 1000000) {
                     break;
                 }
+            }
+            if (all) {
+                count += e.Current.ReplaceAll(Search, fromStart);
             }
             App.Message = count + " replaced";
         }

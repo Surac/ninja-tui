@@ -2826,7 +2826,7 @@ namespace NjTui {
             List<int> at = new List<int>();
             List<int> len = new List<int>();
             int l = fromStart ? (o.Backward ? Lines.Count - 1 : 0) : CurL;
-            int c = fromStart ? (o.Backward ? int.MaxValue : 0) : CurC;
+            int c = fromStart ? (o.Backward ? int.MaxValue : -1) : CurC;      // -1: an empty match at column 0 counts
             if (!fromStart && o.Backward && HasSelection) {
                 int l1, c1, l2, c2;
                 SelRange(out l1, out c1, out l2, out c2);
@@ -2862,7 +2862,7 @@ namespace NjTui {
                 if (l < 0 || l >= Lines.Count) {
                     return false;
                 }
-                c = o.Backward ? int.MaxValue : 0;
+                c = o.Backward ? int.MaxValue : -1;
             }
             return false;
         }
@@ -2902,7 +2902,7 @@ namespace NjTui {
         public Regex MakeRegex(SearchOptions o) {
             string p = o.Regex ? o.Find : Regex.Escape(o.Find);
             if (o.WholeWords) {
-                p = "\\b" + p + "\\b";
+                p = "\\b(?:" + p + ")\\b";
             }
             RegexOptions ro = o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase;
             if (_rx != null && _rxPattern == p && _rxOptions == ro) {
@@ -2925,17 +2925,120 @@ namespace NjTui {
 
         /// <summary>Replaces the selected match (which Find selected) with the replacement text.</summary>
         public void ReplaceSelection(SearchOptions o) {
-            string sel = SelectedText();
+            if (ReadOnly) {
+                return;
+            }
+            int l1 = CurL, c1 = CurC, l2 = CurL, c2 = CurC;
+            if (HasSelection) {
+                SelRange(out l1, out c1, out l2, out c2);
+            }
             string rep = o.Replace;
-            if (o.Regex) {
-                Regex re = MakeRegex(o);
-                if (re != null) {
-                    rep = re.Replace(sel, o.Replace, 1);
+            Regex re = o.Regex ? MakeRegex(o) : null;
+            if (re != null && l1 == l2 && c2 <= Lines[l1].Length) {
+                Match m = re.Match(Lines[l1], c1);          // in the line: look-arounds and anchors see their context
+                if (m.Success && m.Index == c1 && m.Length == c2 - c1) {
+                    rep = m.Result(o.Replace);
                 }
             }
-            DeleteSelection();
+            _group++;
+            _redo.Clear();
             _lastKind = "";
-            Insert(rep, "");
+            if (l1 != l2) {
+                Delete(l1, c1, l2, c2, "");
+                Insert(rep, "");
+            } else {
+                Exchange(l1, c1, c2 - c1, rep);
+                CurL = l1;
+                CurC = c1 + rep.Length;
+            }
+            AnchorL = -1;
+        }
+
+        /// <summary>Puts rep in place of length characters of a line, as part of the current undo group.</summary>
+        void Exchange(int l, int c, int length, string rep) {
+            if (length > 0) {
+                AddUndo(false, l, c, TextRange(l, c, l, c + length));
+                RawDelete(l, c, l, c + length);
+            }
+            if (rep.Length > 0) {
+                if (c > Lines[l].Length) {
+                    AddUndo(true, l, Lines[l].Length, new string(' ', c - Lines[l].Length));
+                }
+                AddUndo(true, l, c, rep);
+                int el, ec;
+                RawInsert(l, c, rep, out el, out ec);
+            }
+            Modified = true;
+        }
+
+        /// <summary>
+        /// Replaces every match of the whole text (fromStart), else from the cursor to the end (backward: to the start), in one
+        /// undo step; the matches are those of the text as it was. Returns their number.
+        /// </summary>
+        public int ReplaceAll(SearchOptions o, bool fromStart) {
+            Regex re = o.Regex ? MakeRegex(o) : null;
+            if (ReadOnly || o.Find.Length == 0 || (o.Regex && re == null)) {
+                return 0;
+            }
+            int l1 = CurL, c1 = CurC, l2 = CurL, c2 = CurC;
+            if (HasSelection) {
+                SelRange(out l1, out c1, out l2, out c2);
+            }
+            _group++;
+            _lastKind = "";
+            int count = 0, endL = -1, endC = 0;
+            List<int> at = new List<int>();
+            List<int> len = new List<int>();
+            List<string> rep = new List<string>();
+            int first = fromStart || o.Backward ? 0 : l1;
+            int last = fromStart || !o.Backward ? Lines.Count - 1 : l2;
+            for (int l = first; l <= last; l++) {
+                string s = Lines[l];
+                MatchesIn(s, o, re, at, len);
+                rep.Clear();
+                for (int i = 0; i < at.Count; i++) {
+                    bool outside = !fromStart && (o.Backward ? l == l2 && at[i] + len[i] > c2 : l == l1 && at[i] < c1);
+                    if (outside) {
+                        at.RemoveAt(i);
+                        len.RemoveAt(i);
+                        i--;
+                        continue;
+                    }
+                    rep.Add(re != null ? re.Match(s, at[i]).Result(o.Replace) : o.Replace);
+                }
+                if (at.Count == 0) {
+                    continue;
+                }
+                if (count == 0) {
+                    _redo.Clear();
+                }
+                count += at.Count;
+                int shift = 0;
+                for (int i = 0; i < at.Count - 1; i++) {
+                    shift += rep[i].Length - len[i];
+                }
+                for (int i = at.Count - 1; i >= 0; i--) {
+                    Exchange(l, at[i], len[i], rep[i]);
+                }
+                if (!o.Backward) {
+                    endL = l;
+                    endC = at[at.Count - 1] + shift + rep[at.Count - 1].Length;
+                } else if (endL < 0) {
+                    endL = l;
+                    endC = at[0];
+                }
+            }
+            if (count > 0) {
+                CurL = endL;
+                CurC = endC;
+                AnchorL = -1;
+                Rect r = Inner;
+                if (CurL < TopL || CurL >= TopL + r.H) {
+                    TopL = Math.Max(0, CurL - r.H / 2);
+                }
+                ScrollToCursor();
+            }
+            return count;
         }
 
         /// <summary>Cursor position, changed mark and read-only mark for the status bar.</summary>
