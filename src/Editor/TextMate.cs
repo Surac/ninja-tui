@@ -964,6 +964,8 @@ namespace NjTui {
             }
         }
 
+        // end patterns carry captured text (heredoc names), so the shared tables stop growing at some point
+        const int MaxShared = 32768;
         static readonly Regex Never = new Regex("(?!)", RegexOptions.CultureInvariant, MatchTime);
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Compiled = new System.Collections.Concurrent.ConcurrentDictionary<string, Regex>(StringComparer.Ordinal);
 
@@ -982,23 +984,40 @@ namespace NjTui {
                     }
                     rx = Never;
                 }
-                rx = Compiled.GetOrAdd(x.Source, rx);
+                if (Compiled.Count < MaxShared) {
+                    rx = Compiled.GetOrAdd(x.Source, rx);
+                }
             }
             x.Rx = rx;
         }
 
         /// <summary>A pattern with its start characters, needed characters and line-start flag, not yet compiled.</summary>
         static TmRx MakeRx(string src, bool withG) {
-            TmRx x = new TmRx();
-            x.Source = Possessive(Convert(src));
-            if (x.Source == src) {
-                x.Source = src;         // unchanged by the translation: one string is enough
+            TmRx read;
+            if (!Translated.TryGetValue(src, out read)) {
+                read = new TmRx();
+                read.Source = Possessive(Convert(src));
+                if (read.Source == src) {
+                    read.Source = src;         // unchanged by the translation: one string is enough
+                }
+                RegexFacts.Of(read.Source, out read.First, out read.FirstExcept, out read.Need, out read.Bol);
+                if (Translated.Count < MaxShared) {
+                    read = Translated.GetOrAdd(src, read);
+                }
             }
+            TmRx x = new TmRx();        // its own search state; the rest is shared by all copies of a grammar
+            x.Source = read.Source;
+            x.First = read.First;
+            x.FirstExcept = read.FirstExcept;
+            x.Need = read.Need;
+            x.Bol = read.Bol;
             x.WithG = withG;
             x.Stamp = -1;
-            RegexFacts.Of(x.Source, out x.First, out x.FirstExcept, out x.Need, out x.Bol);
             return x;
         }
+
+        /// <summary>Each pattern translated and read once; these entries hold no search state.</summary>
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, TmRx> Translated = new System.Collections.Concurrent.ConcurrentDictionary<string, TmRx>(StringComparer.Ordinal);
 
         const int LongPattern = 2000;   // in patterns this long (C++ declarations) backtracking over blanks costs seconds
 
