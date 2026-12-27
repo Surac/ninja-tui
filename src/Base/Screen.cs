@@ -819,7 +819,7 @@ namespace NjTui {
         }
 
         /// <summary>Appends a code point as UTF-16 (a pair above U+FFFF); 0 is a blank.</summary>
-        static void AppendCode(StringBuilder sb, int c) {
+        internal static void AppendCode(StringBuilder sb, int c) {
             if (c > 0xFFFF) {
                 sb.Append(char.ConvertFromUtf32(c));
             } else {

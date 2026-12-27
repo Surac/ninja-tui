@@ -43,6 +43,15 @@ namespace NjTui {
             return QuadChars[bits & 15];
         }
 
+        /// <summary>The character of a pattern in a block raster (bit row * across + column set = foreground): a half
+        /// block, a quadrant or a sextant; Sixel counts as quadrants.</summary>
+        public static int Cell(int bits, PixelRaster raster) {
+            if (raster == PixelRaster.Half) {
+                return " ▀▄█"[bits & 3];
+            }
+            return raster == PixelRaster.Sextant ? Sextant(bits) : Quadrant(bits);
+        }
+
         static readonly string[] Texts = { "~A~utomatic", "~H~alf Blocks", "~Q~uadrants (2 x 2)", "Se~x~tants (2 x 3)", "~S~ixel" };
 
         /// <summary>The block character of a 2 x 3 pattern (bit 0 top left, 1 top right, ... 5 bottom right): U+1FB00 to

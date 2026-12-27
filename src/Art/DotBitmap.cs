@@ -1,12 +1,12 @@
 // A bitmap of single dots for point and vector screens (storage tube terminals, scope displays): plot dots and lines,
 // then show them as real pixels (Pixels, Sixel; or PictureBox.SetPicture with KeepLit) or, on a terminal without graphics, as
-// quadrant blocks (QuadrantRows). Dots stay visible at every size: a lit dot lights all it falls on.
+// block characters (BlockRows: half blocks, quadrants or sextants). Dots stay visible at every size: a lit dot lights all it falls on.
 using System;
 using System.Text;
 
 namespace NjTui {
 
-    /// <summary>A grid of dots that are lit or dark, shown as pixels or as quadrant blocks.</summary>
+    /// <summary>A grid of dots that are lit or dark, shown as pixels or as block characters.</summary>
     public sealed class DotBitmap {
         /// <summary>Dots across.</summary>
         public readonly int Width;
@@ -96,20 +96,21 @@ namespace NjTui {
             return SixelCodec.Encode(Pixels(w, h, fore, back), w, h);
         }
 
-        /// <summary>The picture as rows of quadrant block characters in cols x rows cells (2 x 2 dots each).</summary>
-        public string[] QuadrantRows(int cols, int rows) {
-            int w = cols * 2;
-            int[] px = Pixels(w, rows * 2, 1, 0);
+        /// <summary>The picture as rows of block characters in cols x rows cells, in the given raster (Sixel counts as
+        /// quadrants).</summary>
+        public string[] BlockRows(int cols, int rows, PixelRaster raster) {
+            int across = BlockCells.Across(raster), down = BlockCells.Down(raster);
+            int w = cols * across;
+            int[] px = Pixels(w, rows * down, 1, 0);
             string[] lines = new string[rows];
-            int[] q = new int[4];
             for (int row = 0; row < rows; row++) {
                 StringBuilder sb = new StringBuilder(cols);
                 for (int col = 0; col < cols; col++) {
-                    q[0] = px[row * 2 * w + col * 2];
-                    q[1] = px[row * 2 * w + col * 2 + 1];
-                    q[2] = px[(row * 2 + 1) * w + col * 2];
-                    q[3] = px[(row * 2 + 1) * w + col * 2 + 1];
-                    sb.Append(BlockCells.Quadrant(q[0] + 2 * q[1] + 4 * q[2] + 8 * q[3]));
+                    int bits = 0;
+                    for (int k = 0; k < across * down; k++) {
+                        bits |= px[(row * down + k / across) * w + col * across + k % across] << k;
+                    }
+                    Screen.AppendCode(sb, BlockCells.Cell(bits, raster));
                 }
                 lines[row] = sb.ToString();
             }

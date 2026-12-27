@@ -83,12 +83,14 @@ namespace NjTui {
         /// <summary>Told the values under the marker</summary>
         public event Action<string> Info;
 
-        static readonly string QuadChars = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
         static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };
 
-        int[] _mask;                            // per cell: the dots set (bit 0 top left, 1 top right, 2 bottom left, 3 bottom right)
+        int[] _mask;                            // per cell: the dots set (bit row * _across + column)
         int[] _who;                             // per cell: the series that set a dot last
         int _cw, _ch;                           // plot size in cells
+        int _across = 2, _down = 2;             // dots per cell: of the raster, or the cell's pixels with Sixel
+        PixelRaster _raster;                    // how the dots are shown
+        int[] _pix;                             // Sixel lines: per pixel 0 or the series + 1 (null: block characters)
         int[] _bar, _barWho;                    // columns: per cell column the bar height in eighths of a cell, and its series
         int[] _back;                            // pie: per cell the slice in the background (-1: the chart's background)
 
@@ -103,11 +105,19 @@ namespace NjTui {
 
         /// <summary>Sets a dot of the plot (dot coordinates) for a series.</summary>
         void Dot(int px, int py, int who) {
-            if (px < 0 || py < 0 || px >= _cw * 2 || py >= _ch * 2) {
+            if (px < 0 || py < 0 || px >= _cw * _across || py >= _ch * _down) {
                 return;
             }
-            int c = (py / 2) * _cw + px / 2;
-            _mask[c] |= 1 << ((py & 1) * 2 + (px & 1));
+            if (_pix != null) {                                 // a pen of 2 x 2 pixels
+                for (int y = py; y < Math.Min(py + 2, _ch * _down); y++) {
+                    for (int x = px; x < Math.Min(px + 2, _cw * _across); x++) {
+                        _pix[y * _cw * _across + x] = who + 1;
+                    }
+                }
+                return;
+            }
+            int c = (py / _down) * _cw + px / _across;
+            _mask[c] |= 1 << ((py % _down) * _across + px % _across);
             _who[c] = who;
         }
 
@@ -116,7 +126,7 @@ namespace NjTui {
             int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0);
             int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
             int err = dx + dy;
-            for (int n = 0; n < 4000; n++) {
+            for (int n = 0; n < 40000; n++) {
                 Dot(x0, y0, who);
                 if (x0 == x1 && y0 == y1) {
                     return;
@@ -196,7 +206,20 @@ namespace NjTui {
             _barWho = new int[_cw];
             _back = null;
             int py0 = b.Y + top;
-            int dw = _cw * 2, dh = _ch * 2;
+            bool lines = Kind == ChartKind.Line || Kind == ChartKind.Area || Kind == ChartKind.Scatter;
+            _raster = lines ? s.Resolve(SixelUse.Pictures) : PixelRaster.Quadrant;
+            if (_raster == PixelRaster.Sixel && (s.Rgb == null || s.Rgb.Length < 16)) {
+                _raster = PixelRaster.Quadrant;                 // no palette to paint pixels with
+            }
+            _across = BlockCells.Across(_raster);
+            _down = BlockCells.Down(_raster);
+            _pix = null;
+            if (_raster == PixelRaster.Sixel) {
+                _across = s.CellPixelW;
+                _down = s.CellPixelH;
+                _pix = new int[_cw * _across * _ch * _down];
+            }
+            int dw = _cw * _across, dh = _ch * _down;
             int cats = Math.Max(1, Data.Categories.Count);
             if (Kind == ChartKind.Pie) {
                 DrawPie(dw, dh);
@@ -223,9 +246,12 @@ namespace NjTui {
                     }
                     int col = Palette[_who[y * _cw + x] % Palette.Length];
                     int back = _back != null && _back[y * _cw + x] >= 0 ? Palette[_back[y * _cw + x] % Palette.Length] : bg;
-                    char c = s.Ascii ? '#' : QuadChars[m];
+                    int c = s.Ascii ? '#' : BlockCells.Cell(m, _raster);
                     s.Put(px0 + x, py0 + y, c, Color.Attr(col, back));
                 }
+            }
+            if (_pix != null) {
+                SixelPlot(s, px0, py0, bg);
             }
             if (Kind == ChartKind.Column) {
                 string eighth = " ▁▂▃▄▅▆▇█";
@@ -273,6 +299,34 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The line plot as one Sixel picture over its cells: background, dashed grid lines and the series.</summary>
+        void SixelPlot(Screen s, int px0, int py0, int bg) {
+            int w = _cw * _across, h = _ch * _down;
+            int[] px = new int[w * h];
+            Array.Fill(px, s.Rgb[bg]);
+            int grid = s.Rgb[App.Theme.EditComment & 15];
+            for (int row = 0; row < _ch; row++) {
+                if (s.CodeAt(px0, py0 + row) != '┈') {
+                    continue;
+                }
+                for (int x = 0; x < w; x += 4) {
+                    px[(row * _down + _down / 2) * w + x] = grid;
+                    px[(row * _down + _down / 2) * w + Math.Min(w - 1, x + 1)] = grid;
+                }
+            }
+            long key = 17;
+            for (int i = 0; i < w * h; i++) {
+                if (_pix[i] != 0) {
+                    px[i] = s.Rgb[Palette[(_pix[i] - 1) % Palette.Length]];
+                }
+                key = unchecked(key * 31 + px[i]);
+            }
+            for (int y = 0; y < _ch; y++) {
+                s.Fill(new Rect(px0, py0 + y, _cw, 1), ' ', Color.Attr(15, bg));
+            }
+            s.AddGraphic(px0, py0, _cw, _ch, SixelCodec.Encode(px, w, h), key);
+        }
+
         /// <summary>The series of a column, line, area or scatter chart into the dot grid.</summary>
         void DrawSeries(int dw, int dh, int cats, double bot, double top) {
             int n = Data.Series.Count;
@@ -303,7 +357,7 @@ namespace NjTui {
                         }
                     } else if (Kind == ChartKind.Scatter) {
                         Dot(cx, y, si);
-                        Dot(cx + 1, y, si);
+                        Dot(cx + (_pix != null ? 2 : 1), y, si);
                     } else {
                         if (prevX >= 0) {
                             Stroke(prevX, prevY, cx, y, si);
