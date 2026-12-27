@@ -363,7 +363,7 @@ namespace TuiDemo {
             for (int step = 0; step <= _lines.Count && !found; step++) {
                 int line = (_line + step) % _lines.Count;
                 int at = _lines[line].IndexOf(c.ToString(), step == 0 ? _col : 0, StringComparison.OrdinalIgnoreCase);
-                if (at >= 0 && !(step == _lines.Count && at < _col)) {
+                if (at >= 0) {
                     _line = line;
                     _col = at + 1;
                     found = true;

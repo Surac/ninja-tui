@@ -1387,15 +1387,14 @@ namespace NjTui {
                 int at;
                 if (step == 0) {
                     if (backward) {
-                        at = selStart > 0 ? s.LastIndexOf(text, selStart - 1, cmp) : -1;
+                        // a match that starts before the selection: LastIndexOf wants the place where it may end
+                        int end = Math.Min(s.Length - 1, selStart + text.Length - 2);
+                        at = selStart > 0 && end >= 0 ? s.LastIndexOf(text, end, cmp) : -1;
                     } else {
                         at = selEnd <= s.Length ? s.IndexOf(text, selEnd, cmp) : -1;
                     }
                 } else {
                     at = backward ? s.LastIndexOf(text, cmp) : s.IndexOf(text, cmp);
-                }
-                if (at >= 0 && step == n && (backward ? at >= selStart : at < selEnd)) {
-                    at = -1;
                 }
                 if (at >= 0) {
                     _ar = r;
@@ -1445,42 +1444,66 @@ namespace NjTui {
                 return false;
             }
             List<int> bars = RichDocument.Bars(q);
+            int cell = -1;                          // the cell of the caret: the last bar before it starts it
+            for (int i = 0; i + 1 < bars.Count; i++) {
+                if (bars[i] < _col) {
+                    cell = i;
+                }
+            }
             if (back) {
-                for (int i = bars.Count - 1; i >= 0; i--) {
-                    if (bars[i] < _col - 1 && i > 0) {
-                        Go(_row, bars[i - 1] + 2 <= bars[i] ? bars[i - 1] + 1 : bars[i - 1] + 1, false, false);
-                        return true;
-                    }
+                if (cell > 0) {
+                    SelectCell(_row, cell - 1);
+                    return true;
                 }
                 int up = _row - 1;
                 if (up > 0 && _pars[up].Table && RichDocument.IsSeparator(_pars[up])) {
                     up--;                   // the dash row has no cells
                 }
                 if (up >= 0 && _pars[up].Table) {
-                    List<int> pb = RichDocument.Bars(_pars[up]);
-                    Go(up, pb.Count >= 2 ? pb[pb.Count - 2] + 1 : 0, false, false);
+                    SelectCell(up, RichDocument.Bars(_pars[up]).Count - 2);
                 }
                 return true;
             }
-            for (int i = 0; i < bars.Count; i++) {
-                if (bars[i] >= _col && i + 1 < bars.Count) {
-                    Go(_row, bars[i] + 1, false, false);
-                    return true;
-                }
+            if (cell + 2 < bars.Count) {
+                SelectCell(_row, cell + 1);
+                return true;
             }
             int down = _row + 1;
             if (down < _pars.Count && _pars[down].Table && RichDocument.IsSeparator(_pars[down])) {
                 down++;                     // the dash row has no cells
             }
             if (down < _pars.Count && _pars[down].Table) {
-                Go(down, RichDocument.Bars(_pars[down]).Count > 0 ? RichDocument.Bars(_pars[down])[0] + 1 : 0, false, false);
+                SelectCell(down, 0);
             } else {
                 _doc.Begin(_row, _col, "");
                 _doc.AddRow(down, bars);
-                Go(down, 1, false, false);
+                SelectCell(down, 0);
                 Changed();
             }
             return true;
+        }
+
+        /// <summary>Selects the text of a table cell so that typing replaces it; an empty cell gets the caret behind its filling blank.</summary>
+        void SelectCell(int row, int cell) {
+            RichPar p = _pars[row];
+            List<int> bars = RichDocument.Bars(p);
+            if (cell < 0 || cell + 1 >= bars.Count) {
+                Go(row, bars.Count > 0 ? bars[0] + 1 : 0, false, false);
+                return;
+            }
+            int from = bars[cell] + 1, to = bars[cell + 1];
+            while (from < to && p.Text[from] == ' ') {
+                from++;
+            }
+            while (to > from && p.Text[to - 1] == ' ') {
+                to--;
+            }
+            if (from == to) {
+                Go(row, Math.Min(bars[cell] + 2, bars[cell + 1]), false, false);
+                return;
+            }
+            Go(row, from, false, false);
+            Go(row, to, true, false);
         }
 
         /// <summary>The attributes at the caret (what typing adds): for a tool bar that shows them.</summary>
