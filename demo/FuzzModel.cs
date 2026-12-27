@@ -260,11 +260,13 @@ namespace TuiDemo {
             Control c;
             if (_rich) {
                 _memo = new RichMemo(1, 1, 70, 16);
+                _memo.Bar = RichBar.None;
                 c = _memo;
             } else {
                 EditorOptions o = new EditorOptions();
                 o.AutoIndent = false;
                 o.AutoPairs = false;
+                o.LineNumbers = false;
                 _editor = new EditorBox(app, o);
                 _editor.Left = 1;
                 _editor.Top = 1;
@@ -367,10 +369,79 @@ namespace TuiDemo {
             return "\x06" + c + "\r\x1b[C";
         }
 
+        /// <summary>One SGR mouse report on the text (line and column of the text).</summary>
+        string Mouse(int button, int line, int column, bool release) {
+            Control c = _rich ? (Control)_memo : _editor;
+            int x = c.Bounds.X + (_rich ? 1 : 0) + column, y = c.Bounds.Y + line - (_rich ? 0 : _editor.TopL);      // the editor may be scrolled
+            return "\x1b[<" + button + ";" + (x + 1) + ";" + (y + 1) + (release ? "m" : "M");
+        }
+
+        int _clickLine = -1, _clickColumn;
+
+        /// <summary>A click sets the caret; a drag selects, and the key after it works on the selection.</summary>
+        string MouseStep(Random r, out string what) {
+            int line = r.Next(_lines.Count), column = r.Next(_lines[line].Length + 3), col = Math.Min(column, _lines[line].Length);
+            if (!_rich && (line < _editor.TopL || _editor.LeftCol != 0)) {
+                what = "nothing";
+                return "";
+            }
+            if (line == _clickLine && Math.Abs(column - _clickColumn) < 3) {
+                what = "nothing";               // near the last click: may count as a double click
+                return "";
+            }
+            _clickLine = line;
+            _clickColumn = column;
+            if (r.Next(2) == 0) {
+                what = "click " + line + ":" + column;
+                _line = line;
+                _col = col;
+                return Mouse(0, line, column, false) + Mouse(0, line, column, true);
+            }
+            int column2 = r.Next(_lines[line].Length + 1);
+            int from = Math.Min(col, column2), to = Math.Max(col, column2);
+            string send = Mouse(0, line, column, false) + Mouse(32, line, column2, false) + Mouse(0, line, column2, true);
+            what = "drag " + line + ":" + column + " to " + column2 + ", ";
+            _line = line;
+            _col = column2;
+            if (from == to) {
+                what += "nothing selected";
+                return send;
+            }
+            switch (r.Next(4)) {
+                case 0:
+                    what += "Left";
+                    _col = from;
+                    return send + "\x1b[D";
+                case 1:
+                    what += "Right";
+                    _col = to;
+                    return send + "\x1b[C";
+                case 2:
+                    what += "Del";
+                    _lines[line] = _lines[line].Remove(from, to - from);
+                    _col = from;
+                    return send + "\x1b[3~";
+                default:
+                    char ch = Letter(r);
+                    what += "type " + ch;
+                    _lines[line] = _lines[line].Remove(from, to - from);
+                    _col = from;
+                    Insert(ch.ToString());
+                    return send + ch;
+            }
+        }
+
         public override string Step(Random r, out string what) {
             int pick = r.Next(100);
             int want = _want;
             _want = -1;
+            if (_lines.Count <= 15 && r.Next(8) == 0) {
+                string clicked = MouseStep(r, out what);
+                if (clicked.Length == 0) {
+                    _want = want;
+                }
+                return clicked;
+            }
             if (_rich && r.Next(25) == 0) {
                 return FindStep(r, out what);
             }

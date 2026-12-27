@@ -657,6 +657,9 @@ namespace NjTui {
 
         /// <summary>Starts a new undo group unless the change continues the last one of the same kind.</summary>
         void UndoGroup(string kind) {
+            if (!HasSelection) {
+                AnchorL = -1;           // the anchor of a click or a selection closed up: a change must not open it again
+            }
             if (!Options.GroupUndo || kind != _lastKind || kind == "") {
                 _group++;
             }
@@ -864,6 +867,7 @@ namespace NjTui {
             }
             CurL = l;
             CurC = c;
+            _wantCol = -1;                      // Up and Down start from where the caret was put
             _lastKind = "";
         }
 
