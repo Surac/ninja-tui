@@ -192,6 +192,9 @@ namespace NjTui {
 
         /// <summary>The rows of a frame that hold text.</summary>
         public int RowsUsed(int frame) {
+            if (frame < 0 || frame >= _frames.Count) {
+                return 0;                       // a frame the text did not reach
+            }
             List<Placed> lines = _lines[frame];
             return lines.Count == 0 ? 0 : lines[lines.Count - 1].Y + lines[lines.Count - 1].Line.Height;
         }
@@ -200,7 +203,7 @@ namespace NjTui {
         public bool StartOf(int frame, out int paragraph, out int column) {
             paragraph = 0;
             column = 0;
-            if (_lines[frame].Count == 0) {
+            if (frame < 0 || frame >= _frames.Count || _lines[frame].Count == 0) {
                 return false;
             }
             paragraph = _lines[frame][0].Line.Par;
@@ -213,6 +216,9 @@ namespace NjTui {
         /// of text are drawn: the background and what stands in the free parts are the caller's.
         /// </summary>
         public void Draw(Screen s, Theme t, int frame, int x, int y, int firstRow, int rows) {
+            if (frame < 0 || frame >= _frames.Count) {
+                return;
+            }
             RichFrame f = _frames[frame];
             Rect clip = s.Clip;
             int left = Math.Max(clip.X, x), top = Math.Max(clip.Y, y);
@@ -244,6 +250,9 @@ namespace NjTui {
         public bool PositionAt(int frame, int column, int row, out int paragraph, out int character) {
             paragraph = 0;
             character = 0;
+            if (frame < 0 || frame >= _frames.Count) {
+                return false;
+            }
             List<Placed> lines = _lines[frame];
             for (int i = 0; i < lines.Count; i++) {
                 Placed l = lines[i];
@@ -264,6 +273,9 @@ namespace NjTui {
         /// <summary>The heading that the line of a table of contents at a cell of a frame names; false where none is.</summary>
         public bool ContentsAt(int frame, int column, int row, out int heading) {
             heading = -1;
+            if (frame < 0 || frame >= _frames.Count) {
+                return false;
+            }
             List<Placed> lines = _lines[frame];
             for (int i = 0; i < lines.Count; i++) {
                 Placed l = lines[i];
