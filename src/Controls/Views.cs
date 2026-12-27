@@ -1065,6 +1065,9 @@ namespace NjTui {
             if (r.Y + r.H > d.Y + d.H) {
                 r.Y = d.Y + d.H - r.H;
             }
+            if (Zoomed && r.X == Bounds.X && r.Y == Bounds.Y && r.W == Bounds.W && r.H == Bounds.H) {
+                return;                 // a click or drag that moves nothing keeps the window zoomed
+            }
             Bounds = r;
             Zoomed = false;
             Resized();
@@ -1118,7 +1121,11 @@ namespace NjTui {
                         App.FloatDragged(this, e.X, e.Y, e.Mouse == MouseKind.Release);
                     }
                 } else {
-                    Place(new Rect(Bounds.X, Bounds.Y, e.X - Bounds.X + 1, e.Y - Bounds.Y + 1));
+                    // the pointer on the status line must not push the window up
+                    Rect d = App.DesktopArea;
+                    int right = Math.Min(e.X, d.X + d.W - 1);
+                    int bottom = Math.Min(e.Y, d.Y + d.H - 1);
+                    Place(new Rect(Bounds.X, Bounds.Y, right - Bounds.X + 1, bottom - Bounds.Y + 1));
                 }
                 if (e.Mouse == MouseKind.Release) {
                     _dragKind = 0;

@@ -17,6 +17,8 @@ namespace TuiDemo {
         public abstract void Build(UiApp app, Dialog d);
         /// <summary>Picks a random input, updates the expected state and returns the terminal bytes; what describes it.</summary>
         public abstract string Step(Random r, out string what);
+        /// <summary>False: the subject works on the workbench itself, not inside a dialog.</summary>
+        public virtual bool Modal { get { return true; } }
         /// <summary>Null when the controls hold the expected state, else the difference.</summary>
         public abstract string Check();
 
@@ -805,7 +807,7 @@ namespace TuiDemo {
 
     /// <summary>Runs the subjects under random input.</summary>
     static class FuzzModel {
-        const int Kinds = 10;
+        const int Kinds = 11;
 
         /// <summary>The subject of a kind.</summary>
         static Subject Make(int kind, Random r) {
@@ -819,7 +821,8 @@ namespace TuiDemo {
                 case 6: return new ComboSubject(r);
                 case 7: return new TabSubject();
                 case 8: return new HexSubject(r);
-                default: return new PopupSubject(r);
+                case 9: return new PopupSubject(r);
+                default: return new WindowSubject(r);
             }
         }
 
@@ -856,10 +859,15 @@ namespace TuiDemo {
                         app = new WorkbenchApp();
                         app.ErrorSink = delegate(Exception ex) { fatal = ex; };
                         app.Open(term);
-                        dialog = new Dialog("Fuzz", 76, 21);
-                        dialog.Center(76, 21, app);
-                        subject.Build(app, dialog);
-                        app.Exec(dialog);
+                        if (subject.Modal) {
+                            dialog = new Dialog("Fuzz", 76, 21);
+                            dialog.Center(76, 21, app);
+                            subject.Build(app, dialog);
+                            app.Exec(dialog);
+                        } else {
+                            subject.Build(app, null);
+                            app.Run();
+                        }
                     } catch (Exception ex) {
                         fatal = ex;
                     }
