@@ -180,8 +180,11 @@ namespace NjTui {
             Paint = paint;
             Code = code;
             LineComment = lang == Lang.Forth ? "\\" : lang == Lang.C ? "//" : null;
-            Stateful = lang == Lang.C;
-            Keywords = Highlight.KeywordList(lang);
+            if (lang == Lang.Asm) {
+                LineComment = ";";
+            }
+            Stateful = lang == Lang.C || lang == Lang.Asm;
+            Keywords = lang == Lang.Asm ? AsmHighlight.DirectiveList() : Highlight.KeywordList(lang);
         }
     }
 
@@ -226,6 +229,7 @@ namespace NjTui {
             Register(new SourceKind("c h cpp c++", Lang.C, ".c .h .cpp .hpp .cc", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.C, s, a, t, ref st); }, true));
             Named("c").Pairs = "()[]{}\"\"''";
             Register(new SourceKind("markdown md", Lang.Markdown, ".md", delegate(string s, byte[] a, Theme t, ref int st) { Highlight.Line(Lang.Markdown, s, a, t, ref st); }, false));
+            Register(new SourceKind("asm nasm x86 riscv s gas", Lang.Asm, ".asm .s .inc .mac .nasm", AsmHighlight.Line, true));
         }
 
         /// <summary>Adds a module.</summary>

@@ -1,4 +1,4 @@
-// Hand-written syntax colors for the editor: Forth, C and Markdown (the TextMate grammars of Languages.cs cover the
+// Hand-written syntax colors for the editor: Forth, C, Markdown and assembler (AsmHighlight) (the TextMate grammars of Languages.cs cover the
 // rest; a program adds its own languages with SourceKinds.Register and LanguageServices.Set).
 using System;
 using System.Collections.Generic;
@@ -14,7 +14,9 @@ namespace NjTui {
         /// <summary>C.</summary>
         C,
         /// <summary>Markdown.</summary>
-        Markdown
+        Markdown,
+        /// <summary>Assembler (AsmHighlight; the line state carries the dialect of an "arch" line).</summary>
+        Asm
     }
 
     /// <summary>Colors one line at a time; State carries open block comments from line to line (C).</summary>
@@ -44,7 +46,7 @@ namespace NjTui {
             return SourceKinds.Of(file).Lang;
         }
 
-        /// <summary>Fills attrs (one per character) for a line; state is 1 inside a C block comment.</summary>
+        /// <summary>Fills attrs (one per character) for a line; state is 1 inside a C block comment, or the assembler dialect.</summary>
         public static void Line(Lang lang, string s, byte[] attrs, Theme t, ref int state) {
             for (int i = 0; i < s.Length; i++) {
                 attrs[i] = t.EditText;
@@ -53,6 +55,7 @@ namespace NjTui {
                 case Lang.Forth: Forth(s, attrs, t); break;
                 case Lang.C: CLine(s, attrs, t, ref state); break;
                 case Lang.Markdown: Markdown(s, attrs, t); break;
+                case Lang.Asm: AsmHighlight.Line(s, attrs, t, ref state); break;
             }
         }
 
