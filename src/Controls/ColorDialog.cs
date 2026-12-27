@@ -207,6 +207,11 @@ namespace NjTui {
             FocusOn(_grid);
         }
 
+        /// <inheritdoc/>
+        internal override void ScreenResized() {
+            Close(DialogResult.Cancelled);      // its control has moved
+        }
+
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             s.Fill(Bounds, ' ', t.List);

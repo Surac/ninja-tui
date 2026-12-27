@@ -597,6 +597,12 @@ namespace NjTui {
                 }
                 Windows[i].Place(Windows[i].Bounds);
             }
+            for (int i = Modal.Count - 1; i >= 0; i--) {
+                Dialog d = Modal[i] as Dialog;
+                if (d != null) {
+                    d.ScreenResized();
+                }
+            }
             bool running = _settle > DateTime.UtcNow;
             _settle = DateTime.UtcNow.AddMilliseconds(600);
             if (!running) {

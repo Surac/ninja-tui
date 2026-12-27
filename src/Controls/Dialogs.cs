@@ -432,6 +432,10 @@ namespace NjTui {
             return s.Height < 30 ? room : Math.Min(room, s.Height * 85 / 100);
         }
 
+        /// <summary>The terminal has a new size; a box that hangs on a control closes itself.</summary>
+        internal virtual void ScreenResized() {
+        }
+
         /// <summary>Puts the dialog in the middle of the screen.</summary>
         public void Center(int w, int h, UiApp app) {
             App = app;

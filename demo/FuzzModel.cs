@@ -13,12 +13,18 @@ namespace TuiDemo {
     abstract class Subject {
         /// <summary>Name for the report.</summary>
         public abstract string Name { get; }
+        /// <summary>The terminal of the run, for a subject that changes its size.</summary>
+        public VirtualTerminal Term { get; set; }
         /// <summary>Adds the controls under test to the dialog.</summary>
         public abstract void Build(UiApp app, Dialog d);
         /// <summary>Picks a random input, updates the expected state and returns the terminal bytes; what describes it.</summary>
         public abstract string Step(Random r, out string what);
         /// <summary>False: the subject works on the workbench itself, not inside a dialog.</summary>
         public virtual bool Modal { get { return true; } }
+        /// <summary>The loop of a subject that does not live in a dialog.</summary>
+        public virtual void Run(UiApp app) {
+            app.Run();
+        }
         /// <summary>Null when the controls hold the expected state, else the difference.</summary>
         public abstract string Check();
 
@@ -807,7 +813,7 @@ namespace TuiDemo {
 
     /// <summary>Runs the subjects under random input.</summary>
     static class FuzzModel {
-        const int Kinds = 11;
+        const int Kinds = 12;
 
         /// <summary>The subject of a kind.</summary>
         static Subject Make(int kind, Random r) {
@@ -822,7 +828,8 @@ namespace TuiDemo {
                 case 7: return new TabSubject();
                 case 8: return new HexSubject(r);
                 case 9: return new PopupSubject(r);
-                default: return new WindowSubject(r);
+                case 10: return new WindowSubject(r);
+                default: return new FileSubject(r);
             }
         }
 
@@ -854,6 +861,7 @@ namespace TuiDemo {
                 UiApp app = null;
                 Dialog dialog = null;
                 Exception fatal = null;
+                subject.Term = term;
                 Thread t = new Thread(delegate() {
                     try {
                         app = new WorkbenchApp();
@@ -866,7 +874,7 @@ namespace TuiDemo {
                             app.Exec(dialog);
                         } else {
                             subject.Build(app, null);
-                            app.Run();
+                            subject.Run(app);
                         }
                     } catch (Exception ex) {
                         fatal = ex;
@@ -880,12 +888,14 @@ namespace TuiDemo {
                 for (int k = 0; k < 300 && Environment.TickCount64 < end; k++) {
                     string what;
                     string send = subject.Step(r, out what);
-                    if (send.Length == 0) {
+                    if (send != null && send.Length == 0) {       // null: the step changed the terminal and types nothing
                         continue;
                     }
                     log.Add(what);
                     steps++;
-                    term.Send(Encoding.UTF8.GetBytes(send));
+                    if (send != null) {
+                        term.Send(Encoding.UTF8.GetBytes(send));
+                    }
                     string wrong = null;
                     if (!term.WaitIdle(20000)) {
                         wrong = "the input was not taken within 20 s";
@@ -907,6 +917,9 @@ namespace TuiDemo {
                 term.Close();
                 t.Join(3000);
                 session++;
+            }
+            if (System.IO.Directory.Exists(FileSubject.Base)) {
+                System.IO.Directory.Delete(FileSubject.Base, true);
             }
             Stdio.Out.WriteLine("steps " + steps + ", sessions " + session + ", mismatches " + seen.Count);
             return seen.Count > 0 ? 1 : 0;

@@ -361,6 +361,15 @@ namespace TuiDemo {
                 _open = false;
                 return "\x1b";
             }
+            if (_open && r.Next(12) == 0) {             // a new terminal size closes the list
+                int w = r.Next(2) == 0 ? 80 : 101, h = r.Next(2) == 0 ? 24 : 48;
+                if (w != Term.Width || h != Term.Height) {
+                    what = "resize to " + w + "x" + h;
+                    _open = false;
+                    Term.Resize(w, h);
+                    return null;
+                }
+            }
             if (_open) {
                 int n = _map.Count;
                 switch (key) {

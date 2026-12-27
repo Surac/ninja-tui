@@ -197,6 +197,11 @@ namespace NjTui {
             }
         }
 
+        /// <inheritdoc/>
+        internal override void ScreenResized() {
+            Close(DialogResult.Cancelled);      // its control has moved
+        }
+
         /// <summary>The items that contain the filter text (case ignored).</summary>
         void Refill() {
             _map.Clear();
