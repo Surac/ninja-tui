@@ -242,6 +242,10 @@ namespace TuiDemo {
             }
             if (_count > 0) {
                 ColumnRow row = _box.Selected;
+                for (int tries = 0; tries < 3 && row == null; tries++) {
+                    System.Threading.Thread.Sleep(50);          // the rows are fetched when drawn
+                    row = _box.Selected;
+                }
                 if (row == null || (long)row.Tag != _selected) {
                     return "view: the selected row is not among the shown ones (expected first row " + _top + ")";
                 }
