@@ -257,6 +257,7 @@ namespace TuiDemo {
         RichMemo _memo;
         readonly List<string> _lines = new List<string> { "" };
         int _line, _col, _want = -1;
+        List<string> _final;                     // set while everything is undone: the text to come back to
 
         public TextSubject(bool rich) {
             _rich = rich;
@@ -440,6 +441,41 @@ namespace TuiDemo {
         }
 
         public override string Step(Random r, out string what) {
+            if (_final != null) {
+                // the editor's redo key is not one a plain terminal sends: the method does the same
+                what = "redo all";
+                for (int i = 0; i < 600; i++) {
+                    if (_rich) {
+                        _memo.Redo();
+                    } else {
+                        _editor.Redo();
+                    }
+                }
+                _lines.Clear();
+                _lines.AddRange(_final);
+                _final = null;
+                _line = _rich ? _memo.CaretParagraph : _editor.CurL;
+                _col = _rich ? _memo.CaretColumn : _editor.CurC;
+                _want = -1;
+                return "\x1b[<35;1;1M";          // a pointer move: nothing, but the screen is drawn again
+            }
+            if (r.Next(60) == 0) {
+                what = "undo all";
+                _final = new List<string>(_lines);
+                _lines.Clear();
+                _lines.Add("");
+                _line = 0;
+                _col = 0;
+                _want = -1;
+                for (int i = 0; i < 600; i++) {
+                    if (_rich) {
+                        _memo.Undo();
+                    } else {
+                        _editor.Undo();
+                    }
+                }
+                return "\x1b[<35;1;1M";
+            }
             int pick = r.Next(100);
             int want = _want;
             _want = -1;
