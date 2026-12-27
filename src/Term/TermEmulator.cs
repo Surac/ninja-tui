@@ -218,6 +218,7 @@ namespace NjTui {
         bool[] _tabs;
         char _g0Set = 'B', _g1Set = 'B';
         bool _shiftOut;
+        char _last;                             // the last printed character (REP)
         int _savedX, _savedY, _savedFg = -1, _savedBg = -1;
         byte _savedSt;
         char _savedG0 = 'B', _savedG1 = 'B';
@@ -282,6 +283,7 @@ namespace NjTui {
             _g0Set = G0;
             _g1Set = G1;
             _shiftOut = false;
+            _last = '\0';
             _state = 0;
             ResetTabs();
             for (int i = 0; i < Height; i++) {
@@ -533,6 +535,7 @@ namespace NjTui {
 
         /// <summary>Writes a printable character at the cursor and moves on (wrapping when DECAWM is on).</summary>
         void Print(char c) {
+            _last = c;
             c = MapSet(_shiftOut ? _g1Set : _g0Set, c);
             if (_wrapNext) {
                 _wrapNext = false;
@@ -803,8 +806,8 @@ namespace NjTui {
                 case 'm': Sgr(p); return;
                 case 'r':
                     int t = P(p, 0, 1) - 1;
-                    int b = P(p, 1, Height) - 1;
-                    if (t < b && b < Height) {
+                    int b = Math.Min(P(p, 1, Height), Height) - 1;      // beyond the last row: the last row (xterm)
+                    if (t < b) {
                         _top = t;
                         _bottom = b;
                         CursorX = 0;
@@ -881,6 +884,10 @@ namespace NjTui {
                     case 'T': ScrollDown(_top, _bottom, n); return;
                     case 'X': Rows[CursorY].Clear(CursorX, n, -1, _bg); return;
                     case 'b':
+                        // REP (terminfo "rep" of xterm): the last printed character again
+                        for (int i = 0; _last != '\0' && i < Math.Min(n, Width * Height); i++) {
+                            Print(_last);
+                        }
                         return;
                 }
             }
