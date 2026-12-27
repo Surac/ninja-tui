@@ -321,8 +321,8 @@ namespace NjTui {
         /// <summary>
         /// The Sixel pixels of one screen row of a text in cells of cellW x cellH pixels, row by row of pixels: each is 0
         /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; each word is
-        /// set from Liberation Sans letters with the same gap between them. A character without such a letter is its block
-        /// character with round strokes. Each word is computed once and kept.
+        /// set from Liberation Sans letters with the same gap between them. ASCII and the German letters of 3 to 5 rows are
+        /// their sextant pixels; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
             int width = Measure(text) * cellW;
@@ -348,10 +348,16 @@ namespace NjTui {
             return pixels;
         }
 
+        /// <summary>True when the faces of 3 to 5 rows hold a character as a cell grid of its own (ASCII and the German
+        /// letters, taken from the t32 bitmap fonts): Sixel draws its sextant pixels as sharp rectangles.</summary>
+        bool Crisp(char c) {
+            return Rows >= 3 && (c >= '!' && c <= '~' || "\u00C4\u00D6\u00DC\u00E4\u00F6\u00FC\u00DF".IndexOf(c) >= 0);
+        }
+
         /// <summary>True when a character is set from a large letter as part of a word (box drawing stays blocks: it must
         /// meet).</summary>
-        static bool Sharp(SharpFont letters, char c) {
-            return c != ' ' && (c < '\u2500' || c >= '\u25A0') && letters.Has(c);
+        bool Sharp(SharpFont letters, char c) {
+            return c != ' ' && (c < '\u2500' || c >= '\u25A0') && !Crisp(c) && letters.Has(c);
         }
 
         /// <summary>The pixels of a whole word (or of one other character), all its rows.</summary>
@@ -364,6 +370,15 @@ namespace NjTui {
             int w = Measure(word) * cellW, h = Rows * cellH;
             if (Sharp(letters, word[0])) {
                 all = letters.Draw(word, w, h, cellW, cellH);
+            } else if (Crisp(word[0])) {
+                byte[][] face = _sexts[word[0]];
+                all = new byte[w * h];
+                for (int py = 0; py < h; py++) {
+                    byte[] line = face[py * face.Length / h];
+                    for (int px = 0; px < w; px++) {
+                        all[py * w + px] = line[px * line.Length / w] >= SetLevel ? (byte)FullCoverage : (byte)0;
+                    }
+                }
             } else {
                 char c = Has(word[0]) ? word[0] : '?';
                 all = new byte[w * h];

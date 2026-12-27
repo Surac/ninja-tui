@@ -364,6 +364,26 @@ namespace NjTui {
             return term != null && (term.Contains("256color") || term.EndsWith("-direct", StringComparison.Ordinal) || term.Contains("truecolor"));
         }
 
+        /// <summary>
+        /// Guesses whether sextant characters show: not on the Linux console (a font of at most 512 glyphs), dumb and vt
+        /// terminals and the classic Windows console; NJTUI_SEXTANTS=on or off says it instead.
+        /// </summary>
+        public static bool DetectSextants() {
+            string set = Environment.GetEnvironmentVariable("NJTUI_SEXTANTS");
+            if (set == "on" || set == "off") {
+                return set == "on";
+            }
+            string term = Environment.GetEnvironmentVariable("TERM");
+            if (term == "linux" || term == "dumb" || (term != null && term.StartsWith("vt", StringComparison.Ordinal))) {
+                return false;
+            }
+            if (OperatingSystem.IsWindows()) {
+                return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WT_SESSION"))
+                    || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TERM_PROGRAM"));
+            }
+            return true;
+        }
+
         /// <summary>Starts the UI on the console.</summary>
         public void Open() {
             Open(null);
@@ -455,6 +475,9 @@ namespace NjTui {
 
         /// <summary>The user's graphics raster (Screen.Raster); null is automatic.</summary>
         public PixelRaster? Raster { get; set; }
+
+        /// <summary>The terminal shows sextant characters (detected; a program may say otherwise).</summary>
+        public bool HasSextants { get; set; } = DetectSextants();
 
         /// <summary>The user's choice for big text: grey steps, else black and white (Screen.SmoothHeadings).</summary>
         public bool SmoothHeadings { get; set; } = true;
@@ -736,6 +759,7 @@ namespace NjTui {
             s.SmallPictures = CanShowIcons;
             s.Sixel = SixelChoice.Setting;
             s.HasSixel = HasSixel;
+            s.HasSextants = HasSextants;
             s.CellPixelW = CellPixelW;
             s.CellPixelH = CellPixelH;
             DrawFrame(s);

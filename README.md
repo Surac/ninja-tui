@@ -41,8 +41,9 @@ class Hello {
 
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 Graphics are drawn with half blocks, quadrant blocks, sextants or Sixel pixels (`PixelRaster`): `UiApp.Raster` sets it
-for all (null: automatic, Sixel where the terminal has it, else quadrants), and a call, a sheet cell, a paragraph or a
-`PictureBox` follows it or chooses its own. All rasters take the same cells. Environment variables are `NJTUI_*`.
+for all (null: automatic, sextants where the terminal shows them, else quadrants; Sixel only when chosen), and a call, a
+sheet cell, a paragraph or a `PictureBox` follows it or chooses its own. All rasters take the same cells.
+`UiApp.HasSextants` is guessed from the terminal (`NJTUI_SEXTANTS=on|off` says it). Environment variables are `NJTUI_*`.
 
 Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures; big text and pictures by default).
 A control, window or dialog overrides that for what it draws (`Sixel` = `On`, `Off` or `Setting`); an explicit

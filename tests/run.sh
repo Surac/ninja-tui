@@ -10,7 +10,7 @@ python3 tools/caps/check.py || fail=1        # UI text in Chicago title case
 script() {
     for size in "80 25" "160 45"; do
         { echo "resize $size"; cat "demo/$1.txt"; } > "$art/script.txt"
-        if NJTUI_COLORS=16 NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script "$art/script.txt" $2; then
+        if NJTUI_COLORS=16 NJTUI_SEXTANTS=on NJTUI_CLIPBOARD=off dotnet "$art/bin/demo/release/tui-demo.dll" --script "$art/script.txt" $2; then
             echo "ok   $1 ${size% *}x${size#* }"
         else
             echo "FAIL $1 ${size% *}x${size#* }"

@@ -260,17 +260,22 @@ namespace NjTui {
             return Sixel == SixelChoice.On || Sixel == SixelChoice.Setting && (SixelUses & ~SixelDropped & use) != 0;
         }
 
-        /// <summary>The user's graphics raster; null is automatic (Sixel where the terminal has it and the Sixel switch of
-        /// the use is on, else quadrants).</summary>
+        /// <summary>The user's graphics raster; null is automatic (sextants where the terminal shows them, else
+        /// quadrants).</summary>
         public PixelRaster? Raster { get; set; }
 
+        /// <summary>The terminal shows sextant characters (U+1FB00); the automatic raster is quadrants without.</summary>
+        public bool HasSextants { get; set; } = true;
+
         /// <summary>What graphics of a use are drawn with here: the control's own choice, else the user's Raster, else
-        /// automatic. Sixel without a terminal that shows it falls back to quadrants, an ASCII screen to half blocks.</summary>
+        /// automatic. Sixel is used only when chosen; without a terminal that shows it the automatic raster stands in.
+        /// An ASCII screen draws half blocks.</summary>
         public PixelRaster Resolve(SixelUse use, PixelRaster? choice = null) {
             PixelRaster? wanted = choice ?? (Sixel == SixelChoice.On ? PixelRaster.Sixel : Raster);
-            PixelRaster raster = wanted ?? (Uses(use) ? PixelRaster.Sixel : PixelRaster.Quadrant);
+            PixelRaster automatic = HasSextants ? PixelRaster.Sextant : PixelRaster.Quadrant;
+            PixelRaster raster = wanted ?? automatic;
             if (raster == PixelRaster.Sixel && (!HasSixel || Sixel == SixelChoice.Off)) {
-                raster = PixelRaster.Quadrant;
+                raster = automatic;
             }
             return Ascii ? PixelRaster.Half : raster;
         }

@@ -21,7 +21,7 @@ namespace NjTui.Testing {
         readonly Thread _thread;
         UiApp _app;
         readonly StringBuilder _written = new StringBuilder();
-        char[][] _ch = new char[0][];
+        string[] _ch = new string[0];
         byte[][] _at = new byte[0][];
 
         // the SGR foreground codes of the console colours 0..15 (a background is 10 more)
@@ -170,15 +170,17 @@ namespace NjTui.Testing {
             }
             Action copy = delegate() {
                 Screen s = _app.Screen;
-                char[][] ch = new char[s.Height][];
+                string[] ch = new string[s.Height];
                 byte[][] at = new byte[s.Height][];
                 for (int y = 0; y < s.Height; y++) {
-                    ch[y] = new char[s.Width];
+                    StringBuilder line = new StringBuilder();
                     at[y] = new byte[s.Width];
                     for (int x = 0; x < s.Width; x++) {
-                        ch[y][x] = s.CharAt(x, y);
+                        int code = s.CodeAt(x, y);            // whole code points: sextants lie above U+FFFF
+                        line.Append(code > 0xFFFF ? char.ConvertFromUtf32(code) : ((char)code).ToString());
                         at[y][x] = s.AttrAt(x, y);
                     }
+                    ch[y] = line.ToString();
                 }
                 _ch = ch;
                 _at = at;
@@ -203,7 +205,7 @@ namespace NjTui.Testing {
             Look();
             StringBuilder b = new StringBuilder();
             for (int y = 0; y < _ch.Length; y++) {
-                b.Append(new string(_ch[y]).TrimEnd()).Append('\n');
+                b.Append(_ch[y].TrimEnd()).Append('\n');
             }
             return b.ToString();
         }
@@ -228,7 +230,7 @@ namespace NjTui.Testing {
             while (true) {
                 Look();
                 if (n >= 1 && n <= _ch.Length) {
-                    string line = new string(_ch[n - 1]);
+                    string line = _ch[n - 1];
                     if (text == "-" ? line.Length <= 4 || line.Substring(2, line.Length - 4).Trim(' ', '│', '║').Length == 0 : line.Contains(text, StringComparison.Ordinal)) {
                         return true;
                     }
@@ -250,8 +252,13 @@ namespace NjTui.Testing {
         public int Foreground(string text) {
             Look();
             for (int y = 0; y < _ch.Length; y++) {
-                int x = new string(_ch[y]).IndexOf(text, StringComparison.Ordinal);
+                int x = _ch[y].IndexOf(text, StringComparison.Ordinal);
                 if (x >= 0) {
+                    for (int i = x - 1; i >= 0; i--) {          // a surrogate pair is one cell
+                        if (char.IsLowSurrogate(_ch[y][i])) {
+                            x--;
+                        }
+                    }
                     return Sgr[_at[y][x] & 15];
                 }
             }

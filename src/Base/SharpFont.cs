@@ -1,6 +1,7 @@
 // The letters the big fonts are drawn from where real pixels are at hand (Sixel): Liberation Sans, normal and bold,
 // rendered with FreeType for text 1 to 5 screen rows high in cells of 10 x 20 pixels, 16 grey steps, in
-// src/Base/Resources/big-sixel.bin. A word takes the cells its block characters take; other cell sizes scale the letters.
+// src/Base/Resources/big-sixel.bin. A word takes the cells its block characters take; other cell sizes scale the letters. ASCII and the
+// German letters of 3 to 5 rows are not drawn from these: BigFont shows their sextant pixels.
 using System;
 using System.Collections.Generic;
 using System.IO;
