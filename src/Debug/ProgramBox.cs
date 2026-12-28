@@ -26,7 +26,16 @@ namespace NjTui {
         readonly StringBuilder _cur = new StringBuilder();
         int _col;
         volatile int _columns = 80;         // a line wraps here, like a terminal (the pane's width as last drawn)
-        int _esc;                           // 0 none, 1 after ESC, 2 inside a CSI, 3 inside an OSC, 4 the charset after ESC ( or ESC )
+        /// <summary>Where the output stands: in text or inside an escape sequence, which is left out.</summary>
+        enum Sequence {
+            None,
+            Escape,
+            Csi,
+            Osc,
+            Charset                             // the character after ESC ( or ESC )
+        }
+
+        Sequence _esc;
         readonly Decoder _utf8 = new UTF8Encoding(false).GetDecoder();
         readonly char[] _chars = new char[8192];
 
@@ -55,7 +64,7 @@ namespace NjTui {
                 _lines.Clear();
                 _cur.Clear();
                 _col = 0;
-                _esc = 0;
+                _esc = Sequence.None;
             }
         }
 
@@ -87,30 +96,30 @@ namespace NjTui {
 
         /// <summary>One character at the cursor.</summary>
         void Put(char c) {
-            if (_esc == 1) {
-                _esc = c == '[' ? 2 : c == ']' ? 3 : c == '(' || c == ')' ? 4 : 0;
-                return;
-            }
-            if (_esc == 2) {
-                if ((c >= '@' && c <= '~' && c != '[') || c == '\a') {
-                    _esc = 0;               // a CSI ends with its final byte
-                }
-                return;
-            }
-            if (_esc == 3) {
-                if (c == '\a') {
-                    _esc = 0;               // an OSC (a window title) ends with BEL or ESC \ only: its text has letters
-                } else if (c == '\x1b') {
-                    _esc = 1;
-                }
-                return;
-            }
-            if (_esc == 4) {
-                _esc = 0;
-                return;
+            switch (_esc) {
+                case Sequence.Escape:
+                    _esc = c == '[' ? Sequence.Csi : c == ']' ? Sequence.Osc : c == '(' || c == ')' ? Sequence.Charset : Sequence.None;
+                    return;
+                case Sequence.Csi:
+                    if ((c >= '@' && c <= '~' && c != '[') || c == '\a') {
+                        _esc = Sequence.None;   // a CSI ends with its final byte
+                    }
+                    return;
+                case Sequence.Osc:
+                    if (c == '\a') {
+                        _esc = Sequence.None;   // an OSC (a window title) ends with BEL or ESC \ only: its text has letters
+                    } else if (c == '\x1b') {
+                        _esc = Sequence.Escape;
+                    }
+                    return;
+                case Sequence.Charset:
+                    _esc = Sequence.None;
+                    return;
+                case Sequence.None:
+                    break;
             }
             switch (c) {
-                case '\x1b': _esc = 1; return;
+                case '\x1b': _esc = Sequence.Escape; return;
                 case '\n': NewLine(); return;
                 case '\r': _col = 0; return;
                 case '\b': if (_col > 0) { _col--; } return;

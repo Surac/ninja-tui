@@ -228,7 +228,20 @@ namespace NjTui {
         TermRow[] _mainRows;                    // the main screen while the alternate one shows (xterm)
         int _mainX, _mainY;
 
-        int _state;                             // parser: 0 text, 1 ESC, 2 CSI, 3 OSC, 4 ESC with intermediate, 5 VT52 Y row, 6 Y column, 7 string to ST, 8 ESC in OSC/string
+        /// <summary>Where the parser stands: between sequences or inside one.</summary>
+        enum Parser {
+            Text,
+            Escape,
+            Csi,
+            Osc,
+            Intermediate,               // ESC with an intermediate: the final character follows
+            Vt52Row,                    // VT52 ESC Y: the row follows
+            Vt52Column,
+            SkippedString,              // DCS, PM, APC: up to ST
+            StringEscape                // ESC inside an OSC or a skipped string
+        }
+
+        Parser _state;
         readonly StringBuilder _seq = new StringBuilder();
         char _inter;
         int _vt52Row;
@@ -250,7 +263,7 @@ namespace NjTui {
             set {
                 _emu = Array.IndexOf(Emulations, value) >= 0 ? value : "vt100";
                 Vt52Mode = false;
-                _state = 0;
+                _state = Parser.Text;
             }
         }
 
@@ -286,7 +299,7 @@ namespace NjTui {
             _g1Set = G1;
             _shiftOut = false;
             _last = '\0';
-            _state = 0;
+            _state = Parser.Text;
             ResetTabs();
             for (int i = 0; i < Height; i++) {
                 Rows[i].Clear(0, Width, -1, -1);
@@ -386,9 +399,9 @@ namespace NjTui {
                 return;
             }
             switch (_state) {
-                case 0:
+                case Parser.Text:
                     if (c == '\u001B') {
-                        _state = 1;
+                        _state = Parser.Escape;
                         _seq.Clear();
                         _inter = '\0';
                     } else if (c < ' ' || c == '\u007F') {
@@ -399,16 +412,16 @@ namespace NjTui {
                         Print(c);
                     }
                     return;
-                case 1:
+                case Parser.Escape:
                     Escape(c);
                     return;
-                case 2:
+                case Parser.Csi:
                     if (c == '\u0018' || c == '\u001A') {
-                        _state = 0;             // CAN and SUB end a sequence without carrying it out
+                        _state = Parser.Text;             // CAN and SUB end a sequence without carrying it out
                         return;
                     }
                     if (c == '\u001B') {
-                        _state = 1;
+                        _state = Parser.Escape;
                         _seq.Clear();
                         return;
                     }
@@ -417,52 +430,52 @@ namespace NjTui {
                         return;
                     }
                     if (c >= '@' && c <= '~') {
-                        _state = 0;
+                        _state = Parser.Text;
                         Csi(c);
                         return;
                     }
                     _seq.Append(c);
                     if (_seq.Length > 64) {
-                        _state = 0;
+                        _state = Parser.Text;
                     }
                     return;
-                case 3:
+                case Parser.Osc:
                     if (c == '\u0007') {
                         Osc();
-                        _state = 0;
+                        _state = Parser.Text;
                     } else if (c == '\u001B') {
-                        _state = 8;
+                        _state = Parser.StringEscape;
                     } else if (_seq.Length < 512) {
                         _seq.Append(c);
                     }
                     return;
-                case 4:
+                case Parser.Intermediate:
                     EscInter(_inter, c);
-                    _state = 0;
+                    _state = Parser.Text;
                     return;
-                case 5:
+                case Parser.Vt52Row:
                     _vt52Row = c - 32;
-                    _state = 6;
+                    _state = Parser.Vt52Column;
                     return;
-                case 6:
+                case Parser.Vt52Column:
                     CursorY = Math.Max(0, Math.Min(Height - 1, _vt52Row));
                     CursorX = Math.Max(0, Math.Min(Width - 1, c - 32));
                     _wrapNext = false;
-                    _state = 0;
+                    _state = Parser.Text;
                     return;
-                case 7:
+                case Parser.SkippedString:
                     if (c == '\u001B') {
-                        _state = 8;
+                        _state = Parser.StringEscape;
                     } else if (c == '\u0007') {
-                        _state = 0;
+                        _state = Parser.Text;
                     }
                     return;
-                case 8:
+                case Parser.StringEscape:
                     if (_seq.Length > 0 || c == '\\') {
                         Osc();
                     }
-                    _state = c == '\\' ? 0 : 1;
-                    if (_state == 1) {
+                    _state = c == '\\' ? Parser.Text : Parser.Escape;
+                    if (_state == Parser.Escape) {
                         _seq.Clear();
                         Escape(c);
                     }
@@ -510,7 +523,7 @@ namespace NjTui {
                     break;
                 case '\u0018':
                 case '\u001A':
-                    _state = 0;
+                    _state = Parser.Text;
                     break;
             }
         }
@@ -621,24 +634,24 @@ namespace NjTui {
 
         /// <summary>The character after ESC.</summary>
         void Escape(char c) {
-            _state = 0;
+            _state = Parser.Text;
             if (_emu == "vt52" || Vt52Mode) {
                 Vt52(c);
                 return;
             }
             switch (c) {
                 case '[':
-                    _state = 2;
+                    _state = Parser.Csi;
                     _seq.Clear();
                     return;
                 case ']':
-                    _state = 3;
+                    _state = Parser.Osc;
                     _seq.Clear();
                     return;
                 case 'P':
                 case '^':
                 case '_':
-                    _state = 7;                 // DCS, PM, APC: skipped up to ST
+                    _state = Parser.SkippedString;                 // DCS, PM, APC: skipped up to ST
                     _seq.Clear();
                     return;
                 case '(':
@@ -646,7 +659,7 @@ namespace NjTui {
                 case '#':
                 case '%':
                     _inter = c;
-                    _state = 4;
+                    _state = Parser.Intermediate;
                     return;
                 case '7':
                     Save();
@@ -713,7 +726,7 @@ namespace NjTui {
                     }
                     break;
                 case 'K': Rows[CursorY].Clear(CursorX, Width, -1, -1); break;
-                case 'Y': _state = 5; break;
+                case 'Y': _state = Parser.Vt52Row; break;
                 case 'Z': Reply.Append("\u001B/Z"); break;
                 case '<':
                     if (_emu != "vt52") {

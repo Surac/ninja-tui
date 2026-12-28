@@ -132,10 +132,8 @@ namespace NjTui {
         int _refCol;
         int _refToRow;                  // ... and the one that moves
         int _refToCol;
-        bool _pointing;                 // the mouse drags a reference
         int _handleX = -1;              // the fill mark as drawn (-1: none)
         int _handleY = -1;
-        bool _filling;                  // the mouse drags the fill mark
         int _fillTop;                   // the cells a release would fill, the selection included
         int _fillLeft;
         int _fillBottom;
@@ -150,13 +148,28 @@ namespace NjTui {
         int _col;
         int _anchorRow;                 // other corner of the selection
         int _anchorCol;
-        bool _editing;
-        bool _typed;                    // editing was started by typing (F2 switches): the arrows take the text
+        /// <summary>Whether a cell is edited and what the arrow keys do then.</summary>
+        enum Input {
+            None,
+            Entering,                   // started by typing (F2 switches): the arrows take the entry and move on
+            Editing                     // the arrows move the caret
+        }
+
+        /// <summary>What a mouse drag does.</summary>
+        enum Gesture {
+            None,
+            Selecting,
+            Pointing,                   // at the cells of a reference in a formula
+            Filling,                    // the fill mark
+            Sizing                      // a column's width
+        }
+
+        Input _input;
+        Gesture _drag;
         string _edit = "";
         int _caret;
         int _editWidth = 1;             // the width the edited text wraps at, as drawn
-        int _sizing = -1;               // the column whose width is dragged
-        bool _selecting;                // the mouse drags a selection
+        int _sizeColumn;                // Gesture.Sizing: the column
         int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
         string _copied;                 // the last text Copy put on the clipboard, and the cell it starts at
         string _taken;                  // what Copy or Cut took from here: its last row may be empty
@@ -223,7 +236,7 @@ namespace NjTui {
 
         /// <summary>The view that loses the keys takes its edited cell over.</summary>
         public void LeaveView() {
-            if (_editing) {
+            if (_input != Input.None) {
                 CommitEdit();
             }
         }
@@ -265,7 +278,7 @@ namespace NjTui {
 
         /// <summary>A cell is being edited.</summary>
         public bool Editing {
-            get { return _editing; }
+            get { return _input != Input.None; }
         }
 
         /// <summary>
@@ -273,15 +286,15 @@ namespace NjTui {
         /// when needed and puts the caret at the end; it does not raise EditChanged for the text.
         /// </summary>
         public string EditBuffer {
-            get { return _editing ? _edit : ""; }
+            get { return _input != Input.None ? _edit : ""; }
             set {
                 BeginEdit();
-                if (!_editing) {
+                if (_input == Input.None) {
                     return;
                 }
                 _edit = value ?? "";
                 _caret = _edit.Length;
-                _typed = false;
+                _input = Input.Editing;
                 _refStart = -1;
             }
         }
@@ -311,7 +324,7 @@ namespace NjTui {
 
         /// <summary>Selects from the anchor cell to the cursor cell and scrolls the cursor into view.</summary>
         public void Select(int anchorRow, int anchorColumn, int row, int column) {
-            if (_editing && !CommitEdit()) {
+            if (_input != Input.None && !CommitEdit()) {
                 return;
             }
             Move(anchorRow, anchorColumn, row, column);
@@ -361,7 +374,7 @@ namespace NjTui {
 
         /// <summary>Starts editing the cursor cell with its text.</summary>
         public void BeginEdit() {
-            if (Model == null || ReadOnly || _editing) {
+            if (Model == null || ReadOnly || _input != Input.None) {
                 return;
             }
             Start(Model.EditText(_row, _col) ?? "", false);
@@ -369,13 +382,13 @@ namespace NjTui {
 
         /// <summary>Gives the edited text to the model; false when it refused and the cell stays in editing.</summary>
         public bool CommitEdit() {
-            if (!_editing) {
+            if (_input == Input.None) {
                 return true;
             }
             if (!Model.SetText(_row, _col, _edit)) {
                 return false;
             }
-            _editing = false;
+            _input = Input.None;
             Edited();
             if (CellsChanged != null) {
                 CellsChanged(_row, _col, _row, _col);
@@ -385,7 +398,7 @@ namespace NjTui {
 
         /// <summary>A formula is being edited and references can be pointed at.</summary>
         bool Formula {
-            get { return _editing && ReferenceText != null && _edit.StartsWith("=", StringComparison.Ordinal) && _caret > 0; }
+            get { return _input != Input.None && ReferenceText != null && _edit.StartsWith("=", StringComparison.Ordinal) && _caret > 0; }
         }
 
         /// <summary>Writes the reference of a cell (extend: from the corner that stays to it) at the caret, over the one just written.</summary>
@@ -453,7 +466,7 @@ namespace NjTui {
                     }
                 }
             }
-            _editing = false;
+            _input = Input.None;
             Edited();
             if (CellsChanged != null) {
                 CellsChanged(FirstRow, FirstColumn, LastRow, LastColumn);
@@ -626,15 +639,15 @@ namespace NjTui {
 
         /// <summary>Ends editing and keeps the cell as it was.</summary>
         public void CancelEdit() {
-            if (_editing) {
-                _editing = false;
+            if (_input != Input.None) {
+                _input = Input.None;
                 Edited();
             }
         }
 
         /// <summary>Empties the selected cells.</summary>
         public void ClearSelection() {
-            if (Model == null || ReadOnly || _editing) {
+            if (Model == null || ReadOnly || _input != Input.None) {
                 return;
             }
             Model.Clear(FirstRow, FirstColumn, LastRow, LastColumn);
@@ -694,7 +707,7 @@ namespace NjTui {
         /// <summary>Puts a text of cells (see Copy) in from the first selected one.</summary>
         void Paste(string text) {
             // an empty text pastes only when it is what Copy took from an empty cell
-            if (Model == null || ReadOnly || _editing || text == null || text.Length == 0 && _taken != "") {
+            if (Model == null || ReadOnly || _input != Input.None || text == null || text.Length == 0 && _taken != "") {
                 return;
             }
             text = text.Replace("\r\n", "\n").Replace('\r', '\n');
@@ -773,8 +786,7 @@ namespace NjTui {
         /// <summary>Opens the editor in the cursor cell.</summary>
         void Start(string text, bool typed) {
             // the selection stays: Ctrl+Enter writes the text into all of it
-            _editing = true;
-            _typed = typed;
+            _input = typed ? Input.Entering : Input.Editing;
             _edit = text;
             _caret = text.Length;
             ShowCursor();
@@ -1039,11 +1051,11 @@ namespace NjTui {
                     } else if (picked) {
                         a = t.ListSel;
                     }
-                    if (_editing && _refStart >= 0 && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
+                    if (_input != Input.None && _refStart >= 0 && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
                         && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
                         a = t.ListSel;              // the cells the reference in the formula stands for
                     }
-                    if (_filling && !picked && row >= _fillTop && row <= _fillBottom && c >= _fillLeft && c <= _fillRight) {
+                    if (_drag == Gesture.Filling && !picked && row >= _fillTop && row <= _fillBottom && c >= _fillLeft && c <= _fillRight) {
                         a = t.ListIdleSel;          // the cells the fill mark is dragged over
                     }
                     int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
@@ -1099,7 +1111,7 @@ namespace NjTui {
                     if (x + w - 2 < r.X + r.W) {
                         s.PutSeal(x + w - 2, sy, cell.Seal);
                     }
-                    if (row == LastRow && c == LastColumn && Focused && !_editing && !ReadOnly && Model != null && x + w - 1 < r.X + r.W) {
+                    if (row == LastRow && c == LastColumn && Focused && _input == Input.None && !ReadOnly && Model != null && x + w - 1 < r.X + r.W) {
                         _handleX = x + w - 1;       // the fill mark, on the line after the selection
                         _handleY = sy + high - 1;
                         s.Put(_handleX, _handleY, s.Ascii ? '+' : '▪', t.Tool);
@@ -1117,7 +1129,7 @@ namespace NjTui {
                     }
                 }
             }
-            if (_editing) {
+            if (_input != Input.None) {
                 DrawEditor(s);
             }
         }
@@ -1215,7 +1227,7 @@ namespace NjTui {
 
         /// <summary>While a cell is edited it takes every key before the program's bindings.</summary>
         public bool OnKeyFirst(KeyEvent e) {
-            if (!_editing) {
+            if (_input == Input.None) {
                 return false;
             }
             EditKey(e);
@@ -1235,14 +1247,23 @@ namespace NjTui {
                 return;
             }
             if (e.Code == KeyCode.F2 && !e.Ctrl && !e.Alt) {
-                _typed = !_typed;               // the arrows then move the caret, or take the entry over again
+                switch (_input) {               // the arrows then move the caret, or take the entry over again
+                    case Input.Entering:
+                        _input = Input.Editing;
+                        break;
+                    case Input.Editing:
+                        _input = Input.Entering;
+                        break;
+                    case Input.None:
+                        break;
+                }
                 return;
             }
             List<int> starts = LineStarts(_edit, _editWidth);
             int at = LineOf(starts);
             string before = _edit;
             bool arrow = !e.Ctrl && !e.Alt && (e.Code == KeyCode.Up || e.Code == KeyCode.Down || e.Code == KeyCode.Left || e.Code == KeyCode.Right);
-            if (arrow && _typed && Formula && (_refStart >= 0 || RefFollows.IndexOf(_edit[_caret - 1]) >= 0)) {
+            if (arrow && _input == Input.Entering && Formula && (_refStart >= 0 || RefFollows.IndexOf(_edit[_caret - 1]) >= 0)) {
                 int row = _refStart >= 0 ? _refToRow : _row;
                 int column = _refStart >= 0 ? _refToCol : _col;
                 row = Math.Max(0, row + (e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : 0));
@@ -1267,7 +1288,7 @@ namespace NjTui {
                 if (CommitEdit()) {
                     Tab(e.Shift);
                 }
-            } else if (_typed && arrow) {                                // entered by typing: an arrow takes it and moves on
+            } else if (_input == Input.Entering && arrow) {              // entered by typing: an arrow takes it and moves on
                 if (CommitEdit()) {
                     Step(_row + (e.Code == KeyCode.Up ? -1L : e.Code == KeyCode.Down ? 1L : 0L), _col + (e.Code == KeyCode.Left ? -1L : e.Code == KeyCode.Right ? 1L : 0L), false);
                 }
@@ -1310,7 +1331,7 @@ namespace NjTui {
                 _edit = _edit.Insert(_caret, e.Ch.ToString());
                 _caret++;
             }
-            if (_editing && _edit != before) {
+            if (_input != Input.None && _edit != before) {
                 Edited();
             }
         }
@@ -1329,7 +1350,7 @@ namespace NjTui {
 
         /// <summary>Moving, selecting, emptying and the start of editing.</summary>
         public override bool OnKey(KeyEvent e) {
-            if (_editing) {
+            if (_input != Input.None) {
                 EditKey(e);
                 return true;
             }
@@ -1425,55 +1446,82 @@ namespace NjTui {
             return false;
         }
 
+        /// <summary>The mouse moved with the button down in a gesture begun by a press.</summary>
+        void Drag(KeyEvent e, Rect r) {
+            switch (_drag) {
+                case Gesture.Filling: {
+                    int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
+                    int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
+                    if (column < 0) {
+                        column = _left;
+                    }
+                    int down = row > LastRow ? row - LastRow : row < FirstRow ? FirstRow - row : 0;
+                    int across = column > LastColumn ? column - LastColumn : column < FirstColumn ? FirstColumn - column : 0;
+                    _fillTop = down >= across ? Math.Min(FirstRow, row) : FirstRow;     // one direction only
+                    _fillBottom = down >= across ? Math.Max(LastRow, row) : LastRow;
+                    _fillLeft = down < across ? Math.Min(FirstColumn, column) : FirstColumn;
+                    _fillRight = down < across ? Math.Max(LastColumn, column) : LastColumn;
+                    break;
+                }
+                case Gesture.Pointing: {
+                    int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
+                    int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
+                    if (column >= 0 && (row != _refToRow || column != _refToCol)) {
+                        Point(row, column, true);
+                    }
+                    break;
+                }
+                case Gesture.Sizing: {
+                    int x = r.X + HeadWidth;
+                    for (int c = FirstShownColumn; c < _sizeColumn; c = NextColumn(c)) {
+                        x += ColumnWidth(c);
+                    }
+                    SetColumnWidth(_sizeColumn, e.X - x + 1);
+                    break;
+                }
+                case Gesture.Selecting: {
+                    int column = ColumnAt(Math.Min(e.X, r.X + r.W));     // one past the edge scrolls
+                    int row = RowAt(Math.Min(e.Y, r.Y + r.H));
+                    Move(_anchorRow, _anchorCol, row, column < 0 ? _left - 1 : column);
+                    ShowCursor();
+                    break;
+                }
+                case Gesture.None:
+                    break;
+            }
+        }
+
+        /// <summary>The button came up: the gesture ends.</summary>
+        void Release() {
+            Gesture done = _drag;
+            _drag = Gesture.None;
+            switch (done) {
+                case Gesture.Sizing:
+                    if (ColumnResized != null) {
+                        ColumnResized(_sizeColumn, ColumnWidth(_sizeColumn));
+                    }
+                    break;
+                case Gesture.Filling:
+                    Fill();
+                    break;
+                case Gesture.Selecting:
+                case Gesture.Pointing:
+                case Gesture.None:
+                    break;
+            }
+            if (App.Capture == this) {
+                App.Capture = null;
+            }
+        }
+
         /// <summary>Selecting, editing, sizing columns and the wheel.</summary>
         public override bool OnMouse(KeyEvent e) {
             Rect r = Rectangle;
-            if (_sizing >= 0 || _selecting || _pointing || _filling) {
+            if (_drag != Gesture.None) {
                 if (e.Mouse == MouseKind.Drag) {
-                    if (_filling) {
-                        int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
-                        int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
-                        if (column < 0) {
-                            column = _left;
-                        }
-                        int down = row > LastRow ? row - LastRow : row < FirstRow ? FirstRow - row : 0;
-                        int across = column > LastColumn ? column - LastColumn : column < FirstColumn ? FirstColumn - column : 0;
-                        _fillTop = down >= across ? Math.Min(FirstRow, row) : FirstRow;     // one direction only
-                        _fillBottom = down >= across ? Math.Max(LastRow, row) : LastRow;
-                        _fillLeft = down < across ? Math.Min(FirstColumn, column) : FirstColumn;
-                        _fillRight = down < across ? Math.Max(LastColumn, column) : LastColumn;
-                    } else if (_pointing) {
-                        int column = ColumnAt(Math.Min(e.X, r.X + r.W - 1));
-                        int row = e.Y <= r.Y ? _top : RowAt(Math.Min(e.Y, r.Y + r.H - 1));
-                        if (column >= 0 && (row != _refToRow || column != _refToCol)) {
-                            Point(row, column, true);
-                        }
-                    } else if (_sizing >= 0) {
-                        int x = r.X + HeadWidth;
-                        for (int c = FirstShownColumn; c < _sizing; c = NextColumn(c)) {
-                            x += ColumnWidth(c);
-                        }
-                        SetColumnWidth(_sizing, e.X - x + 1);
-                    } else {
-                        int column = ColumnAt(Math.Min(e.X, r.X + r.W));     // one past the edge scrolls
-                        int row = RowAt(Math.Min(e.Y, r.Y + r.H));
-                        Move(_anchorRow, _anchorCol, row, column < 0 ? _left - 1 : column);
-                        ShowCursor();
-                    }
+                    Drag(e, r);
                 } else if (e.Mouse == MouseKind.Release) {
-                    if (_sizing >= 0 && ColumnResized != null) {
-                        ColumnResized(_sizing, ColumnWidth(_sizing));
-                    }
-                    if (_filling) {
-                        _filling = false;
-                        Fill();
-                    }
-                    _sizing = -1;
-                    _selecting = false;
-                    _pointing = false;
-                    if (App.Capture == this) {
-                        App.Capture = null;
-                    }
+                    Release();
                 }
                 return true;
             }
@@ -1488,8 +1536,8 @@ namespace NjTui {
             if (e.Mouse == MouseKind.Press && e.Button == 0 && r.Contains(e.X, e.Y)) {
                 int c = ColumnAt(e.X);
                 int row = e.Y == r.Y ? -1 : RowAt(e.Y);
-                if (!_editing && e.X == _handleX && e.Y == _handleY) {
-                    _filling = true;
+                if (_input == Input.None && e.X == _handleX && e.Y == _handleY) {
+                    _drag = Gesture.Filling;
                     _fillTop = FirstRow;
                     _fillBottom = LastRow;
                     _fillLeft = FirstColumn;
@@ -1497,12 +1545,12 @@ namespace NjTui {
                     App.Capture = this;
                     return true;
                 }
-                if (_editing && row == _row && c == _col) {
+                if (_input != Input.None && row == _row && c == _col) {
                     return true;
                 }
                 if (row >= 0 && c >= 0 && Formula) {
                     Point(row, c, e.Shift);
-                    _pointing = true;
+                    _drag = Gesture.Pointing;
                     App.Capture = this;
                     return true;
                 }
@@ -1513,7 +1561,8 @@ namespace NjTui {
                         return true;
                     }
                     if (edge >= 0) {
-                        _sizing = edge;
+                        _drag = Gesture.Sizing;
+                        _sizeColumn = edge;
                         App.Capture = this;
                         return true;
                     }
@@ -1535,7 +1584,7 @@ namespace NjTui {
                     if (again) {
                         BeginEdit();
                     } else {
-                        _selecting = true;
+                        _drag = Gesture.Selecting;
                         App.Capture = this;
                     }
                 }

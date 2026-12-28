@@ -453,7 +453,16 @@ namespace NjTui {
         const byte IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240;
         const byte ECHO = 1, SGA = 3, TTYPE = 24, NAWS = 31;
         readonly TcpLink _tcp;
-        int _state;                     // 0 data, 1 after IAC, 2 after IAC verb, 3 in SB, 4 IAC in SB
+        /// <summary>Where the Telnet filter stands: in the data or inside a command.</summary>
+        enum Filtering {
+            Data,
+            Command,                    // after IAC
+            Option,                     // after IAC and a verb
+            Subnegotiation,             // after IAC SB
+            SubnegotiationCommand       // IAC inside SB
+        }
+
+        Filtering _state;
         byte _verb;
         readonly List<byte> _sb = new List<byte>();
         bool _naws;
@@ -487,45 +496,45 @@ namespace NjTui {
             for (int i = 0; i < data.Length; i++) {
                 byte b = data[i];
                 switch (_state) {
-                    case 0:
+                    case Filtering.Data:
                         if (b == IAC) {
-                            _state = 1;
+                            _state = Filtering.Command;
                         } else {
                             outData.Add(b);
                         }
                         break;
-                    case 1:
+                    case Filtering.Command:
                         if (b == IAC) {
                             outData.Add(IAC);
-                            _state = 0;
+                            _state = Filtering.Data;
                         } else if (b == DO || b == DONT || b == WILL || b == WONT) {
                             _verb = b;
-                            _state = 2;
+                            _state = Filtering.Option;
                         } else if (b == SB) {
                             _sb.Clear();
-                            _state = 3;
+                            _state = Filtering.Subnegotiation;
                         } else {
-                            _state = 0;         // NOP, GA, AYT and the like
+                            _state = Filtering.Data;         // NOP, GA, AYT and the like
                         }
                         break;
-                    case 2:
+                    case Filtering.Option:
                         Negotiate(_verb, b, answer);
-                        _state = 0;
+                        _state = Filtering.Data;
                         break;
-                    case 3:
+                    case Filtering.Subnegotiation:
                         if (b == IAC) {
-                            _state = 4;
+                            _state = Filtering.SubnegotiationCommand;
                         } else if (_sb.Count < 256) {
                             _sb.Add(b);
                         }
                         break;
-                    case 4:
+                    case Filtering.SubnegotiationCommand:
                         if (b == SE) {
                             Sub(answer);
-                            _state = 0;
+                            _state = Filtering.Data;
                         } else {
                             _sb.Add(b);
-                            _state = 3;
+                            _state = Filtering.Subnegotiation;
                         }
                         break;
                 }

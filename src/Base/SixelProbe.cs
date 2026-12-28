@@ -91,9 +91,16 @@ namespace NjTui {
             return watch.Elapsed.TotalMilliseconds / Runs;
         }
 
+        /// <summary>How much of a cursor position report has come.</summary>
+        enum Report {
+            None,
+            Escape,
+            Inside
+        }
+
         /// <summary>Reads up to the final R of the cursor position report ESC [ row ; column R.</summary>
         static bool Answered(ITerminal term) {
-            int state = 0;              // 1: ESC seen, 2: inside the report
+            Report state = Report.None;
             long end = Environment.TickCount64 + Patience;
             while (Environment.TickCount64 < end) {
                 int b;
@@ -110,13 +117,23 @@ namespace NjTui {
                     }
                 }
                 if (b == 27) {
-                    state = 1;
-                } else if (state == 1) {
-                    state = b == '[' ? 2 : 0;
-                } else if (state == 2 && b == 'R') {
-                    return true;
-                } else if (state == 2 && b >= 0 && b != ';' && (b < '0' || b > '9')) {
-                    state = 0;
+                    state = Report.Escape;
+                    continue;
+                }
+                switch (state) {
+                    case Report.None:
+                        break;
+                    case Report.Escape:
+                        state = b == '[' ? Report.Inside : Report.None;
+                        break;
+                    case Report.Inside:
+                        if (b == 'R') {
+                            return true;
+                        }
+                        if (b >= 0 && b != ';' && (b < '0' || b > '9')) {
+                            state = Report.None;
+                        }
+                        break;
                 }
             }
             return false;
