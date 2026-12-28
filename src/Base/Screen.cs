@@ -314,6 +314,9 @@ namespace NjTui {
                     return 0;
                 }
             }
+            if (pixels == PixelRaster.Sixel && font.Spaced) {
+                pixels = PixelRaster.Quadrant;      // spaced letters are the terminal's, never a picture
+            }
             if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color, smooth)) {
                 return font.Measure(text);
             }
@@ -329,6 +332,9 @@ namespace NjTui {
             for (int i = 0; i < length; i++) {
                 int code = codes != null ? codes[i] : line[i];
                 Put(x + i, y, code, a);
+                if (font.Spaced && code != ' ') {     // the terminal's own bold and italic
+                    SetStyle(x + i, y, (font.Bold ? StyleBold : 0) | (font.Italic ? StyleItalic : 0));
+                }
                 if (color >= 0 && code != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
                     SetFgRgb(x + i, y, color);
                 }

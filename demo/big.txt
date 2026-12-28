@@ -1,6 +1,6 @@
-# the big fonts are drawn: half blocks are on the screen
+# the big fonts are drawn: 2 rows are the terminal's letters spaced, 3 rows and more are block characters
 expect Big Fonts
-expect ▀▄
-expect █
+expect B ü r o   N i n j a
+expect ▐▀▖
 dump
 keys \x11

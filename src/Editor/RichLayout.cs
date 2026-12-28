@@ -955,6 +955,9 @@ namespace NjTui {
             // big: bold and italic have their own faces; underline and strike go on one row
             for (int row = 0; row < font.Rows; row++) {
                 int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & RichDocument.Strike : 0);
+                if (font.Spaced && row == font.Rows - 1) {      // the terminal's letter keeps its own bold and italic
+                    line |= style & (Screen.StyleBold | Screen.StyleItalic);
+                }
                 for (int i = 0; i < advance; i++) {
                     s.Put(x + i, y + row, ' ', a);
                 }

@@ -24,7 +24,8 @@ namespace NjTui {
         Sixel
     }
 
-    /// <summary>A big font of 2 to 5 screen rows, normal or bold, upright or italic, with proportional widths.</summary>
+    /// <summary>A big font of 2 to 5 screen rows, normal or bold, upright or italic. The letters of 3 to 5 rows are drawn and
+    /// proportional; on 2 rows the screen shows the terminal's letters spaced, two columns each (Spaced).</summary>
     public sealed class BigFont {
         /// <summary>Screen rows of a line of text.</summary>
         public readonly int Rows;
@@ -275,8 +276,10 @@ namespace NjTui {
             return copy;
         }
 
-        /// <summary>True for the 2 row faces: what they have no pixels for is shown as the terminal's letter.</summary>
-        bool Shrinks {
+        /// <summary>True for the 2 row faces: on the screen a letter is the terminal's own on the lower row, two columns
+        /// wide, so that it fills its square of 2 x 2 cells; only box drawing and block characters are drawn. Their pixels
+        /// (Pixels, Level) stay drawn letters, for pictures.</summary>
+        public bool Spaced {
             get { return Rows == 2; }
         }
 
@@ -335,6 +338,14 @@ namespace NjTui {
             if (!Has(c)) {
                 c = '?';
             }
+            return Spaced && !Drawn(c) ? 2 : PixelWidth(c);
+        }
+
+        /// <summary>Columns the drawn glyph of a character takes in the font's pixels.</summary>
+        int PixelWidth(char c) {
+            if (!Has(c)) {
+                c = '?';
+            }
             Glyph(c);
             return _widths[c];
         }
@@ -369,7 +380,7 @@ namespace NjTui {
         /// <summary>True when the sextant face has every character of a text.</summary>
         public bool HasSextants(string text) {
             for (int i = 0; i < text.Length; i++) {
-                if (!_sexts.Has(text[i])) {
+                if (Spaced && !Drawn(text[i]) || !_sexts.Has(text[i])) {
                     return false;
                 }
             }
@@ -405,7 +416,7 @@ namespace NjTui {
         /// <summary>The grey steps of one cell of a character in a block raster, row by row of pixels (2 for half blocks,
         /// 4 for quadrants, 6 for sextants); false where the cell shows a terminal letter instead.</summary>
         internal bool CellLevels(char c, int x, int row, PixelRaster raster, int[] levels) {
-            if (Shrinks && !_quads.Has(c)) {
+            if (Spaced && !Drawn(c)) {
                 return false;
             }
             if (raster == PixelRaster.Half) {
@@ -437,8 +448,8 @@ namespace NjTui {
             char[] line = new char[width];
             for (int row = 0; row < Rows; row++) {
                 for (int x = 0; x < width; x++) {
-                    if (Shrinks && !_quads.Has(c)) {      // the terminal's letter, on the lower row
-                        line[x] = row == Rows - 1 && x == (width - 2) / 2 ? c : ' ';
+                    if (Spaced && !Drawn(c)) {            // the terminal's letter, on the lower row
+                        line[x] = row == Rows - 1 && x == 0 ? (Has(c) ? c : '?') : ' ';
                     } else if (quadrants) {
                         line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : '?'], x, row, 2));
                     } else {
@@ -463,7 +474,10 @@ namespace NjTui {
         /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
-            int width = Measure(text) * cellW;
+            int width = 0;
+            for (int i = 0; i < text.Length; i++) {
+                width += text[i] == SextantLead ? 0 : PixelWidth(text[i]) * cellW;
+            }
             byte[] pixels = new byte[width * cellH];
             SharpFont letters = SharpFont.Get(Rows, Bold, Italic);
             int left = 0;
@@ -475,7 +489,10 @@ namespace NjTui {
                     }
                 }
                 string word = text.Substring(i, end - i);
-                int wide = Measure(word) * cellW;
+                int wide = 0;
+                for (int k = 0; k < word.Length; k++) {
+                    wide += word[k] == SextantLead ? 0 : PixelWidth(word[k]) * cellW;
+                }
                 if (wide == 0) {
                     i = end;
                     continue;
@@ -509,7 +526,10 @@ namespace NjTui {
             if (_coverage.TryGetValue(key, out all)) {
                 return all;
             }
-            int w = Measure(word) * cellW, h = Rows * cellH;
+            int w = 0, h = Rows * cellH;
+            for (int i = 0; i < word.Length; i++) {
+                w += word[i] == SextantLead ? 0 : PixelWidth(word[i]) * cellW;
+            }
             if (Sharp(letters, word[0])) {
                 all = letters.Draw(word, w, h, cellW, cellH);
             } else if (Crisp(word[0]) || Drawn(word[0]) && Has(word[0])) {
