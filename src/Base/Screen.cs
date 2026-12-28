@@ -302,7 +302,11 @@ namespace NjTui {
             if (font.Rows <= 3 && IsSpaced(font, raster)) {
                 return true;
             }
-            return font.Rows == 3 && Resolve(SixelUse.BigText, raster) != PixelRaster.Sixel || IsShaped(font, c, raster);
+            PixelRaster pixels = Resolve(SixelUse.BigText, raster);
+            if (pixels == PixelRaster.Half && !IsSpaced(font, raster) && (font.Rows == 4 || font.Rows == 5 && font.Italic)) {
+                return true;        // half blocks have no italic letters, and no bold ones of 4 rows
+            }
+            return font.Rows == 3 && pixels != PixelRaster.Sixel || IsShaped(font, c, raster);
         }
 
         /// <summary>The seal of a bold (F), italic (K) or bold italic (B) run: one cell, the letter in the background color
@@ -403,7 +407,8 @@ namespace NjTui {
         /// Draws one screen row of a text in a big font; returns its width in columns. smooth draws the font's grey
         /// steps (in block characters from the 256-color palette, two colors a cell; without 256 colors it changes nothing
         /// there), else black and white. color (0xRRGGBB, -1: the attribute's) is the text color on such a terminal. raster
-        /// says what it is drawn with (null: Resolve). Fonts of 3 rows and more take quadrants instead of half blocks.
+        /// says what it is drawn with (null: Resolve). Fonts of 3 rows
+        /// take quadrants instead of half blocks unless their half letters are formed.
         /// </summary>
         public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = true, int color = -1, PixelRaster? raster = null) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
@@ -431,8 +436,8 @@ namespace NjTui {
             if (pixels == PixelRaster.Sextant && !shaped && !font.HasSextants(text)) {
                 pixels = PixelRaster.Quadrant;
             }
-            if (pixels == PixelRaster.Half && !shaped && font.Rows >= 3 && font.Rows <= 5 && !Ascii) {
-                pixels = PixelRaster.Quadrant;      // the letters of 3 to 5 rows are too narrow for half blocks
+            if (pixels == PixelRaster.Half && !shaped && font.Rows == 3 && !Ascii) {
+                pixels = PixelRaster.Quadrant;      // no half block letters of 3 rows but the formed ones
             }
             int[] codes = shaped ? font.ShapedRow(text, row, pixels) : pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
             string line = codes != null ? null : pixels == PixelRaster.Half ? font.Row(text, row) : font.QuadrantRow(text, row);
