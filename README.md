@@ -106,6 +106,14 @@ The same in every control, window and dialog:
 | Enter | the default button; `Confirm` preselects Cancel |
 | Wheel | scrolls the view under the pointer and leaves the cursor where it is |
 
+## Backups and recovery
+
+A program with documents of its own derives its windows from `DocumentWindow` and overrides `BackupData` (the document
+as `Save` would write it) and `DocumentPath`. With `AppKit.BackupEvery` set, changed documents are copied into
+`AppKit.BackupFolder` (beside the settings file), never over the user's files; saving, discarding and Exit remove the
+copy. `AppKit.OfferRecovery`, called once at start, offers what a program that ended otherwise left behind and hands it
+to `AppKit.Recover`, which opens it as a changed document.
+
 ## Split views
 
 Every document window (editor, hex, memory, disassembly, sheet, rich text, Markdown, logic analyser) shows its

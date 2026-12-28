@@ -4,6 +4,7 @@
 // list of keys (from the program's own bindings and menus), an About box, recently opened files and Exit with an
 // optional question and a check for unsaved work.
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -42,6 +43,125 @@ namespace NjTui {
         public bool SaveOnExit { get; set; } = true;
         /// <summary>The folder of the user's .theme files (null: the settings file's folder).</summary>
         public string ThemeFolder { get; set; }
+
+        UiTimer _backupTimer;
+        TimeSpan _backupEvery;
+        static int _backups;                // numbers the backup files of this run
+
+        /// <summary>How often changed DocumentWindows are copied into BackupFolder, never over the user's own files
+        /// (zero, the default: no backups). Saving or discarding a document removes its copy.</summary>
+        public TimeSpan BackupEvery {
+            get { return _backupEvery; }
+            set {
+                _backupEvery = value;
+                if (_backupTimer != null) {
+                    _backupTimer.Stop();
+                    _backupTimer = null;
+                }
+                if (value > TimeSpan.Zero) {
+                    _backupTimer = _app.Every((int)Math.Min(int.MaxValue, value.TotalMilliseconds), BackUp);
+                }
+            }
+        }
+
+        /// <summary>The folder of the backups (default: "backup" beside the settings file).</summary>
+        public string BackupFolder { get; set; }
+
+        /// <summary>Opens a backup that OfferRecovery offers: the document's name, the file it belongs to (null: none) and
+        /// the bytes BackupData gave. The program shows it as a changed document; true when it did.</summary>
+        public Func<string, string, byte[], bool> Recover { get; set; }
+
+        /// <summary>The folder the backups are written to.</summary>
+        string BackupsAt() {
+            return BackupFolder != null ? BackupFolder : Path.Combine(Path.GetDirectoryName(SettingsFile), "backup");
+        }
+
+        /// <summary>Writes the backup of every document that changed since its last one.</summary>
+        public void BackUp() {
+            for (int i = 0; i < _app.Windows.Count; i++) {
+                DocumentWindow d = _app.Windows[i] as DocumentWindow;
+                if (d == null || d.Backup != BackupState.Due) {
+                    continue;
+                }
+                byte[] data = d.BackupData();
+                if (data == null) {
+                    continue;
+                }
+                try {
+                    string folder = BackupsAt();
+                    string file = d.BackupFile ?? Path.Combine(folder, Environment.ProcessId + "-" + (++_backups) + "-" + DateTime.UtcNow.Ticks + ".bak");
+                    FileGuard.Check(file);
+                    Directory.CreateDirectory(folder);
+                    // first beside it, then in its place: a crash leaves the old copy or the new one
+                    File.WriteAllBytes(file + ".new", data);
+                    File.Move(file + ".new", file, true);
+                    File.WriteAllLines(file + ".info", new string[] { Environment.ProcessId.ToString(), d.DocumentName, d.DocumentPath ?? "" });
+                    d.BackupFile = file;
+                    d.Backup = BackupState.Current;
+                } catch (Exception ex) {
+                    _app.Message = "Cannot write the backup: " + ex.Message;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Offers the backups that a program which ended without saving left behind, one after the other: Open hands it to
+        /// Recover, Discard removes it, Later keeps it for the next start. Call it once the program's windows are there.
+        /// </summary>
+        public void OfferRecovery() {
+            string folder = BackupsAt();
+            if (Recover == null || !Directory.Exists(folder)) {
+                return;
+            }
+            string[] infos = Directory.GetFiles(folder, "*.bak.info");
+            Array.Sort(infos, StringComparer.Ordinal);
+            for (int i = 0; i < infos.Length; i++) {
+                string file = infos[i].Substring(0, infos[i].Length - ".info".Length);
+                try {
+                    string[] info = File.ReadAllLines(infos[i]);
+                    int owner;
+                    if (info.Length < 3 || !File.Exists(file) || int.TryParse(info[0], out owner) && owner != Environment.ProcessId && Running(owner) || Holds(file)) {
+                        continue;               // another run of the program or an open window still holds it
+                    }
+                    string path = info[2].Length > 0 ? info[2] : null;
+                    int r = _app.MessageBox("Recover", "Changes of " + (path ?? info[1]) + " were not saved.\nOpen the backup of " + File.GetLastWriteTime(file).ToString("g") + "?", "~O~pen", "~D~iscard", "~L~ater");
+                    if (r == 0 && !Recover(info[1], path, File.ReadAllBytes(file)) || r != 0 && r != 1) {
+                        continue;
+                    }
+                    if (r == 0) {
+                        BackUp();               // the recovered document has its new copy before the old one goes
+                    }
+                    FileGuard.Check(file);
+                    File.Delete(file);
+                    File.Delete(infos[i]);
+                } catch (Exception ex) {
+                    _app.Message = "Cannot recover " + Path.GetFileName(file) + ": " + ex.Message;
+                }
+            }
+        }
+
+        /// <summary>True when an open document writes this backup.</summary>
+        bool Holds(string file) {
+            for (int i = 0; i < _app.Windows.Count; i++) {
+                DocumentWindow d = _app.Windows[i] as DocumentWindow;
+                if (d != null && d.BackupFile == file) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True when a run of this program with this process number is alive.</summary>
+        static bool Running(int id) {
+            try {
+                using (Process p = Process.GetProcessById(id))
+                using (Process own = Process.GetCurrentProcess()) {
+                    return !p.HasExited && p.ProcessName == own.ProcessName;
+                }
+            } catch (ArgumentException) {
+                return false;
+            }
+        }
 
         /// <summary>The kit for an application; registers its commands (exit, view.theme, view.themes, help.keys, help.about, file.recent).</summary>
         public AppKit(UiApp app) {
@@ -592,7 +712,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Exit: CanQuit, then every changed DocumentWindow asks to be saved, then the question when ConfirmExit, then the settings when SaveOnExit; then the program ends.</summary>
+        /// <summary>Exit: CanQuit, then every changed DocumentWindow asks to be saved, then the question when ConfirmExit, then the settings when SaveOnExit; the backups go and the program ends.</summary>
         public void Exit() {
             if (CanQuit != null && !CanQuit()) {
                 return;
@@ -615,6 +735,11 @@ namespace NjTui {
             }
             if (SaveOnExit) {
                 Save();
+            }
+            // every document was saved or given up: no backup stays
+            BackupEvery = TimeSpan.Zero;
+            for (int i = 0; i < open.Count; i++) {
+                (open[i] as DocumentWindow)?.DropBackup();
             }
             _app.Quit = true;
         }

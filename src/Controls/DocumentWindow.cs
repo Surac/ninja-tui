@@ -1,8 +1,16 @@
 // The base of a window that holds a document of the program's own kind: a mark in its tab while it has changes, and
 // Save / Discard / Cancel before it closes or the program ends (AppKit.Exit).
 using System;
+using System.IO;
 
 namespace NjTui {
+
+    /// <summary>How far the backup of a document is behind it.</summary>
+    enum BackupState {
+        None,               // no changes that are not saved
+        Due,                // changes the backup does not hold
+        Current             // the backup holds the changes
+    }
 
     /// <summary>A docked document: set Modified on every change and implement Save; closing and AppKit's Exit ask first.</summary>
     public abstract class DocumentWindow : DockingPane {
@@ -30,8 +38,40 @@ namespace NjTui {
             get { return _modified; }
             set {
                 _modified = value;
+                Backup = value ? BackupState.Due : BackupState.None;
+                if (!value) {
+                    DropBackup();
+                }
                 Mark();
             }
+        }
+
+        internal BackupState Backup;            // AppKit writes the backup while it is due
+        internal string BackupFile;             // the backup written last (null: none)
+
+        /// <summary>The file the document was read from or is saved to (null: none yet); AppKit names it when it offers a backup.</summary>
+        public virtual string DocumentPath {
+            get { return null; }
+        }
+
+        /// <summary>The document as it is now, as Save would write it, for AppKit's backups (null: the document has none).</summary>
+        public virtual byte[] BackupData() {
+            return null;
+        }
+
+        /// <summary>Removes the backup: the document is saved or its changes are given up.</summary>
+        internal void DropBackup() {
+            if (BackupFile == null) {
+                return;
+            }
+            try {
+                FileGuard.Check(BackupFile);
+                File.Delete(BackupFile);
+                File.Delete(BackupFile + ".info");
+            } catch (Exception) {
+                // a backup that stays is offered once more at the next start
+            }
+            BackupFile = null;
         }
 
         /// <summary>Saves the document; false when the user cancelled or the write failed (the program has told them).</summary>
@@ -55,6 +95,10 @@ namespace NjTui {
                 }
                 Modified = false;
                 return true;
+            }
+            if (r == 1) {
+                DropBackup();
+                Backup = BackupState.Due;       // kept open after all, the next round writes it again
             }
             return r == 1;
         }
