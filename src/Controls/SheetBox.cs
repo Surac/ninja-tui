@@ -539,7 +539,7 @@ namespace NjTui {
             for (int r = 0; r < rows; r++) {
                 SheetCell cell = Model.Cell(r, column);
                 string[] lines = (cell.Text ?? "").Split('\n');
-                BigFont big = cell.Rows >= 2 ? BigFont.Get(Math.Min(5, cell.Rows), cell.Bold, cell.Italic) : null;
+                BigFont big = cell.Rows >= 2 ? BigFont.Get(cell.Rows, cell.Bold, cell.Italic) : null;
                 for (int i = 0; i < lines.Length; i++) {
                     int w = big != null ? big.Measure(lines[i]) : lines[i].Length;
                     longest = Math.Max(longest, cell.Seal.Mark == '\0' ? w : w + 1);

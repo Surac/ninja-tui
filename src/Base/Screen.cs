@@ -333,7 +333,7 @@ namespace NjTui {
                     return 0;
                 }
             }
-            if (pixels == PixelRaster.Sixel && font.Spaced) {
+            if (pixels == PixelRaster.Sixel && font.Spaced && !ShapedRows2) {
                 pixels = PixelRaster.Quadrant;      // spaced letters are the terminal's, never a picture
             }
             if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color, smooth)) {
@@ -342,7 +342,7 @@ namespace NjTui {
             if (pixels == PixelRaster.Sextant && !shaped && !font.HasSextants(text)) {
                 pixels = PixelRaster.Quadrant;
             }
-            if (pixels == PixelRaster.Half && font.Rows >= 3 && !Ascii) {
+            if (pixels == PixelRaster.Half && font.Rows >= 3 && font.Rows <= 5 && !Ascii) {
                 pixels = PixelRaster.Quadrant;      // the letters of 3 to 5 rows are too narrow for half blocks
             }
             int[] codes = shaped ? font.ShapedRow(text, row) : pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;

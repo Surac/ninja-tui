@@ -109,7 +109,7 @@ namespace NjTui {
         public int Count;                               // derived by Renumber: the number of a numbered item
         public string Label;                            // derived by Renumber: what stands before the text (null: nothing)
         public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
-        public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 2..5 the big font
+        public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 2 and more the big font
         public RichAlign Align;
         public bool Smooth = true;                      // grey steps in the big font
         public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
@@ -2340,7 +2340,7 @@ namespace NjTui {
                 return;
             }
             RichPar q = Own(p);
-            q.Size = size >= 2 && size <= 5 && !q.Table ? size : 1;
+            q.Size = size >= 2 && !q.Table ? size : 1;
             q.Align = q.Table ? RichAlign.Left : align;
             q.Smooth = smooth;
             Version++;

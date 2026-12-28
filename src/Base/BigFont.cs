@@ -47,6 +47,8 @@ namespace NjTui {
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
         readonly Dictionary<char, string[]> _quadrantCells = new Dictionary<char, string[]>();
         BigFont _taller;                                // 2 rows only: the 3 row face its cells come from
+        readonly bool _lines;                           // 6 rows and more: drawn from the line face when first used
+        static readonly Dictionary<int, BigFont> _large = new Dictionary<int, BigFont>();
         static BigFont[] _all;                          // 2 normal, 2 bold, 3 normal, ... 5 bold, then the italic ones
 
         /// <summary>An empty face.</summary>
@@ -69,6 +71,47 @@ namespace NjTui {
             _sexts = new Face(upright._sexts, this, 2, upright._italicSexts);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
+        }
+
+        /// <summary>A face of 6 rows or more, drawn from the line face.</summary>
+        BigFont(int rows, bool bold, bool italic) {
+            Rows = rows;
+            Bold = bold;
+            Italic = italic;
+            _lines = true;
+            _quads = new Face(this, 2);
+            _sexts = new Face(this, 3);
+            _glyphs = new Dictionary<char, byte[][]>();
+            _widths = new Dictionary<char, int>();
+        }
+
+        /// <summary>The pixels of a character of a face of 6 rows or more: per pixel rows a cell (2: half blocks or
+        /// quadrants, by wide; 3: sextants). What the line face lacks is the 5 row letter made larger.</summary>
+        byte[][] Lines(char c, int per, int wide) {
+            int w = Rows * wide, h = Rows * per;
+            byte[][] pixels = new byte[h][];
+            for (int y = 0; y < h; y++) {
+                pixels[y] = new byte[w];
+            }
+            if (LineFont.Has(c)) {
+                bool[,] set = LineFont.Draw(c, w, h, Bold, Italic, wide == 1 ? 1 : per == 3 ? 0.75 : 0.5, 0, false, false);
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        pixels[y][x] = set[y, x] ? (byte)FullLevel : (byte)0;
+                    }
+                }
+                return pixels;
+            }
+            BigFont five = Get(5, Bold, Italic);
+            char known = five.Has(c) ? c : '?';
+            byte[][] small = wide == 1 ? five.Glyph(known) : per == 3 ? five._sexts[known] : five._quads[known];
+            for (int y = 0; y < h; y++) {
+                byte[] line = small[y * small.Length / h];
+                for (int x = 0; x < w; x++) {
+                    pixels[y][x] = line[x * line.Length / w];
+                }
+            }
+            return pixels;
         }
 
         /// <summary>Columns the top of an italic letter stands to the right of its foot.</summary>
@@ -106,17 +149,29 @@ namespace NjTui {
         /// <summary>The high surrogate of the sextants: it takes no columns, its low surrogate carries the character.</summary>
         const char SextantLead = '\uD83E';
 
-        /// <summary>The face of a height in screen rows (2 to 5); null for other heights, which use the terminal's font.</summary>
+        /// <summary>The face of a height in screen rows: 2 to 5 from drawn letters, 6 and more (as many cells wide as high)
+        /// from the line face; null below 2 rows, which use the terminal's font.</summary>
         public static BigFont Get(int rows, bool bold, bool italic = false) {
-            if (rows < 2 || rows > 5) {
+            if (rows < 2) {
                 return null;
+            }
+            if (rows > 5) {
+                lock (_large) {
+                    int key = rows * 4 + (bold ? 1 : 0) + (italic ? 2 : 0);
+                    BigFont large;
+                    if (!_large.TryGetValue(key, out large)) {
+                        large = new BigFont(rows, bold, italic);
+                        _large[key] = large;
+                    }
+                    return large;
+                }
             }
             return Load()[(italic ? 8 : 0) + (rows - 2) * 2 + (bold ? 1 : 0)];
         }
 
         /// <summary>The largest face not taller than rows in which every word of the text fits the width; null when none does.</summary>
         public static BigFont Fit(string text, int rows, bool bold, int width, bool italic = false) {
-            for (int r = Math.Min(rows, 5); r >= 2; r--) {
+            for (int r = rows; r >= 2; r--) {
                 BigFont font = Get(r, bold, italic);
                 string[] words = text.Split(' ', '\n');
                 int i = 0;
@@ -208,9 +263,17 @@ namespace NjTui {
             readonly BigFont _slanter;
             readonly int _perColumn;
             readonly Dictionary<char, string> _drawn;   // italic: the letters drawn by hand
+            readonly BigFont _liner;                    // 6 rows and more: the face that draws from lines
+            readonly int _perCell;
 
             /// <summary>A face filled from the data file.</summary>
             public Face() {
+            }
+
+            /// <summary>A face drawn from the line face, per pixel rows a cell.</summary>
+            public Face(BigFont liner, int perCell) {
+                _liner = liner;
+                _perCell = perCell;
             }
 
             /// <summary>The italic face of an upright one.</summary>
@@ -223,12 +286,12 @@ namespace NjTui {
 
             /// <summary>The characters of the face.</summary>
             public ICollection<char> Keys {
-                get { return _source != null ? _source.Keys : Lines.Keys; }
+                get { return _liner != null ? LineFont.Characters() : _source != null ? _source.Keys : (ICollection<char>)Lines.Keys; }
             }
 
             /// <summary>True when the face has the character.</summary>
             public bool Has(char c) {
-                return _source != null ? _source.Has(c) : Lines.ContainsKey(c);
+                return _liner != null ? _liner.Has(c) : _source != null ? _source.Has(c) : Lines.ContainsKey(c);
             }
 
             /// <summary>The pixel rows of a character the face has.</summary>
@@ -236,7 +299,8 @@ namespace NjTui {
                 get {
                     byte[][] pixels;
                     if (!_pixels.TryGetValue(c, out pixels)) {
-                        pixels = _source == null ? Steps(Lines[c].Split(' '))
+                        pixels = _liner != null ? _liner.Lines(c, _perCell, 2)
+                            : _source == null ? Steps(Lines[c].Split(' '))
                             : _drawn.ContainsKey(c) ? Steps(_drawn[c].Split(' ')) : _slanter.Slanted(c, _source[c], _perColumn);
                         _pixels[c] = pixels;
                     }
@@ -249,7 +313,7 @@ namespace NjTui {
         /// stands as its low surrogate.</summary>
         public char[] Characters(PixelRaster raster) {
             List<char> all = new List<char>(raster == PixelRaster.Quadrant ? _quads.Keys
-                : raster == PixelRaster.Sextant ? _sexts.Keys : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
+                : raster == PixelRaster.Sextant ? _sexts.Keys : _lines ? LineFont.Characters() : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
             all.Sort();
             return all.ToArray();
         }
@@ -298,6 +362,9 @@ namespace NjTui {
 
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
+            if (_lines) {
+                return LineFont.Has(c) || Get(5, Bold, Italic).Has(c);
+            }
             if (_upright != null) {
                 return _upright.Has(c);
             }
@@ -312,6 +379,12 @@ namespace NjTui {
             }
             if (!Has(c)) {
                 return Glyph('?');
+            }
+            if (_lines) {
+                pixels = Lines(c, 2, 1);
+                _glyphs[c] = pixels;
+                _widths[c] = Rows;
+                return pixels;
             }
             if (_upright != null) {
                 pixels = Slanted(c, _upright.Glyph(c), 1);
@@ -535,6 +608,9 @@ namespace NjTui {
         /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
+            if (_lines || Spaced && !(text.Length == 1 && Drawn(text[0]))) {
+                return LineCoverage(text, row, cellW, cellH);
+            }
             int width = 0;
             for (int i = 0; i < text.Length; i++) {
                 width += text[i] == SextantLead ? 0 : PixelWidth(text[i]) * cellW;
@@ -566,6 +642,81 @@ namespace NjTui {
                 i = end;
             }
             return pixels;
+        }
+
+        /// <summary>Coverage from the line face: each letter its own box of as many cells wide as high. Two rows are drawn
+        /// four times as large and averaged to grey, with a pen of 3 (bold 4.5) pixels in a box of 20; larger sizes are
+        /// black and white.</summary>
+        byte[] LineCoverage(string text, int row, int cellW, int cellH) {
+            int width = 0;
+            for (int i = 0; i < text.Length; i++) {
+                width += WidthOf(text[i]) * cellW;
+            }
+            byte[] pixels = new byte[width * cellH];
+            int left = 0;
+            for (int i = 0; i < text.Length; i++) {
+                char c = text[i];
+                int wide = WidthOf(c) * cellW;
+                if (wide == 0) {
+                    continue;
+                }
+                byte[] all;
+                if (Spaced && Drawn(c)) {
+                    all = Coverage(c.ToString(), row, cellW, cellH);     // boxes and blocks stay as they are
+                    for (int y = 0; y < cellH; y++) {
+                        Array.Copy(all, y * wide, pixels, y * width + left, wide);
+                    }
+                    left += wide;
+                    continue;
+                }
+                (string, int, int) key = (c.ToString() + "\0", cellW, cellH);
+                if (!_coverage.TryGetValue(key, out all)) {
+                    all = LineFont.Has(c) || !Has(c) ? LineBox(Has(c) ? c : '?', wide, Rows * cellH) : Enlarged(c, wide, cellW, cellH);
+                    _coverage[key] = all;
+                }
+                for (int y = 0; y < cellH; y++) {
+                    Array.Copy(all, (row * cellH + y) * wide, pixels, y * width + left, wide);
+                }
+                left += wide;
+            }
+            return pixels;
+        }
+
+        /// <summary>A sign the line face lacks in Sixel pixels: the one of 5 rows made larger.</summary>
+        byte[] Enlarged(char c, int wide, int cellW, int cellH) {
+            BigFont five = Get(5, Bold, Italic);
+            int fw = five.WidthOf(c) * cellW, fh = 5 * cellH, h = Rows * cellH;
+            byte[] small = new byte[fw * fh];
+            for (int r = 0; r < 5; r++) {
+                Array.Copy(five.Coverage(c.ToString(), r, cellW, cellH), 0, small, r * cellH * fw, fw * cellH);
+            }
+            byte[] all = new byte[wide * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < wide; x++) {
+                    all[y * wide + x] = small[y * fh / h * fw + x * fw / wide];
+                }
+            }
+            return all;
+        }
+
+        /// <summary>The Sixel pixels of one letter of the line face in a box of w x h pixels.</summary>
+        byte[] LineBox(char c, int w, int h) {
+            int k = Spaced ? 4 : 1;
+            int stroke = Spaced ? Math.Max(1, (int)(w * k * (Bold ? 0.225 : 0.15) + 0.5)) : 0;
+            bool[,] set = LineFont.Draw(c, w * k, h * k, Bold, Italic, 1, stroke, true, Spaced);
+            byte[] all = new byte[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int n = 0;
+                    for (int j = 0; j < k; j++) {
+                        for (int i = 0; i < k; i++) {
+                            n += set[y * k + j, x * k + i] ? 1 : 0;
+                        }
+                    }
+                    all[y * w + x] = (byte)((n * FullCoverage + k * k / 2) / (k * k));
+                }
+            }
+            return all;
         }
 
         /// <summary>True when the faces of 3 to 5 rows hold a character as a cell grid of its own (ASCII and the German

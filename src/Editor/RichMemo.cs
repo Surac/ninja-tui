@@ -389,7 +389,7 @@ namespace NjTui {
                 case 8: InsertTable(2, 2); break;
                 case 9: AlignTable(); break;
                 case 10: AskBack(); break;
-                case 11: SetSize(_pars[_row].Size == 5 ? 1 : _pars[_row].Size + 1); break;
+                case 11: SetSize(_pars[_row].Size >= 12 ? 1 : _pars[_row].Size >= 6 ? _pars[_row].Size + 2 : _pars[_row].Size + 1); break;    // 1 to 6, 8, 10, 12
                 case 12: SetAlign((RichAlign)(((int)_pars[_row].Align + 1) % 4)); break;
                 case 13: SetSmooth(!_pars[_row].Smooth); break;
                 case 14: SetPixels(_pars[_row].Pixels == null ? PixelRaster.Half : _pars[_row].Pixels == PixelRaster.Sixel ? null : _pars[_row].Pixels + 1); break;
