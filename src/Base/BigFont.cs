@@ -1,7 +1,8 @@
 // The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
 // half blocks, quadrant blocks, sextants or Sixel pixels (PixelRaster), Sextants use their own face (quadrants where it lacks a character). The glyphs are in src/Base/Resources/big-fonts.txt, built
 // into the library. The 2 row faces hold the common characters; the others are the 3 row ones made narrower in Sixel,
-// else the terminal's, spread over those cells. Sixel letters come from SharpFont.
+// else the terminal's, spread over those cells. Sixel letters come from SharpFont. Every face has box drawing, block
+// and sextant characters, which join their neighbours.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -75,7 +76,7 @@ namespace NjTui {
         /// a column; box drawing and block characters stay upright, as they must meet.</summary>
         byte[][] Slanted(char c, byte[][] upright, int perColumn) {
             int wide = upright[0].Length + perColumn, full = Slant * perColumn, last = upright.Length - 1;
-            bool straight = c >= '\u2500' && c < '\u25A0';
+            bool straight = Drawn(c);
             byte[][] pixels = new byte[upright.Length][];
             for (int y = 0; y < upright.Length; y++) {
                 int shift = straight ? 0 : ((last - y) * full + last / 2) / last;
@@ -86,6 +87,20 @@ namespace NjTui {
             }
             return pixels;
         }
+
+        /// <summary>True for box drawing, block and sextant characters: they must meet their neighbours. A sextant
+        /// (U+1FB00 to U+1FB3B) is held under its low surrogate, the second half of its pair in a text.</summary>
+        static bool Drawn(char c) {
+            return c >= '\u2500' && c < '\u25A0' || Sextant(c);
+        }
+
+        /// <summary>True for the low surrogate of a sextant.</summary>
+        static bool Sextant(char c) {
+            return c >= '\uDF00' && c <= '\uDF3B';
+        }
+
+        /// <summary>The high surrogate of the sextants: it takes no columns, its low surrogate carries the character.</summary>
+        const char SextantLead = '\uD83E';
 
         /// <summary>The face of a height in screen rows (2 to 5); null for other heights, which use the terminal's font.</summary>
         public static BigFont Get(int rows, bool bold, bool italic = false) {
@@ -138,7 +153,8 @@ namespace NjTui {
                         continue;
                     }
                     string[] parts = line.Split(' ');
-                    char c = (char)int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    int code = int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    char c = code > 0xFFFF ? char.ConvertFromUtf32(code)[1] : (char)code;
                     if (face != null) {
                         face.Lines[c] = line;
                         continue;
@@ -215,7 +231,8 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The characters the face of a raster holds, in code order (Sixel: those of the half block face).</summary>
+        /// <summary>The characters the face of a raster holds, in code order (Sixel: those of the half block face); a sextant
+        /// stands as its low surrogate.</summary>
         public char[] Characters(PixelRaster raster) {
             List<char> all = new List<char>(raster == PixelRaster.Quadrant ? _quads.Keys
                 : raster == PixelRaster.Sextant ? _sexts.Keys : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
@@ -312,6 +329,9 @@ namespace NjTui {
 
         /// <summary>Columns a character takes, the blank column after it included.</summary>
         public int WidthOf(char c) {
+            if (c == SextantLead) {
+                return 0;
+            }
             if (!Has(c)) {
                 c = '?';
             }
@@ -440,7 +460,7 @@ namespace NjTui {
         /// The Sixel pixels of one screen row of a text in cells of cellW x cellH pixels, row by row of pixels: each is 0
         /// (background) to FullCoverage (text colour). The text takes the cells its block characters take; each word is
         /// set from Liberation Sans letters with the same gap between them. ASCII and the German letters of 3 to 5 rows are
-        /// their sextant pixels; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
+        /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
             int width = Measure(text) * cellW;
@@ -456,6 +476,10 @@ namespace NjTui {
                 }
                 string word = text.Substring(i, end - i);
                 int wide = Measure(word) * cellW;
+                if (wide == 0) {
+                    i = end;
+                    continue;
+                }
                 byte[] all = Word(letters, word, cellW, cellH);
                 for (int y = 0; y < cellH; y++) {
                     Array.Copy(all, (row * cellH + y) * wide, pixels, y * width + left, wide);
@@ -488,13 +512,15 @@ namespace NjTui {
             int w = Measure(word) * cellW, h = Rows * cellH;
             if (Sharp(letters, word[0])) {
                 all = letters.Draw(word, w, h, cellW, cellH);
-            } else if (Crisp(word[0])) {
-                byte[][] face = _sexts[word[0]];
+            } else if (Crisp(word[0]) || Drawn(word[0]) && Has(word[0])) {
+                byte[][] face = Drawn(word[0]) && !Sextant(word[0]) && _quads.Has(word[0]) ? _quads[word[0]] : _sexts[word[0]];
                 all = new byte[w * h];
                 for (int py = 0; py < h; py++) {
                     byte[] line = face[py * face.Length / h];
                     for (int px = 0; px < w; px++) {
-                        all[py * w + px] = line[px * line.Length / w] >= SetLevel ? (byte)FullCoverage : (byte)0;
+                        int level = line[px * line.Length / w];  // shades keep their grey
+                        all[py * w + px] = (byte)(Crisp(word[0]) ? (level >= SetLevel ? FullCoverage : 0)
+                            : level * FullCoverage / FullLevel);
                     }
                 }
             } else {
@@ -557,6 +583,9 @@ namespace NjTui {
                     blank = i;
                 } else if (used + w > width && i > starts[starts.Count - 1]) {
                     int start = blank >= 0 ? blank + 1 : i;
+                    if (char.IsLowSurrogate(text[start]) && start > 0) {
+                        start--;                        // never between the halves of a pair
+                    }
                     starts.Add(start);
                     used = 0;
                     blank = -1;
