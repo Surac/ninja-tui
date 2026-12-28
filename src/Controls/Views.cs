@@ -122,6 +122,9 @@ namespace NjTui {
         public byte HelpLinkSel { get; set; } = Color.Attr(Color.Yellow, Color.Blue);
         /// <summary>Heading in the help.</summary>
         public byte HelpHeading { get; set; } = Color.Attr(Color.White, Color.Cyan);
+        /// <summary>The text color of the headings "#" to "######" of rendered pages and rich text, 0xRRGGBB; where the
+        /// terminal shows 16 colors, Heading1 to Heading6 count.</summary>
+        public int[] HeadingRgb { get; set; } = { 0xFFD75F, 0xFFAF5F, 0xFF8787, 0xD787D7, 0x87AFFF, 0x5FD7D7 };
         /// <summary>Big Markdown heading "#" (4 rows).</summary>
         public byte Heading1 { get; set; } = Color.Attr(Color.Yellow, Color.Cyan);
         /// <summary>Big Markdown heading "##" (4 rows).</summary>
@@ -460,6 +463,7 @@ namespace NjTui {
             t.ScrollTrack = Color.Attr(Color.LightGray, bg);
             t.ScrollThumb = Color.Attr(Color.Blue, bg);
             t.DropGuide = Color.Attr(Color.Blue, bg);
+            t.HeadingRgb = new int[] { 0x875F00, 0xAF5F00, 0xAF005F, 0x8700AF, 0x005FAF, 0x005F5F };
             t.SideSurface = new Surface(bg, 0xEEEEEE);      // side bars: a step below the editor
             t.PanelSurface = new Surface(bg, 0xEEEEEE);     // panel: the same step
             t.ActivitySurface = new Surface(bar, 0xE4E4E4); // the page: activity bar, gaps between the areas
@@ -530,12 +534,16 @@ namespace NjTui {
                 case "light":
                     return Light();
                 case "highcontrast.dark":   // black page, pure colors (WCAG AAA where the slots allow)
-                    return Palette(Dark(), name, new int[] {
+                    Theme dark = Dark();
+                    dark.HeadingRgb = new int[] { 0xFFFF5F, 0xFFAF5F, 0xFF8787, 0xFF87FF, 0x87D7FF, 0x5FFFAF };
+                    return Palette(dark, name, new int[] {
                         0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFF8787, 0xFFFFFF,
                         0x262626, 0x87AFFF, 0xAFFFAF, 0xAFD7FF, 0xFF875F, 0xFF87D7, 0xFFFF87, 0xFFFFFF },
                         0x000000, 0x000000, 0x1C1C1C, 0xFFFFFF, 0x808080, 0x1C1C1C, 0xFFFFFF, 0x9E9E9E);
                 case "highcontrast.light":  // white page, pure dark colors (slot 0 is the text, 15 the page)
-                    return Palette(Light(), name, new int[] {
+                    Theme light = Light();
+                    light.HeadingRgb = new int[] { 0x870000, 0x87005F, 0x5F0087, 0x0000AF, 0x00005F, 0x005F5F };
+                    return Palette(light, name, new int[] {
                         0x000000, 0x00005F, 0x005F00, 0x005F87, 0x870000, 0x5F005F, 0x5F5F00, 0xE4E4E4,
                         0x444444, 0x0000AF, 0x005F5F, 0x000087, 0x5F0000, 0x87005F, 0xFFD700, 0xFFFFFF },
                         0xFFFFFF, 0xFFFFFF, 0xEEEEEE, 0x000000, 0x626262, 0x000000, 0xEEEEEE, 0x444444);

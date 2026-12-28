@@ -17,6 +17,9 @@ namespace NjTui {
         public BigFont Font;
         public string Heading;
         public int Row;
+        /// <summary>A heading line: its color (0xRRGGBB, else -1) for the columns with this attribute.</summary>
+        public int HeadingRgb = -1;
+        public byte HeadingAttr;
     }
 
     /// <summary>A link on a rendered page.</summary>
@@ -284,12 +287,15 @@ namespace NjTui {
                 PageLine hl = _lines[k];
                 if (hl.Font != null && Left == 0) {
                     // headings are wrapped to the page, so a row never passes its right edge
-                    s.BigRow(r.X + 1, r.Y + y, hl.Heading, hl.Font, hl.Row, hl.Attr.Count > 0 ? hl.Attr[0] : t.Tool, s.SmoothHeadings);
+                    s.BigRow(r.X + 1, r.Y + y, hl.Heading, hl.Font, hl.Row, hl.Attr.Count > 0 ? hl.Attr[0] : t.Tool, s.SmoothHeadings, hl.HeadingRgb);
                     continue;
                 }
                 for (int x = Left; x < hl.Text.Length && x - Left < r.W - 1; x++) {
                     int sx = r.X + 1 + x - Left;
                     s.Put(sx, r.Y + y, hl.Text[x], hl.Attr[x]);
+                    if (hl.HeadingRgb >= 0 && hl.Attr[x] == hl.HeadingAttr && hl.Text[x] != ' ') {
+                        s.SetFgRgb(sx, r.Y + y, hl.HeadingRgb);
+                    }
                     if (hl.Style != null && x < hl.Style.Count) {
                         int st = hl.Style[x];
                         s.SetStyle(sx, r.Y + y, st & 0xFF);
@@ -522,6 +528,8 @@ namespace NjTui {
                     return i + 1;
                 }
                 PageLine hl = new PageLine();
+                hl.HeadingRgb = t.HeadingRgb[Math.Min(level, 6) - 1];
+                hl.HeadingAttr = t.HelpHeading;
                 if (level >= 3) {
                     Append(hl, "▸ ", t.HelpHeading);
                 }
@@ -529,6 +537,8 @@ namespace NjTui {
                 _lines.Add(hl);
                 if (level <= 2) {
                     PageLine ul = new PageLine();
+                    ul.HeadingRgb = hl.HeadingRgb;
+                    ul.HeadingAttr = t.HelpHeading;
                     Append(ul, new string(level == 1 ? '═' : '─', Math.Min(width, HelpSystem.StripMarks(title).Length)), t.HelpHeading);
                     _lines.Add(ul);
                 }
@@ -782,7 +792,7 @@ namespace NjTui {
                 if (r.Back >= 0) {
                     style |= (ColorModels.Nearest(r.Back) + 1) << BgShift;
                 }
-                byte a = r.Link != null ? t.HelpLink : r.Code ? t.HelpCode : r.Bold ? t.HelpHeading : r.Italic ? t.HelpEmph : r.Strike ? t.HelpQuote : normal;
+                byte a = r.Link != null ? t.HelpLink : r.Code ? t.HelpCode : r.Strike ? t.HelpQuote : normal;     // bold and italic show by their form
                 words.Add(r.Text);
                 attrs.Add(a);
                 targets.Add(r.Link);
@@ -812,10 +822,13 @@ namespace NjTui {
         void BigHeading(string title, int level, int width) {
             byte[] colors = { Th.Heading1, Th.Heading2, Th.Heading3, Th.Heading4, Th.Heading5, Th.Heading6 };
             byte attr = colors[Math.Min(level, 6) - 1];
+            int rgb = Th.HeadingRgb[Math.Min(level, 6) - 1];
             BigFont font = BigFont.Fit(title, level <= 4 ? 6 - level : 1, false, width);
             if (font == null) {
                 PageLine hl = new PageLine();
                 Append(hl, title, attr, Screen.StyleBold | (level == 5 ? Screen.StyleUnderline : 0));
+                hl.HeadingRgb = rgb;
+                hl.HeadingAttr = attr;
                 _lines.Add(hl);
                 return;
             }
@@ -828,6 +841,8 @@ namespace NjTui {
                     Append(hl, font.Row(part, row).TrimEnd(' '), attr, font.Rows == 2 ? Screen.StyleBold : 0);
                     hl.Font = font;
                     hl.Heading = part;
+                    hl.HeadingRgb = rgb;
+                    hl.HeadingAttr = attr;
                     hl.Row = row;
                     _lines.Add(hl);
                 }

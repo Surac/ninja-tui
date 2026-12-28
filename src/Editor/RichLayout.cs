@@ -911,7 +911,7 @@ namespace NjTui {
         /// <summary>The color of a heading of a level.</summary>
         internal static int HeadingColor(int kind, Theme t = null) {
             if (t != null) {
-                return t.Rgb[(kind == 1 ? t.Heading1 : kind == 2 ? t.Heading3 : t.Heading4) & 15];
+                return t.HeadingRgb[Math.Max(1, Math.Min(6, kind)) - 1];
             }
             return kind == 1 ? 0xFFD75F : kind == 2 ? 0x87D7FF : 0xAFD787;
         }
