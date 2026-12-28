@@ -97,10 +97,10 @@ namespace NjTui {
                 pixels[y] = new byte[w];
             }
             if (LineFont.Has(c)) {
-                bool[,] set = LineFont.Draw(c, w, h, Bold, Italic, wide == 1 ? 1 : per == 3 ? 0.75 : 0.5, 0, false, false);
+                byte[] cover = LineFont.Cover(c, Rows, w, h, Bold, Italic);
                 for (int y = 0; y < h; y++) {
                     for (int x = 0; x < w; x++) {
-                        pixels[y][x] = set[y, x] ? (byte)FullLevel : (byte)0;
+                        pixels[y][x] = cover[y * w + x] * 2 > LineFont.Steps ? (byte)FullLevel : (byte)0;
                     }
                 }
                 return pixels;
@@ -678,9 +678,9 @@ namespace NjTui {
             return pixels;
         }
 
-        /// <summary>Coverage from the line face: each letter its own box. Letters are drawn four times (from 4 rows on twice)
-        /// as large and averaged to grey, with a pen of 1.5 (bold 2.25) pixels per row of the size in cells of 10 pixels. What
-        /// the line face lacks comes from the pictures of the drawn faces.</summary>
+        /// <summary>Coverage from the line face: each letter its own box, drawn hinted with a pen of 1.5 (bold 2.25) pixels
+        /// per row of the size in cells of 10 pixels, grey at the edges. What the line face lacks comes from the pictures of
+        /// the drawn faces.</summary>
         byte[] LineCoverage(string text, int row, int cellW, int cellH) {
             int width = 0;
             for (int i = 0; i < text.Length; i++) {
@@ -735,20 +735,9 @@ namespace NjTui {
 
         /// <summary>The Sixel pixels of one letter of the line face in a box of w x h pixels.</summary>
         byte[] LineBox(char c, int w, int h) {
-            int k = Rows > 3 ? 2 : 4;
-            int stroke = Math.Max(1, (int)(h / 2 * k * (Bold ? 0.225 : 0.15) + 0.5));    // h / 2: the width of a letter of this size
-            bool[,] set = LineFont.Draw(c, w * k, h * k, Bold, Italic, 1, stroke, true, true);
-            byte[] all = new byte[w * h];
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    int n = 0;
-                    for (int j = 0; j < k; j++) {
-                        for (int i = 0; i < k; i++) {
-                            n += set[y * k + j, x * k + i] ? 1 : 0;
-                        }
-                    }
-                    all[y * w + x] = (byte)((n * FullCoverage + k * k / 2) / (k * k));
-                }
+            byte[] all = LineFont.Cover(c, Rows, w, h, Bold, Italic);
+            for (int i = 0; i < all.Length; i++) {
+                all[i] = (byte)((all[i] * FullCoverage + LineFont.Steps / 2) / LineFont.Steps);
             }
             return all;
         }

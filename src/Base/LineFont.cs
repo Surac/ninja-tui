@@ -1,203 +1,443 @@
-// The line face of the large big fonts: every letter a few polylines without serifs, drawn at run time into pixels of
-// any size, normal, bold, italic and bold italic. A point is two digits xy (x 0 to 4; y 0 cap top, 2 small top, 6
-// baseline, 8 descender), strokes are separated by ';', a single point is a dot.
+// The line face of the large big fonts and of Sixel text: every character of Windows-1252 as a few polylines without
+// serifs, drawn at run time into pixels of any size, normal, bold, italic and bold italic, hinted: pens are whole pixels
+// wide, stems and the heights of the letters lie on pixel edges. Grid: x 0 to 8; y 0 cap top, 6 small top, 16 baseline,
+// 21 descender. Strokes are separated by ';', points are "x,y", '~' marks a round corner, one point alone is a dot.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace NjTui {
     /// <summary>Draws the letters of the line face into pixel boxes.</summary>
     static class LineFont {
+        /// <summary>The grey steps of a drawn pixel: 0 (empty) to Steps (full).</summary>
+        public const int Steps = 15;
+
         static readonly Dictionary<char, string> Shapes = new Dictionary<char, string> {
-            { '!', "20 24;26" },
-            { '"', "10 11;30 31" },
-            { '#', "10 16;30 36;02 42;04 44" },
-            { '$', "41 11 02 13 33 44 35 05;20 26" },
-            { '%', "00 01;45 46;40 41 05 06" },
-            { '&', "46 12 11 20 31 32 04 05 16 26 44" },
-            { '\'', "20 21" },
-            { '(', "30 22 24 36" },
-            { ')', "10 22 24 16" },
-            { '*', "21 25;02 44;42 04" },
-            { '+', "21 25;03 43" },
-            { ',', "25 27 18" },
-            { '-', "13 33" },
-            { '.', "26" },
-            { '/', "40 41 05 06" },
-            { '0', "10 30 41 45 36 16 05 01 10;14 32" },
-            { '1', "11 20 26;16 36" },
-            { '2', "01 10 30 41 42 06 46" },
-            { '3', "00 40 22 32 43 45 36 16 05" },
-            { '4', "36 30 04 44" },
-            { '5', "40 00 02 32 43 45 36 16 05" },
-            { '6', "30 10 01 05 16 36 45 44 33 03" },
-            { '7', "00 40 41 14 16" },
-            { '8', "10 30 41 42 33 13 02 01 10;13 04 05 16 36 45 44 33" },
-            { '9', "43 13 02 01 10 30 41 45 36 16" },
-            { ':', "23;25" },
-            { ';', "23;25 27 18" },
-            { '<', "41 13 45" },
-            { '=', "02 42;04 44" },
-            { '>', "01 33 05" },
-            { '?', "01 10 30 41 42 24;26" },
-            { '@', "45 42 22 24 44;42 41 30 10 01 06 17 47" },
-            { 'A', "06 02 20 42 46;04 44" },
-            { 'B', "00 30 41 42 33 03;33 44 45 36 06 00" },
-            { 'C', "41 30 10 01 05 16 36 45" },
-            { 'D', "00 20 42 44 26 06 00" },
-            { 'E', "40 00 06 46;03 33" },
-            { 'F', "40 00 06;03 33" },
-            { 'G', "41 30 10 01 05 16 36 45 43 23" },
-            { 'H', "00 06;40 46;03 43" },
-            { 'I', "10 30;20 26;16 36" },
-            { 'J', "40 45 36 16 05" },
-            { 'K', "00 06;40 04;13 46" },
-            { 'L', "00 06 46" },
-            { 'M', "06 01 10 23 30 41 46" },
-            { 'N', "06 00 46 40" },
-            { 'O', "10 30 41 45 36 16 05 01 10" },
-            { 'P', "06 00 30 41 42 33 03" },
-            { 'Q', "10 30 41 45 36 16 05 01 10;35 47" },
-            { 'R', "06 00 30 41 42 33 03;23 46" },
-            { 'S', "41 30 10 01 02 13 33 44 45 36 16 05" },
-            { 'T', "00 40;20 26" },
-            { 'U', "00 05 16 36 45 40" },
-            { 'V', "00 02 26 42 40" },
-            { 'W', "00 05 16 23 36 45 40" },
-            { 'X', "00 01 45 46;40 41 05 06" },
-            { 'Y', "00 01 23 41 40;23 26" },
-            { 'Z', "00 40 41 05 06 46" },
-            { '[', "30 10 16 36" },
-            { '\\', "00 01 45 46" },
-            { ']', "10 30 36 16" },
-            { '^', "02 20 42" },
-            { '_', "08 48" },
-            { '`', "10 21" },
-            { 'a', "12 32 43 46;44 14 05 16 36 45" },
-            { 'b', "00 06;03 12 32 43 45 36 16 05" },
-            { 'c', "43 32 12 03 05 16 36 45" },
-            { 'd', "40 46;43 32 12 03 05 16 36 45" },
-            { 'e', "04 44 43 32 12 03 05 16 36" },
-            { 'f', "41 30 20 11 16;02 32" },
-            { 'g', "45 36 16 05 03 12 32 43;42 47 38 18" },
-            { 'h', "00 06;03 12 32 43 46" },
-            { 'i', "20;12 22 26;16 36" },
-            { 'j', "30;22 32 37 28 18" },
-            { 'k', "00 06;42 04;14 46" },
-            { 'l', "10 20 26;16 36" },
-            { 'm', "06 02;02 12 23 26;23 32 43 46" },
-            { 'n', "06 02;03 12 32 43 46" },
-            { 'o', "12 32 43 45 36 16 05 03 12" },
-            { 'p', "02 08;03 12 32 43 45 36 16 05" },
-            { 'q', "42 48;43 32 12 03 05 16 36 45" },
-            { 'r', "02 06;04 22 32 43" },
-            { 's', "42 12 03 14 34 45 36 06" },
-            { 't', "10 15 26 36 45;02 32" },
-            { 'u', "02 05 16 36 45;42 46" },
-            { 'v', "02 03 26 43 42" },
-            { 'w', "02 05 16 24;24 36 45 42;23 24" },
-            { 'x', "02 46;42 06" },
-            { 'y', "02 05 16 36 45;42 47 38 18" },
-            { 'z', "02 42 06 46" },
-            { '{', "30 20 21 22 13 24 25 26 36" },
-            { '|', "20 28" },
-            { '}', "10 20 21 22 33 24 25 26 16" },
-            { '~', "04 13 34 43" },
-            { 'ß', "07 01 10 30 41 42 23 33 44 45 36 26" },
+            { '!', "4,0 4,11;4,16" },
+            { '"', "2.5,0 2.5,4;5.5,0 5.5,4" },
+            { '#', "3,0 1.5,16;6.5,0 5,16;0.5,5 8,5;0,11 7.5,11" },
+            { '$', "7.5,3.5 ~7,2 ~0.5,2 ~0.5,8 ~7.5,8 ~7.5,14 ~1,14 0.5,12.5;4,0 4,16" },
+            { '%', "0,16 8,0;~1.8,0 ~3.6,0 ~3.6,5 ~0,5 ~0,0 ~1.8,0;~6.2,11 ~8,11 ~8,16 ~4.4,16 ~4.4,11 ~6.2,11" },
+            { '&', "8,16 ~1,6 ~1,0 ~6,0 ~6,5 ~0,10 ~0,16 ~5,16 8,10" },
+            { '\'', "4,0 4,4" },
+            { '(', "5.5,0 ~2.5,4 ~2.5,14 5.5,18" },
+            { ')', "2.5,0 ~5.5,4 ~5.5,14 2.5,18" },
+            { '*', "4,3 4,11;0.8,5 7.2,9;7.2,5 0.8,9" },
+            { '+', "4,5 4,13;0,9 8,9" },
+            { ',', "4.3,15 4.3,16 3,19" },
+            { '-', "1.5,9 6.5,9" },
+            { '.', "4,16" },
+            { '/', "0.5,16 7.5,0" },
+            { '0', "~4,0 ~8,0 ~8,16 ~0,16 ~0,0 ~4,0;2,11 6,5" },
+            { '1', "1,3 4.5,0 4.5,16;1,16 8,16" },
+            { '2', "0,2.5 ~1,0 ~8,0 ~8,7 0,16 8,16" },
+            { '3', "0,1.5 ~1,0 ~8,0 ~8,7.5 2.5,7.5;5,7.5 ~8,7.5 ~8,16 ~1,16 0,14.5" },
+            { '4', "6,16 6,0 0,11 8,11" },
+            { '5', "7.5,0 0.5,0 0.5,7 ~2,6.5 ~8,6.5 ~8,16 ~1,16 0,14.5" },
+            { '6', "7,1 ~5,0 ~0,0 ~0,16 ~8,16 ~8,7 ~1.5,7 0,9" },
+            { '7', "0,0 8,0 2.5,16" },
+            { '8', "~4,7.5 ~1,7.5 ~1,0 ~7,0 ~7,7.5 ~4,7.5 ~0,7.5 ~0,16 ~8,16 ~8,7.5 4,7.5" },
+            { '9', "8,7 ~6.5,9 ~0,9 ~0,0 ~8,0 ~8,16 ~3,16 1,15" },
+            { ':', "4,7;4,16" },
+            { ';', "4.3,7;4.3,15 4.3,16 3,19" },
+            { '<', "7,4 1,9.5 7,15" },
+            { '=', "0.5,7 7.5,7;0.5,12 7.5,12" },
+            { '>', "1,4 7,9.5 1,15" },
+            { '?', "0,2.5 ~1,0 ~8,0 ~8,6 ~4,8 4,11.5;4,16" },
+            { '@', "6,11 ~5,12.5 ~2.8,12.5 ~2.8,6 ~6,6 6,7;6,6 6,11 ~6.5,12.5 ~8,12.5 ~8,0 ~0,0 ~0,19 7,19" },
+            { 'A', "0,16 4,0 8,16;1.4,11 6.6,11" },
+            { 'B', "0,0 0,16 ~8,16 ~8,7.5 0,7.5;0,0 ~7,0 ~7,7.5 4,7.5" },
+            { 'C', "8,2 ~7,0 ~0,0 ~0,16 ~7,16 8,14" },
+            { 'D', "0,0 ~8,0 ~8,16 0,16 0,0" },
+            { 'E', "8,0 0,0 0,16 8,16;0,8 6,8" },
+            { 'F', "8,0 0,0 0,16;0,8 6,8" },
+            { 'G', "8,2 ~7,0 ~0,0 ~0,16 ~8,16 8,9 4.5,9" },
+            { 'H', "0,0 0,16;8,0 8,16;0,8 8,8" },
+            { 'I', "1.5,0 6.5,0;4,0 4,16;1.5,16 6.5,16" },
+            { 'J', "8,0 ~8,16 ~0,16 0,12" },
+            { 'K', "0,0 0,16;8,0 0,10;2.8,7.2 8,16" },
+            { 'L', "0,0 0,16 8,16" },
+            { 'M', "0,16 0,0 4,8 8,0 8,16" },
+            { 'N', "0,16 0,0 8,16 8,0" },
+            { 'O', "~4,0 ~8,0 ~8,16 ~0,16 ~0,0 ~4,0" },
+            { 'P', "0,16 0,0 ~8,0 ~8,9 0,9" },
+            { 'Q', "~4,0 ~8,0 ~8,16 ~0,16 ~0,0 ~4,0;4.5,11.5 8,18" },
+            { 'R', "0,16 0,0 ~8,0 ~8,8 0,8;4,8 8,16" },
+            { 'S', "8,2 ~7,0 ~0,0 ~0,7.5 ~8,8.5 ~8,16 ~1,16 0,14" },
+            { 'T', "0,0 8,0;4,0 4,16" },
+            { 'U', "0,0 ~0,16 ~8,16 8,0" },
+            { 'V', "0,0 4,16 8,0" },
+            { 'W', "0,0 1.7,16 4,5 6.3,16 8,0" },
+            { 'X', "0,0 8,16;8,0 0,16" },
+            { 'Y', "0,0 4,8 8,0;4,8 4,16" },
+            { 'Z', "0,0 8,0 0,16 8,16" },
+            { '[', "6,0 2.5,0 2.5,18 6,18" },
+            { '\\', "0.5,0 7.5,16" },
+            { ']', "2,0 5.5,0 5.5,18 2,18" },
+            { '^', "1,6 4,0 7,6" },
+            { '_', "0,19 8,19" },
+            { '`', "2.5,0 5,3" },
+            { 'a', "0.5,7.5 ~2,6 ~7,6 7,8 7,16;7,10.5 ~1,10.5 ~0,13 ~1,16 ~4.5,16 7,13.5" },
+            { 'b', "0,0 0,16;0,9 ~2,6 ~8,6 ~8,16 ~2,16 0,13" },
+            { 'c', "8,7 ~6.5,6 ~0,6 ~0,16 ~6.5,16 8,15" },
+            { 'd', "8,0 8,16;8,9 ~6,6 ~0,6 ~0,16 ~6,16 8,13" },
+            { 'e', "0,11 8,11 ~8,6 ~0,6 ~0,16 ~6,16 8,14.5" },
+            { 'f', "7.5,0.5 ~6,0 ~3,0 3,3 3,16;0.5,6 6.5,6" },
+            { 'g', "8,6 8,19 ~7,21 1,21;8,9 ~6,6 ~0,6 ~0,15 ~6,15 8,12" },
+            { 'h', "0,0 0,16;0,9 ~2,6 ~8,6 8,9 8,16" },
+            { 'i', "4,2;1.5,6 4,6 4,16;1.5,16 6.5,16" },
+            { 'j', "5.5,2;2,6 5.5,6 5.5,19 ~4.5,21 1,21" },
+            { 'k', "0,0 0,16;7,6 0,13;2.6,10.5 8,16" },
+            { 'l', "1.5,0 4,0 ~4,16 7,16" },
+            { 'm', "0,6 0,16;0,8 ~1.5,6 ~4,6 4,9 4,16;4,9 ~5.5,6 ~8,6 8,9 8,16" },
+            { 'n', "0,6 0,16;0,9 ~2,6 ~8,6 8,9 8,16" },
+            { 'o', "~4,6 ~8,6 ~8,16 ~0,16 ~0,6 ~4,6" },
+            { 'p', "0,6 0,21;0,9 ~2,6 ~8,6 ~8,16 ~2,16 0,13" },
+            { 'q', "8,6 8,21;8,9 ~6,6 ~0,6 ~0,16 ~6,16 8,13" },
+            { 'r', "0.5,6 0.5,16;0.5,10 ~3,6 ~7,6 8,7.5" },
+            { 's', "7.5,7 ~6,6 ~0.5,6 ~0.5,10.5 ~7.5,11.5 ~7.5,16 ~1.5,16 0.5,15" },
+            { 't', "3,1.5 3,13 ~3,16 ~6,16 7.5,15;0.5,6 7,6" },
+            { 'u', "0,6 0,13 ~0,16 ~6,16 8,13;8,6 8,16" },
+            { 'v', "0.5,6 4,16 7.5,6" },
+            { 'w', "0,6 1.8,16 4,8 6.2,16 8,6" },
+            { 'x', "0.5,6 7.5,16;7.5,6 0.5,16" },
+            { 'y', "0,6 4,16;8,6 4,16 ~2,21 0.5,21" },
+            { 'z', "0.5,6 7.5,6 0.5,16 7.5,16" },
+            { '{', "6,0 ~3.5,0 ~3.5,9 1.5,9 ~3.5,9 ~3.5,18 6,18" },
+            { '|', "4,0 4,19" },
+            { '}', "2,0 ~4.5,0 ~4.5,9 6.5,9 ~4.5,9 ~4.5,18 2,18" },
+            { '~', "0.5,10.5 ~2,8 ~6,11 7.5,8.5" },
+            { '€', "8,2 ~7,0 ~2,0 ~2,16 ~7,16 8,14;0,6 6,6;0,10 5.5,10" },
+            { '‚', "4.3,15 4.3,16 3,19" },
+            { 'ƒ', "8,0.5 ~7,0 ~5,0 3,19 ~2,21 0,21;1.5,7 7,7" },
+            { '„', "2.3,15 2.3,16 1,19;6.3,15 6.3,16 5,19" },
+            { '…', "0.5,16;4,16;7.5,16" },
+            { '†', "4,0 4,18;1,5 7,5" },
+            { '‡', "4,0 4,18;1,5 7,5;1,13 7,13" },
+            { 'ˆ', "2,3 4,0 6,3" },
+            { '‰', "0,16 7,0;~1.4,0 ~2.8,0 ~2.8,5 ~0,5 ~0,0 ~1.4,0;~3.4,11 ~4.6,11 ~4.6,16 ~2.2,16 ~2.2,11 ~3.4,11;~6.8,11 ~8,11 ~8,16 ~5.6,16 ~5.6,11 ~6.8,11" },
+            { '‹', "5.5,6 2.5,11 5.5,16" },
+            { '›', "2.5,6 5.5,11 2.5,16" },
+            { '‘', "5,0 3.7,3 3.7,4" },
+            { '’', "4.3,0 4.3,1 3,4" },
+            { '“', "3,0 1.7,3 1.7,4;7,0 5.7,3 5.7,4" },
+            { '”', "2.3,0 2.3,1 1,4;6.3,0 6.3,1 5,4" },
+            { '•', "4,10" },
+            { '–', "0.5,9 7.5,9" },
+            { '—', "0,9 8,9" },
+            { '˜', "1.5,3 ~3,0.5 ~5,3 6.5,0.5" },
+            { '™', "0,0 3.4,0;1.7,0 1.7,7;4.6,7 4.6,0 6.3,4 8,0 8,7" },
+            { '\u00A0', "" },
+            { '¡', "4,6;4,11 4,21" },
+            { '¢', "7.5,7 ~6,6 ~0.5,6 ~0.5,16 ~6,16 7.5,15;4,3 4,19" },
+            { '£', "7.5,2 ~6.5,0 ~2,0 ~2,12 0.5,16 8,16;0,8.5 6,8.5" },
+            { '¤', "~4,5 ~7,5 ~7,12 ~1,12 ~1,5 ~4,5;0,3 1.5,5.5;8,3 6.5,5.5;0,14 1.5,11.5;8,14 6.5,11.5" },
+            { '¥', "0,0 4,8 8,0;4,8 4,16;1,9 7,9;1,13 7,13" },
+            { '¦', "4,0 4,7;4,12 4,19" },
+            { '§', "7,1 ~6,0 ~1,0 ~1,5 ~7,8 ~7,12 4,13;4,6 ~1,7 ~1,11 ~7,14 ~7,19 ~2,19 1,18" },
+            { '¨', "2,2;6,2" },
+            { '©', "~4,2 ~8,2 ~8,14 ~0,14 ~0,2 ~4,2;5.5,6 ~4.5,5 ~2.3,5 ~2.3,11 ~4.5,11 5.5,10" },
+            { 'ª', "2,1 ~3,0 ~6,0 6,7;6,3.5 ~2,3.5 ~2,7 ~4,7 6,5.5;1.5,10 6.5,10" },
+            { '«', "4,6 1,11 4,16;7,6 4,11 7,16" },
+            { '¬', "0.5,9 7.5,9 7.5,13" },
+            { '\u00AD', "1.5,9 6.5,9" },
+            { '®', "~4,2 ~8,2 ~8,14 ~0,14 ~0,2 ~4,2;2.7,11 2.7,5 ~5.7,5 ~5.7,8 2.7,8;4,8 5.7,11" },
+            { '¯', "1,1 7,1" },
+            { '°', "~4,0 ~6,0 ~6,5 ~2,5 ~2,0 ~4,0" },
+            { '±', "4,3 4,11;0,7 8,7;0,15 8,15" },
+            { '²', "2,1 ~3,0 ~6,0 ~6,3 2,8 6,8" },
+            { '³', "2,0.5 ~3,0 ~6,0 ~6,4 3.5,4 ~6,4 ~6,8 ~3,8 2,7.5" },
+            { '´', "3,3 5.5,0" },
+            { 'µ', "0,6 0,21;0,13 ~1,16 ~6,16 8,13;8,6 8,16" },
+            { '¶', "6,16 6,0 ~0,0 ~0,9 3.5,9;3.5,0 3.5,16" },
+            { '·', "4,10" },
+            { '¸', "4,16 4,18 ~6,19 ~5,21 2.5,21" },
+            { '¹', "2.5,1.5 4.5,0 4.5,8;2.5,8 6.5,8" },
+            { 'º', "~4,0 ~6,0 ~6,7 ~2,7 ~2,0 ~4,0;1.5,10 6.5,10" },
+            { '»', "1,6 4,11 1,16;4,6 7,11 4,16" },
+            { '¿', "4,6;4,10.5 4,14 ~0,16 ~0,21 ~7,21 8,18.5" },
+            { '¼', "0,16 8,0;0.5,1 2,0 2,7;7,9 4.5,14 8,14;7,12 7,19" },
+            { '½', "0,16 8,0;0.5,1 2,0 2,7;5,11 ~6,9 ~8,9 ~8,12 5,19 8,19" },
+            { '¾', "0,16 8,0;0,0 ~3,0 ~3,3.5 1.5,3.5 ~3,3.5 ~3,7 0,7;7,9 4.5,14 8,14;7,12 7,19" },
+            { '×', "1,5.5 7,13.5;7,5.5 1,13.5" },
+            { '÷', "0,9.5 8,9.5;4,4.5;4,14.5" },
+            { 'Æ', "0,16 3.5,0 8,0;4,0 4,16 8,16;4,8 7,8;1.6,11 4,11" },
+            { 'Ð', "1,0 ~8,0 ~8,16 1,16 1,0;0,8 4.5,8" },
+            { 'Ø', "~4,0 ~8,0 ~8,16 ~0,16 ~0,0 ~4,0;0,17 8,-1" },
+            { 'Þ', "0,0 0,16;0,3.5 ~8,3.5 ~8,12 0,12" },
+            { 'ß', "0,16 ~0,0 ~7,0 ~7,7 3,7.5 ~8,8 ~8,16 3,16" },
+            { 'æ', "0,7 ~1,6 ~4,6 4,9 4,16;4,11 ~0,11 ~0,16 ~2.5,16 4,13.5;4,9 ~5,6 ~8,6 8,11 4,11;4,13 ~5,16 ~7,16 8,15" },
+            { 'ð', "1.5,0 ~7,3 ~8,8 ~8,16 ~0,16 ~0,7 ~6,7 8,9;2,4 6,0" },
+            { 'ø', "~4,6 ~8,6 ~8,16 ~0,16 ~0,6 ~4,6;0,17 8,5" },
+            { 'þ', "0,0 0,21;0,9 ~2,6 ~8,6 ~8,16 ~2,16 0,13" },
+            { 'œ', "~2,6 ~4,6 ~4,16 ~0,16 ~0,6 ~2,6;4,11 8,11 ~8,6 ~4,6 ~4,16 ~7,16 8,15" },
+            { 'Œ', "8,0 ~0,0 ~0,16 8,16;4,0 4,16;4,8 7,8" },
+            { 'ı', "1.5,6 4,6 4,16;1.5,16 6.5,16" },
         };
 
-        /// <summary>True when the face has the character (ASCII and the German letters).</summary>
+        static readonly string[] Accents = {
+            "2.5,0 5,3",    // grave
+            "3,3 5.5,0",    // acute
+            "1.8,3 4,0 6.2,3",    // circ
+            "1.5,3 ~3,0.5 ~5,3 6.5,0.5",    // tilde
+            "2,2;6,2",    // uml
+            "~4,0 ~5.8,0 ~5.8,3 ~2.2,3 ~2.2,0 ~4,0",    // ring
+            "1.8,0 4,3 6.2,0",    // caron
+            "4,16 4,18 ~6,19 ~5,21 2.5,21",    // cedilla
+        };
+
+        const int Cedilla = 7;
+
+        // accented letters: the character, then its base; one group per accent in the order of Accents
+        static readonly string[] Marked = {
+            "ÀAÈEÌIÒOÙUàaèeìıòoùu",
+            "ÁAÉEÍIÓOÚUÝYáaéeíıóoúuýy",
+            "ÂAÊEÎIÔOÛUâaêeîıôoûu",
+            "ÃAÑNÕOãañnõo",
+            "ÄAËEÏIÖOÜUŸYäaëeïıöoüuÿy",
+            "ÅAåa",
+            "ŠSŽZšsžz",
+            "ÇCçc",
+        };
+
+        static readonly Dictionary<char, List<double[][]>> Parsed = new Dictionary<char, List<double[][]>>();
+
+        /// <summary>True when the face has the character (all of Windows-1252).</summary>
         public static bool Has(char c) {
-            return c == ' ' || Shapes.ContainsKey(c) || "ÄÖÜäöü".IndexOf(c) >= 0;
+            char letter;
+            int accent;
+            return c == ' ' || Shapes.ContainsKey(c) || Find(c, out letter, out accent);
         }
 
         /// <summary>The characters of the face.</summary>
         public static List<char> Characters() {
             List<char> all = new List<char>(Shapes.Keys);
             all.Add(' ');
-            all.AddRange("ÄÖÜäöü");
+            for (int i = 0; i < Marked.Length; i++) {
+                for (int k = 0; k < Marked[i].Length; k += 2) {
+                    all.Add(Marked[i][k]);
+                }
+            }
             return all;
         }
 
-        /// <summary>A letter in a box of w x h pixels (true: set). ratio is a stroke's height to its width (the shape of a
-        /// pixel), stroke its width in pixels (0: by the box), smooth marks boxes of square pixels, tight the small box of
-        /// two rows, where stems and dots move apart.</summary>
-        public static bool[,] Draw(char c, int w, int h, bool bold, bool italic, double ratio, int stroke, bool smooth, bool tight) {
-            bool[,] a = new bool[h, w];
-            if (c == ' ' || !Has(c)) {
-                return a;
-            }
-            // the pen: blocks have at least two pixels of width (half blocks one), bold one more
-            int normal = Math.Max(w < 12 && ratio == 1 ? 1 : 2, (int)(w * 0.125 + 0.5));
-            int tx = stroke > 0 ? stroke : bold ? Math.Max(normal + 1, (int)(w * 0.21 + 0.5)) : normal;
-            int ty = Math.Max(1, (int)(tx * ratio + 0.5));
-            int lean = italic ? (int)(w * 0.2 + 0.5) : 0;
-            int wide = Math.Min((int)(w * 0.7 + 0.5) + (bold ? 1 : 0), w - lean - 1);
-            if ("mwMW#&@".IndexOf(c) >= 0) {        // three stems: all the room, and a gap between them
-                wide = w - lean - (tight ? Math.Max(1, w / 20) : 1);
-                while (tx > 1 && (tight ? (int)((wide - tx) / 2.0 + 0.5) - tx < Math.Max(1, w / 10)
-                        : (int)((wide - tx) / 2.0 + 0.5) <= tx + (italic && !smooth ? 1 : 0))) {
-                    tx--;
-                }
-                ty = Math.Max(1, (int)(tx * ratio + 0.5));
-            }
-            int last = tight ? w - Math.Max(1, w / 20) : w - 1;         // the columns from here on stay free
-            wide = Math.Min(wide, last - lean);                         // a letter ends before them
-            int left = Math.Max(0, Math.Min((w - lean - wide) / 2, last - lean - wide));
-            int top = Math.Max(1, (int)(h * 0.1 + 0.5));
-            int baseline = top + (int)((h - top - ty) * 6 / 8.0 + 0.5);
-            int under = "ÄÖÜäöü".IndexOf(c);
-            char letter = under >= 0 ? "AOUaou"[under] : c;
-            int dot = Math.Max(tx, (int)(w * 0.13 + 0.5));            // a dot is a little heavier than a line
-            int dotHigh = Math.Max(ty, (int)(dot * ratio + 0.5));
-            int cap = under >= 0 && under < 3 ? top + (int)((baseline - top) * 0.22 + 0.5) : top;    // a capital starts lower, under its dots
-
-            Func<double, int> px = x => left + (int)(x / 4 * (wide - tx) + 0.5);
-            Func<int, int> py = y => y <= 6 ? cap + (int)(y / 6.0 * (baseline - cap) + 0.5) : baseline + (int)((y - 6) / 2.0 * (h - ty - baseline) + 0.5);
-            Action<int, int, int, int> pen = (x, y, dx, dy) => {
-                if (italic) {
-                    x += Math.Max(0, (int)(lean * (baseline - y) / (double)Math.Max(1, baseline - top) + 0.5));
-                }
-                for (int j = 0; j < dy; j++) {
-                    for (int i = 0; i < dx; i++) {
-                        if (y + j >= 0 && y + j < h && x + i >= 0 && x + i < last) {
-                            a[y + j, x + i] = true;
-                        }
+        /// <summary>The base letter and the accent of an accented letter.</summary>
+        static bool Find(char c, out char letter, out int accent) {
+            for (int i = 0; i < Marked.Length; i++) {
+                for (int k = 0; k < Marked[i].Length; k += 2) {
+                    if (Marked[i][k] == c) {
+                        letter = Marked[i][k + 1];
+                        accent = i;
+                        return true;
                     }
                 }
-            };
+            }
+            letter = c;
+            accent = -1;
+            return false;
+        }
 
-            if (under >= 0) {                       // dots close above the letter, one empty row between
-                int high = under < 3 ? py(0) : py(2);
-                int gap = tight ? Math.Max(1, h / 40) : 1;
-                int y = Math.Max(0, high - gap - dotHigh);
-                double inner = tight || wide - tx < 6 ? 0.4 : 0.8;
-                if (tight) {
-                    dot = Math.Min(dot, (int)((px(3.6) - px(0.4)) * 0.6));
-                }
-                pen(px(inner) - (int)Math.Floor((dot - tx) / 2.0), y, dot, Math.Min(dotHigh, Math.Max(1, high - gap - y)));
-                pen(px(4 - inner) - (int)Math.Floor((dot - tx) / 2.0), y, dot, Math.Min(dotHigh, Math.Max(1, high - gap - y)));
+        /// <summary>One stroke as points, the marked corners rounded with a quadratic curve.</summary>
+        static double[][] Stroke(string text) {
+            string[] words = text.Split(' ');
+            double[][] pts = new double[words.Length][];
+            bool[] round = new bool[words.Length];
+            for (int i = 0; i < words.Length; i++) {
+                round[i] = words[i][0] == '~';
+                string[] xy = words[i].TrimStart('~').Split(',');
+                pts[i] = new double[] { double.Parse(xy[0], CultureInfo.InvariantCulture), double.Parse(xy[1], CultureInfo.InvariantCulture) };
             }
-            string shape = italic && letter == 'a' ? "43 32 12 03 05 16 36 45;42 46" : italic && letter == 'f' ? "41 30 20 11 17 08;03 33" : Shapes[letter];
-            if (c == '=' && py(4) - py(2) <= ty) {
-                shape = "01 41;04 44";              // the two bars must not touch
-            }
-            string[] parts = shape.Split(';');
-            for (int p = 0; p < parts.Length; p++) {
-                string[] points = parts[p].Split(' ');
-                if (points.Length == 1) {
-                    pen(px(points[0][0] - '0'), Math.Min(py(points[0][1] - '0'), h - dotHigh), dot, dotHigh);
+            List<double[]> path = new List<double[]>();
+            path.Add(pts[0]);
+            for (int i = 1; i + 1 < pts.Length; i++) {
+                double[] a = pts[i - 1], b = pts[i], c = pts[i + 1];
+                if (!round[i]) {
+                    path.Add(b);
                     continue;
                 }
-                for (int k = 0; k + 1 < points.Length; k++) {
-                    int x0 = px(points[k][0] - '0'), y0 = py(points[k][1] - '0');
-                    int x1 = px(points[k + 1][0] - '0'), y1 = py(points[k + 1][1] - '0');
-                    int n = Math.Max(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)), 1);
-                    for (int i = 0; i <= n; i++) {
-                        pen((int)(x0 + (x1 - x0) * i / (double)n + 0.5), (int)(y0 + (y1 - y0) * i / (double)n + 0.5), tx, ty);
+                double d1 = Math.Sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+                double d2 = Math.Sqrt((c[0] - b[0]) * (c[0] - b[0]) + (c[1] - b[1]) * (c[1] - b[1]));
+                double t1 = Math.Min(3.0, d1 / 2) / d1, t2 = Math.Min(3.0, d2 / 2) / d2;
+                double x0 = b[0] + (a[0] - b[0]) * t1, y0 = b[1] + (a[1] - b[1]) * t1;
+                double x2 = b[0] + (c[0] - b[0]) * t2, y2 = b[1] + (c[1] - b[1]) * t2;
+                for (int k = 0; k <= 12; k++) {
+                    double u = k / 12.0, v = 1 - u;
+                    path.Add(new double[] { v * v * x0 + 2 * u * v * b[0] + u * u * x2, v * v * y0 + 2 * u * v * b[1] + u * u * y2 });
+                }
+            }
+            if (pts.Length > 1) {
+                path.Add(pts[pts.Length - 1]);
+            }
+            return path.ToArray();
+        }
+
+        /// <summary>The strokes of a character in grid units; capitals under an accent are pressed down.</summary>
+        static List<double[][]> Strokes(char c) {
+            List<double[][]> all;
+            if (Parsed.TryGetValue(c, out all)) {
+                return all;
+            }
+            all = new List<double[][]>();
+            char letter;
+            int accent;
+            if (Find(c, out letter, out accent)) {
+                bool press = accent != Cedilla && char.IsUpper(letter);
+                List<double[][]> body = Strokes(letter);
+                for (int i = 0; i < body.Count; i++) {
+                    double[][] copy = new double[body[i].Length][];
+                    for (int k = 0; k < copy.Length; k++) {
+                        double y = body[i][k][1];
+                        copy[k] = new double[] { body[i][k][0], press ? 4.0 + y * 12 / 16 : y };
+                    }
+                    all.Add(copy);
+                }
+                string[] marks = Accents[accent].Split(';');
+                for (int i = 0; i < marks.Length; i++) {
+                    double[][] mark = Stroke(marks[i]);
+                    for (int k = 0; press && k < mark.Length; k++) {
+                        mark[k] = new double[] { mark[k][0], mark[k][1] - 1.8 };
+                    }
+                    all.Add(mark);
+                }
+            } else {
+                string[] parts = Shapes[c].Split(';');
+                for (int i = 0; i < parts.Length; i++) {
+                    if (parts[i].Length > 0) {
+                        all.Add(Stroke(parts[i]));
                     }
                 }
             }
-            return a;
+            Parsed[c] = all;
+            return all;
+        }
+
+        /// <summary>Moves a stroke's centre so that both edges of a pen of this width fall on pixel edges.</summary>
+        static double Snap(double v, int pen) {
+            return Math.Floor(v - pen / 2.0 + 0.5) + pen / 2.0;
+        }
+
+        /// <summary>The knots of one axis: the metric lines first, then the straight stems not close to one of them.</summary>
+        static List<double[]> Knots(double[] metrics, List<double> stems, int pen) {
+            stems.Sort();
+            List<double> lines = new List<double>(metrics);
+            lines.AddRange(stems);
+            List<double[]> knots = new List<double[]>();
+            for (int i = 0; i < lines.Count; i++) {
+                bool near = false;
+                for (int k = 0; k < knots.Count; k++) {
+                    near = near || Math.Abs(lines[i] - knots[k][0]) <= 0.75;
+                }
+                if (!near) {
+                    knots.Add(new double[] { lines[i], Snap(lines[i], pen) });
+                }
+            }
+            knots.Sort((a, b) => a[0].CompareTo(b[0]));
+            return knots;
+        }
+
+        /// <summary>A coordinate mapped by the knots, linear between two of them, so that curves follow their stems.</summary>
+        static double Fit(double v, List<double[]> knots) {
+            if (knots.Count == 0) {
+                return v;
+            }
+            if (v <= knots[0][0]) {
+                return v + knots[0][1] - knots[0][0];
+            }
+            for (int i = 0; i + 1 < knots.Count; i++) {
+                double[] a = knots[i], b = knots[i + 1];
+                if (v <= b[0]) {
+                    return a[1] + (v - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
+                }
+            }
+            return v + knots[knots.Count - 1][1] - knots[knots.Count - 1][0];
+        }
+
+        /// <summary>A character of size rows in a box of w x h pixels, row by row: each pixel 0 to Steps. The box is as
+        /// many cells wide as high, a cell twice as high as wide.</summary>
+        public static byte[] Cover(char c, int rows, int w, int h, bool bold, bool italic) {
+            byte[] pixels = new byte[w * h];
+            if (c == ' ' || !Has(c)) {
+                return pixels;
+            }
+            double sx = w / (10.0 * rows), sy = h / (20.0 * rows);      // pixels per pixel of a 10 x 20 cell
+            int light = Math.Max(1, (int)((int)(1.5 * rows + 0.5) * sx + 0.5));
+            int design = (int)((bold ? italic ? 2.0 : 2.25 : 1.5) * rows + 0.5);
+            int penX = Math.Max(bold ? light + 1 : 1, (int)(design * sx + 0.5));
+            int penY = Math.Max(1, (int)(design * sy + 0.5));
+            double lean = italic ? 0.14 : 0;
+            double cap = penY / 2.0 + h * 0.08, baseline = h * 0.74;
+            double left = penX / 2.0 + w * 0.04, right = w * 0.92 - penX / 2.0;
+            double slant = lean * (baseline - cap) / sy * sx;
+            left += slant * 0.35;
+            right -= slant * 0.35;
+
+            List<double[][]> strokes = Strokes(c);
+            List<double[][]> lines = new List<double[][]>(strokes.Count);
+            List<double> xs = new List<double>(), ys = new List<double>();
+            for (int i = 0; i < strokes.Count; i++) {
+                double[][] line = new double[strokes[i].Length][];
+                for (int k = 0; k < line.Length; k++) {
+                    line[k] = new double[] { left + strokes[i][k][0] / 8 * (right - left), cap + strokes[i][k][1] / 16 * (baseline - cap) };
+                    if (k > 0 && Math.Abs(line[k][0] - line[k - 1][0]) < 0.01) {
+                        xs.Add(line[k][0]);
+                    }
+                    if (k > 0 && Math.Abs(line[k][1] - line[k - 1][1]) < 0.01) {
+                        ys.Add(line[k][1]);
+                    }
+                }
+                lines.Add(line);
+            }
+            // cap height, small letter height, baseline and descender are the same in every character
+            double[] metrics = new double[] { cap, cap + 6 / 16.0 * (baseline - cap), baseline, cap + 21 / 16.0 * (baseline - cap) };
+            List<double[]> ky = Knots(metrics, ys, penY);
+            List<double[]> kx = italic ? new List<double[]>() : Knots(new double[0], xs, penX);
+
+            int k4 = w * h <= 4000 ? 8 : 4;                             // samples per pixel and direction
+            bool[] set = new bool[w * k4 * h * k4];
+            for (int i = 0; i < lines.Count; i++) {
+                double[][] line = lines[i];
+                for (int k = 0; k < line.Length; k++) {
+                    double y = Fit(line[k][1], ky);
+                    double x = italic ? line[k][0] + lean * ((cap + baseline) / 2 - y) / sy * sx : Fit(line[k][0], kx);
+                    line[k] = new double[] { x, y };
+                }
+                double grow = line.Length == 1 ? c == '\u2022' ? 3 : 1.25 : 1;
+                double rx = penX / 2.0 * grow, ry = penY / 2.0 * grow;
+                for (int k = 0; k == 0 || k + 1 < line.Length; k++) {
+                    Segment(set, w * k4, h * k4, k4, line[k], line[line.Length == 1 ? k : k + 1], rx, ry);
+                }
+            }
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int n = 0;
+                    for (int j = 0; j < k4; j++) {
+                        for (int i = 0; i < k4; i++) {
+                            n += set[(y * k4 + j) * w * k4 + x * k4 + i] ? 1 : 0;
+                        }
+                    }
+                    pixels[y * w + x] = (byte)((n * Steps + k4 * k4 / 2) / (k4 * k4));
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>Sets the samples within the pen (radii rx, ry) of the line from a to b.</summary>
+        static void Segment(bool[] set, int w, int h, int k, double[] a, double[] b, double rx, double ry) {
+            int x0 = Math.Max(0, (int)((Math.Min(a[0], b[0]) - rx) * k)), x1 = Math.Min(w - 1, (int)((Math.Max(a[0], b[0]) + rx) * k) + 1);
+            int y0 = Math.Max(0, (int)((Math.Min(a[1], b[1]) - ry) * k)), y1 = Math.Min(h - 1, (int)((Math.Max(a[1], b[1]) + ry) * k) + 1);
+            // in units of the pen radii the pen is a circle of radius 1
+            double ax = a[0] / rx, ay = a[1] / ry, dx = b[0] / rx - ax, dy = b[1] / ry - ay, length = dx * dx + dy * dy;
+            for (int y = y0; y <= y1; y++) {
+                double py = (y + 0.5) / k / ry - ay;
+                for (int x = x0; x <= x1; x++) {
+                    double px = (x + 0.5) / k / rx - ax;
+                    double t = length > 0 ? Math.Max(0, Math.Min(1, (px * dx + py * dy) / length)) : 0;
+                    double ex = px - t * dx, ey = py - t * dy;
+                    if (ex * ex + ey * ey <= 1) {
+                        set[y * w + x] = true;
+                    }
+                }
+            }
         }
     }
 }
