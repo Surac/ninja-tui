@@ -983,6 +983,7 @@ namespace NjTui {
             bool bold = font.Bold, italic = font.Italic;
             if (sealed_) {
                 font = BigFont.Get(p.Size, false);
+                style &= ~((bold ? Screen.StyleBold : 0) | (italic ? Screen.StyleItalic : 0));     // the seal says it
             }
             // big: bold and italic have their own faces or a seal; underline and strike go on one row
             for (int row = 0; row < font.Rows; row++) {

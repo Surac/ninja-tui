@@ -229,6 +229,15 @@ namespace NjTui {
             _app.TextWidths.Read(Get("text.widths", null));
             _app.ShapedRows2 = Get("size2", null) == "formed" || (_app.ShapedRows2 && Get("size2", null) == null);
             _app.StyleSeals = Get("seals", null) == "off" ? false : Get("seals", null) == "on" || _app.StyleSeals;
+            string spaced = Get("spaced", null);
+            if (spaced != null) {
+                _app.SpacedRows = 0;
+                for (int n = 3; n <= 5; n++) {
+                    if (spaced.IndexOf((char)('0' + n)) >= 0) {
+                        _app.SpacedRows |= 1 << n;
+                    }
+                }
+            }
             string theme = Get("theme", null);
             Theme th = theme != null ? ThemeOf(Theme.Normalize(theme)) : null;
             if (th != null) {
@@ -253,6 +262,13 @@ namespace NjTui {
             Set("theme", _app.Theme.Name);
             if (_app.ShapedRows2 || _values.ContainsKey("size2")) {
                 Set("size2", _app.ShapedRows2 ? "formed" : "spaced");
+            }
+            if (_app.SpacedRows != 0 || _values.ContainsKey("spaced")) {
+                string sizes = "";
+                for (int n = 3; n <= 5; n++) {
+                    sizes += (_app.SpacedRows & 1 << n) != 0 ? n.ToString() : "";
+                }
+                Set("spaced", sizes);
             }
             if (!_app.StyleSeals || _values.ContainsKey("seals")) {
                 Set("seals", _app.StyleSeals ? "on" : "off");

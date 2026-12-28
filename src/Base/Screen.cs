@@ -233,6 +233,46 @@ namespace NjTui {
             return ShapedRows2 && font.Shaped(c) && Resolve(SixelUse.BigText, raster) == PixelRaster.Sextant;
         }
 
+        /// <summary>The sizes of 3 to 5 rows the user wants as spaced terminal letters (bit n: n rows; UiApp.SpacedRows).
+        /// Text of 2 rows is spaced unless ShapedRows2.</summary>
+        public int SpacedRows { get; set; }
+
+        /// <summary>A big text of this face shows as spaced terminal letters here, by the user's choice or because the raster
+        /// has no letters for it: 2 rows unless formed, 3 rows in half blocks.</summary>
+        public bool IsSpaced(BigFont font, PixelRaster? raster = null) {
+            if (font.Rows > 5) {
+                return false;
+            }
+            PixelRaster pixels = Resolve(SixelUse.BigText, raster);
+            if (font.Spaced) {
+                return !ShapedRows2 || pixels == PixelRaster.Half || pixels == PixelRaster.Quadrant;
+            }
+            return (SpacedRows & 1 << font.Rows) != 0 || font.Rows == 3 && pixels == PixelRaster.Half && !Ascii;
+        }
+
+        /// <summary>One row of a big text of 3 to 5 rows in spaced terminal letters: each in the lowest row of its box, box
+        /// and block characters in the face's blocks. From 4 rows on the terminal shows bold and italic.</summary>
+        int SpacedRow(int x, int y, string text, BigFont font, int row, byte a, int color) {
+            int column = 0;
+            for (int i = 0; i < text.Length; i++) {
+                int width = font.WidthOf(text[i]);
+                bool drawn = text[i] >= '\u2500';
+                string blocks = drawn ? font.QuadrantRow(text[i].ToString(), row) : null;
+                for (int k = 0; k < width; k++) {
+                    int code = drawn ? blocks[k] : row == font.Rows - 1 && k == 0 ? text[i] : ' ';
+                    Put(x + column + k, y, code, a);
+                    if (code != ' ' && !drawn && font.Rows > 3) {
+                        SetStyle(x + column + k, y, (font.Bold ? StyleBold : 0) | (font.Italic ? StyleItalic : 0));
+                    }
+                    if (color >= 0 && code != ' ' && x + column + k >= Clip.X && y >= Clip.Y && x + column + k < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
+                        SetFgRgb(x + column + k, y, color);
+                    }
+                }
+                column += width;
+            }
+            return column;
+        }
+
         /// <summary>Bold and italic big text whose letters have no forms of their own shows the normal letters and a seal at
         /// the end of each run (UiApp.StyleSeals).</summary>
         public bool StyleSeals { get; set; } = true;
@@ -242,6 +282,9 @@ namespace NjTui {
         public bool NeedsSeal(BigFont font, char c, PixelRaster? raster = null) {
             if (!StyleSeals || font == null || !font.Bold && !font.Italic) {
                 return false;
+            }
+            if (font.Rows <= 3 && IsSpaced(font, raster)) {
+                return true;
             }
             return font.Rows == 3 && Resolve(SixelUse.BigText, raster) != PixelRaster.Sixel || IsShaped(font, c, raster);
         }
@@ -359,6 +402,9 @@ namespace NjTui {
                 if (text.Length == 0) {
                     return 0;
                 }
+            }
+            if (!font.Spaced && IsSpaced(font, raster)) {
+                return SpacedRow(x, y, text, font, row, a, color);
             }
             if (pixels == PixelRaster.Sixel && font.Spaced && !ShapedRows2) {
                 pixels = PixelRaster.Quadrant;      // spaced letters are the terminal's, never a picture
