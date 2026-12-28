@@ -123,6 +123,12 @@ namespace NjTui {
             CheckGroup g = new CheckGroup(3, 5, 46, new string[] { "~W~ord Wrap Breaks at the Guide" }, false);
             g.Checked[0] = o.WrapAtGuide;
             d.Add(g);
+            int guide;
+            g.Unavailable = new bool[] { !(int.TryParse(col.Text.Trim(), out guide) && guide > 0) };     // no guide, nothing to break at
+            col.TextChanged += delegate(object sender, System.EventArgs args) {
+                int now;
+                g.Unavailable[0] = !(int.TryParse(col.Text.Trim(), out now) && now > 0);
+            };
             Button ok = new Button(12, 7, "O~K~", DialogResult.Ok);
             ok.Default = true;
             d.Add(ok);

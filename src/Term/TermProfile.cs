@@ -228,6 +228,17 @@ namespace NjTui {
         }
     }
 
+    /// <summary>The kinds of link, in the order of TermProfile.Kinds.</summary>
+    enum LinkKind {
+        Loopback,
+        Serial,
+        Tcp,
+        Telnet,
+        Pty,
+        Program,
+        Wsl
+    }
+
     /// <summary>The Connect dialog: the kind of link, its address or serial settings and the emulation.</summary>
     public static class ConnectDialog {
         /// <summary>The frames offered for serial ports.</summary>
@@ -248,7 +259,8 @@ namespace NjTui {
             int rx = 28;
             int rw = Math.Max(10, w - rx - 3);
             InputLine addr = new InputLine(rx, 4, rw, p.Address);
-            d.Add(new Label(rx, 3, "~A~ddress", addr));
+            Label addrName = new Label(rx, 3, "~A~ddress", addr);
+            d.Add(addrName);
             d.Add(addr);
             Label hint = new Label(rx, 5, "", null);
             hint.Width = rw;
@@ -256,7 +268,8 @@ namespace NjTui {
             d.Add(hint);
             InputLine port = new InputLine(9, 11, 18, p.Serial.Port);
             port.Choices = SerialLink.Ports();
-            d.Add(new Label(2, 11, "P~o~rt", port));
+            Label portName = new Label(2, 11, "P~o~rt", port);
+            d.Add(portName);
             d.Add(port);
             InputLine baud = new InputLine(36, 11, 12, p.Serial.Baud.ToString(CultureInfo.InvariantCulture));
             List<string> bauds = new List<string>();
@@ -264,7 +277,8 @@ namespace NjTui {
                 bauds.Add(SerialLink.Bauds[i].ToString(CultureInfo.InvariantCulture));
             }
             baud.Choices = bauds;
-            d.Add(new Label(29, 11, "~B~aud", baud));
+            Label baudName = new Label(29, 11, "~B~aud", baud);
+            d.Add(baudName);
             d.Add(baud);
             ComboBox frame = new ComboBox(9, 13, 8);
             frame.Items.AddRange(Frames);
@@ -273,14 +287,16 @@ namespace NjTui {
                 frame.Items.Add(cur);
             }
             frame.Choose(frame.Items.IndexOf(cur));
-            d.Add(new Label(2, 13, "~F~rame", frame));
+            Label frameName = new Label(2, 13, "~F~rame", frame);
+            d.Add(frameName);
             d.Add(frame);
             ComboBox flow = new ComboBox(36, 13, 10);
             flow.Items.Add("none");
             flow.Items.Add("rtscts");
             flow.Items.Add("xonxoff");
             flow.Choose(Math.Max(0, flow.Items.IndexOf(p.Serial.Flow)));
-            d.Add(new Label(29, 13, "Flo~w~", flow));
+            Label flowName = new Label(29, 13, "Flo~w~", flow);
+            d.Add(flowName);
             d.Add(flow);
             ComboBox emu = new ComboBox(rx + 11, 9, Math.Min(rw - 11, 28));
             for (int i = 0; i < TermEmulator.EmulationNames.Length; i++) {
@@ -299,7 +315,32 @@ namespace NjTui {
                 "A Linux distribution of WSL (empty: the default one); on Linux the shell.",
             };
             List<string> distros = null;
+            // which of the fields a kind of link reads
+            Action reads = delegate() {
+                bool address = false, serial = false;
+                switch ((LinkKind)kind.Value) {
+                    case LinkKind.Loopback:
+                        break;
+                    case LinkKind.Serial:
+                        serial = true;
+                        break;
+                    case LinkKind.Tcp:
+                    case LinkKind.Telnet:
+                    case LinkKind.Pty:
+                    case LinkKind.Program:
+                    case LinkKind.Wsl:
+                        address = true;
+                        break;
+                }
+                addr.Enabled = address;
+                addrName.Enabled = address;
+                Control[] line = { port, portName, baud, baudName, frame, frameName, flow, flowName };
+                for (int i = 0; i < line.Length; i++) {
+                    line[i].Enabled = serial;
+                }
+            };
             Action showHint = delegate() {
+                reads();
                 hint.Text = hints[Math.Max(0, Math.Min(hints.Length - 1, kind.Value))];
                 if (kind.Value == 6 && distros == null) {
                     distros = PtyLink.WslDistributions();

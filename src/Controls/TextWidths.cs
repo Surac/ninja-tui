@@ -57,8 +57,20 @@ namespace NjTui {
             InputLine columns = new InputLine(34, 4, 6, Str(PageColumns));
             InputLine left = new InputLine(34, 6, 6, Str(PageLeft));
             InputLine right = new InputLine(34, 8, 6, Str(PageRight));
+            Label leftName = new Label(3, 6, "~L~eft Margin", left), rightName = new Label(3, 8, "Ri~g~ht Margin", right);
+            // margins are those of a page: a text that follows the window has none
+            Action margins = delegate() {
+                int width;
+                bool page = int.TryParse(columns.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out width) && width > 0;
+                left.Enabled = page;
+                right.Enabled = page;
+                leftName.Enabled = page;
+                rightName.Enabled = page;
+            };
+            margins();
+            columns.TextChanged += delegate(object sender, System.EventArgs args) { margins(); };
             tabs.AddPage("~R~ich Text", new Label(3, 4, "Page ~W~idth in Columns", columns), columns,
-                new Label(3, 6, "~L~eft Margin", left), left, new Label(3, 8, "Ri~g~ht Margin", right), right,
+                leftName, left, rightName, right,
                 new Label(3, 10, "Width 0: the text follows the window.", null));
             InputLine markdown = new InputLine(34, 4, 6, Str(MarkdownPercent));
             tabs.AddPage("~M~arkdown", new Label(3, 4, "Share of the Window in %", markdown), markdown);

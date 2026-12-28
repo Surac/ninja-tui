@@ -1141,10 +1141,13 @@ namespace NjTui {
             if (Has(RichFeatures.HeadingNumbers)) {
                 scheme = FormField.Choice("scheme", "~H~eadings", (int)_doc.HeadingScheme, "No Numbers", "1, 1.1, 1.1.1", "I., A., 1., a)", "Chapter 1, 1.1");
                 word = FormField.TextLine("word", "Chapter ~W~ord", _doc.ChapterWord);
+                FormField chosen = scheme;
+                word.Active = delegate() { return chosen.Value == (int)RichHeadingScheme.Chapter; };
                 fields.Add(scheme);
                 fields.Add(word);
                 if (_pars[_row].Kind >= 1 && _pars[_row].Kind <= 6) {
                     without = new FormField(FormKind.Check, "without", "~T~his One Without", _doc.IsUnnumbered(_row) ? 1 : 0);
+                    without.Active = delegate() { return chosen.Value != (int)RichHeadingScheme.None; };
                     fields.Add(without);
                 }
             }
@@ -1156,6 +1159,8 @@ namespace NjTui {
                 style = FormField.Choice("style", "~L~ist", styles.IndexOf(was), "1, 2, 3", "a, b, c", "A, B, C", "i, ii, iii", "I, II, III");
                 start = FormField.Number("start", "~S~tart at (0: Next)", number, 0, 9999, 1);
                 goOn = new FormField(FormKind.Check, "continue", "~C~ontinue the List", more ? 1 : 0);
+                FormField from = start;
+                goOn.Active = delegate() { return from.Value == 0; };      // a start number of its own leaves nothing to continue
                 fields.Add(style);
                 fields.Add(start);
                 fields.Add(goOn);

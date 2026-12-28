@@ -59,6 +59,12 @@ namespace NjTui {
             if (replace) {
                 opts.Checked[names.Count - 1] = o.PromptOnReplace;
             }
+            if (words) {
+                // a regular expression reads its own backslashes: Backslash Codes then has no say
+                opts.Unavailable = new bool[names.Count];
+                opts.Unavailable[3] = opts.Checked[2];
+                opts.CheckedChanged += delegate(object sender, System.EventArgs args) { opts.Unavailable[3] = opts.Checked[2]; };
+            }
             d.Add(new GroupBox("Options", opts));
             d.Add(opts);
             CheckGroup dir = new CheckGroup(33, y + 1, 22, new string[] { "Forwar~d~", "~B~ackward" }, true);

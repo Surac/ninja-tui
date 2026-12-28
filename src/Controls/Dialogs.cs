@@ -1554,7 +1554,14 @@ namespace NjTui {
         public bool[] Mixed;
         /// <summary>Radio: the chosen index</summary>
         public int Value { get; set; }
+        /// <summary>Items that cannot be turned or chosen now: drawn grey.</summary>
+        public bool[] Unavailable { get; set; }
         int _cur;
+
+        /// <summary>True when item i can be turned or chosen.</summary>
+        bool Available(int i) {
+            return Unavailable == null || i >= Unavailable.Length || !Unavailable[i];
+        }
 
         /// <summary>Group at a position.</summary>
         public CheckGroup(int x, int y, int w, string[] items, bool radio) {
@@ -1643,6 +1650,9 @@ namespace NjTui {
                 for (int r = 0; r < _rows[i].Count; r++) {
                     s.HotText(Bounds.X + 5, y + r, _rows[i][r], t.List, t.ClusterHot);
                 }
+                if (!Available(i)) {
+                    s.Dim(new Rect(Bounds.X, y, Width, _rows[i].Count), t.DisabledRgb);
+                }
                 if (Focused && i == _cur) {
                     s.CursorX = Bounds.X + 2;
                     s.CursorY = y;
@@ -1667,7 +1677,7 @@ namespace NjTui {
         public override bool OnKey(KeyEvent e) {
             if (e.Code == KeyCode.Up) {
                 _cur = (_cur + Items.Length - 1) % Items.Length;
-                if (Radio) {
+                if (Radio && Available(_cur)) {
                     Value = _cur;
                     OnToggled();
                 }
@@ -1675,7 +1685,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Down) {
                 _cur = (_cur + 1) % Items.Length;
-                if (Radio) {
+                if (Radio && Available(_cur)) {
                     Value = _cur;
                     OnToggled();
                 }
@@ -1712,6 +1722,9 @@ namespace NjTui {
 
         /// <summary>Toggles a check box or chooses a radio button.</summary>
         void Toggle(int i) {
+            if (!Available(i)) {
+                return;
+            }
             if (Radio) {
                 Value = i;
             } else if (ThreeState) {
@@ -2174,6 +2187,9 @@ namespace NjTui {
         /// <summary>A save dialog asks "Replace NAME?" before it returns a file that exists; off for a file that is
         /// appended to.</summary>
         public bool ConfirmOverwrite { get; set; } = true;
+        /// <summary>An open dialog that shows the inside of a container (a path that is a file and a folder, such as a disk
+        /// image of a mounted FileSystem) offers Open Container, which returns the container's own path.</summary>
+        public bool OpenContainer { get; set; } = true;
         /// <summary>The types to choose from; the chosen mask filters the list, and in a save dialog sets the extension.</summary>
         public List<FileType> Types { get; } = new List<FileType>();
         /// <summary>The chosen type (index into Types); holds the last choice after the dialog.</summary>
@@ -2319,6 +2335,11 @@ namespace NjTui {
             Button up = new Button(w - 14, 6, "~U~p", DialogResult.Extra);
             d.Add(up);
             d.Add(new Button(w - 14, 9, "Cancel", 0));
+            Button container = null;
+            if (o.OpenContainer && !save && !folder) {
+                container = new Button(3, h - 3, "Open ~C~ontainer", DialogResult.Cancelled);
+                d.Add(container);
+            }
             FileBrowser fb = new FileBrowser(start != null && FileSystem.Of(start).FolderExists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
             string result = null;
             int treeTexts = -1;                 // the tree width the folder texts were made for
@@ -2354,6 +2375,10 @@ namespace NjTui {
                 string dir = fb.Dir + (fb.Error != null ? "  (" + fb.Error + ")" : "");
                 dirLabel.Text = dir.Length > w - 4 ? "…" + dir.Substring(dir.Length - Math.Max(0, Math.Min(dir.Length, w - 5))) : dir;
                 dirLabel.Width = dirLabel.Text.Length;
+                if (container != null) {
+                    FileSystem here = FileSystem.Of(fb.Dir);
+                    container.Visible = here.FolderExists(fb.Dir) && here.Exists(fb.Dir);
+                }
             };
             Action goUp = delegate() {
                 if (fb.Up()) {
@@ -2495,6 +2520,12 @@ namespace NjTui {
                 }
             };
             up.Click += delegate(object sender, System.EventArgs args) { goUp(); };
+            if (container != null) {
+                container.Click += delegate(object sender, System.EventArgs args) {
+                    result = fb.Dir;
+                    d.Close(DialogResult.Ok);
+                };
+            }
             name.TextChanged += delegate(object sender, System.EventArgs args) {
                 string t = name.Text;
                 if (t.Length == 0 || t.IndexOfAny(new char[] { '*', '?', '/', '\\' }) >= 0) {

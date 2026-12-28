@@ -64,10 +64,9 @@ namespace NjTui {
             CheckGroup lines = new CheckGroup(39, 8, 30, new string[] { "~D~TR On", "RT~S~ On (not with rtscts)" }, false);
             Label serialHint = new Label(3, 12, "Takes effect on Connect; DTR, RTS and break also from the right-click menu.", null);
             serialHint.Width = w - 6;
-            tabs.AddPage("Se~r~ial Line",
-                new Label(2, 4, "~P~ort", port), port, new Label(2, 6, "~B~aud", baud), baud,
-                new Label(2, 8, "Data B~i~ts", bits), bits, new Label(2, 10, "P~a~rity", parity), parity,
-                new Label(39, 4, "St~o~p Bits", stop), stop, new Label(39, 6, "~F~low", flow), flow, lines, serialHint);
+            Label lPort = new Label(2, 4, "~P~ort", port), lBaud = new Label(2, 6, "~B~aud", baud), lBits = new Label(2, 8, "Data B~i~ts", bits);
+            Label lParity = new Label(2, 10, "P~a~rity", parity), lStop = new Label(39, 4, "St~o~p Bits", stop), lFlow = new Label(39, 6, "~F~low", flow);
+            tabs.AddPage("Se~r~ial Line", lPort, port, lBaud, baud, lBits, bits, lParity, parity, lStop, stop, lFlow, flow, lines, serialHint);
 
             // Terminal
             ComboBox emu = new ComboBox(15, 3, 30);
@@ -190,24 +189,51 @@ namespace NjTui {
                 "A command on pipes (no terminal): its standard input and output.",
                 "A Linux distribution of WSL (empty: the default one); on Linux the shell.",
             };
-            int lastKind = -1;
+            int lastKind = 0;
             List<string> distros = null;
+            // which of the fields a kind of link reads, and RTS, which rtscts drives itself
+            void Reads() {
+                bool address = false, serial = false;
+                switch ((LinkKind)kind.Value) {
+                    case LinkKind.Loopback:
+                        break;
+                    case LinkKind.Serial:
+                        serial = true;
+                        break;
+                    case LinkKind.Tcp:
+                    case LinkKind.Telnet:
+                    case LinkKind.Pty:
+                    case LinkKind.Program:
+                    case LinkKind.Wsl:
+                        address = true;
+                        break;
+                }
+                addr.Enabled = address;
+                lAddr.Enabled = address;
+                Control[] line = { port, lPort, baud, lBaud, bits, lBits, parity, lParity, stop, lStop, flow, lFlow, lines };
+                for (int i = 0; i < line.Length; i++) {
+                    line[i].Enabled = serial;
+                }
+                lines.Unavailable = new bool[] { false, flow.Text == "rtscts" };
+            }
+            flow.SelectedIndexChanged += delegate(object sender, System.EventArgs args) { Reads(); };
             kind.CheckedChanged += delegate(object sender, System.EventArgs args) {
                 hint.Text = hints[Math.Max(0, Math.Min(hints.Length - 1, kind.Value))];
                 if (kind.Value == 6 && distros == null) {
                     distros = PtyLink.WslDistributions();
                 }
                 addr.Choices = kind.Value == 6 && distros.Count > 0 ? distros : null;
-                if (lastKind >= 0 && kind.Value != lastKind) {
+                if (kind.Value != lastKind) {
                     emu.Choose(Math.Max(0, Array.IndexOf(TermEmulator.Emulations, kind.Value == 1 || kind.Value == 2 ? "vt100" : "xterm")));
                 }
                 lastKind = kind.Value;
+                Reads();
             };
 
             // the controls from a profile and back
             void Fill(TermProfile p) {
                 kind.Value = Math.Max(0, Array.IndexOf(TermProfile.Kinds, p.Kind));
-                lastKind = -1;
+                lastKind = kind.Value;              // a loaded profile keeps its own emulation
                 kind.OnToggled();
                 addr.Text = p.Address;
                 addr.Pos = addr.Text.Length;
@@ -219,6 +245,7 @@ namespace NjTui {
                 parity.Choose(Math.Max(0, "NOEMS".IndexOf(p.Serial.Parity)));
                 stop.Choose(p.Serial.StopBits == 15 ? 1 : p.Serial.StopBits == 2 ? 2 : 0);
                 flow.Choose(Math.Max(0, flow.Items.IndexOf(p.Serial.Flow)));
+                Reads();
                 lines.Checked[0] = p.Serial.Dtr;
                 lines.Checked[1] = p.Serial.Rts;
                 emu.Choose(Math.Max(0, Array.IndexOf(TermEmulator.Emulations, p.Emulation)));

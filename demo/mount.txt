@@ -8,9 +8,11 @@ absent HELLO.TXT
 keys {F3}
 wait 300
 expect demo.box
+absent Open Container
 keys demo.box\r
 wait 300
 expect HELLO.TXT
+expect Open Container
 keys HELLO.TXT\r
 wait 300
 expect hello from the box

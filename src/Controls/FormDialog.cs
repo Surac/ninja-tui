@@ -61,6 +61,9 @@ namespace NjTui {
         public int Rows { get; set; } = 4;
         /// <summary>Of a Text, File or Lines field: the reason why its text is not valid, or null; FormDialog shows the reason and keeps OK from closing.</summary>
         public Func<string, string> Check { get; set; }
+        /// <summary>Whether the field takes part now (null: always), asked again after every change: a field that does not is grey.</summary>
+        public Func<bool> Active { get; set; }
+        internal readonly List<Control> Parts = new List<Control>();     // the label, the control and its buttons
 
         /// <summary>A field of a kind with a name, label and start value.</summary>
         public FormField(FormKind kind, string name, string label, int value) {
@@ -222,7 +225,13 @@ namespace NjTui {
             int y = y0;
             for (int i = 0; i < fields.Count; i++) {
                 FormField f = fields[i];
-                Control c = Make(surface, app, f, cx, y, cw, live);
+                int first = surface.Controls.Count;
+                Control c = Make(surface, app, f, cx, y, cw, delegate(FormField changed) {
+                    State(fields);
+                    if (live != null) {
+                        live(changed);
+                    }
+                });
                 if (f.Kind != FormKind.Check) {
                     Control hot = c;            // the label's hot letter goes to the value, not to a button beside it
                     if (f.Kind == FormKind.File || (f.Kind == FormKind.Color && f.AllowNone)) {
@@ -231,9 +240,27 @@ namespace NjTui {
                     surface.Add(new Label(2, y, f.Label, hot));
                 }
                 surface.Add(c);
+                f.Parts.Clear();
+                for (int k = first; k < surface.Controls.Count; k++) {
+                    f.Parts.Add(surface.Controls[k]);
+                }
                 y += f.Kind == FormKind.Lines ? f.Rows : 1;
             }
+            State(fields);
             return y;
+        }
+
+        /// <summary>Turns each field's label and controls on or off as its Active says.</summary>
+        static void State(List<FormField> fields) {
+            for (int i = 0; i < fields.Count; i++) {
+                if (fields[i].Active == null) {
+                    continue;
+                }
+                bool on = fields[i].Active();
+                for (int k = 0; k < fields[i].Parts.Count; k++) {
+                    fields[i].Parts[k].Enabled = on;
+                }
+            }
         }
 
         /// <summary>The control of a field.</summary>
@@ -431,7 +458,7 @@ namespace NjTui {
             Label reason = null;
             Func<string> wrong = delegate() {
                 for (int i = 0; i < fields.Count; i++) {
-                    string r = fields[i].Check != null ? fields[i].Check(fields[i].Text) : null;
+                    string r = fields[i].Check != null && (fields[i].Active == null || fields[i].Active()) ? fields[i].Check(fields[i].Text) : null;
                     if (r != null) {
                         return r;
                     }

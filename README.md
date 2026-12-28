@@ -47,7 +47,8 @@ Editors, hex views, `FileDialog`, `FileBrowser` and `FileTree` reach files throu
 places (archives, disk images, a server) with `FileSystem.Register`. A mount answers `Owns` for its paths; a file it
 also answers `FolderExists` for is a container that the dialogs and the tree walk into. `demo/MemoryMount.cs` is an
 example. `HexBox.ReadOnly` shows bytes that cannot be written; `UiApp.FileSaved` tells which file an editor or a hex
-view saved.
+view saved. Where a path is both a file and a folder (a disk image), an open dialog walks into it
+and offers Open Container for the file itself (`FileDialogOptions.OpenContainer`).
 
 A rich text image stands on rows of its own or floats: `RichMemo.SetImageFloat(paragraph, side, width, column)` puts it
 left, right or from a column on, and the following paragraphs flow around it, in the editor, in `RichLayout`, its sheets

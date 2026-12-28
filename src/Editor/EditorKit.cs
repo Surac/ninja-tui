@@ -664,8 +664,11 @@ namespace NjTui {
             with.Value = o.UseTabs ? 1 : 0;
             page.Add(new GroupBox("Indent With", with));
             page.Add(with);
-            CheckGroup guide = new CheckGroup(3, 14, 22, new string[] { "~O~ff", "At ~8~0", "At ~1~32" }, true);
-            guide.Value = o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
+            // a guide at another column (View > Wrap Guide) is a choice of its own, else OK would turn it off
+            bool own = o.WrapGuide > 0 && o.WrapGuide != 80 && o.WrapGuide != 132;
+            string[] columns = own ? new string[] { "~O~ff", "At ~8~0", "At ~1~32", "~K~eep At " + o.WrapGuide } : new string[] { "~O~ff", "At ~8~0", "At ~1~32" };
+            CheckGroup guide = new CheckGroup(3, 14, 22, columns, true);
+            guide.Value = own ? 3 : o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
             page.Add(new GroupBox("Wrap Guide", guide));
             page.Add(guide);
             CheckGroup view = new CheckGroup(33, 5, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes" }, false);
@@ -700,7 +703,7 @@ namespace NjTui {
                 o.IndentSize = Math.Max(1, Math.Min(16, n));
             }
             o.UseTabs = with.Value == 1;
-            o.WrapGuide = guide.Value == 2 ? 132 : guide.Value == 1 ? 80 : 0;
+            o.WrapGuide = guide.Value == 3 ? o.WrapGuide : guide.Value == 2 ? 132 : guide.Value == 1 ? 80 : 0;
             o.LineNumbers = view.Checked[0];
             o.WordWrap = view.Checked[1];
             o.ShowWhitespace = view.Checked[2];
