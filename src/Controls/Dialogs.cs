@@ -60,6 +60,11 @@ namespace NjTui {
         /// <summary>The dialog or pane that holds the control</summary>
         public ControlSurface Parent { get; set; }
 
+        /// <summary>Enter is the control's own key here (a new line), not the dialog's OK.</summary>
+        public virtual bool TakesEnter {
+            get { return false; }
+        }
+
         /// <summary>The control's own UI, else that of the surface it is on: a control added to a dialog before the dialog
         /// is shown draws all the same.</summary>
         public override UiApp App {
@@ -1284,6 +1289,11 @@ namespace NjTui {
         int _left;
         /// <summary>The rows can be read, scrolled and copied (Ctrl+C: all), not changed</summary>
         public bool ReadOnly { get; set; }
+
+        /// <inheritdoc/>
+        public override bool TakesEnter {
+            get { return !ReadOnly; }
+        }
 
         /// <summary>Field at a position with a size and an initial text ('\n' separates the rows).</summary>
         public Memo(int x, int y, int w, int h, string text) {

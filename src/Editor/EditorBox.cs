@@ -34,6 +34,11 @@ namespace NjTui {
         /// <summary>Shared by all views of the text</summary>
         public FileFormat Format { get; set; } = new FileFormat();
         List<EditorBox> _views;      // the views of this text (split editor); null: only this one
+        /// <inheritdoc/>
+        public override bool TakesEnter {
+            get { return !ReadOnly; }
+        }
+
         /// <summary>The text cannot be changed.</summary>
         public bool ReadOnly {
             get { return _marks.ReadOnly; }

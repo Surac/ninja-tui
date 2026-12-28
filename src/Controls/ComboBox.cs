@@ -1,4 +1,4 @@
-// A drop-down choice (combo box) for dialogs: one line showing the chosen item with a ▾ mark; Alt+Down, F4, Enter,
+// A drop-down choice (combo box) for dialogs: one line showing the chosen item with a ▾ mark; Alt+Down, F4,
 // Space or a click opens the list below it (above when there is no room), where typing filters the items, Enter or a
 // click chooses and Esc or a click outside closes. Up/Down and the first letter change the choice without opening it.
 // The drop-down with edit (a value of one's own or one from a list) is an InputLine with Choices (Dialogs.cs).
@@ -84,9 +84,9 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Keys: Alt+Down, F4, Enter, Space open the list; Up/Down, Home/End and a letter change the choice in place.</summary>
+        /// <summary>Keys: Alt+Down, F4, Space open the list (Enter too outside a dialog, where it has no OK); Up/Down, Home/End and a letter change the choice in place.</summary>
         public override bool OnKey(KeyEvent e) {
-            if ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Enter || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Alt && !e.Ctrl)) {
+            if ((e.Code == KeyCode.Down && e.Alt) || e.Code == KeyCode.F4 || e.Code == KeyCode.Enter && !(Parent is Dialog) || (e.Code == KeyCode.Char && e.Ch == ' ' && !e.Alt && !e.Ctrl)) {
                 Open();
                 return true;
             }

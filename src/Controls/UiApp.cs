@@ -1997,7 +1997,9 @@ namespace NjTui {
             } else if (d.Focus is ListBox || (d.Focus is InputLine && ((InputLine)d.Focus).Steers != null)) {
                 k.Add(new StatusItem("~Up/Down~ Choose", "key:Down"));
             }
-            k.Add(new StatusItem("~Enter~ OK", "key:Enter"));
+            if (d.Focus == null || !d.Focus.TakesEnter) {         // in a text of several lines Enter starts a new one
+                k.Add(new StatusItem("~Enter~ OK", "key:Enter"));
+            }
             k.Add(new StatusItem("~Esc~ Cancel", "key:Esc"));
             return k;
         }

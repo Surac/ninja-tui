@@ -2431,9 +2431,10 @@ namespace NjTui {
             TableRow(at, text);
         }
 
-        /// <summary>Pads the cells of the table around a row to equal widths per column (separator rows with dashes).</summary>
-        internal void AlignTable(int row) {
-            int a = row, b = row;
+        /// <summary>The rows a to b of the table around a row and the width of its widest cell per column.</summary>
+        int[] CellWidths(int row, out int a, out int b) {
+            a = row;
+            b = row;
             while (a > 0 && Pars[a - 1].Table) {
                 a--;
             }
@@ -2451,6 +2452,28 @@ namespace NjTui {
                     width[c] = Math.Max(width[c], bars[c + 1] - bars[c] - 1);
                 }
             }
+            return width;
+        }
+
+        /// <summary>True when every cell of the table around a row is as wide as its column.</summary>
+        internal bool TableAligned(int row) {
+            int a, b;
+            int[] width = CellWidths(row, out a, out b);
+            for (int r = a; r <= b; r++) {
+                List<int> bars = Bars(Pars[r]);
+                for (int c = 0; c + 1 < bars.Count; c++) {
+                    if (bars[c + 1] - bars[c] - 1 < width[c]) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Pads the cells of the table around a row to equal widths per column (separator rows with dashes).</summary>
+        internal void AlignTable(int row) {
+            int a, b;
+            int[] width = CellWidths(row, out a, out b);
             for (int r = a; r <= b; r++) {
                 RichPar q = Own(r);
                 List<int> bars = Bars(q);

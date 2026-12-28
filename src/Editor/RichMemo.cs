@@ -157,6 +157,11 @@ namespace NjTui {
 
     /// <summary>An editable text with bold, italic, underline, colours and bullet lists.</summary>
     public sealed partial class RichMemo : Control, ISplittable {
+        /// <inheritdoc/>
+        public override bool TakesEnter {
+            get { return true; }
+        }
+
         const int Bold = RichDocument.Bold, Italic = RichDocument.Italic, Underline = RichDocument.Underline, Strike = RichDocument.Strike;
         const int BgShift = RichDocument.BgShift, BgMask = RichDocument.BgMask, LinkShift = RichDocument.LinkShift;
         const int CodeBg = RichDocument.CodeBg;
@@ -1595,6 +1600,12 @@ namespace NjTui {
                 if (bars[i] < _col) {
                     cell = i;
                 }
+            }
+            if (!_doc.TableAligned(_row)) {       // leaving a cell lines the columns up
+                _doc.Begin(_row, _col, "");
+                _doc.AlignTable(_row);
+                bars = RichDocument.Bars(_pars[_row]);
+                Changed();
             }
             if (back) {
                 if (cell > 0) {
