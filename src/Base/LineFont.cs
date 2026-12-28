@@ -133,14 +133,16 @@ namespace NjTui {
             int lean = italic ? (int)(w * 0.2 + 0.5) : 0;
             int wide = Math.Min((int)(w * 0.7 + 0.5) + (bold ? 1 : 0), w - lean - 1);
             if ("mwMW#&@".IndexOf(c) >= 0) {        // three stems: all the room, and a gap between them
-                wide = w - lean - 1;
+                wide = w - lean - (tight ? Math.Max(1, w / 20) : 1);
                 while (tx > 1 && (tight ? (int)((wide - tx) / 2.0 + 0.5) - tx < Math.Max(1, w / 10)
                         : (int)((wide - tx) / 2.0 + 0.5) <= tx + (italic && !smooth ? 1 : 0))) {
                     tx--;
                 }
                 ty = Math.Max(1, (int)(tx * ratio + 0.5));
             }
-            int left = (w - lean - wide) / 2;
+            int last = tight ? w - Math.Max(1, w / 20) : w - 1;         // the columns from here on stay free
+            wide = Math.Min(wide, last - lean);                         // a letter ends before them
+            int left = Math.Max(0, Math.Min((w - lean - wide) / 2, last - lean - wide));
             int top = Math.Max(1, (int)(h * 0.1 + 0.5));
             int baseline = top + (int)((h - top - ty) * 6 / 8.0 + 0.5);
             int under = "ÄÖÜäöü".IndexOf(c);
@@ -148,7 +150,6 @@ namespace NjTui {
             int dot = Math.Max(tx, (int)(w * 0.13 + 0.5));            // a dot is a little heavier than a line
             int dotHigh = Math.Max(ty, (int)(dot * ratio + 0.5));
             int cap = under >= 0 && under < 3 ? top + (int)((baseline - top) * 0.22 + 0.5) : top;    // a capital starts lower, under its dots
-            int last = tight ? w - Math.Max(1, w / 20) : w - 1;
 
             Func<double, int> px = x => left + (int)(x / 4 * (wide - tx) + 0.5);
             Func<int, int> py = y => y <= 6 ? cap + (int)(y / 6.0 * (baseline - cap) + 0.5) : baseline + (int)((y - 6) / 2.0 * (h - ty - baseline) + 0.5);
