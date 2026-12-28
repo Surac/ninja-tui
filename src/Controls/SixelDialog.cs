@@ -8,27 +8,27 @@ namespace NjTui {
     public static class SixelDialog {
         /// <summary>Shows the dialog; true when the user accepted (UiApp.SixelUses and SixelBudgetMs are set then).</summary>
         public static bool Show(UiApp app) {
-            int w = 58, h = 17;
+            int w = 58, h = 18;
             Dialog d = new Dialog("Sixel Pictures", w, h);
             d.Center(w, h, app);
             d.HelpContext = "menu:Sixel";
             SixelUse[] order = SixelProbe.Order;
-            CheckGroup on = new CheckGroup(3, 2, 34, new string[] { "Small S~y~mbols", "~S~eals", "~T~ab Edges", "~B~ig Text", "~P~ictures" }, false);
+            CheckGroup on = new CheckGroup(3, 2, 34, new string[] { "Small S~y~mbols", "~S~eals", "~T~ab Edges", "~B~ig Text", "~P~ictures", "Cells of ~M~any Colors" }, false);
             Label[] cost = new Label[order.Length];
             for (int i = 0; i < order.Length; i++) {
                 on.Checked[i] = (app.SixelUses & order[i]) != 0;
                 cost[i] = new Label(39, 2 + i, "", null);
                 cost[i].Width = 14;
             }
-            InputLine budget = new InputLine(20, 8, 6, app.SixelBudgetMs.ToString());
-            CheckGroup auto = new CheckGroup(3, 9, 50, new string[] { "Swit~c~h Kinds Off and On to Keep the Budget" }, false);
+            InputLine budget = new InputLine(20, 9, 6, app.SixelBudgetMs.ToString());
+            CheckGroup auto = new CheckGroup(3, 10, 50, new string[] { "Swit~c~h Kinds Off and On to Keep the Budget" }, false);
             auto.Checked[0] = app.SixelAutomatic;
             double measured = app.SixelMsPerKB;
             string start = !app.HasSixel ? "This terminal shows no Sixel pictures." : !app.CanShowIcons ? "No cell size: no small pictures here." : "Auto detect measures this terminal.";
-            Label note = new Label(3, 11, start, null);
+            Label note = new Label(3, 12, start, null);
             note.Width = w - 6;
             string off = app.SixelAutomatic && app.SixelDropped != SixelUse.None ? "Off now for the budget: " + app.SixelDropped : "";
-            Label now = new Label(3, 12, off, null);
+            Label now = new Label(3, 13, off, null);
             now.Width = w - 6;
             Button detect = new Button(3, h - 3, "~A~uto Detect", DialogResult.Cancelled);
             detect.Enabled = app.HasSixel;
@@ -47,7 +47,9 @@ namespace NjTui {
                 measured = cost1k;
                 SixelUse proposed = SixelProbe.Propose(ms, limit);
                 for (int i = 0; i < order.Length; i++) {
-                    on.Checked[i] = (proposed & order[i]) != 0;
+                    if (order[i] != SixelUse.MixedCells) {      // more than the chosen raster: the user's own choice
+                        on.Checked[i] = (proposed & order[i]) != 0;
+                    }
                     cost[i].Text = ms[i] + " ms";
                 }
                 note.Text = "Proposal for " + limit + " ms; change it as you like.";
@@ -56,9 +58,9 @@ namespace NjTui {
             for (int i = 0; i < order.Length; i++) {
                 d.Add(cost[i]);
             }
-            d.Add(new Label(3, 8, "~R~edraw Budget", budget));
+            d.Add(new Label(3, 9, "~R~edraw Budget", budget));
             d.Add(budget);
-            d.Add(new Label(27, 8, "ms", null));
+            d.Add(new Label(27, 9, "ms", null));
             d.Add(auto);
             d.Add(note);
             d.Add(now);

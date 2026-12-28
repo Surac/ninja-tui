@@ -359,6 +359,7 @@ namespace NjTui {
             MakeBigPictures();
             MakeTabEnds();
             MakeIconPictures();
+            MakeMixedPictures();
         }
 
         /// <summary>Forgets the pictures of a frame that was not sent, before it is drawn again.</summary>
@@ -367,6 +368,7 @@ namespace NjTui {
             _big.Clear();
             _icons.Clear();
             _ends.Clear();
+            _mixed.Clear();
             Array.Clear(_sixelBytes, 0, _sixelBytes.Length);
         }
 
@@ -651,6 +653,83 @@ namespace NjTui {
             _bigBefore = _bigNow;
             _bigNow = old;
             _bigNow.Clear();
+        }
+
+        /// <summary>
+        /// Shows a cell of a picture whose sub pixels have more than two colors as a Sixel picture. colors are the sub pixels
+        /// row by row, across x down of them, 0xRRGGBB, -1 the cell's background. Draw the cell's block character first: it
+        /// stays where no picture can be shown. False when no picture was asked for: two colors or fewer, SixelUse.MixedCells
+        /// switched off (the default), no Sixel, no 256 colors, a cell outside the clip or in the last row.
+        /// </summary>
+        public bool MixedCell(int x, int y, int[] colors, int across, int down) {
+            if (!Uses(SixelUse.MixedCells) || !HasSixel || !GraphicsAllowed || !Color256 || Rgb == null || Rgb.Length < 16
+                || CellPixelW < 1 || CellPixelH < 1 || x < Math.Max(Clip.X, 0) || y < Math.Max(Clip.Y, 0)
+                || x >= Math.Min(Clip.X + Clip.W, Width) || y >= Math.Min(Clip.Y + Clip.H, Height - 1)
+                || across < 1 || down < 1 || colors.Length < across * down) {
+                return false;
+            }
+            int first = colors[0], second = first;
+            bool many = false;
+            for (int i = 1; i < across * down && !many; i++) {
+                if (colors[i] != first) {
+                    many = second != first && colors[i] != second;
+                    second = colors[i];
+                }
+            }
+            if (!many) {
+                return false;
+            }
+            int cell = y * Width + x;
+            _mixed.Add((x, y, _ch[cell], _at[cell], _rgb[cell], _rgbB[cell], colors.AsSpan(0, across * down).ToArray(), across));
+            return true;
+        }
+
+        readonly List<(int X, int Y, int Drawn, byte Attr, int Fore, int Back, int[] Colors, int Across)> _mixed = new List<(int X, int Y, int Drawn, byte Attr, int Fore, int Back, int[] Colors, int Across)>();
+        Dictionary<string, (string Data, long Key)> _mixedNow = new Dictionary<string, (string Data, long Key)>();
+        Dictionary<string, (string Data, long Key)> _mixedBefore = new Dictionary<string, (string Data, long Key)>();
+
+        /// <summary>The frame is drawn: each asked cell that nothing was drawn over gets its picture.</summary>
+        void MakeMixedPictures() {
+            for (int k = 0; k < _mixed.Count; k++) {
+                (int X, int Y, int Drawn, byte Attr, int Fore, int Back, int[] Colors, int Across) m = _mixed[k];
+                if (m.X >= Width || m.Y >= Height) {
+                    continue;
+                }
+                int cell = m.Y * Width + m.X;
+                if (_ch[cell] != m.Drawn || _at[cell] != m.Attr || _rgb[cell] != m.Fore || _rgbB[cell] != m.Back) {
+                    continue;                                   // drawn over
+                }
+                int back = Rgb256(Index256(_rgbB[cell] >= 0 ? _rgbB[cell] : Rgb[(_at[cell] >> 4) & 15]));
+                string name = m.Across + "/" + back + "/" + CellPixelW + "x" + CellPixelH + ":" + string.Join(",", m.Colors);
+                (string Data, long Key) picture;
+                if (!_mixedNow.TryGetValue(name, out picture)) {
+                    if (!_mixedBefore.TryGetValue(name, out picture)) {
+                        int down = m.Colors.Length / m.Across;
+                        int[] px = new int[CellPixelW * CellPixelH];
+                        for (int y = 0; y < CellPixelH; y++) {
+                            for (int x = 0; x < CellPixelW; x++) {
+                                int color = m.Colors[y * down / CellPixelH * m.Across + x * m.Across / CellPixelW];
+                                px[y * CellPixelW + x] = color < 0 ? back : Rgb256(Index256(color));
+                            }
+                        }
+                        picture.Data = SixelCodec.Encode(px, CellPixelW, CellPixelH, true);
+                        picture.Key = ++_bigKeys;
+                    }
+                    _mixedNow[name] = picture;
+                }
+                _ch[cell] = ' ';
+                Spend(SixelUse.MixedCells, picture.Data.Length);
+                AddGraphic(m.X, m.Y, 1, 1, picture.Data, picture.Key);
+            }
+            _mixed.Clear();
+        }
+
+        /// <summary>A frame is sent: its cell pictures are the ones to reuse.</summary>
+        void KeepMixedPictures() {
+            Dictionary<string, (string Data, long Key)> old = _mixedBefore;
+            _mixedBefore = _mixedNow;
+            _mixedNow = old;
+            _mixedNow.Clear();
         }
 
         /// <summary>Puts a seal into a cell; nothing when it has no mark.</summary>
@@ -1644,6 +1723,7 @@ namespace NjTui {
             _graphics.Clear();
             Array.Clear(_sixelBytes, 0, _sixelBytes.Length);
             KeepBigPictures();
+            KeepMixedPictures();
             return sent;
         }
 

@@ -10,7 +10,7 @@ namespace NjTui {
     /// <summary>What Sixel pictures of each kind cost, and which of them a time budget allows.</summary>
     public static class SixelProbe {
         /// <summary>The kinds in the order a budget is given to them: small and rarely redrawn first.</summary>
-        public static readonly SixelUse[] Order = new SixelUse[] { SixelUse.Symbols, SixelUse.Seals, SixelUse.TabEdges, SixelUse.BigText, SixelUse.Pictures };
+        public static readonly SixelUse[] Order = new SixelUse[] { SixelUse.Symbols, SixelUse.Seals, SixelUse.TabEdges, SixelUse.BigText, SixelUse.Pictures, SixelUse.MixedCells };
         const int Runs = 2;                 // each sample is sent this often, the average counts
         const int Patience = 5000;          // ms to wait for an answer
 

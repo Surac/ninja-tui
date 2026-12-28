@@ -19,8 +19,10 @@ namespace NjTui {
         BigText = 8,
         /// <summary>Picture views (Raster automatic).</summary>
         Pictures = 16,
+        /// <summary>Cells of a picture with more colors than the block characters can show (Screen.MixedCell).</summary>
+        MixedCells = 32,
         /// <summary>Every kind.</summary>
-        All = Symbols | Seals | TabEdges | BigText | Pictures
+        All = Symbols | Seals | TabEdges | BigText | Pictures | MixedCells
     }
 
     /// <summary>What a control or window says about Sixel for what it draws itself.</summary>

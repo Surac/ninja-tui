@@ -75,7 +75,9 @@ Big text of 3 rows and more is drawn with quadrants where half blocks are chosen
 `src/Base/Resources/text-icons.txt`; Sixel shows the sextant picture, `TextIcons.Picture` gives the pixels).
 `UiApp.HasSextants` is guessed from the terminal (`NJTUI_SEXTANTS=on|off` says it). Environment variables are `NJTUI_*`.
 
-Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures; big text and pictures by default).
+Sixel is switched per kind of use (`UiApp.SixelUses`: symbols, seals, tab edges, big text, pictures, mixed cells; big text and pictures by default).
+A picture drawn in block characters has two colors a cell; with `SixelUse.MixedCells` on (off by default, never
+proposed by Auto detect), `Screen.MixedCell` shows the cells with more colors as Sixel pictures.
 A control, window or dialog overrides that for what it draws (`Sixel` = `On`, `Off` or `Setting`); an explicit
 `Raster` still says more exactly. `SixelDialog.Show` lets the user choose, and its Auto detect
 measures the terminal (test pictures, each followed by a cursor position request) and proposes what stays within
