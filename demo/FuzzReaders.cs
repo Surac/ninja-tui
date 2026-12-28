@@ -1,5 +1,5 @@
 // tui-demo --fuzz-readers: mutated files and random bytes into every reader of the library that needs no screen
-// (Markdown of rich text, theme files, grammars and highlighting, VCD dumps, snippets, the terminal emulator).
+// (Markdown of rich text, grammars and highlighting, VCD dumps, snippets, the terminal emulator).
 // --mutate of --fuzz uses the same mutations for the files the windows open.
 using System;
 using System.Collections.Generic;
@@ -82,25 +82,20 @@ namespace TuiDemo {
                     d.ToMarkdown();
                     break;
                 }
-                case 1: {
-                    Theme t = ThemeFile.FromText(text, "fuzz");
-                    ThemeFile.FromText(ThemeFile.ToText(t, "dark"), "again");
-                    break;
-                }
-                case 2:
+                case 1:
                     try {
                         VcdReader.Parse(text);
                     } catch (FormatException) {
                     }
                     break;
-                case 3:
+                case 2:
                     try {
                         TextMate.Parse(Clean(Mutate(r, grammarTexts[r.Next(grammarTexts.Count)])));
                     } catch (JsonException) {
                     } catch (FormatException) {
                     }
                     break;
-                case 4: {
+                case 3: {
                     TmGrammar g = grammars[r.Next(grammars.Count)];
                     Theme t = Theme.Dark();
                     int state = 0;
@@ -111,12 +106,12 @@ namespace TuiDemo {
                     }
                     break;
                 }
-                case 5: {
+                case 4: {
                     List<SnipStop> stops = new List<SnipStop>();
                     Snippets.Expand(text.Length > 2000 ? text.Substring(0, 2000) : text, "    ", "\t", stops);
                     break;
                 }
-                case 6: {
+                case 5: {
                     string file = Path.Combine(work, ".editorconfig");
                     File.WriteAllText(file, text);
                     EditorConfig.For(Path.Combine(work, "a.cs"));
@@ -181,7 +176,6 @@ namespace TuiDemo {
             for (int i = 0; i < samples.Length; i++) {
                 seeds.Add(File.ReadAllText(samples[i]));
             }
-            seeds.Add(ThemeFile.ToText(Theme.Dark(), "dark"));
             seeds.Add("root = true\n[*.{cs,md}]\nindent_size = 4\nindent_style = tab\n[a/**/b?.[!c]]\ntab_width=8\n");
             seeds.Add("for (${1:i} = 0; $1 < ${2|n,m|}; $1++) {\n\t$0\n}");
             string work = Directory.CreateTempSubdirectory("tui-fuzz").FullName;
@@ -194,7 +188,7 @@ namespace TuiDemo {
                 Random r = new Random(unchecked(seed * 1000003 + number));
                 Thread t = new Thread(delegate() {
                     try {
-                        Read(number % 8, r, seeds, grammars, grammarTexts, work);
+                        Read(number % 7, r, seeds, grammars, grammarTexts, work);
                     } catch (Exception ex) {
                         got = ex;
                     }
@@ -202,14 +196,14 @@ namespace TuiDemo {
                 t.IsBackground = true;
                 t.Start();
                 if (!t.Join(15000)) {
-                    Stdio.Out.WriteLine("HANG seed " + seed + " case " + number + " reader " + number % 8 + " " + _last);
+                    Stdio.Out.WriteLine("HANG seed " + seed + " case " + number + " reader " + number % 7 + " " + _last);
                     return 1;
                 }
                 if (got != null) {
                     string[] stack = (got.StackTrace ?? "").Split('\n');
                     string key = got.GetType().Name + " " + string.Join(" | ", stack, 0, Math.Min(4, stack.Length));
                     if (seen.Add(key)) {
-                        Stdio.Out.WriteLine("FINDING seed " + seed + " case " + number + " reader " + number % 8 + ": " + got.Message + "\n" + key);
+                        Stdio.Out.WriteLine("FINDING seed " + seed + " case " + number + " reader " + number % 7 + ": " + got.Message + "\n" + key);
                     }
                 }
             }

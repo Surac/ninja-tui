@@ -27,7 +27,7 @@ namespace NjTui {
     /// </summary>
     public sealed class Theme {
         /// <summary>The theme's name (Theme.ByName).</summary>
-        public string Name { get; set; } = "classic";
+        public string Name { get; set; } = "dark";
         /// <summary>RGB of the 16 slots in CGA order, each an entry of the 256-color palette; the classic scheme is close to the VGA palette</summary>
         public int[] Rgb { get; set; } = {
             0x000000, 0x0000AF, 0x005F00, 0x00875F, 0x870000, 0xAF00AF, 0xAF5F00, 0xAFAFAF,
@@ -234,9 +234,23 @@ namespace NjTui {
         /// <summary>RGB color of the gaps that are drag edges (-1: the DarkGray slot)</summary>
         public int SplitterRgb { get; set; } = -1;
 
+        /// <summary>A new theme is the dark scheme.</summary>
+        public Theme() {
+            ApplyDark();
+        }
+
+        /// <summary>The bare property defaults, for a scheme that sets its own colors over them.</summary>
+        Theme(bool bare) {
+        }
+
         /// <summary>The dark scheme of the workbench, in the style of Visual Studio Code.</summary>
         public static Theme Dark() {
-            Theme t = new Theme();
+            return new Theme();
+        }
+
+        /// <summary>Sets the colors of the dark scheme.</summary>
+        void ApplyDark() {
+            Theme t = this;
             t.Name = "dark";
             t.Rgb = new int[] {
                 0x1C1C1C, 0x005FAF, 0x87AF5F, 0x005F87, 0xAF0000, 0x5F0087, 0xD78787, 0xD0D0D0,
@@ -342,12 +356,11 @@ namespace NjTui {
             t.SplitterRgb = 0x303030;
             t.ScrollLaneRgb = 0x262626;
             t.ScrollThumbRgb = 0x585858;
-            return t;
         }
 
         /// <summary>The light scheme of the workbench, in the style of Visual Studio Code Light.</summary>
         public static Theme Light() {
-            Theme t = new Theme();
+            Theme t = new Theme(true);
             t.Name = "light";
             t.Rgb = new int[] {
                 0x1C1C1C, 0x005FAF, 0x005F00, 0x005F87, 0xD70000, 0xAF00AF, 0x875F00, 0xDADADA,
@@ -457,7 +470,7 @@ namespace NjTui {
 
         /// <summary>Names of the built-in schemes.</summary>
         public static string[] Names() {
-            return new string[] { "dark", "light", "classic", "solarized-dark", "solarized-light", "nord", "gruvbox", "dracula", "high-contrast", "amber", "green", "retro-blue" };
+            return new string[] { "dark", "light", "highcontrast.dark", "highcontrast.light" };
         }
 
         /// <summary>The name of a built-in scheme as lists show it.</summary>
@@ -465,18 +478,21 @@ namespace NjTui {
             switch (name) {
                 case "dark": return "Dark";
                 case "light": return "Light";
-                case "classic": return "Classic (Blue)";
-                case "solarized-dark": return "Solarized Dark";
-                case "solarized-light": return "Solarized Light";
-                case "nord": return "Nord";
-                case "gruvbox": return "Gruvbox";
-                case "dracula": return "Dracula";
-                case "high-contrast": return "High Contrast";
-                case "amber": return "Amber Monitor";
-                case "green": return "Green Monitor";
-                case "retro-blue": return "Retro Blue (C64)";
+                case "highcontrast.dark": return "High Contrast Dark";
+                case "highcontrast.light": return "High Contrast Light";
             }
             return name;
+        }
+
+        /// <summary>The built-in name a stored theme name stands for: itself, else the nearest one (unknown: dark).</summary>
+        public static string Normalize(string name) {
+            if (Array.IndexOf(Names(), name) >= 0) {
+                return name;
+            }
+            if (name == "solarized-light") {
+                return "light";
+            }
+            return name == "high-contrast" ? "highcontrast.dark" : "dark";
         }
 
         /// <summary>
@@ -501,64 +517,24 @@ namespace NjTui {
 
         /// <summary>A built-in scheme by name (null when unknown).</summary>
         public static Theme ByName(string name) {
-            if (name == "dark") {
-                return Dark();
-            }
-            if (name == "light") {
-                return Light();
-            }
-            if (name == "classic") {
-                return new Theme();
-            }
-            // the 16 slots: black(bg) blue cyan... as in Dark: 0 page, 1 status/menu selection, 2 comment, 3 selection,
-            // 4 error, 5 magenta, 6 string, 7 text, 8 bars, 9 keyword, 10 number, 11 register, 12 light red,
-            // 13 directive, 14 yellow (hot keys), 15 white (bright text)
+            // the 16 slots, as in Dark: 0 page, 1 status and menu selection, 2 comment, 3 selection, 4 error, 5 magenta,
+            // 6 string, 7 text, 8 bars, 9 keyword, 10 number, 11 register, 12 light red, 13 directive, 14 yellow (hot
+            // keys), 15 white (bright text)
             switch (name) {
-                case "solarized-dark":      // Ethan Schoonover's Solarized (MIT), base03 page
-                    return Palette(Dark(), name, new int[] {
-                        0x002630, 0x1B5E8C, 0x91A319, 0x175E73, 0xA02523, 0x6C71C4, 0xB58900, 0x9DAAAA,
-                        0x183A42, 0x5FA8E1, 0x9EB43A, 0x2AA198, 0xDF5F30, 0xD3699E, 0xE7C86E, 0xFDF6E3 },
-                        0x001E26, 0x001B22, 0x093540, 0x586E75, 0x073642, 0x073642, 0x2C5562, 0x657B83);
-                case "solarized-light":     // Solarized, base3 page
-                    return Palette(Light(), name, new int[] {
-                        0x002B36, 0x1B5E8C, 0x4F5C00, 0x175E73, 0xA02523, 0x6C3FA0, 0x7A5C00, 0xE0D9C0,
-                        0x495C63, 0x1B5E8C, 0x2F6F66, 0x0F6660, 0x8C340E, 0x8C2D62, 0xF3D98A, 0xFDF6E3 },
-                        0xEFEAD9, 0xE8E2CD, 0xDFD9C4, 0x93A1A1, 0xD8D1BA, 0xEFEAD9, 0xC5BEA8, 0x657B83);
-                case "nord":                // Arctic Ice Studio's Nord (MIT)
-                    return Palette(Dark(), name, new int[] {
-                        0x2E3440, 0x2A5580, 0xA3BE8C, 0x46627F, 0x953C44, 0xB48EAD, 0xEBCB8B, 0xD8DEE9,
-                        0x404652, 0x93C6D4, 0xB6D39C, 0x8FBCBB, 0xE0A890, 0xC8A2C2, 0xF2DBAC, 0xEDF0F5 },
-                        0x2A2F3A, 0x242933, 0x353B49, 0x616E88, 0x353B49, 0x353B48, 0x4C566A, 0x7B88A1);
-                case "gruvbox":             // Pavel Pertsev's gruvbox dark (MIT)
-                    return Palette(Dark(), name, new int[] {
-                        0x282828, 0x2E5E68, 0xB8BB26, 0x3C6E58, 0x9D0006, 0xD3869B, 0xD79921, 0xEBDBB2,
-                        0x3C3836, 0x83A598, 0xC5C83A, 0x8EC07C, 0xFE8019, 0xE09EB0, 0xFABD2F, 0xFBF1C7 },
-                        0x242424, 0x1D2021, 0x3C3836, 0x7C6F64, 0x3C3836, 0x32302F, 0x504945, 0x928374);
-                case "dracula":             // Zeno Rocha's Dracula (MIT)
-                    return Palette(Dark(), name, new int[] {
-                        0x282A36, 0x4B4F8A, 0x6CC87F, 0x44475A, 0x9E2B34, 0xC39DF9, 0xF1FA8C, 0xE6E6E6,
-                        0x3B3C47, 0xC39DF9, 0x8BE9A0, 0x8BE9FD, 0xFF7575, 0xFF79C6, 0xF1FA8C, 0xF8F8F3 },
-                        0x23252F, 0x1E1F29, 0x2E313F, 0x6272A4, 0x2E313F, 0x2F3140, 0x44475A, 0x7A86B8);
-                case "high-contrast":       // black page, pure colors (WCAG AAA where the slots allow)
+                case "dark":
+                    return Dark();
+                case "light":
+                    return Light();
+                case "highcontrast.dark":   // black page, pure colors (WCAG AAA where the slots allow)
                     return Palette(Dark(), name, new int[] {
                         0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFFD700, 0xFFFFFF,
                         0x262626, 0x87AFFF, 0x87FF87, 0x5FFFFF, 0xFF5F5F, 0xFF87FF, 0xFFFF00, 0xFFFFFF },
                         0x000000, 0x000000, 0x1C1C1C, 0xFFFFFF, 0x808080, 0x1C1C1C, 0xFFFFFF, 0x9E9E9E);
-                case "amber":               // an amber phosphor monitor: every color a shade of amber
-                    return Palette(Dark(), name, new int[] {
-                        0x1A1000, 0x6D4200, 0xC07800, 0x6E4300, 0x6E2B00, 0x9A5E00, 0xE09A30, 0xFFB000,
-                        0x3A2600, 0xFFC040, 0xFFCC66, 0xFFD27A, 0xFF9A40, 0xFFB850, 0xFFE395, 0xFFEAB7 },
-                        0x150D00, 0x100A00, 0x2E1E00, 0x8A5A00, 0x2E1E00, 0x261900, 0x5A3A00, 0x9A6A20);
-                case "green":               // a green phosphor monitor (P1)
-                    return Palette(Dark(), name, new int[] {
-                        0x001A08, 0x00632A, 0x00B040, 0x005A26, 0x5A2A00, 0x2E8A40, 0x7ACC60, 0x33FF66,
-                        0x053412, 0x66FF99, 0x8CFFA8, 0x99FFB8, 0xB8E05A, 0x80FFB0, 0xC8FF8A, 0xCCFFD8 },
-                        0x00150A, 0x001006, 0x00301A, 0x00A040, 0x00301A, 0x00261A, 0x006030, 0x3A9A5A);
-                case "retro-blue":          // the 8-bit home computer look: light blue on blue
-                    return Palette(Dark(), name, new int[] {
-                        0x352879, 0x4C3FB0, 0x9AD284, 0x241A60, 0x8B2A2A, 0xB06AC8, 0xE0D870, 0xB1B1FF,
-                        0x1F1658, 0xD2D2FF, 0xB8EAA0, 0xA8E8EA, 0xF2A6A6, 0xE0A8F0, 0xF2ECA5, 0xFFFFFF },
-                        0x2E2368, 0x281F5C, 0x382B81, 0x8C84E0, 0x382B81, 0x3A2E88, 0x6C5ED0, 0x9C94F0);
+                case "highcontrast.light":  // white page, pure dark colors (slot 0 is the text, 15 the page)
+                    return Palette(Light(), name, new int[] {
+                        0x000000, 0x00005F, 0x005F00, 0x00005F, 0x870000, 0x5F005F, 0x5F0000, 0xEEEEEE,
+                        0x303030, 0x0000AF, 0x005F00, 0x00005F, 0x870000, 0x5F0087, 0xFFD700, 0xFFFFFF },
+                        0xFFFFFF, 0xFFFFFF, 0xEEEEEE, 0x000000, 0x626262, 0x000000, 0xEEEEEE, 0x444444);
             }
             return null;
         }
