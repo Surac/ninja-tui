@@ -59,6 +59,13 @@ namespace NjTui {
         }
         /// <summary>The dialog or pane that holds the control</summary>
         public ControlSurface Parent { get; set; }
+
+        /// <summary>The control's own UI, else that of the surface it is on: a control added to a dialog before the dialog
+        /// is shown draws all the same.</summary>
+        public override UiApp App {
+            get { return base.App ?? Parent?.App; }
+            set { base.App = value; }
+        }
         /// <summary>A name tests find the control by (UiDriver.Find).</summary>
         public string Name { get; set; }
         /// <summary>A window that shows this control alone (no dialog): focused while the window is active</summary>

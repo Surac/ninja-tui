@@ -571,7 +571,7 @@ namespace NjTui {
         /// <summary>The view's place on the screen.</summary>
         public Rect Bounds { get; set; }
         /// <summary>The UI the view belongs to.</summary>
-        public UiApp App { get; set; }
+        public virtual UiApp App { get; set; }
         /// <summary>Help topic F1 opens for the view ("": the default).</summary>
         public string HelpContext { get; set; } = "";
         /// <summary>Sixel for what the view and its controls draw, whatever the program's switches say (Setting: follow them).</summary>

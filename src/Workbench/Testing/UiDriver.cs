@@ -34,7 +34,8 @@ namespace NjTui.Testing {
             "C-F2", "\u001b[1;5Q", "C-F3", "\u001b[1;5R", "C-F4", "\u001b[1;5S", "C-F5", "\u001b[15;5~", "C-F7", "\u001b[18;5~", "C-F8", "\u001b[19;5~",
             "C-F9", "\u001b[20;5~", "C-F12", "\u001b[24;5~", "Up", "\u001b[A", "Down", "\u001b[B", "Right", "\u001b[C", "Left", "\u001b[D", "Home", "\u001b[H",
             "End", "\u001b[F", "C-Home", "\u001b[1;5H", "C-End", "\u001b[1;5F", "A-Left", "\u001b[1;3D", "A-Right", "\u001b[1;3C", "PgUp", "\u001b[5~",
-            "PgDn", "\u001b[6~", "Del", "\u001b[3~", "Ins", "\u001b[2~", "Enter", "\r", "Esc", "\u001b", "Tab", "\t", "BS", "\u007f"
+            "PgDn", "\u001b[6~", "S-F10", "\u001b[21;2~", "A-F1", "\u001b[1;3P", "A-F2", "\u001b[1;3Q", "A-Up", "\u001b[1;3A", "A-Down", "\u001b[1;3B",
+            "Del", "\u001b[3~", "Ins", "\u001b[2~", "Enter", "\r", "Esc", "\u001b", "Tab", "\t", "BS", "\u007f"
         };
 
         /// <summary>Starts the program on a terminal of the given size and waits until it waits for input.</summary>
