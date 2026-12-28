@@ -1168,7 +1168,7 @@ namespace NjTui {
 
         List<Menu> _menuMaster;         // every menu of the bar, also those hidden right now
 
-        /// <summary>A text file was saved (the full path).</summary>
+        /// <summary>An editor or a hex view saved a file (the full path).</summary>
         public event Action<string> FileSaved;
         /// <summary>Raises FileSaved.</summary>
         internal void OnFileSaved(string path) {

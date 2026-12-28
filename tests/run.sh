@@ -35,6 +35,7 @@ script textwidth md:demo/page.md
 script textshare share:demo/notes.md
 script dialogs demo/notes.md
 script list list:demo/layers.md
+script mount "mount:$art/box"
 script page md:demo/page.md
 script paper paper:demo/paper.md
 script big big:

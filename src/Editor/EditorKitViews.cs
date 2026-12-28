@@ -68,7 +68,7 @@ namespace NjTui {
         /// <summary>Opens a file: a binary one (HexWindow.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
         public HexWindow OpenBinary(string path) {
             string full = Path.GetFullPath(path);
-            return File.Exists(full) && HexBox.LooksBinary(full) ? OpenHex(full) : null;
+            return FileSystem.Of(full).Exists(full) && HexBox.LooksBinary(full) ? OpenHex(full) : null;
         }
 
         /// <summary>Opens a file in a hex view tab (or brings its hex view to the front); null with a message box when it cannot be read.</summary>

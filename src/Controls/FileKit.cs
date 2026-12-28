@@ -319,7 +319,7 @@ namespace NjTui {
             if (p == null) {
                 return Root;
             }
-            return Directory.Exists(p) ? p : Path.GetDirectoryName(p);
+            return FileSystem.Of(p).FolderExists(p) ? p : Path.GetDirectoryName(p);
         }
 
         /// <summary>Opens the folders down to a path, selects its line and scrolls it into view; false when it is not below the root.</summary>
@@ -410,14 +410,20 @@ namespace NjTui {
             if (!node.Open) {
                 return;
             }
-            string[] dirs;
-            string[] files;
+            List<string> dirList = new List<string>();
+            List<string> fileList = new List<string>();
             try {
-                dirs = Directory.GetDirectories(dir);
-                files = Directory.GetFiles(dir);
+                List<FileSystemEntry> entries = FileSystem.Of(dir).List(dir);
+                for (int i = 0; i < entries.Count; i++) {
+                    string path = Path.Combine(dir, entries[i].Name);
+                    // a container (a disk image, an archive) opens like a folder
+                    (entries[i].Folder || FileSystem.Of(path).FolderExists(path) ? dirList : fileList).Add(path);
+                }
             } catch (Exception) {
                 return;
             }
+            string[] dirs = dirList.ToArray();
+            string[] files = fileList.ToArray();
             Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < dirs.Length; i++) {
@@ -467,7 +473,7 @@ namespace NjTui {
                     return false;
                 }
             }
-            return Filter == null || Filter(path, Directory.Exists(path));
+            return Filter == null || Filter(path, FileSystem.Of(path).FolderExists(path));
         }
 
         /// <summary>Right-click menu of line k: open, new file, new folder, rename, delete, copy path, refresh, then MoreItems.</summary>
@@ -482,9 +488,9 @@ namespace NjTui {
             if (p == null) {
                 return Node(k) != null ? EmptyMenu(false) : null;
             }
-            bool folder = Directory.Exists(p);
+            bool folder = FileSystem.Of(p).FolderExists(p);
             Menu m = new Menu("Files");
-            if (!folder) {
+            if (!folder || FileSystem.Of(p).Exists(p)) {
                 m.Add("~O~pen", "Enter", null, "Open the file").Do(delegate() {
                     if (OpenFile != null) {
                         OpenFile(p);
@@ -537,13 +543,12 @@ namespace NjTui {
             if (p == null) {
                 return;
             }
-            if (File.Exists(p) || Directory.Exists(p)) {
+            if (FileSystem.Of(p).Exists(p) || FileSystem.Of(p).FolderExists(p)) {
                 App.MessageBox("New File", "It exists already:\n" + p, "O~K~");
                 return;
             }
             try {
-                FileGuard.Check(p);
-                File.WriteAllBytes(p, new byte[0]);
+                FileSystem.Of(p).WriteAll(p, new byte[0]);
             } catch (Exception ex) {
                 App.MessageBox("New File", "Cannot make the file:\n" + ex.Message, "O~K~");
                 return;
@@ -562,8 +567,7 @@ namespace NjTui {
                 return;
             }
             try {
-                FileGuard.Check(p);
-                Directory.CreateDirectory(p);
+                FileSystem.Of(p).MakeFolder(p);
             } catch (Exception ex) {
                 App.MessageBox("New Folder", "Cannot make the folder:\n" + ex.Message, "O~K~");
                 return;
@@ -582,13 +586,7 @@ namespace NjTui {
                 return;
             }
             try {
-                FileGuard.Check(path);
-                FileGuard.Check(p);
-                if (Directory.Exists(path)) {
-                    Directory.Move(path, p);
-                } else {
-                    File.Move(path, p);
-                }
+                FileSystem.Of(path).Rename(path, p);
             } catch (Exception ex) {
                 App.MessageBox("Rename", "Cannot rename:\n" + ex.Message, "O~K~");
                 return;
@@ -604,18 +602,15 @@ namespace NjTui {
             if (path == null || string.Equals(path, Root, StringComparison.OrdinalIgnoreCase) || AllowDelete != null && !AllowDelete(path)) {
                 return;
             }
-            bool folder = Directory.Exists(path);
+            // a container that is a file is deleted by the folder that holds it
+            string holder = Path.GetDirectoryName(path);
+            bool folder = FileSystem.Of(path).FolderExists(path) && !FileSystem.Of(path).Exists(path);
             string what = folder ? "the folder and everything in it" : "the file";
             if (!App.Confirm("Delete", "Delete " + what + "? This cannot be undone.\n" + path, "~D~elete")) {
                 return;
             }
             try {
-                FileGuard.Check(path);
-                if (folder) {
-                    Directory.Delete(path, true);
-                } else {
-                    File.Delete(path);
-                }
+                FileSystem.Of(holder ?? path).Delete(path);
             } catch (Exception ex) {
                 App.MessageBox("Delete", "Cannot delete:\n" + ex.Message, "O~K~");
                 return;
@@ -718,7 +713,7 @@ namespace NjTui {
 
         /// <summary>Another root: the tree shows it; RootChanged tells the program.</summary>
         public void SetRoot(string dir) {
-            if (dir == null || !Directory.Exists(dir)) {
+            if (dir == null || !FileSystem.Of(dir).FolderExists(dir)) {
                 return;
             }
             Tree.Files.SetRoot(dir);
@@ -768,7 +763,7 @@ namespace NjTui {
                 int keep = list.SelectedIndex;
                 list.Items.Clear();
                 for (int i = 0; i < Favorites.Count; i++) {
-                    list.Items.Add(Directory.Exists(Favorites[i]) ? Favorites[i] : Favorites[i] + "  (missing)");
+                    list.Items.Add(FileSystem.Of(Favorites[i]).FolderExists(Favorites[i]) ? Favorites[i] : Favorites[i] + "  (missing)");
                 }
                 list.SelectedIndex = Favorites.Count == 0 ? -1 : Math.Max(0, Math.Min(keep, Favorites.Count - 1));
             };

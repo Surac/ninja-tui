@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
 using System;
@@ -265,6 +265,10 @@ namespace TuiDemo {
                 app.DockWindow(picture, DockSite.Editor, 0);
                 return;
             }
+            if (what.StartsWith("mount:", StringComparison.Ordinal)) {
+                ShowMount(app, Path.GetFullPath(what.Substring(6)));
+                return;
+            }
             if (what == "term:") {
                 TermWindow shell = new TermWindow(app);
                 app.AddWindow(shell);
@@ -337,6 +341,45 @@ namespace TuiDemo {
                 app.DockWindow(page, DockSite.Editor, 1);
                 app.Activate(w);
             }
+        }
+
+        // A folder with a box that a mount shows as a folder: the tree, File > Open and a read only hex view.
+        void ShowMount(WorkbenchApp app, string folder) {
+            string box = Path.Combine(folder, "demo.box");
+            FileGuard.Check(box);
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(box, new byte[0]);
+            FileSystem.Register(new MemoryMount(box));
+            app.FileSaved += delegate(string path) { app.Message = "Saved " + Path.GetFileName(path); };
+            app.Command("file.save", delegate() {
+                EditorWindow edit = app.ActiveWindow as EditorWindow;
+                if (edit != null) {
+                    edit.Current.Save();
+                }
+            });
+            app.Command("file.open", delegate() {
+                string path = FileDialog.Ask(app, "Open", "*", false, folder);
+                if (path != null) {
+                    Show(app, path);
+                }
+            });
+            app.Bind("F2", "file.save");
+            app.Bind("F3", "file.open");
+            app.Command("demo.hex", delegate() {
+                HexWindow hex = new HexWindow(app);
+                string readme = Path.Combine(box, "README.TXT");
+                hex.Load(readme);
+                hex.Box.ReadOnly = FileSystem.Of(readme).IsReadOnly(readme);
+                app.AddWindow(hex);
+                app.DockWindow(hex, DockSite.Editor, 0);
+                app.Activate(hex);
+            });
+            app.Bind("F4", "demo.hex");
+            FileTreeWindow tree = new FileTreeWindow(app, folder);
+            tree.Files.OpenFile = delegate(string path) { Show(app, path); };
+            app.AddWindow(tree);
+            app.DockWindow(tree, DockSite.Left, 0);
+            app.Activate(tree);
         }
 
         // A file of the samples folder beside the program.

@@ -16,6 +16,14 @@ namespace NjTui {
         public static void Replace(string path, byte[] data) {
             FileGuard.Check(path);
             string full = Path.GetFullPath(path);
+            FileSystem mount = FileSystem.Of(full);
+            if (mount != FileSystem.Disk) {
+                if (mount.IsReadOnly(full)) {
+                    throw new UnauthorizedAccessException("Access to the path '" + full + "' is denied (read only).");
+                }
+                mount.WriteAll(full, data);
+                return;
+            }
             bool exists = File.Exists(full);
             if (exists) {
                 FileSystemInfo target = new FileInfo(full).ResolveLinkTarget(true);

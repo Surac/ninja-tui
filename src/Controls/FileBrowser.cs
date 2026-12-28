@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Enumeration;
 
 namespace NjTui {
 
@@ -37,7 +38,7 @@ namespace NjTui {
         /// <summary>A browser for the masks, starting in dir (the current folder when null or missing).</summary>
         public FileBrowser(string dir, string[] masks) {
             Masks = masks ?? new string[0];
-            if (dir == null || !Directory.Exists(dir)) {
+            if (dir == null || !FileSystem.Of(dir).FolderExists(dir)) {
                 dir = Directory.GetCurrentDirectory();
             }
             Load(Path.GetFullPath(dir));
@@ -70,27 +71,22 @@ namespace NjTui {
             List<string> subs = new List<string>();
             List<string> files = new List<string>();
             try {
-                string[] ds = Directory.GetDirectories(dir);
-                for (int i = 0; i < ds.Length; i++) {
-                    string n = System.IO.Path.GetFileName(ds[i]);
-                    if (!n.StartsWith(".", StringComparison.Ordinal)) {
-                        subs.Add(ds[i]);
-                    }
-                }
-                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-                if (Masks.Length == 0) {
-                    string[] fs = Directory.GetFiles(dir);
-                    for (int i = 0; i < fs.Length; i++) {
-                        files.Add(System.IO.Path.GetFileName(fs[i]));
-                    }
-                } else {
-                    for (int k = 0; k < Masks.Length; k++) {
-                        string[] fs = Directory.GetFiles(dir, Masks[k]);
-                        for (int i = 0; i < fs.Length; i++) {
-                            if (seen.Add(fs[i])) {
-                                files.Add(System.IO.Path.GetFileName(fs[i]));
-                            }
+                List<FileSystemEntry> entries = FileSystem.Of(dir).List(dir);
+                for (int i = 0; i < entries.Count; i++) {
+                    string n = entries[i].Name;
+                    if (entries[i].Folder) {
+                        if (!n.StartsWith(".", StringComparison.Ordinal)) {
+                            subs.Add(System.IO.Path.Combine(dir, n));
                         }
+                        continue;
+                    }
+                    bool fits = Masks.Length == 0;
+                    for (int k = 0; !fits && k < Masks.Length; k++) {
+                        // the mask rules of Directory.GetFiles
+                        fits = FileSystemName.MatchesWin32Expression(FileSystemName.TranslateWin32Expression(Masks[k]), n, !OperatingSystem.IsLinux());
+                    }
+                    if (fits) {
+                        files.Add(n);
                     }
                 }
             } catch (IOException e) {

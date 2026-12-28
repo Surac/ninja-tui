@@ -39,6 +39,12 @@ namespace NjTui {
             set { _modified[0] = value; }
         }
         bool[] _modified = new bool[1];       // shared by the views of the bytes
+        /// <summary>The bytes can be looked at and copied, not changed (every view of them).</summary>
+        public bool ReadOnly {
+            get { return _readOnly[0]; }
+            set { _readOnly[0] = value; }
+        }
+        bool[] _readOnly = new bool[1];       // shared by the views of the bytes
         /// <summary>Encoding of the text the bytes stand for (a TextEncoding name): "text" searches and the way back to an edit window use it.</summary>
         public string SourceEncoding { get; set; } = "utf-8";
         /// <summary>Cursor byte</summary>
@@ -88,6 +94,7 @@ namespace NjTui {
             second.App = App;
             second.Host = Host;
             second._modified = _modified;
+            second._readOnly = _readOnly;
             second._undo = _undo;
             second._redo = _redo;
             second.Unit = Unit;
@@ -128,7 +135,7 @@ namespace NjTui {
         /// <summary>Loads a file's bytes.</summary>
         public void Load(string path) {
             FileName = path;
-            Data = new List<byte>(File.ReadAllBytes(path));
+            Data = new List<byte>(FileSystem.Of(path).ReadAll(path));
             Forget();
         }
 
@@ -153,9 +160,14 @@ namespace NjTui {
 
         /// <summary>Saves the bytes into the file; false (with a message box) when that fails.</summary>
         public bool Save() {
+            if (ReadOnly) {
+                App.MessageBox("Error", "Cannot write " + FileName + ":\nIt is read only.", "O~K~");
+                return false;
+            }
             try {
                 FileSave.Replace(FileName, Data.ToArray());
                 Modified = false;
+                App.OnFileSaved(FileName);
                 return true;
             } catch (Exception ex) {
                 App.MessageBox("Error", ex.Message, "O~K~");
@@ -504,9 +516,9 @@ namespace NjTui {
         /// </summary>
         public static bool LooksBinary(string path) {
             try {
-                using (FileStream f = File.OpenRead(path)) {
+                using (Stream f = FileSystem.Of(path).OpenRead(path)) {
                     byte[] b = new byte[8192];
-                    int n = f.Read(b, 0, b.Length);
+                    int n = f.ReadAtLeast(b, b.Length, false);
                     int ctl = 0;
                     for (int i = 0; i < n; i++) {
                         if (b[i] == 0) {
@@ -750,6 +762,12 @@ namespace NjTui {
         public override bool OnKey(KeyEvent e) {
             int per = PerRow;
             int page = Math.Max(1, Area.H - 1) * per;
+            bool changes = e.Code == KeyCode.Ins || e.Code == KeyCode.Del || e.Code == KeyCode.Backspace
+                || e.Code == KeyCode.Char && (!e.Ctrl && !e.Alt || e.Ctrl && (char.ToUpperInvariant(e.Ch) == 'Z' || char.ToUpperInvariant(e.Ch) == 'Y'));
+            if (ReadOnly && changes) {
+                App.Message = "The bytes are read only";
+                return true;
+            }
             if (e.Shift && !e.Ctrl && !e.Alt) {
                 switch (e.Code) {
                     case KeyCode.Left: MoveSel(Pos - 1, true); return true;

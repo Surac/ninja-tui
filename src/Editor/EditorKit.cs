@@ -308,7 +308,7 @@ namespace NjTui {
         /// <summary>True while the active editor has a file on the disk.</summary>
         bool HasFile() {
             EditorWindow e = App.ActiveEditor();
-            return e != null && e.Current.FileName != null && System.IO.File.Exists(e.Current.FileName);
+            return e != null && e.Current.FileName != null && FileSystem.Of(e.Current.FileName).Exists(e.Current.FileName);
         }
 
         /// <summary>Format &gt; Encoding: the picker; the active text is saved in the chosen encoding from now on.</summary>

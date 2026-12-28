@@ -283,17 +283,18 @@ namespace NjTui {
             Format.LineEnd = "\n";
             Format.FinalNewline = -1;
             Format.TrimTrailing = false;
-            Format.DiskTime = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
-            if (File.Exists(path)) {
+            FileSystem files = FileSystem.Of(FileName);
+            Format.DiskTime = files.LastWriteTime(FileName);
+            if (files.Exists(FileName)) {
                 string enc;
-                string text = TextEncoding.Decode(File.ReadAllBytes(path), out enc);
+                string text = TextEncoding.Decode(files.ReadAll(FileName), out enc);
                 Format.Encoding = enc;
                 Format.LineEnd = TextEncoding.DetectLineEnd(text);
                 SetText(text);
             } else {
                 Lines.Add("");
             }
-            ApplyEditorConfig(path, File.Exists(path));
+            ApplyEditorConfig(path, files.Exists(FileName));
             Modified = false;
             _undo.Clear();
             _redo.Clear();
@@ -301,16 +302,16 @@ namespace NjTui {
 
         /// <summary>Reads the file again with a chosen encoding (the bytes on the disk are not changed); false without a file.</summary>
         public bool ReloadAs(string enc) {
-            if (FileName == null || !File.Exists(FileName)) {
+            if (FileName == null || !FileSystem.Of(FileName).Exists(FileName)) {
                 return false;
             }
-            string text = TextEncoding.DecodeAs(File.ReadAllBytes(FileName), enc);
+            string text = TextEncoding.DecodeAs(FileSystem.Of(FileName).ReadAll(FileName), enc);
             int l = CurL;
             int c = CurC;
             SetText(text);
             Format.Encoding = enc;
             Format.LineEnd = TextEncoding.DetectLineEnd(text);
-            Format.DiskTime = File.GetLastWriteTimeUtc(FileName);
+            Format.DiskTime = FileSystem.Of(FileName).LastWriteTime(FileName);
             Modified = false;
             _undo.Clear();
             _redo.Clear();
@@ -322,7 +323,7 @@ namespace NjTui {
         /// <summary>True when the file was changed on disk since it was loaded or saved.</summary>
         public bool ChangedOnDisk {
             get {
-                return FileName != null && File.Exists(FileName) && File.GetLastWriteTimeUtc(FileName) != Format.DiskTime;
+                return FileName != null && FileSystem.Of(FileName).Exists(FileName) && FileSystem.Of(FileName).LastWriteTime(FileName) != Format.DiskTime;
             }
         }
 
@@ -456,7 +457,7 @@ namespace NjTui {
                 App.MessageBox("Error", "Cannot write " + FileName + ":\n" + ex.Message, "O~K~");
                 return false;
             }
-            Format.DiskTime = File.GetLastWriteTimeUtc(FileName);
+            Format.DiskTime = FileSystem.Of(FileName).LastWriteTime(FileName);
             Modified = false;
             ShareName();
             if (App != null) {

@@ -574,7 +574,7 @@ namespace NjTui {
             d.Center(w, h, _app);
             ListBox list = new ListBox(2, 2, w - 4, h - 6);
             for (int i = 0; i < Recent.Count; i++) {
-                list.Items.Add(File.Exists(Recent[i]) ? Recent[i] : Recent[i] + "  (missing)");
+                list.Items.Add(FileSystem.Of(Recent[i]).Exists(Recent[i]) ? Recent[i] : Recent[i] + "  (missing)");
             }
             list.SelectedIndex = 0;
             list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };

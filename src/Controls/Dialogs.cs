@@ -2278,7 +2278,7 @@ namespace NjTui {
             bool preview = o.Preview != null;
             if (preset != null && start == null) {
                 string pd = Path.GetDirectoryName(Path.GetFullPath(preset));
-                if (pd != null && Directory.Exists(pd)) {
+                if (pd != null && FileSystem.Of(pd).FolderExists(pd)) {
                     start = pd;
                 }
                 preset = Path.GetFileName(preset);
@@ -2319,7 +2319,7 @@ namespace NjTui {
             Button up = new Button(w - 14, 6, "~U~p", DialogResult.Extra);
             d.Add(up);
             d.Add(new Button(w - 14, 9, "Cancel", 0));
-            FileBrowser fb = new FileBrowser(start != null && Directory.Exists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
+            FileBrowser fb = new FileBrowser(start != null && FileSystem.Of(start).FolderExists(start) ? Path.GetFullPath(start) : null, FileBrowser.SplitMasks(mask));
             string result = null;
             int treeTexts = -1;                 // the tree width the folder texts were made for
             Action folderTexts = delegate() {
@@ -2390,7 +2390,7 @@ namespace NjTui {
                         return null;
                     }
                     string f = Path.IsPathRooted(name.Text) ? name.Text : Path.Combine(fb.Dir, name.Text);
-                    return File.Exists(f) ? f : null;
+                    return FileSystem.Of(f).Exists(f) ? f : null;
                 };
                 d.Add(view);
             }
@@ -2415,10 +2415,10 @@ namespace NjTui {
                     return false;
                 }
                 string full = Path.IsPathRooted(entry) ? entry : Path.Combine(fb.Dir, entry);
-                if (types && save && !Directory.Exists(full)) {
+                if (types && save && !FileSystem.Of(full).FolderExists(full)) {
                     full = WithExtension(full, o);
                 }
-                if (Directory.Exists(full)) {
+                if (FileSystem.Of(full).FolderExists(full)) {
                     if (folder && d.Focus != list) {
                         result = Path.GetFullPath(full);
                         return true;
@@ -2429,11 +2429,11 @@ namespace NjTui {
                     fill();
                     return false;
                 }
-                if (!save && !folder && !File.Exists(full)) {
+                if (!save && !folder && !FileSystem.Of(full).Exists(full)) {
                     // a name without its extension: the file the masks give it (notes → notes.txt)
                     for (int k = 0; k < fb.Masks.Length; k++) {
                         string m = fb.Masks[k];
-                        if (m.StartsWith("*.", StringComparison.Ordinal) && m.IndexOfAny(new char[] { '*', '?' }, 1) < 0 && File.Exists(full + m.Substring(1))) {
+                        if (m.StartsWith("*.", StringComparison.Ordinal) && m.IndexOfAny(new char[] { '*', '?' }, 1) < 0 && FileSystem.Of(full).Exists(full + m.Substring(1))) {
                             result = full + m.Substring(1);
                             return true;
                         }
@@ -2459,7 +2459,7 @@ namespace NjTui {
                         return false;
                     }
                 }
-                if (save && !folder && o.ConfirmOverwrite && File.Exists(full)
+                if (save && !folder && o.ConfirmOverwrite && FileSystem.Of(full).Exists(full)
                     && !app.Confirm(title, Path.GetFileName(full) + " exists already. Replace it?", "~R~eplace")) {
                     return false;
                 }

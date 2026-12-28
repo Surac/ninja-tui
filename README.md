@@ -43,6 +43,12 @@ Searching (`SearchOptions`, `EditorBox.Find`, `FindAll`, `ReplaceAll`, `MarkAll`
 regular expressions, also across lines; the editor kit adds incremental search, search in open files and folders and the
 commands on whole lines (`EditorKit.SearchMenu`; `SearchCommands` for programs without the kit).
 
+Editors, hex views, `FileDialog`, `FileBrowser` and `FileTree` reach files through `FileSystem`: a program mounts its own
+places (archives, disk images, a server) with `FileSystem.Register`. A mount answers `Owns` for its paths; a file it
+also answers `FolderExists` for is a container that the dialogs and the tree walk into. `demo/MemoryMount.cs` is an
+example. `HexBox.ReadOnly` shows bytes that cannot be written; `UiApp.FileSaved` tells which file an editor or a hex
+view saved.
+
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest
 are cut first).

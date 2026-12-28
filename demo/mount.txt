@@ -1,0 +1,28 @@
+# a mount: File > Open walks into the box file, a file in it is edited and saved, the hex view of the read only file stays
+keys {Down}{Right}
+wait 300
+expect HELLO.TXT
+keys {Left}
+wait 200
+absent HELLO.TXT
+keys {F3}
+wait 300
+expect demo.box
+keys demo.box\r
+wait 300
+expect HELLO.TXT
+keys HELLO.TXT\r
+wait 300
+expect hello from the box
+keys Say 
+keys {F2}
+wait 300
+expect Saved HELLO.TXT
+expect Say hello from the box
+keys {F4}
+wait 300
+expect 72 65 61 64
+keys ff
+wait 200
+expect The bytes are read only
+expect 72 65 61 64
