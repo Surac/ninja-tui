@@ -483,6 +483,9 @@ namespace NjTui {
         public bool SmoothHeadings { get; set; } = true;
         /// <summary>The user's choice for text of 2 rows: formed sextant letters, else spaced (Screen.ShapedRows2).</summary>
         public bool ShapedRows2 { get; set; }
+        /// <summary>The user's choice for bold and italic big text without forms of its own: a seal at the end of each run,
+        /// on by default (Screen.StyleSeals).</summary>
+        public bool StyleSeals { get; set; } = true;
 
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
@@ -757,6 +760,7 @@ namespace NjTui {
             s.Raster = Raster;
             s.SmoothHeadings = SmoothHeadings;
             s.ShapedRows2 = ShapedRows2;
+            s.StyleSeals = StyleSeals;
             s.ShapedBold = Theme.Rgb[Theme.Heading1 & 15];
             s.ShapedItalic = Theme.Rgb[Theme.HelpLink & 15];
             s.ShapedBoldItalic = Theme.Rgb[Theme.Heading4 & 15];

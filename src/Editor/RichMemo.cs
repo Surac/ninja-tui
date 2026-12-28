@@ -2053,6 +2053,8 @@ namespace NjTui {
                 }
             }
             y = 0;
+            _layout.CaretPar = Focused ? _row : -1;
+            _layout.CaretAt = _col;
             for (int k = from; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();

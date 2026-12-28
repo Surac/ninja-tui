@@ -233,6 +233,33 @@ namespace NjTui {
             return ShapedRows2 && font.Shaped(c) && Resolve(SixelUse.BigText, raster) == PixelRaster.Sextant;
         }
 
+        /// <summary>Bold and italic big text whose letters have no forms of their own shows the normal letters and a seal at
+        /// the end of each run (UiApp.StyleSeals).</summary>
+        public bool StyleSeals { get; set; } = true;
+
+        /// <summary>A bold or italic big text of this face takes a seal here: 3 rows in block characters, and 2 rows in
+        /// formed letters. The caller then draws the normal face and puts StyleSeal behind the run.</summary>
+        public bool NeedsSeal(BigFont font, char c, PixelRaster? raster = null) {
+            if (!StyleSeals || font == null || !font.Bold && !font.Italic) {
+                return false;
+            }
+            return font.Rows == 3 && Resolve(SixelUse.BigText, raster) != PixelRaster.Sixel || IsShaped(font, c, raster);
+        }
+
+        /// <summary>The seal of a bold (F), italic (K) or bold italic (B) run: one cell, the letter in the background color
+        /// on the style's color.</summary>
+        public void StyleSeal(int x, int y, bool bold, bool italic, byte a) {
+            if (!bold && !italic || x < Clip.X || y < Clip.Y || x >= Math.Min(Clip.X + Clip.W, Width) || y >= Math.Min(Clip.Y + Clip.H, Height)) {
+                return;
+            }
+            Put(x, y, bold && italic ? 'B' : bold ? 'F' : 'K', Color.Attr(a >> 4, bold && italic ? 10 : bold ? 14 : 11));
+            int color = bold && italic ? ShapedBoldItalic : bold ? ShapedBold : ShapedItalic;
+            if (color >= 0 && Rgb != null && Rgb.Length >= 16) {
+                SetBgRgb(x, y, color);
+                SetFgRgb(x, y, Rgb[a >> 4]);
+            }
+        }
+
         /// <summary>The kinds of Sixel pictures the program switched on (UiApp.SixelUses).</summary>
         public SixelUse SixelUses { get; set; }
         /// <summary>What the control or window being drawn says about Sixel (Control.Sixel, Window.Sixel).</summary>

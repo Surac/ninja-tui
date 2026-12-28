@@ -1092,6 +1092,10 @@ namespace NjTui {
                     int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
                     int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
                     BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap, cell.Italic);
+                    bool sealed_ = s.NeedsSeal(big, all.Length > 0 ? all[0] : ' ', cell.Pixels);
+                    if (sealed_) {
+                        big = BigFont.Fit(all, cell.Rows, false, wrap);
+                    }
                     List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
                     int count = starts == null ? 1 : Math.Min(high, starts.Count);
                     if (big != null) {
@@ -1112,6 +1116,9 @@ namespace NjTui {
                             }
                             for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < high; y2++) {
                                 s.BigRow(tx, sy + k * big.Rows + y2, part, big, y2, a, cell.Smooth, -1, cell.Pixels);
+                            }
+                            if (sealed_ && !cursor && !picked && k == count - 1 && k * big.Rows < high && part.Length > 0) {
+                                s.StyleSeal(tx + big.Measure(part) - 1, sy + k * big.Rows, cell.Bold, cell.Italic, a);
                             }
                         }
                         count = 0;

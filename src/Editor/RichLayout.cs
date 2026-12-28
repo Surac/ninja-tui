@@ -840,7 +840,9 @@ namespace NjTui {
                 }
                 int x = left + 1 + l.Indent + l.X[i];
                 bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
-                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, !inSel && marks != null && RichMemo.Marks(marks, l.Par, c));
+                bool marked = !inSel && marks != null && RichMemo.Marks(marks, l.Par, c);
+                bool ends = !inSel && !marked && EndsRun(p, c) && !(l.Par == CaretPar && (c == CaretAt || c + 1 == CaretAt));
+                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends);
             }
             s.PutSeal(sealX, y, seal);
         }
@@ -921,8 +923,28 @@ namespace NjTui {
             return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
         }
 
+        /// <summary>The paragraph and character of the writing mark; the seal under it is hidden (-1: none).</summary>
+        internal int CaretPar = -1, CaretAt = -1;
+
+        /// <summary>Character c is the last visible one of a run of its bold and italic.</summary>
+        static bool EndsRun(RichPar p, int c) {
+            if (char.IsWhiteSpace(p.Text[c])) {
+                return false;
+            }
+            const int Styles = RichDocument.Bold | RichDocument.Italic;
+            for (int k = c + 1; k < p.Text.Length; k++) {
+                if (p.Text[k] == '\n' || (p.Style[k] & Styles) != (p.Style[c] & Styles)) {
+                    return true;
+                }
+                if (!char.IsWhiteSpace(p.Text[k])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked) {
+        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal) {
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
             if ((p.Style[c] & RichDocument.Note) != 0) {
@@ -957,7 +979,12 @@ namespace NjTui {
                 }
                 return;
             }
-            // big: bold and italic have their own faces; underline and strike go on one row
+            bool sealed_ = s.NeedsSeal(font, p.Text[c], p.Pixels);
+            bool bold = font.Bold, italic = font.Italic;
+            if (sealed_) {
+                font = BigFont.Get(p.Size, false);
+            }
+            // big: bold and italic have their own faces or a seal; underline and strike go on one row
             for (int row = 0; row < font.Rows; row++) {
                 int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & RichDocument.Strike : 0);
                 if (font.Spaced && row == font.Rows - 1 && !s.IsShaped(font, p.Text[c], p.Pixels)) {      // the terminal's letter keeps its own bold and italic
@@ -975,6 +1002,9 @@ namespace NjTui {
                         s.SetBgRgb(x + i, y + row, bg);
                     }
                 }
+            }
+            if (sealed_ && seal) {
+                s.StyleSeal(x + advance - 1, y, bold, italic, a);
             }
         }
     }

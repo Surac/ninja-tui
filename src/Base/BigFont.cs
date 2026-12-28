@@ -608,7 +608,7 @@ namespace NjTui {
         /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
-            if (_lines || Spaced && !(text.Length == 1 && Drawn(text[0]))) {
+            if (_lines || !(text.Length == 1 && !LineFont.Has(text[0]))) {
                 return LineCoverage(text, row, cellW, cellH);
             }
             int width = 0;
@@ -644,9 +644,9 @@ namespace NjTui {
             return pixels;
         }
 
-        /// <summary>Coverage from the line face: each letter its own box of as many cells wide as high. Two rows are drawn
-        /// four times as large and averaged to grey, with a pen of 3 (bold 4.5) pixels in a box of 20; larger sizes are
-        /// black and white.</summary>
+        /// <summary>Coverage from the line face: each letter its own box. Letters are drawn four times (from 4 rows on twice)
+        /// as large and averaged to grey, with a pen of 1.5 (bold 2.25) pixels per row of the size in cells of 10 pixels. What
+        /// the line face lacks comes from the pictures of the drawn faces.</summary>
         byte[] LineCoverage(string text, int row, int cellW, int cellH) {
             int width = 0;
             for (int i = 0; i < text.Length; i++) {
@@ -661,7 +661,7 @@ namespace NjTui {
                     continue;
                 }
                 byte[] all;
-                if (Spaced && Drawn(c)) {
+                if (!_lines && !LineFont.Has(c) && Has(c)) {
                     all = Coverage(c.ToString(), row, cellW, cellH);     // boxes and blocks stay as they are
                     for (int y = 0; y < cellH; y++) {
                         Array.Copy(all, y * wide, pixels, y * width + left, wide);
@@ -701,9 +701,9 @@ namespace NjTui {
 
         /// <summary>The Sixel pixels of one letter of the line face in a box of w x h pixels.</summary>
         byte[] LineBox(char c, int w, int h) {
-            int k = Spaced ? 4 : 1;
-            int stroke = Spaced ? Math.Max(1, (int)(w * k * (Bold ? 0.225 : 0.15) + 0.5)) : 0;
-            bool[,] set = LineFont.Draw(c, w * k, h * k, Bold, Italic, 1, stroke, true, Spaced);
+            int k = Rows > 3 ? 2 : 4;
+            int stroke = Math.Max(1, (int)(h / 2 * k * (Bold ? 0.225 : 0.15) + 0.5));    // h / 2: the width of a letter of this size
+            bool[,] set = LineFont.Draw(c, w * k, h * k, Bold, Italic, 1, stroke, true, true);
             byte[] all = new byte[w * h];
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
