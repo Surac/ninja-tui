@@ -1,0 +1,10 @@
+# footnotes: numbered marks in the text, their notes at the foot of the sheet they stand on
+expect sheet.¹ A second one
+expect ¹  The first note
+expect ²  The second note
+dump
+keys \e[1;5F
+expect The last line of the text.
+expect ³  The third note.
+dump
+keys \x11

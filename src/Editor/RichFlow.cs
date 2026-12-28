@@ -119,7 +119,8 @@ namespace NjTui {
             Overflow = false;
             doc.Renumber();
             int par = 0, at = 0, empty = 0;
-            while (par < doc.Pars.Count) {
+            List<RichLine> carry = new List<RichLine>();       // footnote lines that found no room in their frame
+            while (par < doc.Pars.Count || carry.Count > 0) {
                 RichFrame f = frame(_frames.Count);
                 if (f == null || empty >= EmptyFrames) {
                     Overflow = true;
@@ -129,9 +130,12 @@ namespace NjTui {
                 List<Placed> lines = new List<Placed>();
                 _lines.Add(lines);
                 int row = 0, floor = 0;                     // floor: the row below the floating images of this frame
+                List<RichLine> notes = carry;                   // its footnotes: they take rows at its foot
+                carry = new List<RichLine>();
+                bool full = false;
                 RichFrame room = new RichFrame(f.Width, f.Height);
                 room.Exclude.AddRange(f.Exclude);
-                while (par < doc.Pars.Count) {
+                while (par < doc.Pars.Count && !full) {
                     RichPar p = doc.Pars[par];
                     if (p.Kind == (int)RichKind.Page) {
                         par++;                      // the text goes on in the next frame
@@ -148,7 +152,7 @@ namespace NjTui {
                                 i = -1;
                             }
                         }
-                        if (top + high > f.Height) {
+                        if (top + high > f.Height - RichLayout.RowsOf(notes)) {
                             if (lines.Count > 0) {
                                 break;                          // it goes to the next frame
                             }
@@ -171,7 +175,7 @@ namespace NjTui {
                     }
                     if (p.Kind == (int)RichKind.Contents) {
                         // the entries go on over frames; at counts those already placed
-                        if (row >= f.Height) {
+                        if (row >= f.Height - RichLayout.RowsOf(notes)) {
                             break;                  // the frame is full: the next one
                         }
                         List<int> headings = doc.ContentsOf(p.Depth);
@@ -195,7 +199,7 @@ namespace NjTui {
                     }
                     // an image is no higher than the frame, else it would never be placed
                     int rows = p.ImagePath != null ? Math.Max(1, Math.Min(p.ImageRows, f.Height)) : Math.Max(1, p.Size);
-                    if (row + rows > f.Height) {
+                    if (row + rows > f.Height - RichLayout.RowsOf(notes)) {
                         break;
                     }
                     bool placed = false;
@@ -228,6 +232,13 @@ namespace NjTui {
                         int end = RichLayout.Break(p, at, w, indent);
                         Placed line = new Placed();
                         line.Line = _layout.MakeLine(par, at, end - at, w, indent);
+                        int held = notes.Count;
+                        _layout.NoteLines(line.Line, f.Width + 2, notes);
+                        if (notes.Count > held && lines.Count > 0 && row + rows > f.Height - RichLayout.RowsOf(notes)) {
+                            notes.RemoveRange(held, notes.Count - held);
+                            full = true;                    // the line and its footnotes go to the next frame
+                            break;
+                        }
                         line.X = free.X;
                         line.Y = row;
                         line.Width = free.W;
@@ -241,6 +252,31 @@ namespace NjTui {
                         }
                     }
                     row += placed ? rows : 1;           // nothing free here: one row down
+                }
+                int below = 0;                                  // the first row under the text
+                for (int i = 0; i < lines.Count; i++) {
+                    below = Math.Max(below, lines[i].Y + lines[i].Line.Height);
+                }
+                int foot = Math.Max(below, f.Height - RichLayout.RowsOf(notes)), shown = notes.Count;
+                // what does not fit goes on in the next frame, under a rule of its own; a frame without text takes one line at least
+                for (int n = 0, end = foot; n < notes.Count; n++) {
+                    end += notes[n].Height;
+                    if (end > f.Height && (n > 1 || below > 0)) {
+                        shown = n > 1 ? n : 0;
+                        break;
+                    }
+                }
+                if (shown < notes.Count) {
+                    carry.Add(notes[0]);
+                    carry.AddRange(notes.GetRange(Math.Max(1, shown), notes.Count - Math.Max(1, shown)));
+                }
+                for (int n = 0; n < shown; n++) {
+                    Placed note = new Placed();
+                    note.Line = notes[n];
+                    note.Y = foot;
+                    note.Width = f.Width;
+                    lines.Add(note);
+                    foot += notes[n].Height;
                 }
                 empty = lines.Count == 0 ? empty + 1 : 0;
             }
@@ -319,7 +355,7 @@ namespace NjTui {
                 if (l.Y + l.Line.Height <= firstRow || l.Y >= firstRow + rows) {
                     continue;
                 }
-                if (doc.Pars[l.Line.Par].Kind == (int)RichKind.Contents) {
+                if (l.Line.Own == null && doc.Pars[l.Line.Par].Kind == (int)RichKind.Contents) {
                     string page = null;
                     int hf, hc, hr;
                     if (l.Line.Target >= 0 && CellOf(l.Line.Target, 0, out hf, out hc, out hr)) {
@@ -348,7 +384,7 @@ namespace NjTui {
             List<Placed> lines = _lines[frame];
             for (int i = 0; i < lines.Count; i++) {
                 Placed l = lines[i];
-                RichPar p = doc.Pars[l.Line.Par];
+                RichPar p = l.Line.Own ?? doc.Pars[l.Line.Par];
                 RichFlowLine o = new RichFlowLine();
                 o.Paragraph = l.Line.Par;
                 o.Kind = (RichKind)p.Kind;
@@ -427,10 +463,17 @@ namespace NjTui {
                 }
                 int fg, bg, style = p.Style[c];
                 RichLayout.Colors(p, c, out fg, out bg);
+                if ((style & RichDocument.Note) != 0) {
+                    string mark = RichDocument.NoteMark(RichDocument.NoteNumber(p, c), false);
+                    for (int d = 0; d < mark.Length; d++) {
+                        o.Chars.Add(new RichFlowChar { Index = c, Column = start + line.X[i] + d, Width = 1, Ch = mark[d], Size = 1, Color = 0x5599FF, Back = -1 });
+                    }
+                    continue;
+                }
                 o.Chars.Add(new RichFlowChar {
                     Index = c, Column = start + line.X[i], Width = line.X[i + 1] - line.X[i], Ch = p.Text[c] == '\t' ? ' ' : p.Text[c], Size = p.Size,
                     Bold = (style & RichDocument.Bold) != 0 || heading && p.Size == 1, Italic = (style & RichDocument.Italic) != 0,
-                    Underline = (style & RichDocument.Underline) != 0 || (style >> RichDocument.LinkShift) > 0, Strike = (style & RichDocument.Strike) != 0, Color = fg, Back = bg });
+                    Underline = (style & RichDocument.Underline) != 0 || RichDocument.IsLink(style), Strike = (style & RichDocument.Strike) != 0, Color = fg, Back = bg });
             }
         }
 
@@ -445,7 +488,7 @@ namespace NjTui {
             List<Placed> lines = _lines[frame];
             for (int i = 0; i < lines.Count; i++) {
                 Placed l = lines[i];
-                if (row < l.Y || row >= l.Y + l.Line.Height || column < l.X || column >= l.X + l.Width) {
+                if (l.Line.Own != null || row < l.Y || row >= l.Y + l.Line.Height || column < l.X || column >= l.X + l.Width) {
                     continue;
                 }
                 int x = column - l.X - l.Line.Indent, k = 0;
@@ -486,7 +529,7 @@ namespace NjTui {
             for (int i = 0; i < _lines.Count; i++) {
                 for (int k = 0; k < _lines[i].Count; k++) {
                     Placed l = _lines[i][k];
-                    if (l.Line.Par == paragraph && l.Line.At <= character && character <= l.Line.At + l.Line.Length) {
+                    if (l.Line.Own == null && l.Line.Par == paragraph && l.Line.At <= character && character <= l.Line.At + l.Line.Length) {
                         frame = i;                      // the last such line: the end of one is the start of the next
                         column = l.X + l.Line.Indent + l.Line.X[character - l.Line.At];
                         row = l.Y;

@@ -41,6 +41,8 @@ namespace NjTui {
         public int Color { get; set; } = -1;
         /// <summary>The address the text links to (null: no link).</summary>
         public string Link { get; set; }
+        /// <summary>The run is footnote marks with this text in Markdown (null: text).</summary>
+        public string Note { get; set; }
         /// <summary>The background colour 0xRRGGBB (an entry of the 256 colour table), -1 for none.</summary>
         public int Back { get; set; } = -1;
         /// <summary>Inline code (written as `text`).</summary>
@@ -94,7 +96,7 @@ namespace NjTui {
         /// <summary>Lists and tables</summary>
         Tables = Lists | Table,
         /// <summary>Every feature of Markdown</summary>
-        All = Tables | Background | Image | Blocks,
+        All = Tables | Background | Image | Blocks | Footnotes,
         /// <summary>A size (big font), an alignment and grey steps per paragraph; Markdown cannot hold them, the program stores them</summary>
         Layout = 4096,
         /// <summary>Left, right and first line indent per paragraph ({indent=4 right=2 first=-2} on the line before it)</summary>
@@ -115,7 +117,10 @@ namespace NjTui {
         /// <summary>A table of contents as a block of its own that follows the headings ([TOC] or [TOC]{depth=2} on a line)</summary>
         Contents = 524288,
         /// <summary>A style name per paragraph ({style="Name"} on the line before it); what a style looks like is the program's</summary>
-        StyleNames = 1048576
+        StyleNames = 1048576,
+        /// <summary>Footnotes (text[^1] and a line "[^1]: note"): numbered in the order they stand, their texts at the foot
+        /// of the sheet, of a RichFlow's frame, or below the text</summary>
+        Footnotes = 2097152
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -877,6 +882,9 @@ namespace NjTui {
             }
             m.Separator();
             Entry(m, "~L~ink...", "Ctrl+K", delegate() { AskLink(); });
+            if (Has(RichFeatures.Footnotes)) {
+                Entry(m, "~F~ootnote...", "", delegate() { AskNote(); });
+            }
             Entry(m, "Insert ~T~able", "Alt+T", delegate() { InsertTable(2, 2); });
             Entry(m, "~A~lign Table", "Alt+A", delegate() { AlignTable(); });
             if (Has(RichFeatures.Contents)) {
@@ -938,7 +946,7 @@ namespace NjTui {
             }
             RichPar first = _pars[r0];
             if (c0 < first.Text.Length) {       // what is typed instead looks like the first character taken out
-                _pendStyle = first.Style[c0];
+                _pendStyle = (first.Style[c0] & RichDocument.Note) != 0 ? 0 : first.Style[c0];
                 _pendColor = first.Color[c0];
             }
             _doc.Delete(r0, c0, r1, c1);
@@ -1239,7 +1247,7 @@ namespace NjTui {
             RichPar p = _pars[_row];
             int k = _col > 0 ? _col - 1 : 0;
             if (k < p.Text.Length) {
-                _pendStyle = p.Style[k];
+                _pendStyle = (p.Style[k] & RichDocument.Note) != 0 ? 0 : p.Style[k];
                 _pendColor = p.Color[k];
             }
         }
@@ -1418,6 +1426,62 @@ namespace NjTui {
             Changed();
         }
 
+        /// <summary>Puts a footnote with a text (Markdown) at the caret; needs the Footnotes feature.</summary>
+        public void InsertNote(string text) {
+            if (!Has(RichFeatures.Footnotes) || string.IsNullOrWhiteSpace(text) || _pars[_row].ImagePath != null || RichDocument.IsBreak(_pars[_row])) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            _doc.InsertNote(_row, _col, text.Trim());
+            _col++;
+            Changed();
+        }
+
+        /// <summary>The index of the footnote's character at or before the caret (-1: none).</summary>
+        int NoteIndex() {
+            RichPar p = _pars[_row];
+            if (_col < p.Text.Length && (p.Style[_col] & RichDocument.Note) != 0) {
+                return _col;
+            }
+            return _col > 0 && _col <= p.Text.Length && (p.Style[_col - 1] & RichDocument.Note) != 0 ? _col - 1 : -1;
+        }
+
+        /// <summary>The text of the footnote at the caret (null: none).</summary>
+        public string NoteAtCaret() {
+            int k = NoteIndex();
+            return k < 0 ? null : _doc.NoteOf(_pars[_row].Style[k]);
+        }
+
+        /// <summary>Gives the footnote at the caret another text; an empty one removes the footnote.</summary>
+        public void SetNote(string text) {
+            int k = NoteIndex();
+            if (k < 0) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            if (string.IsNullOrWhiteSpace(text)) {
+                _doc.Delete(_row, k, _row, k + 1);
+                _col = k;
+            } else {
+                _doc.SetNote(_row, k, text.Trim());
+            }
+            Changed();
+        }
+
+        /// <summary>Asks for the text of a new footnote, or of the one at the caret (empty removes it).</summary>
+        public void AskNote() {
+            string old = NoteAtCaret();
+            string text = App.InputBox("Footnote", old == null ? "~T~ext" : "~T~ext (Empty: Remove)", old ?? "");
+            if (text == null) {
+                return;
+            }
+            if (old == null) {
+                InsertNote(text);
+            } else {
+                SetNote(text);
+            }
+        }
+
         /// <summary>The address of the link under the caret (null: none).</summary>
         public string LinkAtCaret() {
             RichPar p = _pars[_row];
@@ -1498,7 +1562,7 @@ namespace NjTui {
                 if (_pars[i].Kind < 1 || _pars[i].Kind > 6) {
                     continue;
                 }
-                string slug = RichDocument.Slug(_pars[i].Text.ToString());
+                string slug = RichDocument.Slug(_pars[i].Text.ToString().Replace(RichDocument.NoteChar.ToString(), ""));
                 if (slug == raw || slug == want) {
                     Rewrap();
                     for (int k = 0; k < _lines.Count; k++) {
@@ -1604,7 +1668,7 @@ namespace NjTui {
                 if (r > r0) {
                     sb.Append('\n');
                 }
-                sb.Append(p.Text.ToString(from, to - from));
+                sb.Append(p.Text.ToString(from, to - from).Replace(RichDocument.NoteChar.ToString(), ""));
             }
             return sb.ToString();
         }
@@ -1771,7 +1835,7 @@ namespace NjTui {
             _followLines = _lines.Count;
             _followHeight = Rows;
             int k = CaretLine();
-            _top = Math.Max(Math.Min(_top, k), FirstTopFor(k, false));
+            _top = Math.Max(Math.Min(_top, k), FirstTopFor(k, _lines[k].Notes != null));    // footnotes below it come into view
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
             if (MaxScrollX > 0) {
                 RichLine l = _lines[k];

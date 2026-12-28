@@ -26,6 +26,9 @@ namespace NjTui {
         }
         public int[] X;                                 // column of each character from the text's start, and of the end
         public int Target = -1;                         // of a line of a table of contents: the heading it names
+        public RichPar Own;                             // a line outside the text (a footnote): its paragraph
+        public List<RichLine> Notes;                    // the footnotes drawn below this line, the rule above them first
+        public int NoteAt;                              // the rows from the line's text to the rule
     }
 
     /// <summary>The sheets a text is shown on: size and margins in cells, and the header and footer of every sheet.</summary>
@@ -61,7 +64,7 @@ namespace NjTui {
     /// <summary>The lines of a paragraph at one width and what they were made from: an unchanged paragraph keeps them.</summary>
     internal sealed class RichWrapped {
         public readonly int Width;
-        readonly int _size, _left, _right, _first, _depth, _kind, _rows, _room;
+        readonly int _size, _left, _right, _first, _depth, _kind, _rows, _room, _note;
         readonly RichAlign _align;
         readonly bool _bullet, _number, _table;
         readonly string _text, _label, _image;
@@ -81,6 +84,7 @@ namespace NjTui {
             _kind = p.Kind;
             _rows = p.ImageRows;
             _room = p.LabelRoom;
+            _note = p.FirstNote;
             _bullet = p.Bullet;
             _number = p.Number;
             _table = p.Table;
@@ -94,7 +98,7 @@ namespace NjTui {
         /// <summary>True when the lines still fit the paragraph.</summary>
         public bool Fits(RichPar p) {
             return _size == p.Size && _align == p.Align && _left == p.Left && _right == p.Right && _first == p.First
-                && _depth == p.Depth && _kind == p.Kind && _rows == p.ImageRows && _room == p.LabelRoom && _bullet == p.Bullet && _number == p.Number
+                && _depth == p.Depth && _kind == p.Kind && _rows == p.ImageRows && _room == p.LabelRoom && _note == p.FirstNote && _bullet == p.Bullet && _number == p.Number
                 && _table == p.Table && _label == p.Label && _image == p.ImagePath && _tabs == p.Tabs
                 && p.Text.Equals(_text.AsSpan()) && CollectionsMarshal.AsSpan(p.Style).SequenceEqual(_style);
         }
@@ -175,8 +179,17 @@ namespace NjTui {
                 Lines[k].Lead = 0;
                 Lines[k].Tail = 0;
                 Lines[k].Page = 0;
+                Lines[k].Notes = null;
             }
-            if (_setup == null || Lines.Count == 0) {
+            if (Lines.Count == 0) {
+                return;
+            }
+            List<RichLine> notes = new List<RichLine>();
+            if (_setup == null) {
+                for (int k = 0; k < Lines.Count; k++) {
+                    NoteLines(Lines[k], _width, notes);
+                }
+                Close(Lines[Lines.Count - 1], notes, 0);
                 return;
             }
             int page = 0, used = 0;
@@ -184,8 +197,14 @@ namespace NjTui {
             for (int k = 0; k < Lines.Count; k++) {
                 RichLine line = Lines[k];
                 bool broken = k > 0 && _doc.Pars[Lines[k - 1].Par].Kind == (int)RichKind.Page;
-                if (used > 0 && (broken || used + line.Height > _setup.TextRows)) {
-                    Lines[k - 1].Tail = Math.Max(0, _setup.TextRows - used) + _setup.Bottom;
+                int held = notes.Count;
+                NoteLines(line, _width, notes);
+                if (used > 0 && (broken || used + line.Height + RowsOf(notes) > _setup.TextRows)) {
+                    List<RichLine> next = new List<RichLine>();
+                    notes.RemoveRange(held, notes.Count - held);
+                    Close(Lines[k - 1], notes, used);
+                    notes = next;
+                    NoteLines(line, _width, notes);
                     line.Lead = 1 + _setup.Top;             // one row between the sheets
                     page++;
                     used = 0;
@@ -193,9 +212,61 @@ namespace NjTui {
                 line.Page = page;
                 used += line.Height;
             }
-            Lines[Lines.Count - 1].Tail = Math.Max(0, _setup.TextRows - used) + _setup.Bottom;
+            Close(Lines[Lines.Count - 1], notes, used);
             _pageCount = page + 1;
         }
+
+        /// <summary>Adds the lines of the footnotes that stand in a line's characters, at a width of the view; the first ones
+        /// bring the rule above them.</summary>
+        internal void NoteLines(RichLine line, int width, List<RichLine> notes) {
+            if (line.Own != null) {
+                return;
+            }
+            RichPar p = _doc.Pars[line.Par];
+            for (int c = line.At; c < line.At + line.Length; c++) {
+                if ((p.Style[c] & RichDocument.Note) == 0) {
+                    continue;
+                }
+                if (notes.Count == 0) {
+                    RichPar rule = new RichPar();
+                    rule.Kind = (int)RichKind.Rule;
+                    notes.Add(MakeLine(rule, line.Par, 0, 0, width - 2, 0));
+                    notes[0].Own = rule;
+                }
+                RichPar q = _doc.NotePar(p.Style[c], RichDocument.NoteNumber(p, c), _ascii);
+                int at = 0, n = q.Text.Length;
+                do {
+                    int indent, w;
+                    Margins(q, at, width - 2, out indent, out w);
+                    int end = Break(q, at, w, indent);
+                    RichLine l = MakeLine(q, line.Par, at, end - at, w, indent);
+                    l.Own = q;
+                    notes.Add(l);
+                    at = end;
+                } while (at < n);
+            }
+        }
+
+        /// <summary>The rows of footnote lines.</summary>
+        internal static int RowsOf(List<RichLine> notes) {
+            int rows = 0;
+            for (int i = 0; i < notes.Count; i++) {
+                rows += notes[i].Height;
+            }
+            return rows;
+        }
+
+        /// <summary>Ends a sheet (or the text) after a line whose sheet has used rows of text above and including it: the
+        /// footnotes go to the foot of the sheet, or below the text.</summary>
+        void Close(RichLine last, List<RichLine> notes, int used) {
+            int rows = RowsOf(notes);
+            int free = _setup == null ? rows : Math.Max(rows, _setup.TextRows - used);
+            last.Tail = free + (_setup == null ? 0 : _setup.Bottom);
+            last.NoteAt = last.Height + last.After + free - rows;
+            last.Notes = rows == 0 ? null : notes;
+        }
+
+        bool _ascii;        // the screen drawn last shows ASCII: footnote numbers in their own lines are plain
 
         /// <summary>Draws the rows of sheet around a line that starts at screen row y: the sheet from column left, what lies
         /// beside and between sheets shaded, the header and footer in the margins.</summary>
@@ -245,6 +316,8 @@ namespace NjTui {
             RichFrame text = new RichFrame(width - 2, int.MaxValue);     // its Exclude: the floating images still beside the text
             int row = 0, page = 0, floor = 0, lead = floating && _setup != null ? _setup.Top : 0;
             _pageCount = 1;
+            List<RichLine> notes = new List<RichLine>();    // the footnotes of the sheet so far (floating images)
+            bool full = false;                              // the next line and its footnotes need another sheet
             for (int i = 0; i < _doc.Pars.Count; i++) {
                 RichPar p = _doc.Pars[i];
                 int n = p.Text.Length, at = 0;
@@ -283,7 +356,8 @@ namespace NjTui {
                                 }
                             }
                         }
-                        if (_setup != null && row > 0 && row + gap + height > _setup.TextRows) {
+                        if (_setup != null && row > 0 && (full || row + gap + height + RowsOf(notes) > _setup.TextRows)) {
+                            full = false;
                             // the next sheet: the line before closes this one
                             RichLine last = Lines[Lines.Count - 1];
                             if (last.Shared) {
@@ -293,7 +367,8 @@ namespace NjTui {
                                 row += last.Down + last.Height;
                             }
                             last.After = 0;
-                            last.Tail = Math.Max(0, _setup.TextRows - row) + _setup.Bottom;
+                            Close(last, notes, row);
+                            notes = new List<RichLine>();
                             lead = 1 + _setup.Top;                          // one row between the sheets
                             page++;
                             row = 0;
@@ -364,6 +439,13 @@ namespace NjTui {
                                     end = Break(p, at, w, indent);
                                 }
                                 l = MakeLine(i, at, p.ImagePath != null ? 0 : end - at, w, indent);
+                                int held = notes.Count;
+                                NoteLines(l, width, notes);
+                                if (_setup != null && notes.Count > held && row > 0 && Lines.Count == first && row + gap + height + RowsOf(notes) > _setup.TextRows) {
+                                    notes.RemoveRange(held, notes.Count - held);
+                                    full = true;            // the same line again, on the next sheet
+                                    break;
+                                }
                                 at = end;
                                 more = p.ImagePath == null && (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && l.Length > 0);
                             }
@@ -444,9 +526,7 @@ namespace NjTui {
             }
             end_.After = Math.Max(0, floor - row);
             _pageCount = page + 1;
-            if (_setup != null) {
-                end_.Tail = Math.Max(0, _setup.TextRows - row - end_.After) + _setup.Bottom;
-            }
+            Close(end_, notes, row + end_.After);
         }
 
         /// <summary>Wraps to the rectangle's width and draws the lines from firstLine on, as far as whole or part of them fit.</summary>
@@ -525,6 +605,9 @@ namespace NjTui {
 
         /// <summary>The columns character c of a paragraph takes.</summary>
         internal static int CharWidth(RichPar p, int c) {
+            if ((p.Style[c] & RichDocument.Note) != 0) {
+                return RichDocument.NoteNumber(p, c).ToString().Length;
+            }
             BigFont f = FontOf(p, c);
             return p.Text[c] == '\n' ? 0 : f == null ? 1 : f.WidthOf(p.Text[c]);
         }
@@ -610,7 +693,11 @@ namespace NjTui {
 
         /// <summary>One visual line with the columns of its characters for the paragraph's alignment.</summary>
         internal RichLine MakeLine(int par, int at, int length, int width, int indent) {
-            RichPar p = _doc.Pars[par];
+            return MakeLine(_doc.Pars[par], par, at, length, width, indent);
+        }
+
+        /// <summary>One visual line of a paragraph that may stand outside the text, listed under paragraph par.</summary>
+        internal RichLine MakeLine(RichPar p, int par, int at, int length, int width, int indent) {
             RichLine l = new RichLine();
             l.Par = par;
             l.At = at;
@@ -674,11 +761,19 @@ namespace NjTui {
         /// <summary>Draws one visual line with its mark and seal from screen row y; the text starts one column right of left.</summary>
         internal void DrawLine(Screen s, Theme t, RichLine l, int left, int width, int y, int sealX, Seal seal, bool sel, int r0, int c0, int r1, int c1, List<SearchHit> marks = null) {
             byte field = t.Input;
+            _ascii = s.Ascii;
+            if (l.Notes != null) {
+                int ny = y + l.NoteAt;
+                for (int n = 0; n < l.Notes.Count; n++) {
+                    DrawLine(s, t, l.Notes[n], left, width, ny, sealX, new Seal(), false, 0, 0, 0, 0);
+                    ny += l.Notes[n].Height;
+                }
+            }
             if (l.Span > 0) {                   // beside a floating image: within its stretch
                 left += l.Shift;
                 width = l.Span + 2;
             }
-            RichPar p = _doc.Pars[l.Par];
+            RichPar p = l.Own ?? _doc.Pars[l.Par];
             bool first = l.At == 0;
             if (p.ImagePath != null) {
                 Rect area = new Rect(left + 1, y, Math.Max(1, width - 2), l.Height);
@@ -761,7 +856,7 @@ namespace NjTui {
             }
             RichPar h = _doc.Pars[l.Target];
             int indent = Math.Min(2 * (h.Kind - 1), width / 2);
-            string text = (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace('\n', ' ').Replace('\t', ' ');
+            string text = (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
             int room = width - indent - (page == null ? 0 : page.Length + 3);
             if (room < 1) {
                 return;
@@ -797,7 +892,7 @@ namespace NjTui {
 
         /// <summary>The colors of character c of a paragraph, 0xRRGGBB; -1 the theme's.</summary>
         internal static void Colors(RichPar p, int c, out int fg, out int bg) {
-            bool link = (p.Style[c] >> RichDocument.LinkShift) > 0;
+            bool link = RichDocument.IsLink(p.Style[c]);
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
             if (bgi == RichDocument.CodeBg) {
                 bg = 0x303030;
@@ -818,14 +913,24 @@ namespace NjTui {
         internal string EntryText(RichLine l, out int indent) {
             RichPar h = _doc.Pars[l.Target];
             indent = 2 * (h.Kind - 1);
-            return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace('\n', ' ').Replace('\t', ' ');
+            return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
         static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked) {
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
-            bool link = (p.Style[c] >> RichDocument.LinkShift) > 0;
+            if ((p.Style[c] & RichDocument.Note) != 0) {
+                string mark = RichDocument.NoteMark(RichDocument.NoteNumber(p, c), s.Ascii);
+                for (int i = 0; i < advance; i++) {
+                    s.Put(x + i, y, i < mark.Length ? mark[i] : ' ', a);
+                    if (!inSel) {
+                        s.SetFgRgb(x + i, y, 0x5599FF);
+                    }
+                }
+                return;
+            }
+            bool link = RichDocument.IsLink(p.Style[c]);
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
             bool heading = p.Kind >= 1 && p.Kind <= 6;
             int fg = -1, bg = -1;

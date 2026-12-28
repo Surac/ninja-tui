@@ -105,6 +105,7 @@ namespace NjTui {
         public bool Continue;                           // the item counts on from the list before
         public bool Unnumbered;                         // a heading without a number
         public string StyleName;                        // the program's style of the paragraph (null: none)
+        public int FirstNote;                           // derived by Renumber: the number of its first footnote
         public int Count;                               // derived by Renumber: the number of a numbered item
         public string Label;                            // derived by Renumber: what stands before the text (null: nothing)
         public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
@@ -134,6 +135,8 @@ namespace NjTui {
     /// <summary>A rich text: paragraphs with attributes, read and written as Markdown, edited with undo; no screen.</summary>
     public sealed class RichDocument {
         internal const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
+        internal const int Note = 1 << 30;          // a footnote's character; its "link" is ^ and the note's Markdown
+        internal const char NoteChar = '\uFFFC';
         internal const int CodeBg = 511;     // the background value that marks inline code
         internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
         const int UndoSteps = 1000;
@@ -172,6 +175,13 @@ namespace NjTui {
                 int keep = StyleMask;
                 for (int i = 0; i < Pars.Count; i++) {
                     RichPar q = Pars[i];
+                    for (int c = q.Style.Count - 1; c >= 0; c--) {
+                        if ((q.Style[c] & Note) != 0 && !Has(RichFeatures.Footnotes)) {
+                            q.Text.Remove(c, 1);
+                            q.Style.RemoveAt(c);
+                            q.Color.RemoveAt(c);
+                        }
+                    }
                     for (int c = 0; c < q.Style.Count; c++) {
                         int st = q.Style[c];
                         st = (st & keep) | (st & ~((1 << LinkShift) - 1));
@@ -179,7 +189,7 @@ namespace NjTui {
                         if (isCode ? !Has(RichFeatures.Blocks) : !Has(RichFeatures.Background)) {
                             st &= ~BgMask;
                         }
-                        if (!Has(RichFeatures.Link)) {
+                        if (!Has(RichFeatures.Link) && IsLink(st)) {
                             st &= (1 << LinkShift) - 1;
                         }
                         q.Style[c] = st;
@@ -259,7 +269,85 @@ namespace NjTui {
         /// <summary>The address of a style value (null: none).</summary>
         internal string LinkOf(int style) {
             int id = style >> LinkShift;
-            return id > 0 && id <= _links.Count ? _links[id - 1] : null;
+            return (style & Note) == 0 && id > 0 && id <= _links.Count ? _links[id - 1] : null;
+        }
+
+        /// <summary>The Markdown of the footnote a style value marks (null: no footnote).</summary>
+        internal string NoteOf(int style) {
+            int id = (style & ~Note) >> LinkShift;
+            return (style & Note) != 0 && id > 0 && id <= _links.Count ? _links[id - 1].Substring(1) : null;
+        }
+
+        /// <summary>True when a style value is a link's.</summary>
+        internal static bool IsLink(int style) {
+            return (style & Note) == 0 && style >> LinkShift > 0;
+        }
+
+        /// <summary>The style of a footnote's character.</summary>
+        int NoteStyle(string text) {
+            _notes = true;
+            return Note | (LinkId("^" + text) << LinkShift);
+        }
+
+        bool _notes;                        // a footnote was made: Renumber counts them
+        readonly Dictionary<string, string> _defs = new Dictionary<string, string>(StringComparer.Ordinal);    // label to text, while Markdown is read or written
+        int _written;                       // footnotes written so far
+
+        /// <summary>The number of the footnote at character c of a paragraph, as of the last Renumber.</summary>
+        internal static int NoteNumber(RichPar q, int c) {
+            int n = q.FirstNote;
+            for (int i = 0; i < c; i++) {
+                if ((q.Style[i] & Note) != 0) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>A footnote's number as it stands in the text: raised digits, plain ones on an ASCII screen.</summary>
+        internal static string NoteMark(int n, bool ascii) {
+            string digits = n.ToString();
+            if (ascii) {
+                return digits;
+            }
+            char[] raised = new char[digits.Length];
+            for (int i = 0; i < digits.Length; i++) {
+                raised[i] = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079"[digits[i] - '0'];
+            }
+            return new string(raised);
+        }
+
+        /// <summary>The footnotes' texts in the order of their numbers.</summary>
+        public List<string> Notes() {
+            List<string> l = new List<string>();
+            for (int i = 0; i < Pars.Count; i++) {
+                for (int c = 0; c < Pars[i].Style.Count; c++) {
+                    if ((Pars[i].Style[c] & Note) != 0) {
+                        l.Add(NoteOf(Pars[i].Style[c]));
+                    }
+                }
+            }
+            return l;
+        }
+
+        /// <summary>Puts a footnote before character c of paragraph r.</summary>
+        internal void InsertNote(int r, int c, string text) {
+            Insert(r, c, NoteChar, NoteStyle(text), -1);
+        }
+
+        /// <summary>Gives the footnote at character c of paragraph r another text.</summary>
+        internal void SetNote(int r, int c, string text) {
+            Own(r).Style[c] = NoteStyle(text);
+        }
+
+        /// <summary>The paragraph a footnote is laid out as: its number hanging before its text.</summary>
+        internal RichPar NotePar(int style, int number, bool ascii) {
+            RichPar q = new RichPar();
+            q.Number = true;
+            q.Label = NoteMark(number, ascii);
+            q.LabelRoom = q.Label.Length;
+            Inline(q, NoteOf(style).Replace('\n', ' '), 0, null, -1, ' ', ' ');
+            return q;
         }
 
         /// <summary>The text as Markdown at the control's level: **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, [text](address), "- " and "1. " list items and table rows as they are; colours have no Markdown form and are left out.</summary>
@@ -274,6 +362,8 @@ namespace NjTui {
                 sb.Append("}\n");
             }
             string fence = "```";
+            _defs.Clear();
+            _written = 0;
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 if (i > 0) {
@@ -361,6 +451,9 @@ namespace NjTui {
                         sb.Append(' ');                             // a backslash of the text itself is no break
                     }
                 }
+            }
+            for (int n = 1; n <= _written; n++) {
+                sb.Append("\n[^").Append(n).Append("]: ").Append(_defs[n.ToString()]);
             }
             return sb.ToString();
         }
@@ -595,10 +688,13 @@ namespace NjTui {
             string text = q.Text.ToString();
             bool escape = text.EndsWith("\\", StringComparison.Ordinal) || text.IndexOf("\\\n", StringComparison.Ordinal) >= 0
                 || text.TrimStart().StartsWith("```", StringComparison.Ordinal) && !(runs[0].Code && Has(RichFeatures.Blocks));
+            int before = _written;
             string md = Colored(runs, escape, false);
             if (!ReadsAs(q, md)) {
+                _written = before;
                 md = Colored(runs, true, false);
                 if (!ReadsAs(q, md)) {
+                    _written = before;
                     md = Colored(runs, true, true);
                 }
             }
@@ -630,6 +726,16 @@ namespace NjTui {
             }
             if (q.Kind >= 1 && q.Kind <= 6 && !q.Unnumbered && md.EndsWith(" {-}", StringComparison.Ordinal)) {
                 md = md.Insert(md.Length - 3, "\\");
+            }
+            // a line that reads as a footnote definition gets a backslash: before the colon behind a footnote's mark
+            for (int s = 0; Has(RichFeatures.Footnotes) && s >= 0; s = md.IndexOf('\n', s) + 1) {
+                int close = s > 0 || atStart ? DefinitionEnd(md, s) : -1;
+                if (close > 0) {
+                    md = md.Insert(_written > before && _defs.ContainsKey(md.Substring(s + 2, close - s - 2)) ? close + 1 : s, "\\");
+                }
+                if (md.IndexOf('\n', s) < 0) {
+                    break;
+                }
             }
             return md;
         }
@@ -752,6 +858,14 @@ namespace NjTui {
         /// <summary>Writes a run's text: inline code between backticks, else the characters, escaped when asked.</summary>
         void Leaf(StringBuilder sb, RichRun run, bool escape) {
             string x = run.Text;
+            if (run.Note != null) {
+                for (int i = 0; i < x.Length; i++) {
+                    _written++;
+                    _defs[_written.ToString()] = run.Note.Replace('\n', ' ');
+                    sb.Append("[^").Append(_written).Append(']');
+                }
+                return;
+            }
             if (run.Code && Has(RichFeatures.Blocks)) {
                 string fence = "`";
                 while (BacktickRun(x, 0, fence.Length) >= 0) {
@@ -803,6 +917,10 @@ namespace NjTui {
             int from = 0;
             if (Has(RichFeatures.HeadingNumbers) && SchemeLine(lines[0].Trim())) {
                 from = 1;
+            }
+            _defs.Clear();
+            if (Has(RichFeatures.Footnotes)) {
+                lines = TakeNotes(lines);
             }
             for (int i = from; i < lines.Length; i++) {
                 string line = lines[i];
@@ -967,6 +1085,45 @@ namespace NjTui {
                 Pars.Add(new RichPar());
             }
             Forget();
+        }
+
+        /// <summary>Where the "]" of a footnote definition "[^label]:" that starts at at stands (-1: none); a label has no
+        /// blanks, brackets or backslashes.</summary>
+        static int DefinitionEnd(string s, int at) {
+            if (string.CompareOrdinal(s, at, "[^", 0, 2) != 0) {
+                return -1;
+            }
+            int close = at + 2;
+            while (close < s.Length && " []\\\n".IndexOf(s[close]) < 0) {
+                close++;
+            }
+            return close > at + 2 && close + 1 < s.Length && s[close] == ']' && s[close + 1] == ':' ? close : -1;
+        }
+
+        /// <summary>Takes the lines "[^label]: text" outside code blocks into the definitions; returns the other lines.</summary>
+        string[] TakeNotes(string[] lines) {
+            List<string> rest = new List<string>();
+            string fence = null;                    // the backticks of the open code block
+            for (int i = 0; i < lines.Length; i++) {
+                string t = lines[i].Trim();
+                if (t.StartsWith("```", StringComparison.Ordinal)) {
+                    int n = 0;
+                    while (n < t.Length && t[n] == '`') {
+                        n++;
+                    }
+                    fence = fence == null ? t.Substring(0, n) : n >= fence.Length && n == t.Length ? null : fence;
+                }
+                int close = fence == null ? DefinitionEnd(lines[i], 0) : -1;
+                if (close > 0) {
+                    _defs[lines[i].Substring(2, close - 2)] = lines[i].Substring(close + 2).Trim();
+                } else {
+                    rest.Add(lines[i]);
+                }
+            }
+            if (rest.Count == 0) {
+                rest.Add("");
+            }
+            return rest.ToArray();
         }
 
         /// <summary>Puts indents on a paragraph within their limits: 0 to 60 columns, the first line not left of the margin.</summary>
@@ -1278,6 +1435,14 @@ namespace NjTui {
                 }
                 if (ch == '[') {
                     int end = MatchBracket(s, i);
+                    string note;
+                    if (Has(RichFeatures.Footnotes) && end > i + 2 && s[i + 1] == '^' && !(end + 1 < s.Length && s[end + 1] == '(') && _defs.TryGetValue(s.Substring(i + 2, end - i - 2), out note)) {
+                        q.Text.Append(NoteChar);
+                        q.Style.Add(NoteStyle(note));
+                        q.Color.Add(-1);
+                        i = end + 1;
+                        continue;
+                    }
                     if ((Has(RichFeatures.Color) || Has(RichFeatures.Background)) && end > 0 && end + 1 < s.Length && s[end + 1] == '{') {          // [text]{c=196 bg=17}: a colour span
                         int fg, bg, brace = s.IndexOf('}', end + 2);
                         if (brace > 0 && Attributes(s.Substring(end + 2, brace - end - 2), out fg, out bg)) {
@@ -1458,6 +1623,7 @@ namespace NjTui {
                 RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
                 run.Strike = (st & Strike) != 0;
                 run.Link = LinkOf(st);
+                run.Note = NoteOf(st);
                 int bgv = (st & BgMask) >> BgShift;
                 run.Code = bgv == CodeBg;
                 run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
@@ -1477,6 +1643,11 @@ namespace NjTui {
                     RichRun r = paragraphs[i][k];
                     for (int c = 0; c < r.Text.Length; c++) {
                         q.Text.Append(r.Text[c]);
+                        if (r.Note != null) {
+                            q.Style.Add(NoteStyle(r.Note));
+                            q.Color.Add(-1);
+                            continue;
+                        }
                         q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
@@ -1542,9 +1713,16 @@ namespace NjTui {
             for (int k = 0; k < lists.Length; k++) {
                 lists[k] = new List<RichPar>();
             }
+            int notes = 0;
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 q.Label = null;
+                q.FirstNote = notes + 1;
+                for (int c = 0; _notes && c < q.Style.Count; c++) {
+                    if ((q.Style[c] & Note) != 0) {
+                        notes++;
+                    }
+                }
                 if (q.Number) {
                     int d = q.Depth;
                     q.Count = q.ListStart > 0 ? q.ListStart : open[d] || q.Continue ? last[d] + 1 : 1;
@@ -1695,7 +1873,7 @@ namespace NjTui {
             List<string> l = new List<string>();
             for (int i = 0; i < Pars.Count; i++) {
                 if (Pars[i].Kind >= 1 && Pars[i].Kind <= 6) {
-                    l.Add(Pars[i].Kind + " " + Pars[i].Text.ToString());
+                    l.Add(Pars[i].Kind + " " + Pars[i].Text.ToString().Replace(NoteChar.ToString(), ""));
                 }
             }
             return l;
@@ -2115,7 +2293,9 @@ namespace NjTui {
                 int from, to;
                 Span(p, r, r0, c0, r1, c1, out from, out to);
                 for (int c = from; c < to; c++) {
-                    p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
+                    if ((p.Style[c] & Note) == 0) {
+                        p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
+                    }
                 }
             }
         }
@@ -2196,9 +2376,10 @@ namespace NjTui {
                 RichPar q = part.Pars[i];
                 q.Epoch = _epoch;
                 for (int c = 0; c < q.Style.Count; c++) {          // the addresses of links are numbered per document
-                    int id = q.Style[c] >> LinkShift;
+                    int id = (q.Style[c] & ~Note) >> LinkShift;
                     if (id > 0) {
-                        q.Style[c] = (q.Style[c] & ((1 << LinkShift) - 1)) | LinkId(part._links[id - 1]) << LinkShift;
+                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note)) | LinkId(part._links[id - 1]) << LinkShift;
+                        _notes = _notes || (q.Style[c] & Note) != 0;
                     }
                 }
                 Pars.Insert(at + i, q);

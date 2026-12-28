@@ -54,6 +54,11 @@ A rich text image stands on rows of its own or floats: `RichMemo.SetImageFloat(p
 left, right or from a column on, and the following paragraphs flow around it, in the editor, in `RichLayout`, its sheets
 and `RichFlow`. Markdown writes it as `![text](path){height=5 width=18 float=left}`, `float=right` or `column=24`.
 
+Footnotes (`RichFeatures.Footnotes`) are written `text[^1]` with a line `[^1]: note` in Markdown. They are numbered in
+the order they stand; their texts stand at the foot of their sheet (`RichPageSetup`), of their `RichFlow` frame, or below
+the text. `RichMemo.InsertNote`, `NoteAtCaret`, `SetNote` and `AskNote` (Format menu) edit them, `RichDocument.Notes`
+lists them.
+
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest
 are cut first).
