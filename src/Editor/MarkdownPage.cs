@@ -806,7 +806,7 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// A heading of the big look: "#" 5 rows high, "##" 4, "###" 3, "####" 2, the rest bold, each level in its own
+        /// A heading of the big look: "#" 5 rows high, "##" 4, "###" 3, "####" 2, "#####" bold and underlined, "######" bold, each level in its own
         /// color. A word too wide for the page takes the next smaller size. A blank line follows a big one.
         /// </summary>
         void BigHeading(string title, int level, int width) {
@@ -815,7 +815,7 @@ namespace NjTui {
             BigFont font = BigFont.Fit(title, level <= 4 ? 6 - level : 1, false, width);
             if (font == null) {
                 PageLine hl = new PageLine();
-                Append(hl, title, attr, Screen.StyleBold);
+                Append(hl, title, attr, Screen.StyleBold | (level == 5 ? Screen.StyleUnderline : 0));
                 _lines.Add(hl);
                 return;
             }

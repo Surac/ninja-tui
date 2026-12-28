@@ -964,7 +964,7 @@ namespace NjTui {
             if (!inSel) {
                 Colors(p, c, out fg, out bg, t);
             }
-            int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (link ? Screen.StyleUnderline : 0);
+            int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (p.Kind == 5 && p.Size <= 1 ? Screen.StyleUnderline : 0) | (link ? Screen.StyleUnderline : 0);
             BigFont font = FontOf(p, c);
             if (font == null) {
                 for (int i = 0; i < advance; i++) {         // a justified blank is wider than one column
