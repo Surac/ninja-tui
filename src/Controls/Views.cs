@@ -937,6 +937,9 @@ namespace NjTui {
             byte fa = Active ? FrameAttr : FrameIdleAttr;
             byte bar = Active ? t.WinBar : t.WinBarIdle;
             s.Fill(Bounds, ' ', BodyAttr);
+            if (ColorRole == "dialog") {
+                fa = bar;                   // a dialog's frame lies on the background of its title bar
+            }
             s.Frame(Bounds, fa, false);
             if (!s.Ascii) {
                 s.Put(Bounds.X, Bounds.Y + Bounds.H - 1, '╰', fa);

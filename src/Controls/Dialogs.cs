@@ -743,15 +743,11 @@ namespace NjTui {
         /// <inheritdoc/>
         public override void Draw(Screen s) {
             Flow();
-            byte fa = FrameAttr;
             s.Fill(Bounds, ' ', BodyAttr);
-            // a thin round frame in the color of the title bar (the dialog stands out from the windows below), the
+            // a thin round frame on the background of the title bar (the dialog stands out from the windows below), the
             // title as a colored bar with × at the right
             byte bar = App.Theme.WinBar;
-            if ((bar >> 4) != (BodyAttr >> 4)) {
-                fa = Color.Attr(bar >> 4, BodyAttr >> 4);
-            }
-            s.RoundFrame(Bounds, fa);
+            s.RoundFrame(Bounds, bar);
             s.Fill(new Rect(Bounds.X, Bounds.Y, Bounds.W, 1), ' ', bar);
             s.Text(Bounds.X + 2, Bounds.Y, Hot.Shorten(Title, Math.Max(0, Bounds.W - 6)), bar);
             s.Put(Bounds.X + Bounds.W - 3, Bounds.Y, s.Ascii ? 'x' : '×', bar);
