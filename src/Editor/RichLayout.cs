@@ -12,9 +12,17 @@ namespace NjTui {
         public int Height;                              // screen rows of the text
         public int Lead, Tail;                          // rows of sheet above and below it (pages)
         public int Page;                                // the sheet it stands on, from 0 (pages)
+        public int Gap, After;                          // empty rows of text above and below, to get past floating images
+        public int Shift, Span;                         // beside a floating image: the first column and the columns of the line's stretch (Span 0: all)
+        public bool Shared;                             // the next line stands on the same rows: this one takes none
+        public int Down;                                // of a shared line: the rows from there to its text
         /// <summary>The rows the line takes, the sheet's around it included.</summary>
         public int Rows {
-            get { return Lead + Height + Tail; }
+            get { return Shared ? 0 : Lead + Gap + Height + Tail + After; }
+        }
+        /// <summary>The rows above the line's text.</summary>
+        public int Top {
+            get { return Shared ? Down : Lead + Gap; }
         }
         public int[] X;                                 // column of each character from the text's start, and of the end
         public int Target = -1;                         // of a line of a table of contents: the heading it names
@@ -228,9 +236,165 @@ namespace NjTui {
             _version = _doc.Version;
             Lines.Clear();
             _doc.Renumber();
+            // floating images make a line's room depend on the lines above it: then the lines are placed row by row,
+            // on their sheets as they come
+            bool floating = false;
+            for (int i = 0; i < _doc.Pars.Count && !floating; i++) {
+                floating = _doc.Pars[i].ImagePath != null && _doc.Pars[i].ImageFloat != RichFloat.None;
+            }
+            RichFrame text = new RichFrame(width - 2, int.MaxValue);     // its Exclude: the floating images still beside the text
+            int row = 0, page = 0, floor = 0, lead = floating && _setup != null ? _setup.Top : 0;
+            _pageCount = 1;
             for (int i = 0; i < _doc.Pars.Count; i++) {
                 RichPar p = _doc.Pars[i];
                 int n = p.Text.Length, at = 0;
+                bool image = p.ImagePath != null && p.ImageFloat != RichFloat.None;
+                bool flows = p.ImagePath == null && !p.Table && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Contents;
+                if (floating) {
+                    for (int f = text.Exclude.Count - 1; f >= 0; f--) {
+                        if (text.Exclude[f].Y + text.Exclude[f].H <= row) {
+                            text.Exclude.RemoveAt(f);
+                        }
+                    }
+                }
+                if (floating) {
+                    // one line after the other: find its rows and the stretches beside the images that are free there
+                    int entry = 0;
+                    bool more = true;
+                    List<int> headings = p.Kind == (int)RichKind.Contents ? _doc.ContentsOf(p.Depth) : null;
+                    while (more) {
+                        int gap = 0, height = p.ImagePath != null ? p.ImageRows : p.Size;
+                        if (!flows && !image) {
+                            gap = Math.Max(0, floor - row);                 // a block goes below the images
+                            text.Exclude.Clear();
+                        }
+                        int wide = 0, left = 0;
+                        if (image) {
+                            if (_setup != null) {
+                                height = Math.Min(height, _setup.TextRows);
+                            }
+                            wide = Math.Max(1, Math.Min(p.ImageWidth, width - 2));
+                            left = p.ImageFloat == RichFloat.Right ? width - 2 - wide : p.ImageFloat == RichFloat.Column ? Math.Min(p.ImageColumn, width - 2 - wide) : 0;
+                            for (int f = 0; f < text.Exclude.Count; f++) {  // below an image that stands in the way
+                                Rect e = text.Exclude[f];
+                                if (e.Y < row + gap + height && e.Y + e.H > row + gap && e.X < left + wide && e.X + e.W > left) {
+                                    gap = e.Y + e.H - row;
+                                    f = -1;
+                                }
+                            }
+                        }
+                        if (_setup != null && row > 0 && row + gap + height > _setup.TextRows) {
+                            // the next sheet: the line before closes this one
+                            RichLine last = Lines[Lines.Count - 1];
+                            if (last.Shared) {
+                                last.Shared = false;
+                                last.Lead = 0;
+                                last.Gap = last.Down;
+                                row += last.Down + last.Height;
+                            }
+                            last.After = 0;
+                            last.Tail = Math.Max(0, _setup.TextRows - row) + _setup.Bottom;
+                            lead = 1 + _setup.Top;                          // one row between the sheets
+                            page++;
+                            row = 0;
+                            floor = 0;
+                            text.Exclude.Clear();
+                            continue;
+                        }
+                        List<Rect> free = null;
+                        if (flows && text.Exclude.Count > 0) {
+                            free = RichFlow.Free(text, row, height);
+                            if (free.Count == 0) {
+                                int next = int.MaxValue;                    // nothing free: below the first image that ends
+                                for (int f = 0; f < text.Exclude.Count; f++) {
+                                    next = Math.Min(next, text.Exclude[f].Y + text.Exclude[f].H);
+                                }
+                                gap = Math.Max(1, next - row);
+                                if (_setup != null && row + gap + height > _setup.TextRows) {
+                                    gap = Math.Max(1, _setup.TextRows - row);
+                                }
+                                // the rows passed over belong to the line that comes
+                                RichLine before = Lines[Lines.Count - 1];
+                                if (before.Shared) {
+                                    before.Shared = false;
+                                    before.Lead = lead;
+                                    before.Gap = before.Down - lead;
+                                    row += before.Down - lead + before.Height;
+                                    lead = 0;
+                                    gap = Math.Max(0, gap - (before.Gap + before.Height));
+                                }
+                                before.After += gap;
+                                row += gap;
+                                for (int f = text.Exclude.Count - 1; f >= 0; f--) {
+                                    if (text.Exclude[f].Y + text.Exclude[f].H <= row) {
+                                        text.Exclude.RemoveAt(f);
+                                    }
+                                }
+                                continue;
+                            }
+                        }
+                        int first = Lines.Count;
+                        if (image) {
+                            RichLine l = MakeLine(i, 0, 0, wide, 0);
+                            l.Height = height;
+                            l.Shift = left;
+                            l.Span = wide;
+                            l.Shared = true;
+                            l.Down = lead + gap;
+                            l.Page = page;
+                            Lines.Add(l);
+                            text.Exclude.Add(new Rect(left - 1, row + gap, wide + 2, height));     // a blank column to the text
+                            floor = Math.Max(floor, row + gap + height);
+                            break;
+                        }
+                        for (int k = 0; k < (free == null ? 1 : free.Count); k++) {
+                            int stretch = free == null ? width - 2 : free[k].W, indent = 0, w = stretch, end = 0;
+                            RichLine l;
+                            if (headings != null) {
+                                l = MakeLine(i, 0, 0, stretch, 0);
+                                l.Target = entry < headings.Count ? headings[entry] : -1;
+                                entry++;
+                                more = entry < headings.Count;
+                            } else {
+                                if (p.ImagePath == null) {
+                                    Margins(p, at, stretch, out indent, out w);
+                                    if (free != null && (indent >= stretch || at < n && CharWidth(p, at) > w) && (k + 1 < free.Count || Lines.Count > first)) {
+                                        continue;
+                                    }
+                                    end = Break(p, at, w, indent);
+                                }
+                                l = MakeLine(i, at, p.ImagePath != null ? 0 : end - at, w, indent);
+                                at = end;
+                                more = p.ImagePath == null && (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && l.Length > 0);
+                            }
+                            if (free != null) {
+                                l.Shift = free[k].X;
+                                l.Span = stretch;
+                            }
+                            l.Page = page;
+                            l.Shared = true;
+                            l.Down = lead + gap;
+                            Lines.Add(l);
+                            if (!more) {
+                                break;
+                            }
+                        }
+                        if (Lines.Count > first) {                          // the last on these rows moves the text down
+                            RichLine l = Lines[Lines.Count - 1];
+                            l.Shared = false;
+                            l.Lead = lead;
+                            l.Gap = gap;
+                            row += gap + l.Height;
+                            lead = 0;
+                            for (int f = text.Exclude.Count - 1; f >= 0; f--) {
+                                if (text.Exclude[f].Y + text.Exclude[f].H <= row) {
+                                    text.Exclude.RemoveAt(f);
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (p.Kind == (int)RichKind.Contents) {
                     List<int> headings = _doc.ContentsOf(p.Depth);
                     for (int h = 0; h < Math.Max(1, headings.Count); h++) {
@@ -244,6 +408,8 @@ namespace NjTui {
                 if (cached != null && cached.Fits(p)) {
                     for (int k = 0; k < cached.Lines.Length; k++) {
                         cached.Lines[k].Par = i;            // paragraphs before it may have come or gone
+                        cached.Lines[k].After = 0;          // what floating images gave it before is gone
+                        cached.Lines[k].Gap = 0;
                         Lines.Add(cached.Lines[k]);
                     }
                     continue;
@@ -264,7 +430,23 @@ namespace NjTui {
                 }
                 p.Wrapped = made;
             }
-            Paginate();
+            if (!floating) {
+                Paginate();
+                return;
+            }
+            // the text ends below every image, and the last sheet is filled
+            RichLine end_ = Lines[Lines.Count - 1];
+            if (end_.Shared) {
+                end_.Shared = false;
+                end_.Lead = lead;
+                end_.Gap = end_.Down - lead;
+                row += end_.Gap + end_.Height;
+            }
+            end_.After = Math.Max(0, floor - row);
+            _pageCount = page + 1;
+            if (_setup != null) {
+                end_.Tail = Math.Max(0, _setup.TextRows - row - end_.After) + _setup.Bottom;
+            }
         }
 
         /// <summary>Wraps to the rectangle's width and draws the lines from firstLine on, as far as whole or part of them fit.</summary>
@@ -274,13 +456,28 @@ namespace NjTui {
             Rect clip = s.Clip;
             int x = Math.Max(clip.X, r.X), y = Math.Max(clip.Y, r.Y);
             s.Clip = new Rect(x, y, Math.Max(0, Math.Min(clip.X + clip.W, r.X + r.W) - x), Math.Max(0, Math.Min(clip.Y + clip.H, r.Y + r.H) - y));
-            int row = 0;
-            for (int k = Math.Max(0, firstLine); k < Lines.Count && row < r.H; k++) {
-                if (_setup != null) {
+            int from = Math.Max(0, Math.Min(firstLine, Lines.Count - 1)), row = 0;
+            while (from > 0 && Lines[from - 1].Shared) {
+                from--;
+            }
+            if (_setup != null) {               // the sheets first: lines beside each other share their rows
+                for (int k = from; k < Lines.Count && row < r.H; k++) {
                     DrawSheet(s, t, Lines[k], r, r.X, r.Y + row);
+                    row += Lines[k].Rows;
                 }
-                DrawLine(s, t, Lines[k], r.X + (_setup != null ? _setup.Left - 1 : 0), _setup != null ? _setup.TextColumns + 2 : r.W, r.Y + row + Lines[k].Lead, r.X, new Seal(), false, 0, 0, 0, 0);
+            }
+            row = 0;
+            for (int k = from; k < Lines.Count && row < r.H; k++) {
+                DrawLine(s, t, Lines[k], r.X + (_setup != null ? _setup.Left - 1 : 0), _setup != null ? _setup.TextColumns + 2 : r.W, r.Y + row + Lines[k].Top, r.X, new Seal(), false, 0, 0, 0, 0);
                 row += Lines[k].Rows;
+            }
+            row = 0;                            // images that start above the first line reach into view
+            for (int k = from - 1; k >= 0 && row > -200; k--) {
+                row -= Lines[k].Rows;
+                RichPar p = _doc.Pars[Lines[k].Par];
+                if (p.ImagePath != null && p.ImageFloat != RichFloat.None && row + Lines[k].Top + Lines[k].Height > 0) {
+                    DrawLine(s, t, Lines[k], r.X + (_setup != null ? _setup.Left - 1 : 0), _setup != null ? _setup.TextColumns + 2 : r.W, r.Y + row + Lines[k].Top, r.X, new Seal(), false, 0, 0, 0, 0);
+                }
             }
             s.Clip = clip;
         }
@@ -477,6 +674,10 @@ namespace NjTui {
         /// <summary>Draws one visual line with its mark and seal from screen row y; the text starts one column right of left.</summary>
         internal void DrawLine(Screen s, Theme t, RichLine l, int left, int width, int y, int sealX, Seal seal, bool sel, int r0, int c0, int r1, int c1, List<SearchHit> marks = null) {
             byte field = t.Input;
+            if (l.Span > 0) {                   // beside a floating image: within its stretch
+                left += l.Shift;
+                width = l.Span + 2;
+            }
             RichPar p = _doc.Pars[l.Par];
             bool first = l.At == 0;
             if (p.ImagePath != null) {

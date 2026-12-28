@@ -12,6 +12,8 @@ The text user interface library of the ninja IDE, usable on its own (README.md h
   hints stay in sentence case. `python3 tools/caps/check.py` checks it (build, `tests/run.sh`, pre-push hook); a text
   that is right as it stands goes into `tools/caps/allow.txt`.
 - Keep things small and well documented; docs describe the current state only (no history).
+- Implicit state machines are always made explicit (an enum and a switch over all states) unless they are deliberately
+  written open.
 - The UI must work at 80x24: dialogs and tabs shrink, long labels get "..." cut. Dialogs take at most 75 % x 85 % of the
   main window (below 100 columns or 30 rows: the full room). No shadows; dialog buttons look like `[ OK ]`; scroll lanes
   have arrows; right-click menus where they fit.

@@ -61,6 +61,18 @@ namespace NjTui {
         Decimal
     }
 
+    /// <summary>Where an image stands: a block on rows of its own, or floating with the following text flowing around it.</summary>
+    public enum RichFloat {
+        /// <summary>On rows of its own.</summary>
+        None,
+        /// <summary>At the left edge.</summary>
+        Left,
+        /// <summary>At the right edge.</summary>
+        Right,
+        /// <summary>From a column of the text on.</summary>
+        Column
+    }
+
     /// <summary>A tab stop of a paragraph: the column, counted from the text's left margin, and its kind.</summary>
     public struct RichTab {
         /// <summary>The column.</summary>
@@ -102,6 +114,8 @@ namespace NjTui {
         public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
         public int ImageRows;                           // the rows it takes
+        public RichFloat ImageFloat;                    // a floating image: the next paragraphs flow around it
+        public int ImageWidth, ImageColumn;             // of a floating image: its columns, and where RichFloat.Column starts it
         public int Epoch;                               // the undo step the paragraph was last copied for
         public RichWrapped Wrapped, Wrapped2;           // the visual lines of the last two widths it was laid out in
 
@@ -273,7 +287,16 @@ namespace NjTui {
                 if (q.ImagePath != null) {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
                     bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
-                    sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows).Append('}');
+                    sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows);
+                    if (q.ImageFloat != RichFloat.None) {
+                        sb.Append(" width=").Append(q.ImageWidth);
+                        if (q.ImageFloat == RichFloat.Column) {
+                            sb.Append(" column=").Append(q.ImageColumn);
+                        } else {
+                            sb.Append(q.ImageFloat == RichFloat.Left ? " float=left" : " float=right");
+                        }
+                    }
+                    sb.Append('}');
                     continue;
                 }
                 if (q.Table && Has(RichFeatures.Table)) {
@@ -1063,7 +1086,8 @@ namespace NjTui {
         }
 
         /// <summary>Reads a line that is an image and nothing else, ![text](path) with an optional {height=rows} (4 rows
-        /// without), into a paragraph; false for any other line.</summary>
+        /// without), into a paragraph; width=columns with float=left, float=right or column=n lets text flow around it.
+        /// False for any other line.</summary>
         static bool Image(RichPar q, string line) {
             if (!line.StartsWith("![", StringComparison.Ordinal)) {
                 return false;
@@ -1084,13 +1108,41 @@ namespace NjTui {
                 return false;
             }
             string rest = line.Substring(to + (angle ? 2 : 1));
-            int rows = 4;
-            if (rest.Length > 0 && !(rest.StartsWith("{height=", StringComparison.Ordinal) && rest.EndsWith("}", StringComparison.Ordinal) && int.TryParse(rest.Substring(8, rest.Length - 9), out rows))) {
-                return false;
+            int rows = 4, width = 0, column = 0;
+            RichFloat side = RichFloat.None;
+            if (rest.Length > 0) {
+                if (!rest.StartsWith("{", StringComparison.Ordinal) || !rest.EndsWith("}", StringComparison.Ordinal)) {
+                    return false;
+                }
+                foreach (string part in rest.Substring(1, rest.Length - 2).Split(' ', StringSplitOptions.RemoveEmptyEntries)) {
+                    int equals = part.IndexOf('=');
+                    string key = equals < 0 ? part : part.Substring(0, equals), value = equals < 0 ? "" : part.Substring(equals + 1);
+                    if (key == "float" && (value == "left" || value == "right")) {
+                        side = value == "left" ? RichFloat.Left : RichFloat.Right;
+                        continue;
+                    }
+                    int number;
+                    if (!int.TryParse(value, out number)) {
+                        return false;
+                    }
+                    if (key == "height") {
+                        rows = number;
+                    } else if (key == "width") {
+                        width = number;
+                    } else if (key == "column") {
+                        column = number;
+                        side = RichFloat.Column;
+                    } else {
+                        return false;
+                    }
+                }
             }
             q.ImagePath = line.Substring(from, to - from);
             q.ImageAlt = line.Substring(2, end - 2);
             q.ImageRows = Math.Max(1, Math.Min(200, rows));
+            q.ImageFloat = side;
+            q.ImageWidth = side == RichFloat.None ? 0 : width > 0 ? Math.Min(500, width) : 20;
+            q.ImageColumn = side == RichFloat.Column ? Math.Max(0, column) : 0;
             return true;
         }
 
@@ -1105,6 +1157,14 @@ namespace NjTui {
             q.ImageRows = Math.Max(1, Math.Min(200, rows));
             Pars[p] = q;
             return p;
+        }
+
+        /// <summary>Lets the text flow around an image block (None: it stands on rows of its own).</summary>
+        internal void SetImageFloat(int p, RichFloat side, int width, int column) {
+            RichPar q = Own(p);
+            q.ImageFloat = side;
+            q.ImageWidth = side == RichFloat.None ? 0 : Math.Max(1, Math.Min(500, width));
+            q.ImageColumn = side == RichFloat.Column ? Math.Max(0, column) : 0;
         }
 
         /// <summary>Changes the rows of an image block.</summary>

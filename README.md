@@ -49,6 +49,10 @@ also answers `FolderExists` for is a container that the dialogs and the tree wal
 example. `HexBox.ReadOnly` shows bytes that cannot be written; `UiApp.FileSaved` tells which file an editor or a hex
 view saved.
 
+A rich text image stands on rows of its own or floats: `RichMemo.SetImageFloat(paragraph, side, width, column)` puts it
+left, right or from a column on, and the following paragraphs flow around it, in the editor, in `RichLayout`, its sheets
+and `RichFlow`. Markdown writes it as `![text](path){height=5 width=18 float=left}`, `float=right` or `column=24`.
+
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest
 are cut first).

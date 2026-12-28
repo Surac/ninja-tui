@@ -1,0 +1,15 @@
+# floating images: text flows left of, right of and on both sides of them; the block image stands on its own rows
+expect [left picture]
+expect Start of the letter
+dump
+keys \e[1;5F
+expect The end of the letter.
+expect [block picture]
+dump
+keys \e[1;5H
+expect Start of the letter
+keys \e[B\e[B\e[B
+keys X
+expect X
+keys \x1a
+keys \x11

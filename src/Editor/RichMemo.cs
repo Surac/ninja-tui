@@ -616,6 +616,32 @@ namespace NjTui {
             Changed();
         }
 
+        /// <summary>Where image block p stands (None: on rows of its own).</summary>
+        public RichFloat ImageFloatOf(int p) {
+            return _pars[p].ImageFloat;
+        }
+
+        /// <summary>The columns of floating image p (0: the image does not float).</summary>
+        public int ImageWidthOf(int p) {
+            return _pars[p].ImageWidth;
+        }
+
+        /// <summary>The first column of an image that floats from a column on.</summary>
+        public int ImageColumnOf(int p) {
+            return _pars[p].ImageColumn;
+        }
+
+        /// <summary>Lets the following text flow around image block p: at the left or right edge or from a column, width
+        /// columns wide; None puts it back on rows of its own. One step for Undo.</summary>
+        public void SetImageFloat(int p, RichFloat side, int width, int column) {
+            if (_pars[p].ImagePath == null) {
+                return;
+            }
+            _doc.Begin(_row, _col, "");
+            _doc.SetImageFloat(p, side, width, column);
+            Changed();
+        }
+
         /// <summary>Changes the rows of image block p. One step for Undo.</summary>
         public void SetImageRows(int p, int rows) {
             if (_pars[p].ImagePath == null) {
@@ -1598,6 +1624,9 @@ namespace NjTui {
                 q.ImagePath = p.ImagePath;
                 q.ImageAlt = p.ImageAlt;
                 q.ImageRows = p.ImageRows;
+                q.ImageFloat = p.ImageFloat;
+                q.ImageWidth = p.ImageWidth;
+                q.ImageColumn = p.ImageColumn;
                 q.Text.Append(p.Text.ToString(from, to - from));
                 q.Style.AddRange(p.Style.GetRange(from, to - from));
                 q.Color.AddRange(p.Color.GetRange(from, to - from));
@@ -1667,7 +1696,7 @@ namespace NjTui {
             Rewrap();
             k = Math.Max(0, Math.Min(_lines.Count - 1, k));
             _row = _lines[k].Par;
-            _col = CharPairs.Snap(_pars[_row].Text, _layout.ColumnAt(k, x));
+            _col = CharPairs.Snap(_pars[_row].Text, _layout.ColumnAt(k, x - _lines[k].Shift));
         }
 
         /// <summary>Scrolls a paragraph to the top of the view, as far as the text goes.</summary>
@@ -1684,7 +1713,7 @@ namespace NjTui {
         /// <summary>The first line from which everything up to line k still fits the control; withTail false leaves out
         /// the sheet below line k (the caret's line needs only its text to show).</summary>
         int FirstTopFor(int k, bool withTail = true) {
-            int height = withTail ? _lines[k].Rows : _lines[k].Lead + _lines[k].Height;
+            int height = withTail ? _lines[k].Rows : _lines[k].Top + _lines[k].Height;
             while (k > 0 && height + _lines[k - 1].Rows <= Rows) {
                 k--;
                 height += _lines[k].Rows;
@@ -1702,6 +1731,30 @@ namespace NjTui {
             return y < 0 ? Math.Max(0, k - 1) : k;
         }
 
+        /// <summary>The visual line under a cell of the text: a floating image or a stretch beside one, else the line of the row.</summary>
+        int LineAtCell(int x, int y) {
+            int from = Math.Max(0, Math.Min(_top, _lines.Count - 1)), row = 0;
+            while (from > 0 && _lines[from - 1].Shared) {
+                from--;
+            }
+            for (int k = from - 1; k >= 0 && row > -200; k--) {
+                row -= _lines[k].Rows;
+                RichLine l = _lines[k];
+                if (l.Span > 0 && x >= l.Shift && x < l.Shift + l.Span && y >= row + l.Top && y < row + l.Top + l.Height) {
+                    return k;
+                }
+            }
+            row = 0;
+            for (int k = from; k < _lines.Count && row <= y; k++) {
+                RichLine l = _lines[k];
+                if (l.Span > 0 && x >= l.Shift && x < l.Shift + l.Span && y >= row + l.Top && y < row + l.Top + l.Height) {
+                    return k;
+                }
+                row += l.Rows;
+            }
+            return LineAtRow(y);
+        }
+
         /// <summary>Keeps the caret on the screen after it moved; the wheel and the scroll bar may look elsewhere.</summary>
         void Follow() {
             if (_row == _followRow && _col == _followCol && _lines.Count == _followLines && Rows == _followHeight) {
@@ -1717,7 +1770,7 @@ namespace NjTui {
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
             if (MaxScrollX > 0) {
                 RichLine l = _lines[k];
-                int x = PageLeft + l.Indent + l.X[_col - l.At];      // the caret's column on the page
+                int x = PageLeft + l.Shift + l.Indent + l.X[_col - l.At];      // the caret's column on the page
                 if (x < _scrollX + 1) {
                     _scrollX = x < ViewColumns ? 0 : x - PageLeft;
                 } else if (x >= _scrollX + ViewColumns) {
@@ -1884,25 +1937,44 @@ namespace NjTui {
             Rect clip = s.Clip;
             int left = Math.Max(clip.X, Bounds.X), top = Math.Max(clip.Y, TextY);
             s.Clip = new Rect(left, top, Math.Max(0, Math.Min(clip.X + clip.W, Bounds.X + Width - 1) - left), Math.Max(0, Math.Min(clip.Y + clip.H, TextY + Rows) - top));
-            int y = 0;
-            for (int k = _top; k < _lines.Count && y < Rows; k++) {
+            // lines beside each other share their rows: drawing starts with the first of them, the sheets before the text
+            int from = Math.Max(0, Math.Min(_top, _lines.Count - 1)), y = 0;
+            while (from > 0 && _lines[from - 1].Shared) {
+                from--;
+            }
+            if (PageSetup != null) {
+                for (int k = from; k < _lines.Count && y < Rows; k++) {
+                    _layout.DrawSheet(s, t, _lines[k], new Rect(Bounds.X, TextY, Width, Rows), PageX, TextY + y);
+                    y += _lines[k].Rows;
+                }
+            }
+            y = 0;
+            for (int k = from; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
-                if (PageSetup != null) {
-                    _layout.DrawSheet(s, t, l, new Rect(Bounds.X, TextY, Width, Rows), PageX, TextY + y);
-                }
-                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Lead, SealX, seal, sel, r0, c0, r1, c1, _marks);
+                _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, seal, sel, r0, c0, r1, c1, _marks);
                 y += l.Rows;
+            }
+            y = 0;                              // images that start above the view reach into it
+            for (int k = from - 1; k >= 0 && y > -200; k--) {
+                RichLine l = _lines[k];
+                y -= l.Rows;
+                if (_pars[l.Par].ImagePath != null && _pars[l.Par].ImageFloat != RichFloat.None && y + l.Top + l.Height > 0) {
+                    _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, new Seal(), sel, r0, c0, r1, c1, _marks);
+                }
             }
             s.Clip = clip;
             if (Focused) {
                 int k = CaretLine();
                 RichLine l = _lines[k];
-                int row = l.Lead + l.Height - 1;
-                for (int i = _top; i < k; i++) {
+                int row = l.Top + l.Height - 1;
+                for (int i = from; i < k; i++) {
                     row += _lines[i].Rows;
                 }
-                s.CursorX = Math.Max(Bounds.X, Math.Min(Bounds.X + Width - 2, FrameX + 1 + l.Indent + l.X[_col - l.At]));
+                for (int i = k; i < from; i++) {
+                    row -= _lines[i].Rows;
+                }
+                s.CursorX = Math.Max(Bounds.X, Math.Min(Bounds.X + Width - 2, FrameX + 1 + l.Shift + l.Indent + l.X[_col - l.At]));
                 s.CursorY = TextY + Math.Min(row, Rows - 1);
                 s.CursorBlock = false;
             }
@@ -2251,11 +2323,28 @@ namespace NjTui {
                         }
                     }
                     if (_wantX < 0) {
-                        _wantX = _lines[k].X[_col - _lines[k].At];
+                        _wantX = _lines[k].Shift + _lines[k].X[_col - _lines[k].At];
                     }
                     int step = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : e.Code == KeyCode.PgUp ? -Math.Max(1, Rows - 1) : Math.Max(1, Rows - 1);
+                    int target = Math.Max(0, Math.Min(_lines.Count - 1, k + step));
+                    int low = k, high = k;                  // the lines on the caret's rows
+                    while (low > 0 && _lines[low - 1].Shared) {
+                        low--;
+                    }
+                    while (_lines[high].Shared && high + 1 < _lines.Count) {
+                        high++;
+                    }
+                    if (step < 0 ? low > 0 : high + 1 < _lines.Count) {
+                        target = step < 0 ? Math.Min(target, low - 1) : Math.Max(target, high + 1);
+                        while (target > 0 && _lines[target - 1].Shared) {
+                            target--;
+                        }
+                        while (_lines[target].Shared && target + 1 < _lines.Count && _wantX >= _lines[target + 1].Shift) {
+                            target++;
+                        }
+                    }
                     int r = _row, c = _col;
-                    MoveToLine(k + step, _wantX);
+                    MoveToLine(target, _wantX);
                     int nr = _row, nc = _col;
                     _row = r;
                     _col = c;
@@ -2344,7 +2433,11 @@ namespace NjTui {
             }
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
-                _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), _top + (e.Mouse == MouseKind.WheelDown ? 3 : -3)));
+                bool down = e.Mouse == MouseKind.WheelDown;
+                _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), _top + (down ? 3 : -3)));
+                while (_top > 0 && _top < _lines.Count && _lines[_top - 1].Shared) {
+                    _top += down ? 1 : -1;              // never between lines that share their rows
+                }
                 return true;
             }
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
@@ -2375,9 +2468,9 @@ namespace NjTui {
                 }
                 return false;
             }
-            int k = LineAtRow(e.Y - TextY);
+            int k = LineAtCell(e.X - FrameX - 1, e.Y - TextY);
             RichLine l = _lines[k];
-            int x = e.X - FrameX - 1 - l.Indent;
+            int x = e.X - FrameX - 1 - l.Shift - l.Indent;
             int col = CharPairs.Snap(_pars[l.Par].Text, _layout.ColumnAt(k, x));
             if (press && l.Target >= 0) {
                 App.Capture = null;
@@ -2385,7 +2478,7 @@ namespace NjTui {
                 ShowParagraph(l.Target);
                 return true;
             }
-            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - FrameX - 1 == l.Indent - 2 && e.Ctrl) {
+            if (press && _pars[l.Par].Task > 0 && l.At == 0 && e.X - FrameX - 1 == l.Shift + l.Indent - 2 && e.Ctrl) {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it
                 Changed();

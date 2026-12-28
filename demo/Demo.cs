@@ -277,7 +277,7 @@ namespace TuiDemo {
                 return;
             }
             if (what.StartsWith("paper:", StringComparison.Ordinal)) {
-                RichTextWindow paper = new RichTextWindow(app, "Paper", RichFeatures.Lists | RichFeatures.Layout | RichFeatures.Breaks | RichFeatures.Contents | RichFeatures.Blocks);
+                RichTextWindow paper = new RichTextWindow(app, "Paper", RichFeatures.Lists | RichFeatures.Layout | RichFeatures.Breaks | RichFeatures.Contents | RichFeatures.Blocks | RichFeatures.Image);
                 paper.Memo.Load(what.Substring(6));
                 RichPageSetup sheet = new RichPageSetup();
                 sheet.Columns = 50;
@@ -303,7 +303,7 @@ namespace TuiDemo {
                 return;
             }
             if (what.StartsWith("rich:", StringComparison.Ordinal) || what.StartsWith("share:", StringComparison.Ordinal)) {
-                RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists);
+                RichTextWindow rich = new RichTextWindow(app, "Rich", RichFeatures.Lists | RichFeatures.Image);
                 rich.Memo.Fit = what.StartsWith("share:", StringComparison.Ordinal) ? RichFit.Markdown : RichFit.Page;
                 rich.Memo.Load(what.Substring(what.IndexOf(':') + 1));
                 rich.Memo.LineSeal = delegate(int line) {

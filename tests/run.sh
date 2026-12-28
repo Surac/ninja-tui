@@ -38,6 +38,7 @@ script list list:demo/layers.md
 script mount "mount:$art/box"
 script page md:demo/page.md
 script paper paper:demo/paper.md
+script float rich:demo/float.md
 script big big:
 script icons icons:
 script wave wave:demo/wave.vcd

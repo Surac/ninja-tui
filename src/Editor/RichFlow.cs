@@ -128,12 +128,46 @@ namespace NjTui {
                 _frames.Add(f);
                 List<Placed> lines = new List<Placed>();
                 _lines.Add(lines);
-                int row = 0;
+                int row = 0, floor = 0;                     // floor: the row below the floating images of this frame
+                RichFrame room = new RichFrame(f.Width, f.Height);
+                room.Exclude.AddRange(f.Exclude);
                 while (par < doc.Pars.Count) {
                     RichPar p = doc.Pars[par];
                     if (p.Kind == (int)RichKind.Page) {
                         par++;                      // the text goes on in the next frame
                         break;
+                    }
+                    if (p.ImagePath != null && p.ImageFloat != RichFloat.None) {
+                        int wide = Math.Max(1, Math.Min(p.ImageWidth, f.Width)), high = Math.Max(1, Math.Min(p.ImageRows, f.Height));
+                        int left = p.ImageFloat == RichFloat.Right ? f.Width - wide : p.ImageFloat == RichFloat.Column ? Math.Min(p.ImageColumn, f.Width - wide) : 0;
+                        int top = row;
+                        for (int i = 0; i < room.Exclude.Count; i++) {      // below what stands in the way
+                            Rect e = room.Exclude[i];
+                            if (e.Y < top + high && e.Y + e.H > top && e.X < left + wide && e.X + e.W > left) {
+                                top = e.Y + e.H;
+                                i = -1;
+                            }
+                        }
+                        if (top + high > f.Height) {
+                            if (lines.Count > 0) {
+                                break;                          // it goes to the next frame
+                            }
+                            top = row;                          // no room anywhere: over what is in the way
+                        }
+                        Placed picture = new Placed();
+                        picture.Line = _layout.MakeLine(par, 0, 0, wide, 0);
+                        picture.Line.Height = high;
+                        picture.X = left;
+                        picture.Y = top;
+                        picture.Width = wide;
+                        lines.Add(picture);
+                        room.Exclude.Add(new Rect(left - 1, top, wide + 2, high));      // a blank column to the text
+                        floor = Math.Max(floor, top + high);
+                        par++;
+                        continue;
+                    }
+                    if (p.ImagePath != null || p.Table || RichDocument.IsBreak(p) || p.Kind == (int)RichKind.Contents) {
+                        row = Math.Max(row, floor);                 // a block goes below the floating images
                     }
                     if (p.Kind == (int)RichKind.Contents) {
                         // the entries go on over frames; at counts those already placed
@@ -141,7 +175,7 @@ namespace NjTui {
                             break;                  // the frame is full: the next one
                         }
                         List<int> headings = doc.ContentsOf(p.Depth);
-                        foreach (Rect free in Free(f, row, 1)) {
+                        foreach (Rect free in Free(room, row, 1)) {
                             Placed entry = new Placed();
                             entry.Line = _layout.MakeLine(par, 0, 0, free.W, 0);
                             entry.Line.Target = at < headings.Count ? headings[at] : -1;
@@ -167,7 +201,7 @@ namespace NjTui {
                     bool placed = false;
                     if (p.ImagePath != null) {
                         Rect widest = new Rect(0, 0, 0, 0);
-                        foreach (Rect free in Free(f, row, rows)) {
+                        foreach (Rect free in Free(room, row, rows)) {
                             widest = free.W > widest.W ? free : widest;
                         }
                         if (widest.W > 0) {
@@ -185,7 +219,7 @@ namespace NjTui {
                         }
                         continue;
                     }
-                    foreach (Rect free in Free(f, row, rows)) {
+                    foreach (Rect free in Free(room, row, rows)) {
                         int indent, w, n = p.Text.Length;
                         RichLayout.Margins(p, at, free.W, out indent, out w);
                         if (indent >= free.W || at < n && RichLayout.CharWidth(p, at) > w) {
@@ -213,7 +247,7 @@ namespace NjTui {
         }
 
         /// <summary>The free stretches of rows rows from row on, left to right, MinStretch wide at least.</summary>
-        static List<Rect> Free(RichFrame f, int row, int rows) {
+        internal static List<Rect> Free(RichFrame f, int row, int rows) {
             List<Rect> free = new List<Rect>();
             int x = 0;
             while (x < f.Width) {
@@ -247,7 +281,11 @@ namespace NjTui {
                 return 0;                       // a frame the text did not reach
             }
             List<Placed> lines = _lines[frame];
-            return lines.Count == 0 ? 0 : lines[lines.Count - 1].Y + lines[lines.Count - 1].Line.Height;
+            int used = 0;
+            for (int i = 0; i < lines.Count; i++) {
+                used = Math.Max(used, lines[i].Y + lines[i].Line.Height);
+            }
+            return used;
         }
 
         /// <summary>The first paragraph and character a frame shows; false for a frame without text.</summary>
