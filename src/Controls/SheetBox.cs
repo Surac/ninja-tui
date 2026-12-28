@@ -1093,7 +1093,7 @@ namespace NjTui {
                     int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
                     BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap, cell.Italic);
                     bool sealed_ = s.NeedsSeal(big, all.Length > 0 ? all[0] : ' ', cell.Pixels);
-                    if (sealed_) {
+                    if (sealed_ && s.SealOnly(big)) {
                         big = BigFont.Fit(all, cell.Rows, false, wrap);
                     }
                     List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);

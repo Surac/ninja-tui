@@ -263,6 +263,14 @@ namespace NjTui {
                 }
             }
             _app.ItalicSeal = Get("italic", null) == "seal" || (_app.ItalicSeal && Get("italic", null) == null);
+            string looks = Get("looks", null);
+            if (looks != null) {
+                string[] words = looks.Split(',');
+                for (int n = 2; n <= 5 && n - 2 < words.Length; n++) {
+                    StyleLook look;
+                    _app.SetStyleLook(n, Enum.TryParse(words[n - 2], true, out look) && Enum.IsDefined(look) ? look : StyleLook.Default);
+                }
+            }
             string theme = Get("theme", null);
             Theme th = theme != null ? ThemeOf(Theme.Normalize(theme)) : null;
             if (th != null) {
@@ -303,6 +311,10 @@ namespace NjTui {
             }
             if (_app.ItalicSeal || _values.ContainsKey("italic")) {
                 Set("italic", _app.ItalicSeal ? "seal" : "form");
+            }
+            string chosen = (_app.StyleLookOf(2) + "," + _app.StyleLookOf(3) + "," + _app.StyleLookOf(4) + "," + _app.StyleLookOf(5)).ToLowerInvariant();
+            if (chosen != "default,default,default,default" || _values.ContainsKey("looks")) {
+                Set("looks", chosen);
             }
             if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != _widthDefaults) {
                 Set("text.widths", _app.TextWidths.ToString());

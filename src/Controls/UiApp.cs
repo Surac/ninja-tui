@@ -491,6 +491,20 @@ namespace NjTui {
         /// <summary>The user's choice for bold and italic big text without forms of its own: a seal at the end of each run,
         /// on by default (Screen.StyleSeals).</summary>
         public bool StyleSeals { get; set; } = true;
+
+        readonly StyleLook[] _styleLooks = new StyleLook[4];
+
+        /// <summary>How bold and italic big text of a size from 2 to 5 rows shows.</summary>
+        public StyleLook StyleLookOf(int rows) {
+            return rows >= 2 && rows <= 5 ? _styleLooks[rows - 2] : StyleLook.Default;
+        }
+
+        /// <summary>Chooses how bold and italic big text of a size from 2 to 5 rows shows.</summary>
+        public void SetStyleLook(int rows, StyleLook look) {
+            if (rows >= 2 && rows <= 5) {
+                _styleLooks[rows - 2] = look;
+            }
+        }
         /// <summary>The user's choice for italic big text that is not bold: upright letters with the seal K instead of the
         /// italic ones, off by default (Screen.ItalicSeal).</summary>
         public bool ItalicSeal { get; set; }
@@ -771,6 +785,7 @@ namespace NjTui {
             s.ShapedHalf3 = ShapedHalf3;
             s.StyleSeals = StyleSeals;
             s.ItalicSeal = ItalicSeal;
+            s.StyleLooks = _styleLooks;
             s.SpacedRows = SpacedRows;
             s.ShapedBold = Theme.Rgb[Theme.Heading1 & 15];
             s.ShapedItalic = Theme.Rgb[Theme.HelpLink & 15];

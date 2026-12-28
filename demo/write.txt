@@ -1,5 +1,5 @@
-# RichMemo: a big centred heading and a justified paragraph with its seal for bold; typing works in them
-expect 🬵🬏F
+# RichMemo: a big centred heading and a justified paragraph with bold letters; typing works in them
+expect 🬲🬘🬭▌▌
 # the second paragraph lies below a small screen: to the end of the text
 keys \e[1;5F
 expect Hinter dem Seitenumbruch.

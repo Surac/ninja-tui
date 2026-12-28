@@ -981,7 +981,8 @@ namespace NjTui {
             }
             bool sealed_ = s.NeedsSeal(font, p.Text[c], p.Pixels);
             bool bold = font.Bold, italic = font.Italic;
-            if (sealed_) {
+            bool plain = sealed_ && s.SealOnly(font);
+            if (plain) {
                 font = BigFont.Get(p.Size, false);
                 style &= ~((bold ? Screen.StyleBold : 0) | (italic ? Screen.StyleItalic : 0));     // the seal says it
             }

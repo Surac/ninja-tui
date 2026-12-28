@@ -293,12 +293,18 @@ namespace NjTui {
         /// italic letters.</summary>
         public bool ItalicSeal { get; set; }
 
-        /// <summary>Bold and italic big text whose letters have no forms of their own shows the normal letters and a seal at
-        /// the end of each run (UiApp.StyleSeals).</summary>
+        /// <summary>Bold and italic big text may take seals (UiApp.StyleSeals); off: the letters alone say it.</summary>
         public bool StyleSeals { get; set; } = true;
 
-        /// <summary>A bold or italic big text of this face takes a seal here: 3 rows in block characters, and 2 rows in
-        /// formed letters. The caller then draws the normal face and puts StyleSeal behind the run.</summary>
+        internal StyleLook[] StyleLooks = new StyleLook[4];    // by rows 2 to 5 (UiApp.SetStyleLook)
+
+        /// <summary>The user's choice for bold and italic of a size from 2 to 5 rows.</summary>
+        public StyleLook LookOf(int rows) {
+            return rows >= 2 && rows <= 5 ? StyleLooks[rows - 2] : StyleLook.Default;
+        }
+
+        /// <summary>A bold or italic big text of this face takes a seal here: the caller puts StyleSeal behind the run, and
+        /// draws the normal face when SealOnly says so.</summary>
         public bool NeedsSeal(BigFont font, char c, PixelRaster? raster = null) {
             if (font == null || !font.Bold && !font.Italic) {
                 return false;
@@ -309,14 +315,32 @@ namespace NjTui {
             if (!StyleSeals) {
                 return false;
             }
+            StyleLook look = LookOf(font.Rows);
+            return look == StyleLook.Seal || look == StyleLook.Both || look == StyleLook.Default && SealsByDefault(font, c, raster);
+        }
+
+        /// <summary>A text that takes a seal here shows the normal letters, not the bold or italic ones.</summary>
+        public bool SealOnly(BigFont font) {
+            return ItalicSeal && !font.Bold || LookOf(font.Rows) != StyleLook.Both;
+        }
+
+        /// <summary>A size reads better with a seal than with its bold or italic letters: all of 2 rows, half blocks of 3
+        /// and 4 rows, bold italic half blocks of 5 rows, spaced letters up to 3 rows.</summary>
+        bool SealsByDefault(BigFont font, char c, PixelRaster? raster) {
+            if (font.Rows > 5) {
+                return false;
+            }
             if (font.Rows <= 3 && IsSpaced(font, raster)) {
                 return true;
             }
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
-            if (pixels == PixelRaster.Half && !IsSpaced(font, raster) && (font.Rows == 4 || font.Rows == 5 && font.Italic)) {
-                return true;        // half blocks have no italic letters, and no bold ones of 4 rows
+            if (pixels == PixelRaster.Sixel || IsSpaced(font, raster)) {
+                return false;
             }
-            return font.Rows == 3 && pixels != PixelRaster.Sixel || IsShaped(font, c, raster);
+            if (font.Rows == 2) {
+                return IsShaped(font, c, raster);
+            }
+            return pixels == PixelRaster.Half && (font.Rows < 5 || font.Bold && font.Italic);
         }
 
         /// <summary>The seal of a bold (F), italic (K) or bold italic (B) run: one cell, the letter in the background color

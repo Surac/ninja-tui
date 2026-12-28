@@ -24,6 +24,18 @@ namespace NjTui {
         Sixel
     }
 
+    /// <summary>How bold and italic big text of one size shows (UiApp.SetStyleLook).</summary>
+    public enum StyleLook {
+        /// <summary>As the size reads best: letters where they stay legible, else a seal.</summary>
+        Default,
+        /// <summary>The bold and italic letters.</summary>
+        Letters,
+        /// <summary>The normal letters and a seal at the end of each run.</summary>
+        Seal,
+        /// <summary>The bold and italic letters and the seal.</summary>
+        Both
+    }
+
     /// <summary>A big font of 2 to 5 screen rows, normal or bold, upright or italic. The letters of 3 to 5 rows are drawn and
     /// proportional; on 2 rows the screen shows the terminal's letters spaced, two columns each (Spaced).</summary>
     public sealed class BigFont {
@@ -40,10 +52,13 @@ namespace NjTui {
         readonly Face _quads;                           // quadrant face: 2 x 2 pixels a cell
         readonly Face _sexts;                           // sextant face: 2 x 3 pixels a cell
         // upright faces: the italic letters drawn by hand, by character, as data lines (the others are slanted)
+        readonly Dictionary<char, string> _italicHalf = new Dictionary<char, string>();
         readonly Dictionary<char, string> _italicQuads = new Dictionary<char, string>();
         readonly Dictionary<char, string> _italicSexts = new Dictionary<char, string>();
-        readonly Face _formedHalf = new Face();         // upright faces of 2 and 3 rows: the letters formed in half blocks
-        readonly Face _formedQuads = new Face();        // upright faces of 2 rows: the letters formed in quadrants
+        readonly Dictionary<char, string> _italicFormedHalf = new Dictionary<char, string>();
+        readonly Dictionary<char, string> _italicFormedQuads = new Dictionary<char, string>();
+        readonly Face _formedHalf = new Face();         // faces of 2 and 3 rows: the letters formed in half blocks
+        readonly Face _formedQuads = new Face();        // faces of 2 rows: the letters formed in quadrants
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
@@ -69,9 +84,11 @@ namespace NjTui {
             Bold = upright.Bold;
             Italic = true;
             _upright = upright;
-            // 3 rows have no italic letters in blocks (a seal says it): the upright ones serve
-            _quads = Rows == 3 ? upright._quads : new Face(upright._quads, this, 2, upright._italicQuads);
-            _sexts = Rows == 3 ? upright._sexts : new Face(upright._sexts, this, 2, upright._italicSexts);
+            _quads = new Face(upright._quads, this, 2, upright._italicQuads);
+            _sexts = new Face(upright._sexts, this, 2, upright._italicSexts);
+            // formed letters are as wide as their box: what has no italic drawing stays upright
+            _formedHalf = new Face(upright._formedHalf, this, 0, upright._italicFormedHalf);
+            _formedQuads = new Face(upright._formedQuads, this, 0, upright._italicFormedQuads);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -212,11 +229,25 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         font = all[Index(line)];
-                        formed = !line.Contains(" formed ") ? null : line.EndsWith(" half", StringComparison.Ordinal) ? font._formedHalf : font._formedQuads;
+                        bool slant = line.Contains(" italic");
                         bool quadrant = line.EndsWith(" quadrant", StringComparison.Ordinal);
                         bool sextant = line.EndsWith(" sextant", StringComparison.Ordinal);
-                        italic = !line.Contains(" italic ") ? null : quadrant ? font._italicQuads : font._italicSexts;
-                        face = formed != null ? formed : italic != null ? null : quadrant ? font._quads : sextant ? font._sexts : null;
+                        bool half = line.EndsWith(" half", StringComparison.Ordinal);
+                        formed = null;
+                        face = null;
+                        italic = null;
+                        if (line.Contains(" formed ")) {
+                            if (slant) {
+                                italic = half ? font._italicFormedHalf : font._italicFormedQuads;
+                            } else {
+                                formed = half ? font._formedHalf : font._formedQuads;
+                                face = formed;
+                            }
+                        } else if (slant) {
+                            italic = quadrant ? font._italicQuads : sextant ? font._italicSexts : font._italicHalf;
+                        } else {
+                            face = quadrant ? font._quads : sextant ? font._sexts : null;
+                        }
                         continue;
                     }
                     string[] parts = line.Split(' ');
@@ -391,8 +422,15 @@ namespace NjTui {
                 _widths[c] = Rows;
                 return pixels;
             }
+            string drawn;
+            if (_upright != null && _upright._italicHalf.TryGetValue(c, out drawn)) {
+                pixels = Steps(drawn.Split(' '));
+                _glyphs[c] = pixels;
+                _widths[c] = pixels[0].Length;
+                return pixels;
+            }
             if (_upright != null && Rows == 3) {
-                return _upright.Glyph(c);
+                return _upright.Glyph(c);               // 3 rows have no slant: too little room
             }
             if (_upright != null) {
                 pixels = Slanted(c, _upright.Glyph(c), 1);
@@ -440,7 +478,7 @@ namespace NjTui {
             if (!Has(c)) {
                 c = '?';
             }
-            if (_upright != null && (Rows == 3 || _upright._italicQuads.ContainsKey(c))) {
+            if (_upright != null && (Rows == 3 || _upright._italicHalf.ContainsKey(c) || _upright._italicQuads.ContainsKey(c))) {
                 return _upright.PixelWidth(c);          // a drawn italic letter is as wide as the upright one
             }
             Glyph(c);
@@ -474,9 +512,8 @@ namespace NjTui {
             return line.ToString();
         }
 
-        /// <summary>True when a face of 2 or 3 rows has a formed letter for a character in a raster, from the normal upright
-        /// face (bold and italic show by a seal or by color): sextants of 2 rows, quadrants of 2 rows, half blocks of 2 and
-        /// 3 rows.</summary>
+        /// <summary>True when a face of 2 or 3 rows has a formed letter for a character in a raster: sextants of 2 rows,
+        /// quadrants of 2 rows, half blocks of 2 and 3 rows.</summary>
         public bool Shaped(char c, PixelRaster raster = PixelRaster.Sextant) {
             Face face = FormedFace(raster);
             if (face == null || Drawn(c) || !face.Has(c)) {
@@ -490,14 +527,13 @@ namespace NjTui {
             if (Rows != 2 && Rows != 3) {
                 return null;
             }
-            BigFont plain = Load()[2 * (Rows - 2)];
             if (raster == PixelRaster.Half) {
-                return plain._formedHalf;
+                return _formedHalf;
             }
             if (Rows != 2) {
                 return null;
             }
-            return raster == PixelRaster.Sextant ? plain._sexts : raster == PixelRaster.Quadrant ? plain._formedQuads : null;
+            return raster == PixelRaster.Sextant ? _sexts : raster == PixelRaster.Quadrant ? _formedQuads : null;
         }
 
         /// <summary>One screen row of a text of 2 or 3 rows in a raster as code points: formed letters where the face has
@@ -581,7 +617,7 @@ namespace NjTui {
                 if (!shaped || !Shaped(c)) {
                     return false;
                 }
-                byte[][] formed = Load()[0]._sexts[c];
+                byte[][] formed = _sexts[c];
                 for (int k = 0; k < 6; k++) {
                     levels[k] = formed[3 * row + k / 2][2 * x + k % 2];
                 }
