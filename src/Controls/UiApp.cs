@@ -1167,6 +1167,18 @@ namespace NjTui {
             }
         }
 
+        // the backups AppKit has written, by window; one goes when its window is closed or its document saved
+        internal readonly Dictionary<IBackedUp, BackupCopy> Backups = new Dictionary<IBackedUp, BackupCopy>();
+
+        /// <summary>Removes the backup of a window: its document is saved or its changes are given up.</summary>
+        internal void DropBackup(IBackedUp window) {
+            BackupCopy copy;
+            if (Backups.TryGetValue(window, out copy)) {
+                copy.Delete();
+                Backups.Remove(window);
+            }
+        }
+
         /// <summary>Closes a window when it agrees.</summary>
         public bool CloseWindow(Window w) {
             if (!w.CanClose()) {
@@ -1174,6 +1186,9 @@ namespace NjTui {
             }
             Windows.Remove(w);
             _tabOrder.Remove(w);
+            if (w is IBackedUp backed) {
+                DropBackup(backed);
+            }
             if (Capture == w || Capture is Control) {
                 Capture = null;         // a window closed while it held the mouse (a drag) gets no more events
             }

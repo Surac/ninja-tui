@@ -117,11 +117,12 @@ The same in every control, window and dialog:
 
 ## Backups and recovery
 
-A program with documents of its own derives its windows from `DocumentWindow` and overrides `BackupData` (the document
-as `Save` would write it) and `DocumentPath`. With `AppKit.BackupEvery` set, changed documents are copied into
-`AppKit.BackupFolder` (beside the settings file), never over the user's files; saving, discarding and Exit remove the
-copy. `AppKit.OfferRecovery`, called once at start, offers what a program that ended otherwise left behind and hands it
-to `AppKit.Recover`, which opens it as a changed document.
+With `AppKit.BackupEvery` set, windows with unsaved changes are copied into `AppKit.BackupFolder` (beside the settings
+file), never over the user's files. That holds for every window that implements `IBackedUp`: `EditorWindow` (the text
+as saving would write it), `DocumentWindow` (override `BackupData` and `DocumentPath`) and a program's own windows,
+for example a canvas. Saving, closing and Exit remove the copy. `AppKit.OfferRecovery`, called once at start, offers
+what a program that ended otherwise left behind and hands it to `AppKit.Recover`, which opens it as a changed document
+(`Modified` true).
 
 ## Split views
 

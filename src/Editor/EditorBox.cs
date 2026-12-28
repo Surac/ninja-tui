@@ -30,6 +30,7 @@ namespace NjTui {
         /// <summary>Null: unnamed</summary>
         public string FileName { get; set; }
         bool[] _modified = new bool[1]; // shared by all views of the text
+        long[] _revision = new long[1]; // counts the changes, shared like _modified
         /// <summary>Shared by all views of the text</summary>
         public FileFormat Format { get; set; } = new FileFormat();
         List<EditorBox> _views;      // the views of this text (split editor); null: only this one
@@ -135,7 +136,19 @@ namespace NjTui {
         /// <summary>True when the text has changes that are not saved (all views of a text share it).</summary>
         public bool Modified {
             get { return _modified[0]; }
-            set { _modified[0] = value; }
+            set {
+                _modified[0] = value;
+                if (value) {
+                    _revision[0]++;
+                } else if (App != null && Host is IBackedUp backed) {
+                    App.DropBackup(backed);
+                }
+            }
+        }
+
+        /// <summary>Grows with every change of the text (all views of a text share it).</summary>
+        public long Revision {
+            get { return _revision[0]; }
         }
 
         /// <summary>Colors and folds the text (in all its views) as another language; the folds of the old one open.</summary>
@@ -160,6 +173,7 @@ namespace NjTui {
             other._undo = _undo;
             other._redo = _redo;
             other._modified = _modified;
+            other._revision = _revision;
             other._marks = _marks;
             other.Format = Format;
             other._views = _views;

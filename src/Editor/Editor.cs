@@ -184,7 +184,7 @@ namespace NjTui {
     }
 
     /// <summary>The editor window: a shell around an EditorBox (frame, title, scroll bars, the save question, split views).</summary>
-    public class EditorWindow : Window, ISplitView {
+    public class EditorWindow : Window, ISplitView, IBackedUp {
         readonly SplitBox _split;
 
         /// <summary>The box that holds the editor or, split, two views of the text, laid out to the window's size.</summary>
@@ -224,6 +224,31 @@ namespace NjTui {
             HelpContext = "window:edit";
             VBar = true;
             HBar = true;
+        }
+
+        /// <summary>The file's name (the title while it has none).</summary>
+        public string DocumentName {
+            get { return Current.FileName != null ? System.IO.Path.GetFileName(Current.FileName) : Title; }
+        }
+
+        /// <inheritdoc/>
+        public string DocumentPath {
+            get { return Current.FileName; }
+        }
+
+        /// <summary>The text has changes that are not saved (never when it is read-only).</summary>
+        public bool Modified {
+            get { return Current.Modified && !Current.ReadOnly; }
+        }
+
+        /// <inheritdoc/>
+        public long Revision {
+            get { return Current.Revision; }
+        }
+
+        /// <summary>The bytes saving would write.</summary>
+        public virtual byte[] BackupData() {
+            return Current.FileBytes();
         }
 
         /// <summary>The ruler row above the text.</summary>

@@ -45,7 +45,7 @@ namespace NjTui {
         TimeSpan _backupEvery;
         static int _backups;                // numbers the backup files of this run
 
-        /// <summary>How often changed DocumentWindows are copied into BackupFolder, never over the user's own files
+        /// <summary>How often changed windows (IBackedUp: DocumentWindow, EditorWindow) are copied into BackupFolder, never over the user's own files
         /// (zero, the default: no backups). Saving or discarding a document removes its copy.</summary>
         public TimeSpan BackupEvery {
             get { return _backupEvery; }
@@ -76,29 +76,53 @@ namespace NjTui {
         /// <summary>Writes the backup of every document that changed since its last one.</summary>
         public void BackUp() {
             for (int i = 0; i < _app.Windows.Count; i++) {
-                DocumentWindow d = _app.Windows[i] as DocumentWindow;
-                if (d == null || d.Backup != BackupState.Due) {
+                IBackedUp d = _app.Windows[i] as IBackedUp;
+                if (d == null) {
                     continue;
                 }
-                byte[] data = d.BackupData();
-                if (data == null) {
+                if (!d.Modified) {
+                    _app.DropBackup(d);
+                    continue;
+                }
+                BackupCopy copy;
+                bool written = _app.Backups.TryGetValue(d, out copy);
+                if (written && copy.Revision == d.Revision || SecondView(i)) {
                     continue;
                 }
                 try {
+                    byte[] data = d.BackupData();
+                    if (data == null) {
+                        continue;
+                    }
                     string folder = BackupsAt();
-                    string file = d.BackupFile ?? Path.Combine(folder, Environment.ProcessId + "-" + (++_backups) + "-" + DateTime.UtcNow.Ticks + ".bak");
+                    string file = written ? copy.File : Path.Combine(folder, Environment.ProcessId + "-" + (++_backups) + "-" + DateTime.UtcNow.Ticks + ".bak");
                     FileGuard.Check(file);
                     Directory.CreateDirectory(folder);
                     // first beside it, then in its place: a crash leaves the old copy or the new one
                     File.WriteAllBytes(file + ".new", data);
                     File.Move(file + ".new", file, true);
                     File.WriteAllLines(file + ".info", new string[] { Environment.ProcessId.ToString(), d.DocumentName, d.DocumentPath ?? "" });
-                    d.BackupFile = file;
-                    d.Backup = BackupState.Current;
+                    BackupCopy done = new BackupCopy();
+                    done.File = file;
+                    done.Revision = d.Revision;
+                    _app.Backups[d] = done;
                 } catch (Exception ex) {
                     _app.Message = "Cannot write the backup: " + ex.Message;
                 }
             }
+        }
+
+        /// <summary>True when the window at this place is a further view of a text that an editor before it shows: one
+        /// backup is enough.</summary>
+        bool SecondView(int place) {
+            EditorWindow editor = _app.Windows[place] as EditorWindow;
+            for (int i = 0; editor != null && i < place; i++) {
+                EditorWindow other = _app.Windows[i] as EditorWindow;
+                if (other != null && other.Current.Lines == editor.Current.Lines) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -137,11 +161,10 @@ namespace NjTui {
             }
         }
 
-        /// <summary>True when an open document writes this backup.</summary>
+        /// <summary>True when an open window writes this backup.</summary>
         bool Holds(string file) {
-            for (int i = 0; i < _app.Windows.Count; i++) {
-                DocumentWindow d = _app.Windows[i] as DocumentWindow;
-                if (d != null && d.BackupFile == file) {
+            foreach (BackupCopy copy in _app.Backups.Values) {
+                if (copy.File == file) {
                     return true;
                 }
             }
@@ -702,7 +725,9 @@ namespace NjTui {
             // every document was saved or given up: no backup stays
             BackupEvery = TimeSpan.Zero;
             for (int i = 0; i < open.Count; i++) {
-                (open[i] as DocumentWindow)?.DropBackup();
+                if (open[i] is IBackedUp backed) {
+                    _app.DropBackup(backed);
+                }
             }
             _app.Quit = true;
         }
