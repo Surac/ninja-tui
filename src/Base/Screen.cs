@@ -218,6 +218,21 @@ namespace NjTui {
         /// else in black and white.</summary>
         public bool SmoothHeadings { get; set; } = true;
 
+        /// <summary>The application's one setting for text of 2 rows: formed sextant letters (where the terminal shows
+        /// sextants), else the terminal's letters spaced.</summary>
+        public bool ShapedRows2 { get; set; }
+        /// <summary>The colors (0xRRGGBB) that mark bold, italic and both on formed letters of 2 rows (-1: none).</summary>
+        public int ShapedBold { get; set; } = -1;
+        /// <summary>See ShapedBold.</summary>
+        public int ShapedItalic { get; set; } = -1;
+        /// <summary>See ShapedBold.</summary>
+        public int ShapedBoldItalic { get; set; } = -1;
+
+        /// <summary>A character of a big text is drawn as a formed letter of 2 rows here.</summary>
+        public bool IsShaped(BigFont font, char c, PixelRaster? raster = null) {
+            return ShapedRows2 && font.Shaped(c) && Resolve(SixelUse.BigText, raster) == PixelRaster.Sextant;
+        }
+
         /// <summary>The kinds of Sixel pictures the program switched on (UiApp.SixelUses).</summary>
         public SixelUse SixelUses { get; set; }
         /// <summary>What the control or window being drawn says about Sixel (Control.Sixel, Window.Sixel).</summary>
@@ -306,6 +321,10 @@ namespace NjTui {
         /// </summary>
         public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = true, int color = -1, PixelRaster? raster = null) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
+            bool shaped = ShapedRows2 && font.Spaced && pixels == PixelRaster.Sextant;
+            if (shaped && color < 0) {                  // bold and italic show by color only
+                color = font.Bold && font.Italic ? ShapedBoldItalic : font.Bold ? ShapedBold : font.Italic ? ShapedItalic : -1;
+            }
             // whole letters only: a text that passes the right edge ends before the first letter that does not fit
             int room = Math.Min(Clip.X + Clip.W, Width) - x;
             if (y >= Clip.Y && y < Clip.Y + Clip.H && font.Measure(text) - 1 > room) {      // the blank column after the last letter may miss
@@ -320,19 +339,19 @@ namespace NjTui {
             if (pixels == PixelRaster.Sixel && BigSixel(x, y, text, font, row, a, color, smooth)) {
                 return font.Measure(text);
             }
-            if (pixels == PixelRaster.Sextant && !font.HasSextants(text)) {
+            if (pixels == PixelRaster.Sextant && !shaped && !font.HasSextants(text)) {
                 pixels = PixelRaster.Quadrant;
             }
             if (pixels == PixelRaster.Half && font.Rows >= 3 && !Ascii) {
                 pixels = PixelRaster.Quadrant;      // the letters of 3 to 5 rows are too narrow for half blocks
             }
-            int[] codes = pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
+            int[] codes = shaped ? font.ShapedRow(text, row) : pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
             string line = codes != null ? null : pixels == PixelRaster.Half ? font.Row(text, row) : font.QuadrantRow(text, row);
             int length = codes != null ? codes.Length : line.Length;
             for (int i = 0; i < length; i++) {
                 int code = codes != null ? codes[i] : line[i];
                 Put(x + i, y, code, a);
-                if (font.Spaced && code != ' ') {     // the terminal's own bold and italic
+                if (font.Spaced && !shaped && code != ' ') {     // the terminal's own bold and italic
                     SetStyle(x + i, y, (font.Bold ? StyleBold : 0) | (font.Italic ? StyleItalic : 0));
                 }
                 if (color >= 0 && code != ' ' && x + i >= Clip.X && y >= Clip.Y && x + i < Clip.X + Clip.W && y < Clip.Y + Clip.H) {
@@ -347,7 +366,7 @@ namespace NjTui {
             for (int i = 0; i < text.Length; i++) {
                 int width = font.WidthOf(text[i]);
                 for (int k = 0; k < width; k++, column++) {
-                    if (column >= Clip.X && y >= Clip.Y && column < Clip.X + Clip.W && y < Clip.Y + Clip.H && font.CellLevels(text[i], k, row, pixels, levels)) {
+                    if (column >= Clip.X && y >= Clip.Y && column < Clip.X + Clip.W && y < Clip.Y + Clip.H && font.CellLevels(text[i], k, row, pixels, levels, shaped)) {
                         GreyCell(column, y, pixels, levels, a, color);
                     }
                 }

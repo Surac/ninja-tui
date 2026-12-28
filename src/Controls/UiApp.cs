@@ -481,6 +481,8 @@ namespace NjTui {
 
         /// <summary>The user's choice for big text: grey steps, else black and white (Screen.SmoothHeadings).</summary>
         public bool SmoothHeadings { get; set; } = true;
+        /// <summary>The user's choice for text of 2 rows: formed sextant letters, else spaced (Screen.ShapedRows2).</summary>
+        public bool ShapedRows2 { get; set; }
 
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
@@ -754,6 +756,10 @@ namespace NjTui {
             s.SixelUses = SixelUses;
             s.Raster = Raster;
             s.SmoothHeadings = SmoothHeadings;
+            s.ShapedRows2 = ShapedRows2;
+            s.ShapedBold = Theme.Rgb[Theme.Heading1 & 15];
+            s.ShapedItalic = Theme.Rgb[Theme.HelpLink & 15];
+            s.ShapedBoldItalic = Theme.Rgb[Theme.Heading4 & 15];
             SixelUse before = SixelAutomatic ? s.SixelDropped : SixelUse.None;
             s.SixelDropped = SixelUse.None;         // draw with everything wanted first: what was left out may fit now
             s.SmallPictures = CanShowIcons;

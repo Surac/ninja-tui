@@ -377,6 +377,44 @@ namespace NjTui {
             return line.ToString();
         }
 
+        /// <summary>True when a 2 row face has a formed sextant letter for a character: two cells wide, from the normal
+        /// upright face (bold and italic show by color).</summary>
+        public bool Shaped(char c) {
+            if (!Spaced || Drawn(c)) {
+                return false;
+            }
+            Face face = Load()[0]._sexts;
+            return face.Has(c) && face[c][0].Length == 4;
+        }
+
+        /// <summary>One screen row of a text of a 2 row face as sextant code points: formed letters where the face has
+        /// them, else the spaced letters.</summary>
+        public int[] ShapedRow(string text, int row) {
+            int[] line = new int[Measure(text)];
+            int at = 0;
+            for (int i = 0; i < text.Length; i++) {
+                char c = text[i];
+                int width = WidthOf(c);
+                if (Shaped(c)) {
+                    byte[][] face = Load()[0]._sexts[c];
+                    for (int x = 0; x < width; x++) {
+                        line[at + x] = BlockCells.Sextant(Pattern(face, x, row, 3));
+                    }
+                } else if (Drawn(c) && _sexts.Has(c)) {
+                    for (int x = 0; x < width; x++) {
+                        line[at + x] = BlockCells.Sextant(Pattern(_sexts[c], x, row, 3));
+                    }
+                } else {
+                    string cells = Cells(c, true)[row];
+                    for (int x = 0; x < width; x++) {
+                        line[at + x] = cells[x];
+                    }
+                }
+                at += width;
+            }
+            return line;
+        }
+
         /// <summary>True when the sextant face has every character of a text.</summary>
         public bool HasSextants(string text) {
             for (int i = 0; i < text.Length; i++) {
@@ -415,9 +453,16 @@ namespace NjTui {
 
         /// <summary>The grey steps of one cell of a character in a block raster, row by row of pixels (2 for half blocks,
         /// 4 for quadrants, 6 for sextants); false where the cell shows a terminal letter instead.</summary>
-        internal bool CellLevels(char c, int x, int row, PixelRaster raster, int[] levels) {
+        internal bool CellLevels(char c, int x, int row, PixelRaster raster, int[] levels, bool shaped = false) {
             if (Spaced && !Drawn(c)) {
-                return false;
+                if (!shaped || !Shaped(c)) {
+                    return false;
+                }
+                byte[][] formed = Load()[0]._sexts[c];
+                for (int k = 0; k < 6; k++) {
+                    levels[k] = formed[3 * row + k / 2][2 * x + k % 2];
+                }
+                return true;
             }
             if (raster == PixelRaster.Half) {
                 levels[0] = Level(c, x, 2 * row);

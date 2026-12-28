@@ -227,6 +227,7 @@ namespace NjTui {
             }
             _widthDefaults = _app.TextWidths.ToString();    // what the program set before loading
             _app.TextWidths.Read(Get("text.widths", null));
+            _app.ShapedRows2 = Get("size2", null) == "formed" || (_app.ShapedRows2 && Get("size2", null) == null);
             string theme = Get("theme", null);
             Theme th = theme != null ? ThemeOf(Theme.Normalize(theme)) : null;
             if (th != null) {
@@ -249,6 +250,9 @@ namespace NjTui {
         /// <summary>Writes the settings file (theme, recent files, WriteSettings' lines, the other keys); false with a message when it fails.</summary>
         public bool Save() {
             Set("theme", _app.Theme.Name);
+            if (_app.ShapedRows2 || _values.ContainsKey("size2")) {
+                Set("size2", _app.ShapedRows2 ? "formed" : "spaced");
+            }
             if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != _widthDefaults) {
                 Set("text.widths", _app.TextWidths.ToString());
             }
