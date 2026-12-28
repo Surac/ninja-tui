@@ -678,7 +678,8 @@ namespace NjTui {
                         right = Math.Min(right, o.Left - 2);
                     }
                 }
-                int need = c.Measure(Math.Max(1, right - c.Left + 1));
+                // a list measures as high as it is now: without the spare rows it goes back to its own height
+                int need = c is ListBox || c is ListView || c is TreeView ? c.BaseH : c.Measure(Math.Max(1, right - c.Left + 1));
                 if (c == tall) {
                     need = Math.Max(need, c.BaseH + extraRows);
                 }
