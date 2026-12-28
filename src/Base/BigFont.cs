@@ -39,6 +39,9 @@ namespace NjTui {
         readonly Dictionary<char, int> _widths;
         readonly Face _quads;                           // quadrant face: 2 x 2 pixels a cell
         readonly Face _sexts;                           // sextant face: 2 x 3 pixels a cell
+        // upright faces: the italic letters drawn by hand, by character, as data lines (the others are slanted)
+        readonly Dictionary<char, string> _italicQuads = new Dictionary<char, string>();
+        readonly Dictionary<char, string> _italicSexts = new Dictionary<char, string>();
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
@@ -62,8 +65,8 @@ namespace NjTui {
             Bold = upright.Bold;
             Italic = true;
             _upright = upright;
-            _quads = new Face(upright._quads, this, 2);
-            _sexts = new Face(upright._sexts, this, 2);
+            _quads = new Face(upright._quads, this, 2, upright._italicQuads);
+            _sexts = new Face(upright._sexts, this, 2, upright._italicSexts);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -142,6 +145,7 @@ namespace NjTui {
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
                 Face face = null;                       // the block face of a section "... quadrant" or "... sextant"
+                Dictionary<char, string> italic = null; // the drawn letters of a section "... italic quadrant|sextant"
                 string line;
                 while ((line = reader.ReadLine()) != null) {
                     if (line.Length == 0 || (font == null && line[0] == '#')) {
@@ -149,13 +153,19 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         font = all[Index(line)];
-                        face = line.EndsWith(" quadrant", StringComparison.Ordinal) ? font._quads
-                            : line.EndsWith(" sextant", StringComparison.Ordinal) ? font._sexts : null;
+                        bool quadrant = line.EndsWith(" quadrant", StringComparison.Ordinal);
+                        bool sextant = line.EndsWith(" sextant", StringComparison.Ordinal);
+                        italic = !line.Contains(" italic ") ? null : quadrant ? font._italicQuads : font._italicSexts;
+                        face = italic != null ? null : quadrant ? font._quads : sextant ? font._sexts : null;
                         continue;
                     }
                     string[] parts = line.Split(' ');
                     int code = int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     char c = code > 0xFFFF ? char.ConvertFromUtf32(code)[1] : (char)code;
+                    if (italic != null) {
+                        italic[c] = line;
+                        continue;
+                    }
                     if (face != null) {
                         face.Lines[c] = line;
                         continue;
@@ -197,13 +207,15 @@ namespace NjTui {
             readonly Face _source;                      // italic: the upright face
             readonly BigFont _slanter;
             readonly int _perColumn;
+            readonly Dictionary<char, string> _drawn;   // italic: the letters drawn by hand
 
             /// <summary>A face filled from the data file.</summary>
             public Face() {
             }
 
             /// <summary>The italic face of an upright one.</summary>
-            public Face(Face source, BigFont slanter, int perColumn) {
+            public Face(Face source, BigFont slanter, int perColumn, Dictionary<char, string> drawn) {
+                _drawn = drawn;
                 _source = source;
                 _slanter = slanter;
                 _perColumn = perColumn;
@@ -224,7 +236,8 @@ namespace NjTui {
                 get {
                     byte[][] pixels;
                     if (!_pixels.TryGetValue(c, out pixels)) {
-                        pixels = _source != null ? _slanter.Slanted(c, _source[c], _perColumn) : Steps(Lines[c].Split(' '));
+                        pixels = _source == null ? Steps(Lines[c].Split(' '))
+                            : _drawn.ContainsKey(c) ? Steps(_drawn[c].Split(' ')) : _slanter.Slanted(c, _source[c], _perColumn);
                         _pixels[c] = pixels;
                     }
                     return pixels;
@@ -345,6 +358,9 @@ namespace NjTui {
         int PixelWidth(char c) {
             if (!Has(c)) {
                 c = '?';
+            }
+            if (_upright != null && _upright._italicQuads.ContainsKey(c)) {
+                return _upright.PixelWidth(c);          // a drawn italic letter is as wide as the upright one
             }
             Glyph(c);
             return _widths[c];
