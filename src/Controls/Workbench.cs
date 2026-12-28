@@ -734,7 +734,7 @@ namespace NjTui {
             if (len <= 0 || (vertical && (x < 0 || x >= s.Width)) || (!vertical && (y < 1 || y >= s.Height - 1))) {
                 return;
             }
-            byte a = hot ? Theme.TabActive : Color.Attr(Color.DarkGray, Color.DarkGray);
+            byte a = hot ? Theme.TabActive : Color.Attr(Theme.TabRow >> 4, Theme.TabRow >> 4);
             char c = s.Ascii && !hot ? (vertical ? ':' : '-') : ' ';
             for (int i = 0; i < len; i++) {
                 int cx = vertical ? x : x + i;

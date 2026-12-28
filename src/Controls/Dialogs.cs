@@ -1012,7 +1012,7 @@ namespace NjTui {
             s.Text(Bounds.X + 1, Bounds.Y, vis, Focused && _selectAll && Text.Length > 0 ? t.InputSel : field);
             if (Text.Length == 0 && Placeholder.Length > 0) {
                 string ph = Placeholder.Length > Width - 2 ? Placeholder.Substring(0, Math.Max(0, Width - 3)) + (Width > 2 ? "…" : "") : Placeholder;
-                s.Text(Bounds.X + 1, Bounds.Y, ph, Color.Attr(Color.DarkGray, (t.Input >> 4) & 15));
+                s.Text(Bounds.X + 1, Bounds.Y, ph, Color.Attr(t.MenuDisabled & 15, (t.Input >> 4) & 15));
                 for (int i = 0; i < ph.Length; i++) {
                     s.SetFgRgb(Bounds.X + 1 + i, Bounds.Y, t.DisabledRgb >= 0 ? t.DisabledRgb : 0x808080);   // dim: a hint, not text
                 }

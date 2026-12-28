@@ -83,6 +83,9 @@ namespace NjTui {
         public byte EditExec { get; set; } = Color.Attr(Color.White, Color.Cyan);
         /// <summary>Line with an error.</summary>
         public byte EditError { get; set; } = Color.Attr(Color.White, Color.Red);
+        /// <summary>The colors of the series of a chart and of the slices of a pie, as slots: in every scheme the same
+        /// order of hues (cyan, green, yellow, magenta, red, blue, text, brown).</summary>
+        public byte[] Series { get; set; } = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };
         /// <summary>Dialog body and text.</summary>
         public byte Dialog { get; set; } = Color.Attr(Color.Black, Color.LightGray);
         /// <summary>Dialog frame.</summary>
@@ -362,6 +365,7 @@ namespace NjTui {
         public static Theme Light() {
             Theme t = new Theme(true);
             t.Name = "light";
+            t.Series = new byte[] { Color.LightCyan, Color.LightGreen, Color.Brown, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.Black, Color.Red };
             t.Rgb = new int[] {
                 0x1C1C1C, 0x005FAF, 0x005F00, 0x005F87, 0xD70000, 0xAF00AF, 0x875F00, 0xDADADA,
                 0x585858, 0x0000FF, 0x005F5F, 0x005FAF, 0xAF0000, 0xAF00D7, 0xFFD787, 0xFFFFFF
@@ -385,10 +389,10 @@ namespace NjTui {
             t.EditString = Color.Attr(Color.LightRed, bg);
             t.EditDirective = Color.Attr(Color.LightMagenta, bg);
             t.EditRegister = Color.Attr(Color.LightCyan, bg);
-            t.EditType = Color.Attr(Color.Cyan, bg);
+            t.EditType = Color.Attr(Color.LightCyan, bg);
             t.EditFunction = Color.Attr(Color.Brown, bg);
-            t.EditParameter = Color.Attr(Color.Blue, bg);
-            t.EditProperty = Color.Attr(Color.DarkGray, bg);
+            t.EditParameter = Color.Attr(Color.Black, bg);
+            t.EditProperty = Color.Attr(Color.Black, bg);
             t.EditVariable = Color.Attr(Color.Red, bg);
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
@@ -527,13 +531,13 @@ namespace NjTui {
                     return Light();
                 case "highcontrast.dark":   // black page, pure colors (WCAG AAA where the slots allow)
                     return Palette(Dark(), name, new int[] {
-                        0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFFD700, 0xFFFFFF,
-                        0x262626, 0x87AFFF, 0x87FF87, 0x5FFFFF, 0xFF5F5F, 0xFF87FF, 0xFFFF00, 0xFFFFFF },
+                        0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFF8787, 0xFFFFFF,
+                        0x262626, 0x87AFFF, 0xAFFFAF, 0xAFD7FF, 0xFF875F, 0xFF87D7, 0xFFFF87, 0xFFFFFF },
                         0x000000, 0x000000, 0x1C1C1C, 0xFFFFFF, 0x808080, 0x1C1C1C, 0xFFFFFF, 0x9E9E9E);
                 case "highcontrast.light":  // white page, pure dark colors (slot 0 is the text, 15 the page)
                     return Palette(Light(), name, new int[] {
-                        0x000000, 0x00005F, 0x005F00, 0x005F5F, 0x870000, 0x5F005F, 0x870087, 0xEEEEEE,
-                        0x444444, 0x0000AF, 0x87005F, 0x000087, 0x5F0000, 0x5F00AF, 0xFFD700, 0xFFFFFF },
+                        0x000000, 0x00005F, 0x005F00, 0x005F87, 0x870000, 0x5F005F, 0x5F5F00, 0xE4E4E4,
+                        0x444444, 0x0000AF, 0x005F5F, 0x000087, 0x5F0000, 0x87005F, 0xFFD700, 0xFFFFFF },
                         0xFFFFFF, 0xFFFFFF, 0xEEEEEE, 0x000000, 0x626262, 0x000000, 0xEEEEEE, 0x444444);
             }
             return null;

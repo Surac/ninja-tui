@@ -321,7 +321,7 @@ namespace NjTui {
             int h = Math.Min(18, Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);
             d.GrowWide = false;
-            int lw = Math.Min(24, w / 3);
+            int lw = Math.Max(23, Math.Min(26, w / 3));      // room for the longest theme name
             ListBox list = new ListBox(2, 2, lw, h - 6);
             for (int i = 0; i < names.Count; i++) {
                 list.Items.Add(Theme.TitleOf(names[i]));

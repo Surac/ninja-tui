@@ -822,7 +822,7 @@ namespace NjTui {
                 }
                 if (p.Kind == 9) {
                     for (int rx = 1; rx < width - 1; rx++) {
-                        s.SetBgRgb(left + rx, y + row, 0x262626);
+                        s.SetBgRgb(left + rx, y + row, t.SideSurface.Rgb);
                     }
                 }
             }
@@ -875,7 +875,7 @@ namespace NjTui {
 
         /// <summary>Draws the number of a heading at (x, y) in the heading's font and color.</summary>
         static void DrawLabel(Screen s, Theme t, RichPar p, int x, int y) {
-            int fg = HeadingColor(p.Kind);
+            int fg = HeadingColor(p.Kind, t);
             BigFont font = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
             if (font == null) {
                 s.Text(x, y, p.Label, t.Input);
@@ -890,22 +890,27 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The colors of character c of a paragraph, 0xRRGGBB; -1 the theme's.</summary>
-        internal static void Colors(RichPar p, int c, out int fg, out int bg) {
+        /// <summary>The colors of character c of a paragraph, 0xRRGGBB; -1 the theme's. With a theme (on the screen) links,
+        /// headings and code take its colors, without one (a page to publish) the document's own fixed ones.</summary>
+        internal static void Colors(RichPar p, int c, out int fg, out int bg, Theme t = null) {
             bool link = RichDocument.IsLink(p.Style[c]);
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
             if (bgi == RichDocument.CodeBg) {
-                bg = 0x303030;
-                fg = p.Color[c] >= 0 ? p.Color[c] : 0xE0A070;
+                bg = t != null ? t.SideSurface.Rgb : 0x303030;
+                fg = p.Color[c] >= 0 ? p.Color[c] : t != null ? t.Rgb[t.HelpCode & 15] : 0xE0A070;
             } else {
                 bg = bgi != 0 ? ColorModels.Xterm(bgi - 1) : -1;
                 bool heading = p.Kind >= 1 && p.Kind <= 6;
-                fg = p.Color[c] >= 0 ? p.Color[c] : link ? 0x5599FF : heading ? HeadingColor(p.Kind) : p.Kind == 9 ? 0xD0D0D0 : p.Kind == 7 ? 0xA8A8A8 : -1;
+                fg = p.Color[c] >= 0 ? p.Color[c] : link ? (t != null ? t.Rgb[t.HelpLink & 15] : 0x5599FF) : heading ? HeadingColor(p.Kind, t)
+                    : p.Kind == 9 ? (t != null ? -1 : 0xD0D0D0) : p.Kind == 7 ? (t != null ? t.Rgb[t.HelpQuote & 15] : 0xA8A8A8) : -1;
             }
         }
 
         /// <summary>The color of a heading of a level.</summary>
-        internal static int HeadingColor(int kind) {
+        internal static int HeadingColor(int kind, Theme t = null) {
+            if (t != null) {
+                return t.Rgb[(kind == 1 ? t.Heading1 : kind == 2 ? t.Heading3 : t.Heading4) & 15];
+            }
             return kind == 1 ? 0xFFD75F : kind == 2 ? 0x87D7FF : 0xAFD787;
         }
 
@@ -925,7 +930,7 @@ namespace NjTui {
                 for (int i = 0; i < advance; i++) {
                     s.Put(x + i, y, i < mark.Length ? mark[i] : ' ', a);
                     if (!inSel) {
-                        s.SetFgRgb(x + i, y, 0x5599FF);
+                        s.SetFgRgb(x + i, y, t.Rgb[t.HelpLink & 15]);
                     }
                 }
                 return;
@@ -935,7 +940,7 @@ namespace NjTui {
             bool heading = p.Kind >= 1 && p.Kind <= 6;
             int fg = -1, bg = -1;
             if (!inSel) {
-                Colors(p, c, out fg, out bg);
+                Colors(p, c, out fg, out bg, t);
             }
             int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (link ? Screen.StyleUnderline : 0);
             BigFont font = FontOf(p, c);

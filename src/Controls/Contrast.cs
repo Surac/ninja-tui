@@ -106,6 +106,9 @@ namespace NjTui {
             Add(l, "MenuSel", t.MenuSel, Text);
             Add(l, "MenuSelHot", t.MenuSelHot, Text);
             Add(l, "MenuDisabled", t.MenuDisabled, 0);
+            for (int i = 0; i < t.Series.Length; i++) {
+                Add(l, "Series" + (i + 1), Color.Attr(t.Series[i], (t.Tool >> 4) & 15), Graphics);
+            }
             Add(l, "EditText", t.EditText, Text);
             Add(l, "EditFrame", t.EditFrame, Text);
             Add(l, "EditFrameIdle", t.EditFrameIdle, Text);

@@ -83,7 +83,6 @@ namespace NjTui {
         /// <summary>Told the values under the marker</summary>
         public event Action<string> Info;
 
-        static readonly int[] Palette = { Color.LightCyan, Color.LightGreen, Color.Yellow, Color.LightMagenta, Color.LightRed, Color.LightBlue, Color.White, Color.Brown };
 
         int[] _mask;                            // per cell: the dots set (bit row * _across + column)
         int[] _who;                             // per cell: the series that set a dot last
@@ -244,8 +243,8 @@ namespace NjTui {
                     if (m == 0) {
                         continue;
                     }
-                    int col = Palette[_who[y * _cw + x] % Palette.Length];
-                    int back = _back != null && _back[y * _cw + x] >= 0 ? Palette[_back[y * _cw + x] % Palette.Length] : bg;
+                    int col = App.Theme.Series[_who[y * _cw + x] % App.Theme.Series.Length];
+                    int back = _back != null && _back[y * _cw + x] >= 0 ? App.Theme.Series[_back[y * _cw + x] % App.Theme.Series.Length] : bg;
                     int c = s.Ascii ? '#' : BlockCells.Cell(m, _raster);
                     s.Put(px0 + x, py0 + y, c, Color.Attr(col, back));
                 }
@@ -259,7 +258,7 @@ namespace NjTui {
                     if (_bar[x] <= 0) {
                         continue;
                     }
-                    byte a = Color.Attr(Palette[_barWho[x] % Palette.Length], bg);
+                    byte a = Color.Attr(App.Theme.Series[_barWho[x] % App.Theme.Series.Length], bg);
                     int h8 = _bar[x];
                     for (int y = 0; y < _ch && h8 > 0; y++) {
                         int part = Math.Min(8, h8);
@@ -284,12 +283,12 @@ namespace NjTui {
                 int lx = b.X + Width - legendW + 1;
                 if (Kind == ChartKind.Pie) {
                     for (int i = 0; i < Data.Categories.Count && top + i < Height; i++) {
-                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
+                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(App.Theme.Series[i % App.Theme.Series.Length], bg));
                         s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Categories[i], legendW - 3), body);
                     }
                 } else {
                     for (int i = 0; i < Data.Series.Count && top + i < Height; i++) {
-                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(Palette[i % Palette.Length], bg));
+                        s.Put(lx, b.Y + top + i, s.Ascii ? '#' : '█', Color.Attr(App.Theme.Series[i % App.Theme.Series.Length], bg));
                         s.Text(lx + 2, b.Y + top + i, Hot.Shorten(Data.Series[i].Name, legendW - 3), body);
                     }
                 }
@@ -317,7 +316,7 @@ namespace NjTui {
             long key = 17;
             for (int i = 0; i < w * h; i++) {
                 if (_pix[i] != 0) {
-                    px[i] = s.Rgb[Palette[(_pix[i] - 1) % Palette.Length]];
+                    px[i] = s.Rgb[App.Theme.Series[(_pix[i] - 1) % App.Theme.Series.Length]];
                 }
                 key = unchecked(key * 31 + px[i]);
             }

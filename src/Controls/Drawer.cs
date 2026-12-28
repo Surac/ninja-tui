@@ -157,7 +157,7 @@ namespace NjTui {
                 return x;
             }
             if (Hot.Length(Title) <= width) {
-                return s.HotText(x, y, Title, attr, Color.Attr(Color.Yellow, attr >> 4));
+                return s.HotText(x, y, Title, attr, Color.Attr(App.Theme.MenuHot & 15, attr >> 4));
             }
             string cut = Hot.ShortenName(Plain, width);
             s.Text(x, y, cut, attr);
