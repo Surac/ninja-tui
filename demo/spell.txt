@@ -1,0 +1,18 @@
+# a spelling checker marks words; a right click offers its suggestions and the dictionary
+expect recieve teh letter
+rclick recieve
+expect receive
+expect Add to Dictionary
+click receive
+expect Please receive teh letter
+keys \x1a
+expect Please recieve teh letter
+rclick adress
+click Add to Dictionary
+rclick adress
+absent Add to Dictionary
+keys \e
+rclick teh letter
+click the
+expect recieve the letter at this adress
+keys \x11

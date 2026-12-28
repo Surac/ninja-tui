@@ -538,6 +538,10 @@ namespace NjTui {
             return second;
         }
 
+        /// <summary>The program's spelling checker (null: none): misspelled words are marked, a right click offers its
+        /// suggestions. Code is left alone.</summary>
+        public ISpellChecker Spelling { get; set; }
+
         /// <inheritdoc/>
         public void SyncView(Control first) {
             RichMemo f = (RichMemo)first;
@@ -546,6 +550,7 @@ namespace NjTui {
             }
             LineSeal = f.LineSeal;
             SealsRight = f.SealsRight;
+            Spelling = f.Spelling;
             Fit = f.Fit;
             DrawImage = f.DrawImage;
             _row = Math.Max(0, Math.Min(_row, _pars.Count - 1));     // the other view may have removed text
@@ -1988,6 +1993,36 @@ namespace NjTui {
 
         // ---- drawing ----
 
+        /// <summary>True for a paragraph whose words are checked: running text, not code, images or breaks.</summary>
+        static bool Prose(RichPar p) {
+            return p.ImagePath == null && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Code && p.Kind != (int)RichKind.Contents;
+        }
+
+        /// <summary>Marks the misspelled words of a line whose text's last row is screen row y.</summary>
+        void MarkSpelling(Screen s, RichLine l, int y) {
+            RichPar p = _pars[l.Par];
+            if (!Prose(p) || y < s.Clip.Y || y >= s.Clip.Y + s.Clip.H) {
+                return;
+            }
+            string text = p.Text.ToString();
+            int next = 0, at, length;
+            while (SpellWords.Next(text, ref next, out at, out length) && at < l.At + l.Length) {
+                // a word the caret stands behind is still being typed; inline code is no prose
+                if (at + length <= l.At || l.Par == _row && _col == at + length || (p.Style[at] & BgMask) >> BgShift == RichDocument.CodeBg || !Spelling.IsMisspelled(text.Substring(at, length))) {
+                    continue;
+                }
+                for (int c = Math.Max(at, l.At); c < Math.Min(at + length, l.At + l.Length); c++) {
+                    int x = FrameX + (l.Span > 0 ? l.Shift : 0) + 1 + l.Indent + l.X[c - l.At];
+                    for (int w = l.X[c - l.At + 1] - l.X[c - l.At] - 1; w >= 0; w--) {
+                        if (x + w >= s.Clip.X && x + w < s.Clip.X + s.Clip.W) {
+                            s.SetStyle(x + w, y, (p.Style[c] & 15) | Screen.StyleUnderline);
+                            s.SetFgRgb(x + w, y, SpellWords.Color);
+                        }
+                    }
+                }
+            }
+        }
+
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
         public override void Draw(Screen s) {
             Theme t = App.Theme;
@@ -2022,6 +2057,9 @@ namespace NjTui {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
                 _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, seal, sel, r0, c0, r1, c1, _marks);
+                if (Spelling != null && !(sel && l.Par >= r0 && l.Par <= r1)) {
+                    MarkSpelling(s, l, TextY + y + l.Top + l.Height - 1);
+                }
                 y += l.Rows;
             }
             y = 0;                              // images that start above the view reach into it
@@ -2430,6 +2468,22 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Edit");
+            if (Spelling != null && x >= FrameX + 1 && y >= TextY) {
+                Rewrap();
+                int k = LineAtCell(x - FrameX - 1, y - TextY), at, length;
+                RichLine l = _lines[k];
+                RichPar p = _pars[l.Par];
+                int c = _layout.ColumnAt(k, x - FrameX - 1 - l.Shift - l.Indent);
+                if (Prose(p) && SpellWords.At(Spelling, p.Text.ToString(), c, out at, out length) && (p.Style[at] & BgMask) >> BgShift != RichDocument.CodeBg) {
+                    int par = l.Par, start = at, end = at + length;
+                    SpellWords.Offer(m, Spelling, p.Text.ToString(at, length), delegate(string word) {
+                        Go(par, start, false, false);
+                        Go(par, end, true, false);
+                        InsertText(word);
+                        _doc.Break();
+                    });
+                }
+            }
             m.Add("~U~ndo", "Ctrl+Z", null, "take the last change back").Do(Undo);
             m.Add("~R~edo", "Ctrl+Y", null, "do the undone change again").Do(Redo);
             m.Separator();

@@ -72,6 +72,13 @@ namespace NjTui {
 
         /// <summary>Empties all cells of a rectangle, both corners included.</summary>
         void Clear(int firstRow, int firstColumn, int lastRow, int lastColumn);
+
+        /// <summary>True for a row the sheet does not show (a filter): the cursor, the wheel, Copy and filling pass it over,
+        /// the row numbers have a gap. Clear gets whole rectangles: a model that filters leaves its hidden rows alone there.
+        /// Rows past UsedRows are never hidden.</summary>
+        bool Hidden(int row) {
+            return false;
+        }
     }
 
     /// <summary>
@@ -481,7 +488,7 @@ namespace NjTui {
             int wide = LastColumn - left + 1;
             bool any = false;
             for (int r = _fillTop; r <= _fillBottom; r++) {
-                for (int c = _fillLeft; c <= _fillRight; c++) {
+                for (int c = _fillLeft; c <= _fillRight && !Model.Hidden(r); c++) {
                     if (r >= top && r <= LastRow && c >= left && c <= LastColumn) {
                         continue;
                     }
@@ -666,7 +673,16 @@ namespace NjTui {
             int lastRow = LastRow < int.MaxValue - 1 ? LastRow : Math.Max(FirstRow, Model.UsedRows - 1);
             int lastColumn = LastColumn < int.MaxValue - 1 ? LastColumn : Math.Max(FirstColumn, Model.UsedColumns - 1);
             StringBuilder sb = new StringBuilder();
+            bool passed = false, begun = false;
             for (int r = FirstRow; r <= lastRow; r++) {
+                if (Model.Hidden(r)) {
+                    passed = true;
+                    continue;
+                }
+                if (begun) {
+                    sb.Append('\n');
+                }
+                begun = true;
                 for (int c = FirstColumn; c <= lastColumn; c++) {
                     string text = Model.EditText(r, c) ?? "";
                     if (c > FirstColumn) {
@@ -678,15 +694,15 @@ namespace NjTui {
                         sb.Append(text);
                     }
                 }
-                if (r < lastRow) {
-                    sb.Append('\n');
-                }
             }
             _copied = sb.ToString();
             _copiedRow = FirstRow;
             _copiedColumn = FirstColumn;
             _taken = _copied;
             TextClipboard.Set(_copied);
+            if (passed) {
+                _copied = null;             // rows left out: a paste cannot tell where each line came from
+            }
         }
 
         /// <summary>Copy and then empty the selected cells.</summary>
@@ -822,6 +838,9 @@ namespace NjTui {
 
         /// <summary>Screen lines of a row: as many as its tallest cell needs, at most the rows in view.</summary>
         int RowHeight(int row) {
+            if (Model != null && Model.Hidden(row)) {
+                return 0;
+            }
             int height = 1;
             int used = Model != null ? Model.UsedColumns : 0;
             for (int c = 0; c < used && height < Body; c++) {
@@ -886,6 +905,12 @@ namespace NjTui {
         void Step(long row, long column, bool extend) {
             int r = (int)Math.Max(0, Math.Min(int.MaxValue - 1, row));
             int c = (int)Math.Max(0, Math.Min(int.MaxValue - 1, column));
+            for (int way = r < _row ? -1 : 1; Model != null && Model.Hidden(r); r += way) {
+                if (r + way < 0) {
+                    r = _row;               // nothing shown above: stay
+                    break;
+                }
+            }
             Move(extend ? _anchorRow : r, extend ? _anchorCol : c, r, c);
             ShowCursor();
         }
@@ -1030,6 +1055,9 @@ namespace NjTui {
                 int sy = r.Y + 1 + y;
                 int high = Math.Min(RowHeight(row), rows - y);
                 y += high;
+                if (high == 0) {
+                    continue;                   // a hidden row
+                }
                 bool rowPicked = row >= FirstRow && row <= LastRow;
                 byte h = rowPicked ? t.ListSel : t.ToolHot;
                 s.Fill(new Rect(r.X, sy, head - 1, high), ' ', h);
@@ -1526,7 +1554,11 @@ namespace NjTui {
                 return true;
             }
             if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown)) {
-                _top = Math.Max(PinnedRows, _top + (e.Mouse == MouseKind.WheelUp ? -3 : 3));
+                int way = e.Mouse == MouseKind.WheelUp ? -1 : 1;
+                for (int shown = 0; shown < 3 && _top + way >= PinnedRows; ) {      // three rows that are shown
+                    _top += way;
+                    shown += Model != null && Model.Hidden(_top) ? 0 : 1;
+                }
                 return true;
             }
             if (r.Contains(e.X, e.Y) && (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight)) {

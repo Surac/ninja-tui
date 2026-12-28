@@ -24,6 +24,7 @@ script gallery
 script empty
 script sixel
 script sheet sheet:
+script filter sheet:
 script rich rich:demo/notes.md
 script write write:demo/write.md
 script number write:demo/number.md
@@ -40,6 +41,8 @@ script page md:demo/page.md
 script paper paper:demo/paper.md
 script float rich:demo/float.md
 script footnote paper:demo/footnote.md
+script spell spell:demo/spell.md
+script spell spelledit:demo/spell.md
 script big big:
 script icons icons:
 script wave wave:demo/wave.vcd

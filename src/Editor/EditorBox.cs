@@ -171,10 +171,15 @@ namespace NjTui {
             other.TopL = TopL;
         }
 
+        /// <summary>The program's spelling checker (null: none): misspelled words are marked, a right click offers its
+        /// suggestions. Set it where the text is prose.</summary>
+        public ISpellChecker Spelling { get; set; }
+
         /// <inheritdoc/>
         public Control NewView() {
             EditorBox second = new EditorBox(App, Options);
             second.Host = Host;
+            second.Spelling = Spelling;
             ShareWith(second);
             second.MoveTo(CurL, CurC, false);
             second.LineEnter += delegate(int line) {
@@ -187,6 +192,7 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public void SyncView(Control first) {
+            Spelling = ((EditorBox)first).Spelling;
             CurL = Math.Max(0, Math.Min(CurL, Lines.Count - 1));
             CurC = Math.Max(0, Math.Min(CurC, Lines[CurL].Length));
             if (AnchorL >= Lines.Count) {
@@ -3473,6 +3479,22 @@ namespace NjTui {
                         }
                         col += w;
                     }
+                    if (Spelling != null) {
+                        int next = 0, at, length;
+                        while (SpellWords.Next(text, ref next, out at, out length) && at < to) {
+                            // a word the cursor stands behind is still being typed
+                            if (at + length <= from || l == CurL && CurC == at + length || sl1 >= 0 && l >= sl1 && l <= sl2 || !Spelling.IsMisspelled(text.Substring(at, length))) {
+                                continue;
+                            }
+                            for (int i = Math.Max(at, from); i < Math.Min(at + length, to); i++) {
+                                int x = ColOf(text, i) - left;
+                                if (x >= 0 && x < r.W) {
+                                    s.SetStyle(r.X + x, r.Y + y, Screen.StyleUnderline);
+                                    s.SetFgRgb(r.X + x, r.Y + y, SpellWords.Color);
+                                }
+                            }
+                        }
+                    }
                     if (Options.IndentGuides && k == 0) {
                         // in a selection or a marked line the guide keeps the colours of the cell under it
                         int depth = GuideDepth(l);
@@ -3566,6 +3588,21 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Edit");
+            int sl, from, to, sa, slen;
+            if (Spelling != null && !ReadOnly && TextArea.Contains(x, y) && RowAt(y - TextArea.Y, out sl, out from, out to)) {
+                int left = Options.WordWrap ? ColOf(Lines[sl], from) : LeftCol;
+                if (SpellWords.At(Spelling, Lines[sl], IdxOf(Lines[sl], x - TextArea.X + left), out sa, out slen)) {
+                    int line = sl, start = sa, end = sa + slen;
+                    SpellWords.Offer(m, Spelling, Lines[sl].Substring(sa, slen), delegate(string word) {
+                        AnchorL = -1;
+                        ColSel = false;
+                        _lastKind = "";                 // the correction is one step of undo of its own
+                        Delete(line, start, line, end, "spell");
+                        Insert(word, "spell");
+                        _lastKind = "";
+                    });
+                }
+            }
             m.Add("~U~ndo", "Ctrl+Z", null, "take the last change back").Do(Undo).When(delegate() { return !ReadOnly; });
             m.Add("~R~edo", "Ctrl+Y", null, "do the undone change again").Do(Redo).When(delegate() { return !ReadOnly; });
             m.Separator();

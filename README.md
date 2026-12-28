@@ -30,7 +30,7 @@ class Hello {
         using WorkbenchApp app = new WorkbenchApp();
         app.Open();
         EditorWindow w = new EditorWindow(app, new EditorOptions());
-        w.SetText("Hello, world\n");
+        w.Box.SetText("Hello, world\n");
         app.AddWindow(w);
         app.Command("app.quit", delegate() { app.Quit = true; });
         app.Bind("Ctrl+Q", "app.quit");
@@ -58,6 +58,10 @@ Footnotes (`RichFeatures.Footnotes`) are written `text[^1]` with a line `[^1]: n
 the order they stand; their texts stand at the foot of their sheet (`RichPageSetup`), of their `RichFlow` frame, or below
 the text. `RichMemo.InsertNote`, `NoteAtCaret`, `SetNote` and `AskNote` (Format menu) edit them, `RichDocument.Notes`
 lists them.
+
+A program's spelling checker (`ISpellChecker`) set as `EditorBox.Spelling` or `RichMemo.Spelling` marks misspelled
+words and offers its suggestions and "Add to Dictionary" on a right click. A sheet model that answers `Hidden` for a
+row filters it away: the row takes no line, the cursor, Copy and filling pass it over.
 
 `demo/` is a complete program that shows a window of every kind (menu Show); the build puts it into `output/demo/`.
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest

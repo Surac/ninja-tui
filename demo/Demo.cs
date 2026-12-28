@@ -61,6 +61,11 @@ namespace TuiDemo {
             return _cells.TryGetValue(((long)row << 32) | (uint)column, out text) ? text : "";
         }
 
+        // A row whose first cell starts with "~" is filtered away.
+        public bool Hidden(int row) {
+            return EditText(row, 0).StartsWith("~", StringComparison.Ordinal);
+        }
+
         // Stores or removes a text.
         public bool SetText(int row, int column, string text) {
             long key = ((long)row << 32) | (uint)column;
@@ -155,6 +160,28 @@ namespace TuiDemo {
             for (int i = 0; i < names.Length; i++) {
                 TextIcons.Draw(s, Inner.X + 1 + i % 6 * (TextIcons.Width + 1), Inner.Y + i / 6 * (TextIcons.Height + 1), TextIcons.IndexOf(names[i]), BodyAttr);
             }
+        }
+    }
+
+    // A spelling checker that knows a few typos: what a program plugs into EditorBox.Spelling and RichMemo.Spelling.
+    public sealed class DemoSpelling : ISpellChecker {
+        readonly Dictionary<string, string> _typos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+            { "teh", "the" }, { "recieve", "receive" }, { "speling", "spelling" }, { "adress", "address" } };
+
+        // True for one of the typos.
+        public bool IsMisspelled(string word) {
+            return _typos.ContainsKey(word);
+        }
+
+        // The right spelling.
+        public IList<string> Suggest(string word) {
+            string right;
+            return _typos.TryGetValue(word, out right) ? new string[] { right } : new string[0];
+        }
+
+        // The typo is a word from now on.
+        public void Add(string word) {
+            _typos.Remove(word);
         }
     }
 
@@ -274,6 +301,22 @@ namespace TuiDemo {
                 app.AddWindow(shell);
                 app.DockWindow(shell, DockSite.Editor, 0);
                 shell.Box.Connect(new LoopbackLink());
+                return;
+            }
+            if (what.StartsWith("spell:", StringComparison.Ordinal)) {          // a rich text with a spelling checker
+                RichTextWindow prose = new RichTextWindow(app, "Spelling", RichFeatures.All);
+                prose.Memo.Load(what.Substring(6));
+                prose.Memo.Spelling = new DemoSpelling();
+                app.AddWindow(prose);
+                app.DockWindow(prose, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("spelledit:", StringComparison.Ordinal)) {      // the same in the source editor
+                EditorWindow plain = new EditorWindow(app, new EditorOptions());
+                plain.Box.Load(what.Substring(10));
+                plain.Box.Spelling = new DemoSpelling();
+                app.AddWindow(plain);
+                app.DockWindow(plain, DockSite.Editor, 0);
                 return;
             }
             if (what.StartsWith("paper:", StringComparison.Ordinal)) {

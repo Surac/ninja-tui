@@ -1,0 +1,15 @@
+# rows a model hides take no line: the numbers have a gap, the cursor and Copy pass them over
+keys first\r
+keys ~second\r
+keys third\r
+absent ~second
+expect third
+keys \e[1;5H\e[B
+keys X\r
+expect X
+absent third
+keys \e[1;5H\e[1;2B\x03
+keys \e[C\x16
+absent ~second
+expect first     first
+keys \x11
