@@ -69,8 +69,9 @@ namespace NjTui {
             Bold = upright.Bold;
             Italic = true;
             _upright = upright;
-            _quads = new Face(upright._quads, this, 2, upright._italicQuads);
-            _sexts = new Face(upright._sexts, this, 2, upright._italicSexts);
+            // 3 rows have no italic letters in blocks (a seal says it): the upright ones serve
+            _quads = Rows == 3 ? upright._quads : new Face(upright._quads, this, 2, upright._italicQuads);
+            _sexts = Rows == 3 ? upright._sexts : new Face(upright._sexts, this, 2, upright._italicSexts);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -390,6 +391,9 @@ namespace NjTui {
                 _widths[c] = Rows;
                 return pixels;
             }
+            if (_upright != null && Rows == 3) {
+                return _upright.Glyph(c);
+            }
             if (_upright != null) {
                 pixels = Slanted(c, _upright.Glyph(c), 1);
                 _glyphs[c] = pixels;
@@ -436,7 +440,7 @@ namespace NjTui {
             if (!Has(c)) {
                 c = '?';
             }
-            if (_upright != null && _upright._italicQuads.ContainsKey(c)) {
+            if (_upright != null && (Rows == 3 || _upright._italicQuads.ContainsKey(c))) {
                 return _upright.PixelWidth(c);          // a drawn italic letter is as wide as the upright one
             }
             Glyph(c);

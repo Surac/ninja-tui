@@ -239,6 +239,7 @@ namespace NjTui {
                     }
                 }
             }
+            _app.ItalicSeal = Get("italic", null) == "seal" || (_app.ItalicSeal && Get("italic", null) == null);
             string theme = Get("theme", null);
             Theme th = theme != null ? ThemeOf(Theme.Normalize(theme)) : null;
             if (th != null) {
@@ -276,6 +277,9 @@ namespace NjTui {
             }
             if (!_app.StyleSeals || _values.ContainsKey("seals")) {
                 Set("seals", _app.StyleSeals ? "on" : "off");
+            }
+            if (_app.ItalicSeal || _values.ContainsKey("italic")) {
+                Set("italic", _app.ItalicSeal ? "seal" : "form");
             }
             if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != _widthDefaults) {
                 Set("text.widths", _app.TextWidths.ToString());

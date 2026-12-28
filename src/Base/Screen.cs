@@ -289,6 +289,10 @@ namespace NjTui {
             return column;
         }
 
+        /// <summary>Italic big text that is not bold shows upright letters and the seal K (UiApp.ItalicSeal); else its
+        /// italic letters.</summary>
+        public bool ItalicSeal { get; set; }
+
         /// <summary>Bold and italic big text whose letters have no forms of their own shows the normal letters and a seal at
         /// the end of each run (UiApp.StyleSeals).</summary>
         public bool StyleSeals { get; set; } = true;
@@ -296,7 +300,13 @@ namespace NjTui {
         /// <summary>A bold or italic big text of this face takes a seal here: 3 rows in block characters, and 2 rows in
         /// formed letters. The caller then draws the normal face and puts StyleSeal behind the run.</summary>
         public bool NeedsSeal(BigFont font, char c, PixelRaster? raster = null) {
-            if (!StyleSeals || font == null || !font.Bold && !font.Italic) {
+            if (font == null || !font.Bold && !font.Italic) {
+                return false;
+            }
+            if (ItalicSeal && !font.Bold) {
+                return true;        // the user wants italic alone upright with its seal
+            }
+            if (!StyleSeals) {
                 return false;
             }
             if (font.Rows <= 3 && IsSpaced(font, raster)) {

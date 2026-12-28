@@ -491,6 +491,9 @@ namespace NjTui {
         /// <summary>The user's choice for bold and italic big text without forms of its own: a seal at the end of each run,
         /// on by default (Screen.StyleSeals).</summary>
         public bool StyleSeals { get; set; } = true;
+        /// <summary>The user's choice for italic big text that is not bold: upright letters with the seal K instead of the
+        /// italic ones, off by default (Screen.ItalicSeal).</summary>
+        public bool ItalicSeal { get; set; }
 
         /// <summary>The kinds of Sixel pictures the program shows where the terminal can (a setting of the program; none by
         /// default).</summary>
@@ -767,6 +770,7 @@ namespace NjTui {
             s.ShapedRows2 = ShapedRows2;
             s.ShapedHalf3 = ShapedHalf3;
             s.StyleSeals = StyleSeals;
+            s.ItalicSeal = ItalicSeal;
             s.SpacedRows = SpacedRows;
             s.ShapedBold = Theme.Rgb[Theme.Heading1 & 15];
             s.ShapedItalic = Theme.Rgb[Theme.HelpLink & 15];
