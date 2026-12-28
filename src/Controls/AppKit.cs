@@ -229,6 +229,7 @@ namespace NjTui {
             _app.TextWidths.Read(Get("text.widths", null));
             _app.ShapedRows2 = Get("size2", null) == "formed" || (_app.ShapedRows2 && Get("size2", null) == null);
             _app.StyleSeals = Get("seals", null) == "off" ? false : Get("seals", null) == "on" || _app.StyleSeals;
+            _app.ShapedHalf3 = Get("half3", null) == "formed" || (_app.ShapedHalf3 && Get("half3", null) == null);
             string spaced = Get("spaced", null);
             if (spaced != null) {
                 _app.SpacedRows = 0;
@@ -262,6 +263,9 @@ namespace NjTui {
             Set("theme", _app.Theme.Name);
             if (_app.ShapedRows2 || _values.ContainsKey("size2")) {
                 Set("size2", _app.ShapedRows2 ? "formed" : "spaced");
+            }
+            if (_app.ShapedHalf3 || _values.ContainsKey("half3")) {
+                Set("half3", _app.ShapedHalf3 ? "formed" : "spaced");
             }
             if (_app.SpacedRows != 0 || _values.ContainsKey("spaced")) {
                 string sizes = "";

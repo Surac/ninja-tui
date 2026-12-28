@@ -228,9 +228,25 @@ namespace NjTui {
         /// <summary>See ShapedBold.</summary>
         public int ShapedBoldItalic { get; set; } = -1;
 
-        /// <summary>A character of a big text is drawn as a formed letter of 2 rows here.</summary>
+        /// <summary>The user's choice for half blocks of 3 rows: formed letters, else spaced (UiApp.ShapedHalf3).</summary>
+        public bool ShapedHalf3 { get; set; }
+
+        /// <summary>A character of a big text is drawn as a formed letter of 2 or 3 rows here.</summary>
         public bool IsShaped(BigFont font, char c, PixelRaster? raster = null) {
-            return ShapedRows2 && font.Shaped(c) && Resolve(SixelUse.BigText, raster) == PixelRaster.Sextant;
+            PixelRaster pixels = Resolve(SixelUse.BigText, raster);
+            return Formed(font, pixels) && font.Shaped(c, pixels);
+        }
+
+        /// <summary>Text of this face takes formed letters in a raster: 2 rows by ShapedRows2, 3 rows in half blocks by
+        /// ShapedHalf3.</summary>
+        bool Formed(BigFont font, PixelRaster pixels) {
+            if (pixels == PixelRaster.Sixel) {
+                return false;
+            }
+            if (font.Rows == 2) {
+                return ShapedRows2;
+            }
+            return font.Rows == 3 && pixels == PixelRaster.Half && ShapedHalf3 && !Ascii && (SpacedRows & 1 << 3) == 0;
         }
 
         /// <summary>The sizes of 3 to 5 rows the user wants as spaced terminal letters (bit n: n rows; UiApp.SpacedRows).
@@ -245,9 +261,9 @@ namespace NjTui {
             }
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
             if (font.Spaced) {
-                return !ShapedRows2 || pixels == PixelRaster.Half || pixels == PixelRaster.Quadrant;
+                return !ShapedRows2;
             }
-            return (SpacedRows & 1 << font.Rows) != 0 || font.Rows == 3 && pixels == PixelRaster.Half && !Ascii;
+            return (SpacedRows & 1 << font.Rows) != 0 || font.Rows == 3 && pixels == PixelRaster.Half && !Ascii && !ShapedHalf3;
         }
 
         /// <summary>One row of a big text of 3 to 5 rows in spaced terminal letters: each in the lowest row of its box, box
@@ -391,7 +407,7 @@ namespace NjTui {
         /// </summary>
         public int BigRow(int x, int y, string text, BigFont font, int row, byte a, bool smooth = true, int color = -1, PixelRaster? raster = null) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
-            bool shaped = ShapedRows2 && font.Spaced && pixels == PixelRaster.Sextant;
+            bool shaped = Formed(font, pixels);
             if (shaped && color < 0) {                  // bold and italic show by color only
                 color = font.Bold && font.Italic ? ShapedBoldItalic : font.Bold ? ShapedBold : font.Italic ? ShapedItalic : -1;
             }
@@ -415,10 +431,10 @@ namespace NjTui {
             if (pixels == PixelRaster.Sextant && !shaped && !font.HasSextants(text)) {
                 pixels = PixelRaster.Quadrant;
             }
-            if (pixels == PixelRaster.Half && font.Rows >= 3 && font.Rows <= 5 && !Ascii) {
+            if (pixels == PixelRaster.Half && !shaped && font.Rows >= 3 && font.Rows <= 5 && !Ascii) {
                 pixels = PixelRaster.Quadrant;      // the letters of 3 to 5 rows are too narrow for half blocks
             }
-            int[] codes = shaped ? font.ShapedRow(text, row) : pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
+            int[] codes = shaped ? font.ShapedRow(text, row, pixels) : pixels == PixelRaster.Sextant ? font.SextantRow(text, row) : null;
             string line = codes != null ? null : pixels == PixelRaster.Half ? font.Row(text, row) : font.QuadrantRow(text, row);
             int length = codes != null ? codes.Length : line.Length;
             for (int i = 0; i < length; i++) {

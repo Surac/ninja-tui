@@ -42,6 +42,8 @@ namespace NjTui {
         // upright faces: the italic letters drawn by hand, by character, as data lines (the others are slanted)
         readonly Dictionary<char, string> _italicQuads = new Dictionary<char, string>();
         readonly Dictionary<char, string> _italicSexts = new Dictionary<char, string>();
+        readonly Face _formedHalf = new Face();         // upright faces of 2 and 3 rows: the letters formed in half blocks
+        readonly Face _formedQuads = new Face();        // upright faces of 2 rows: the letters formed in quadrants
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
@@ -201,6 +203,7 @@ namespace NjTui {
                 BigFont font = null;
                 Face face = null;                       // the block face of a section "... quadrant" or "... sextant"
                 Dictionary<char, string> italic = null; // the drawn letters of a section "... italic quadrant|sextant"
+                Face formed = null;                     // the face of a section "... formed half|quadrant"
                 string line;
                 while ((line = reader.ReadLine()) != null) {
                     if (line.Length == 0 || (font == null && line[0] == '#')) {
@@ -208,10 +211,11 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         font = all[Index(line)];
+                        formed = !line.Contains(" formed ") ? null : line.EndsWith(" half", StringComparison.Ordinal) ? font._formedHalf : font._formedQuads;
                         bool quadrant = line.EndsWith(" quadrant", StringComparison.Ordinal);
                         bool sextant = line.EndsWith(" sextant", StringComparison.Ordinal);
                         italic = !line.Contains(" italic ") ? null : quadrant ? font._italicQuads : font._italicSexts;
-                        face = italic != null ? null : quadrant ? font._quads : sextant ? font._sexts : null;
+                        face = formed != null ? formed : italic != null ? null : quadrant ? font._quads : sextant ? font._sexts : null;
                         continue;
                     }
                     string[] parts = line.Split(' ');
@@ -466,35 +470,58 @@ namespace NjTui {
             return line.ToString();
         }
 
-        /// <summary>True when a 2 row face has a formed sextant letter for a character: two cells wide, from the normal
-        /// upright face (bold and italic show by color).</summary>
-        public bool Shaped(char c) {
-            if (!Spaced || Drawn(c)) {
+        /// <summary>True when a face of 2 or 3 rows has a formed letter for a character in a raster, from the normal upright
+        /// face (bold and italic show by a seal or by color): sextants of 2 rows, quadrants of 2 rows, half blocks of 2 and
+        /// 3 rows.</summary>
+        public bool Shaped(char c, PixelRaster raster = PixelRaster.Sextant) {
+            Face face = FormedFace(raster);
+            if (face == null || Drawn(c) || !face.Has(c)) {
                 return false;
             }
-            Face face = Load()[0]._sexts;
-            return face.Has(c) && face[c][0].Length == 4;
+            return raster != PixelRaster.Sextant || face[c][0].Length == 4;
         }
 
-        /// <summary>One screen row of a text of a 2 row face as sextant code points: formed letters where the face has
+        /// <summary>The face the formed letters of this size come from in a raster (null: none).</summary>
+        Face FormedFace(PixelRaster raster) {
+            if (Rows != 2 && Rows != 3) {
+                return null;
+            }
+            BigFont plain = Load()[2 * (Rows - 2)];
+            if (raster == PixelRaster.Half) {
+                return plain._formedHalf;
+            }
+            if (Rows != 2) {
+                return null;
+            }
+            return raster == PixelRaster.Sextant ? plain._sexts : raster == PixelRaster.Quadrant ? plain._formedQuads : null;
+        }
+
+        /// <summary>One screen row of a text of 2 or 3 rows in a raster as code points: formed letters where the face has
         /// them, else the spaced letters.</summary>
-        public int[] ShapedRow(string text, int row) {
+        public int[] ShapedRow(string text, int row, PixelRaster raster = PixelRaster.Sextant) {
             int[] line = new int[Measure(text)];
             int at = 0;
             for (int i = 0; i < text.Length; i++) {
                 char c = text[i];
                 int width = WidthOf(c);
-                if (Shaped(c)) {
-                    byte[][] face = Load()[0]._sexts[c];
+                if (Shaped(c, raster)) {
+                    byte[][] face = FormedFace(raster)[c];
                     for (int x = 0; x < width; x++) {
-                        line[at + x] = BlockCells.Sextant(Pattern(face, x, row, 3));
+                        if (raster == PixelRaster.Sextant) {
+                            line[at + x] = BlockCells.Sextant(Pattern(face, x, row, 3));
+                        } else if (raster == PixelRaster.Quadrant) {
+                            line[at + x] = BlockCells.Quadrant(Pattern(face, x, row, 2));
+                        } else {
+                            bool top = face[2 * row][x] >= SetLevel, bottom = face[2 * row + 1][x] >= SetLevel;
+                            line[at + x] = top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' ';
+                        }
                     }
-                } else if (Drawn(c) && _sexts.Has(c)) {
+                } else if (Drawn(c) && raster == PixelRaster.Sextant && _sexts.Has(c)) {
                     for (int x = 0; x < width; x++) {
                         line[at + x] = BlockCells.Sextant(Pattern(_sexts[c], x, row, 3));
                     }
                 } else {
-                    string cells = Cells(c, true)[row];
+                    string cells = Cells(c, raster != PixelRaster.Half)[row];
                     for (int x = 0; x < width; x++) {
                         line[at + x] = cells[x];
                     }
@@ -543,6 +570,9 @@ namespace NjTui {
         /// <summary>The grey steps of one cell of a character in a block raster, row by row of pixels (2 for half blocks,
         /// 4 for quadrants, 6 for sextants); false where the cell shows a terminal letter instead.</summary>
         internal bool CellLevels(char c, int x, int row, PixelRaster raster, int[] levels, bool shaped = false) {
+            if (shaped && raster != PixelRaster.Sextant && Shaped(c, raster)) {
+                return false;                       // the half and quadrant letters are black and white
+            }
             if (Spaced && !Drawn(c)) {
                 if (!shaped || !Shaped(c)) {
                     return false;
