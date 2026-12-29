@@ -142,6 +142,13 @@ A window class (`…Window`) is the shell around a control. It does not repeat t
 and listens to. Windows that split have `window.Current`, the view with the keys: cursor, selection and commands go
 there.
 
+## Solo mode
+
+`UiApp.Solo` gives the editor area to one window, for a part of a program that works like an application of its own:
+no other tabs stand beside it, it has no close button, and Ctrl+W, Alt+F3 and `CloseWindow` leave it open. The other
+editor windows stay in `Windows`, unseen. An editor window that is added or activated meanwhile floats above it. With
+`Solo = null` the tabs come back and those windows dock again.
+
 ## Layout
 
 | Path | What |

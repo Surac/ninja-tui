@@ -1125,6 +1125,9 @@ namespace NjTui {
 
         /// <summary>Brings a window to the front.</summary>
         public void Activate(Window w) {
+            if (HiddenBySolo(w)) {
+                FloatOverSolo(w);
+            }
             Windows.Remove(w);
             Windows.Add(w);
             if (!_tabOrder.Contains(w)) {
@@ -1196,6 +1199,9 @@ namespace NjTui {
 
         /// <summary>Closes a window when it agrees.</summary>
         public bool CloseWindow(Window w) {
+            if (w == _solo) {
+                return true;            // it stays, and a "close all" goes on; set Solo to null to close it
+            }
             if (!w.CanClose()) {
                 return false;
             }
@@ -1212,6 +1218,10 @@ namespace NjTui {
             }
             if (_floatDrag == w) {
                 _floatDrag = null;
+            }
+            _soloFloats.Remove(w);
+            if (_solo != null) {
+                ShowSoloFront();
             }
             CompactGroups();
             return true;

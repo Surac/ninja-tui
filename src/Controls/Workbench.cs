@@ -268,6 +268,20 @@ namespace NjTui {
 
         /// <summary>Puts a window into a dock site (and editor group); it becomes the front tab there.</summary>
         public void DockWindow(Window w, DockSite site, int group) {
+            if (_solo != null) {
+                if (w == _solo && site != DockSite.Editor) {
+                    return;                     // the solo window stays where it is
+                }
+                if (w != _solo && site == DockSite.Editor) {
+                    w.HomeDock = site;          // it floats above the solo window until that ends (see Activate)
+                    w.HomeGroup = Math.Max(0, Math.Min(group, EditorGroups - 1));
+                    w.Dock = site;
+                    w.Group = w.HomeGroup;
+                    Activate(w);
+                    return;
+                }
+                _soloFloats.Remove(w);          // moved somewhere by hand: it stays there
+            }
             if (site != DockSite.Float) {
                 w.HomeDock = site;
                 w.HomeGroup = group;
@@ -292,7 +306,7 @@ namespace NjTui {
             List<Window> list = new List<Window>();
             for (int i = 0; i < _tabOrder.Count; i++) {
                 Window w = _tabOrder[i];
-                if (w.Dock == site && (group < 0 || GroupOf(w) == group) && Windows.Contains(w)) {
+                if (w.Dock == site && (group < 0 || GroupOf(w) == group) && !HiddenBySolo(w) && Windows.Contains(w)) {
                     list.Add(w);
                 }
             }
@@ -303,7 +317,7 @@ namespace NjTui {
         public Window FrontOf(DockSite site, int group) {
             for (int i = Windows.Count - 1; i >= 0; i--) {
                 Window w = Windows[i];
-                if (w.Dock == site && (group < 0 || GroupOf(w) == group)) {
+                if (w.Dock == site && (group < 0 || GroupOf(w) == group) && !HiddenBySolo(w)) {
                     return w;
                 }
             }
@@ -347,6 +361,9 @@ namespace NjTui {
 
         /// <summary>Group of a window in its site, limited to the groups that exist.</summary>
         public int GroupOf(Window w) {
+            if (w == _solo) {
+                return 0;
+            }
             return Stacks(w.Dock) ? Math.Max(0, Math.Min(w.Group, GroupsOf(w.Dock) - 1)) : 0;
         }
 
@@ -406,6 +423,10 @@ namespace NjTui {
             int x = x0;
             bool dragged = _groupW.Count >= cols - 1 && cols > 1;
             int first = 0;
+            if (_solo != null) {
+                list.Add(MakeArea(DockSite.Editor, 0, new Rect(x0, top, x1 - x0, edH)));
+                return list;
+            }
             for (int c = 0; c < cols; c++) {
                 int w = c == cols - 1 ? x1 - x : dragged ? _groupW[c] : total / cols;
                 w = Math.Max(narrow, Math.Min(w, x1 - x - (cols - 1 - c) * (narrow + 1)));
@@ -876,13 +897,13 @@ namespace NjTui {
                 Window w = tabs[i];
                 bool isFront = w == front;
                 byte a = isFront ? (focus ? Theme.TabActive : Theme.TabFront) : Theme.Tab;   // the front tab is a block
-                int room = end - x - (w.Closable ? 2 : 0) - 2 - (fit < tabs.Count ? OverflowCells : 0);    // the text between its blanks
+                int room = end - x - (TabCloses(w) ? 2 : 0) - 2 - (fit < tabs.Count ? OverflowCells : 0);    // the text between its blanks
                 string t = Hot.ShortenName(TabText(w), Math.Min(w == front ? TabMaxWidth : max, room));
                 if (t.Length < 1) {
                     break;
                 }
                 int len = t.Length + 2;
-                if (w != ActiveWindow && PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + len + (w.Closable ? 2 : 0)) {
+                if (w != ActiveWindow && PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + len + (TabCloses(w) ? 2 : 0)) {
                     a = Theme.Hover;
                 }
                 // every tab stands between two brackets in the frame line, so that tabs read as tabs; the front tab
@@ -890,7 +911,7 @@ namespace NjTui {
                 s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : isFront && focus ? '╡' : '┤', line);
                 s.Text(x, ar.Tabs.Y, " " + t + " ", a);
                 if (isFront) {
-                    for (int k = 0; k < len + (w.Closable ? 2 : 0); k++) {
+                    for (int k = 0; k < len + (TabCloses(w) ? 2 : 0); k++) {
                         s.SetStyle(x + k, ar.Tabs.Y, Screen.StyleBold);
                     }
                 }
@@ -899,7 +920,7 @@ namespace NjTui {
                 h.W = w;
                 _tabHits.Add(h);
                 x += len;
-                if (w.Closable) {
+                if (TabCloses(w)) {
                     s.Text(x, ar.Tabs.Y, s.Ascii ? "x " : "× ", a);
                     TabHit c = new TabHit();
                     c.R = new Rect(x, ar.Tabs.Y, 2, 1);
@@ -949,7 +970,7 @@ namespace NjTui {
 
         /// <summary>Cells a tab takes in the row with its text cut to max: brackets, blanks, text, close mark, line cell.</summary>
         int TabCells(Window w, int max) {
-            return Math.Min(max, TabText(w).Length) + 2 + (w.Closable ? 2 : 0) + 3;
+            return Math.Min(max, TabText(w).Length) + 2 + (TabCloses(w) ? 2 : 0) + 3;
         }
 
         Window _tabFront;                       // DrawTabs: the front tab and the share of the others
@@ -1267,7 +1288,7 @@ namespace NjTui {
                             CloseWindow(h.W);
                         } else {
                             Activate(h.W);
-                            _tabDrag = h.W;
+                            _tabDrag = h.W == _solo ? null : h.W;
                             _tabMoved = false;
                         }
                         return true;
@@ -1444,7 +1465,7 @@ namespace NjTui {
             for (int i = 0; i < areas.Count; i++) {
                 DockArea ar = areas[i];
                 Rect r = ar.All;
-                if (!r.Contains(x, y) || (tabRowOnly && !ar.Tabs.Contains(x, y))) {
+                if (!r.Contains(x, y) || (tabRowOnly && !ar.Tabs.Contains(x, y)) || (_solo != null && ar.Site == DockSite.Editor)) {
                     continue;
                 }
                 bool alone = w.Dock == ar.Site && GroupOf(w) == ar.Group && TabsOf(ar.Site, ar.Group).Count <= 1;
@@ -1625,7 +1646,7 @@ namespace NjTui {
         public void CompactGroups() {
             CompactSide(DockSite.Left);
             CompactSide(DockSite.Right);
-            for (int g = EditorGroups - 1; g >= 0 && EditorGroups > 1; g--) {
+            for (int g = EditorGroups - 1; g >= 0 && EditorGroups > 1 && _solo == null; g--) {
                 if (FrontOf(DockSite.Editor, g) != null) {
                     continue;
                 }
@@ -1664,7 +1685,7 @@ namespace NjTui {
         /// <summary>Moves the active editor into the next group (a new one when it is in the last group).</summary>
         public void SplitEditor() {
             Window w = ActiveWindow;
-            if (w == null || w.Dock != DockSite.Editor) {
+            if (w == null || w.Dock != DockSite.Editor || _solo != null) {
                 return;
             }
             int g = EditorGroupOf(w) + 1;

@@ -160,6 +160,9 @@ namespace NjTui {
                 Activate(aw);
                 return;
             }
+            if (Solo != null) {
+                return;
+            }
             EditorWindow e = aw as EditorWindow;
             if (e == null || e.Dock != DockSite.Editor) {
                 e = this.ActiveEditor();
@@ -271,17 +274,30 @@ namespace NjTui {
                 return;
             }
             if (dir > 0) {
-                Activate(Windows[0]);
+                for (int i = 0; i < Windows.Count; i++) {
+                    if (!HiddenBySolo(Windows[i])) {
+                        Activate(Windows[i]);
+                        return;
+                    }
+                }
             } else {
                 Window w = Windows[Windows.Count - 1];
                 Windows.Remove(w);
                 Windows.Insert(0, w);
-                Activate(Windows[Windows.Count - 1]);
+                for (int i = Windows.Count - 1; i >= 0; i--) {
+                    if (!HiddenBySolo(Windows[i])) {
+                        Activate(Windows[i]);
+                        return;
+                    }
+                }
             }
         }
 
         /// <summary>Every editor in its own group (at most MaxEditorGroups).</summary>
         public void TileEditorGroups() {
+            if (Solo != null) {
+                return;
+            }
             int g = 0;
             for (int i = 0; i < Windows.Count; i++) {
                 if (Windows[i].Dock == DockSite.Editor) {
@@ -295,6 +311,9 @@ namespace NjTui {
 
         /// <summary>All editors back into one group.</summary>
         public void JoinEditorGroups() {
+            if (Solo != null) {
+                return;
+            }
             for (int i = 0; i < Windows.Count; i++) {
                 if (Windows[i].Dock == DockSite.Editor) {
                     Windows[i].Group = 0;
@@ -335,8 +354,10 @@ namespace NjTui {
             List<TitleButton> list = new List<TitleButton>();
             DockSite site = ar.Site;
             if (site == DockSite.Editor) {
-                list.Add(CommandButton('◨', '|', "split: the file once more beside it", "view.split", null));
-                list.Add(CommandButton('⬓', '-', "split down: the file once more below it", "view.splitdown", null));
+                if (Solo == null) {
+                    list.Add(CommandButton('◨', '|', "split: the file once more beside it", "view.split", null));
+                    list.Add(CommandButton('⬓', '-', "split down: the file once more below it", "view.splitdown", null));
+                }
                 list.Add(CommandButton('□', 'O', "editors maximized on/off (Alt+Z)", "window.zoom", delegate() { return Maximized; }));
             } else if (site == DockSite.Bottom) {
                 list.Add(CommandButton('□', 'O', "panel maximized on/off", "view.panelmax", delegate() { return PanelMaximized; }));
@@ -384,8 +405,10 @@ namespace NjTui {
                 m.Separator();
             }
             if (site == DockSite.Editor) {
-                Entry(m, "Split Editor", "view.split", "the file once more in a new editor group at the right", null);
-                Entry(m, "Split Editor Down", "view.splitdown", "the file once more in a new editor group below", null);
+                if (Solo == null) {
+                    Entry(m, "Split Editor", "view.split", "the file once more in a new editor group at the right", null);
+                    Entry(m, "Split Editor Down", "view.splitdown", "the file once more in a new editor group below", null);
+                }
                 Entry(m, "Maximize Editors", "window.zoom", "editors use the whole screen (Alt+Z)", delegate() { return Maximized; });
             } else if (site == DockSite.Bottom) {
                 Entry(m, "Maximize Panel", "view.panelmax", "the panel uses the whole height", delegate() { return PanelMaximized; });
@@ -398,7 +421,7 @@ namespace NjTui {
                 Entry(m, "Collapse to a Strip", col, "a narrow strip with the titles; click a title to open it again", null);
                 Entry(m, "Hide", hide, "the area disappears; the View menu shows it again", null);
             }
-            if (front != null && front.Dockable) {
+            if (front != null && front.Dockable && front != Solo) {
                 if (m.Items.Count > 0) {
                     m.Separator();
                 }
@@ -416,7 +439,7 @@ namespace NjTui {
                 }
                 Entry(m, "Float", "view.float", front.Title + " as a free window", null);
             }
-            if (front != null && front.Closable) {
+            if (front != null && front.Closable && front != Solo) {
                 m.Separator();
                 Entry(m, "Close", "window.close", "close " + front.Title + " (Alt+F3)", null);
             }
