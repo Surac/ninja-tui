@@ -70,15 +70,92 @@ namespace NjTui {
         Resize
     }
 
+    /// <summary>Where the keys of a text with frames go (RichMemo.FrameState).</summary>
+    public enum RichFrameState {
+        /// <summary>Into the text</summary>
+        Text,
+        /// <summary>A frame is selected: the keys move and size it</summary>
+        Selected,
+        /// <summary>The frame's editor has them</summary>
+        Editing
+    }
+
     public sealed partial class RichMemo {
+        RichFrameState _frameState;
+        Control _editor;                        // the control in the frame that is edited
+        bool _editClick;                        // a press on the selected frame: released where it was, it edits
         int _frame = -1;                        // the selected frame
         RichFrameDrag _frameDrag;
         int _grabX, _grabY;                     // where in the frame the drag began
+        int _pressX, _pressY;                   // where the button went down
 
         /// <summary>A frame was double clicked, or Enter pressed while it is selected.</summary>
         public event Action<int> FrameActivated;
         /// <summary>Another frame or none is selected.</summary>
         public event Action FrameSelected;
+
+        /// <summary>Gives the control that edits frame i in place (a RichMemo of its text, a sheet, any control), or null
+        /// when the frame has none; then Enter and a double click raise FrameActivated. The control is put over the frame
+        /// and gets the keys and the mouse until Esc or a click elsewhere.</summary>
+        public Func<int, Control> FrameEditor { get; set; }
+        /// <summary>The editor of a frame was closed; the program takes its content over (SetFrame makes it a step of
+        /// Undo).</summary>
+        public event Action<int> FrameEditEnded;
+
+        /// <summary>Where the keys go now.</summary>
+        public RichFrameState FrameState {
+            get { return _frameState; }
+        }
+
+        /// <summary>The control that edits a frame now (null: none).</summary>
+        public Control EditingControl {
+            get { return _editor; }
+        }
+
+        /// <summary>Puts the editor of frame i over it and gives it the keys; false when FrameEditor has none.</summary>
+        public bool BeginFrameEdit(int i) {
+            if (i < 0 || i >= _doc.PageFrames.Length || PageSetup == null || FrameEditor == null) {
+                return false;
+            }
+            Control editor = FrameEditor(i);
+            if (editor == null) {
+                return false;
+            }
+            SelectedFrame = i;
+            EndFrameEdit();
+            editor.App = App;
+            editor.Host = Host;
+            editor.FocusRule = delegate() {
+                return Focused;
+            };
+            _editor = editor;
+            _frameState = RichFrameState.Editing;
+            PlaceEditor();
+            return true;
+        }
+
+        /// <summary>Closes the editor; the frame stays selected.</summary>
+        public void EndFrameEdit() {
+            if (_frameState != RichFrameState.Editing) {
+                return;
+            }
+            if (App != null && App.Capture == _editor) {
+                App.Capture = null;
+            }
+            _editor = null;
+            _frameState = RichFrameState.Selected;
+            FrameEditEnded?.Invoke(_frame);
+        }
+
+        /// <summary>Puts the editor where the selected frame stands on the screen.</summary>
+        void PlaceEditor() {
+            RichPageFrame f = _doc.PageFrames[_frame];
+            int page = Math.Min(f.Master ? 0 : f.Page, Math.Max(0, _layout.PageCount - 1));
+            Rect at = new Rect(PageX + f.Column, TextOrigin() + _layout.SheetTop(page) + f.Row, f.Width, f.Height);
+            _editor.Width = at.W;
+            _editor.Height = at.H;
+            _editor.Bounds = at;
+        }
 
         /// <summary>Draws what is in a frame: the screen (clipped to what is in view), the frame and its rectangle, which
         /// may reach outside the view. Without it a frame shows its Data in a box.</summary>
@@ -109,7 +186,9 @@ namespace NjTui {
                 if (frame == _frame) {
                     return;
                 }
+                EndFrameEdit();
                 _frame = frame;
+                _frameState = frame < 0 ? RichFrameState.Text : RichFrameState.Selected;
                 _frameDrag = RichFrameDrag.None;
                 _doc.Break();
                 FrameSelected?.Invoke();
@@ -124,9 +203,9 @@ namespace NjTui {
                     all.Add(f.Kept());
                 }
             }
+            SelectedFrame = -1;
             _doc.PageFrames = all.ToArray();
             _doc.Touched();
-            SelectedFrame = -1;
         }
 
         /// <summary>Puts a frame on top of the others (Features.Frames) and returns its number (-1: not possible).</summary>
@@ -226,11 +305,26 @@ namespace NjTui {
 
         /// <summary>The mouse on the frames: selects, moves, sizes, activates. False when the click is the text's.</summary>
         bool FrameMouse(KeyEvent e) {
+            if (_frameState == RichFrameState.Editing) {
+                Rect b = _editor.Bounds;
+                bool inside = e.X >= b.X && e.X < b.X + b.W && e.Y >= b.Y && e.Y < b.Y + b.H && e.Y >= TextY && e.Y < TextY + Rows;
+                if (inside || App.Capture == _editor) {
+                    _editor.OnMouse(e);
+                    return true;
+                }
+                if (e.Mouse != MouseKind.Press) {
+                    return false;
+                }
+                EndFrameEdit();
+            }
             if (_frameDrag != RichFrameDrag.None && App.Capture == this && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
                 if (SelectedFrame >= 0) {
                     RichPageFrame f = _doc.PageFrames[_frame];
                     int page = f.Master ? 0 : f.Page;
                     int column = e.X - PageX, row = e.Y - TextOrigin() - _layout.SheetTop(Math.Min(page, _layout.PageCount - 1));
+                    if (e.X - PageX != _pressX || e.Y != _pressY) {
+                        _editClick = false;
+                    }
                     if (_frameDrag == RichFrameDrag.Move) {
                         PlaceFrame(column - _grabX, row - _grabY, f.Width, f.Height);
                     } else {
@@ -241,6 +335,10 @@ namespace NjTui {
                     _frameDrag = RichFrameDrag.None;
                     App.Capture = null;
                     _doc.Break();
+                    if (_editClick) {
+                        _editClick = false;
+                        BeginFrameEdit(_frame);
+                    }
                 }
                 return true;
             }
@@ -255,14 +353,20 @@ namespace NjTui {
                 }
                 return false;
             }
+            bool again = i == SelectedFrame;
             SelectedFrame = i;
             if (e.Button != 0) {
                 return false;                       // the program's context menu
             }
             if (e.Clicks >= 2) {
-                FrameActivated?.Invoke(i);
+                if (!BeginFrameEdit(i)) {
+                    FrameActivated?.Invoke(i);
+                }
                 return true;
             }
+            _editClick = again;
+            _pressX = e.X - PageX;
+            _pressY = e.Y;
             _frameDrag = e.X == at.X + at.W - 1 && e.Y == at.Y + at.H - 1 ? RichFrameDrag.Resize : RichFrameDrag.Move;
             _grabX = e.X - at.X;
             _grabY = e.Y - at.Y;
@@ -274,6 +378,16 @@ namespace NjTui {
         /// <summary>The keys while a frame is selected: arrows move, with Shift size, Del removes, Enter activates, Tab goes
         /// to the next frame, Esc back to the text; typing is not for the text then. False for keys of the whole text.</summary>
         bool FrameKey(KeyEvent e) {
+            if (_frameState == RichFrameState.Editing) {
+                if (_editor.OnKey(e)) {
+                    return true;
+                }
+                if (e.Code == KeyCode.Esc) {
+                    EndFrameEdit();
+                    return true;
+                }
+                return false;
+            }
             if (SelectedFrame < 0 || PageSetup == null || e.Alt) {
                 return false;
             }
@@ -294,7 +408,9 @@ namespace NjTui {
                     SelectedFrame = -1;
                     return true;
                 case KeyCode.Enter:
-                    FrameActivated?.Invoke(_frame);
+                    if (!BeginFrameEdit(_frame)) {
+                        FrameActivated?.Invoke(_frame);
+                    }
                     return true;
                 case KeyCode.Del:
                 case KeyCode.Backspace:

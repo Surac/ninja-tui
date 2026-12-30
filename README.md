@@ -184,7 +184,12 @@ column and row (margins included), the text flows around it (`Wrap`), and a `Mas
 the program save them, with its own text in `Data`. `DrawFrame` draws what is in a frame (characters or a Sixel
 picture). A click selects a frame, dragging moves it, its lower right corner sizes it; while it is selected the arrows
 move it, Shift+arrows size it, Tab goes to the next, Del removes, Enter or a double click raises `FrameActivated`, Esc
-goes back to the text. Master frames stay locked to the text's clicks unless `MastersLocked` is off. Try
+goes back to the text. Master frames stay locked to the text's clicks unless `MastersLocked` is off.
+
+`FrameEditor` gives a control for a frame (a `RichMemo` of its text, a sheet, any control): a second click on the
+selected frame, a double click or Enter then writes in it right on the page, and Esc or a click elsewhere ends it with
+`FrameEditEnded`, where the program takes the content over (`SetFrame`, one step of Undo; while writing, Ctrl+Z is the
+editor's own). `FrameState` says where the keys go. Try
 `tui-demo pageframes:demo/pageframes.md`.
 
 ## File transfer in the terminal

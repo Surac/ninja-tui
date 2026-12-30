@@ -347,11 +347,17 @@ namespace TuiDemo {
                     new RichPageFrame { Column = 30, Row = 4, Width = 18, Height = 5, Data = "Picture" },
                     new RichPageFrame { Column = 2, Row = 0, Width = 12, Height = 3, Data = "Master", Master = true }
                 });
-                layout.Memo.FrameActivated += delegate(int i) {
-                    string data = app.InputBox("Frame", "~T~ext", layout.Memo.Frames[i].Data);
-                    if (data != null) {
+                RichMemo writer = null;
+                layout.Memo.FrameEditor = delegate(int i) {
+                    writer = new RichMemo(0, 0, 1, 1);
+                    writer.Features = RichFeatures.Text;
+                    writer.SetMarkdown(layout.Memo.Frames[i].Data);
+                    return writer;
+                };
+                layout.Memo.FrameEditEnded += delegate(int i) {
+                    if (i >= 0 && i < layout.Memo.Frames.Count) {
                         RichPageFrame f = layout.Memo.Frames[i];
-                        f.Data = data;
+                        f.Data = writer.ToMarkdown().Trim();
                         layout.Memo.SetFrame(i, f);
                     }
                 };

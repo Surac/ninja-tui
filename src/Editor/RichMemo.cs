@@ -201,6 +201,7 @@ namespace NjTui {
             set {
                 _doc = value ?? new RichDocument();
                 _layout.Document = _doc;
+                SelectedFrame = -1;
                 Home();
             }
         }
@@ -245,6 +246,7 @@ namespace NjTui {
         public RichPageSetup PageSetup {
             get { return _layout.Pages; }
             set {
+                SelectedFrame = -1;
                 _layout.Pages = value;
                 _followRow = -1;
                 _top = 0;
@@ -506,6 +508,9 @@ namespace NjTui {
             get { return _doc.Features; }
             set {
                 _doc.Features = value;
+                if (_frame >= _doc.PageFrames.Length) {
+                    SelectedFrame = -1;
+                }
                 _pendStyle &= _doc.StyleMask;
             }
         }
@@ -540,6 +545,12 @@ namespace NjTui {
             };
             second.DrawFrame = DrawFrame;
             second.MastersLocked = MastersLocked;
+            second.FrameEditor = FrameEditor;
+            second.FrameEditEnded += delegate(int i) {
+                if (FrameEditEnded != null) {
+                    FrameEditEnded(i);
+                }
+            };
             second.FrameActivated += delegate(int i) {
                 if (FrameActivated != null) {
                     FrameActivated(i);
@@ -867,6 +878,9 @@ namespace NjTui {
         /// <summary>Takes the last change back.</summary>
         public void Undo() {
             if (_doc.Undo(ref _row, ref _col)) {
+                if (_frame >= _doc.PageFrames.Length) {
+                    SelectedFrame = -1;
+                }
                 _ar = -1;
                 Changed();
             }
@@ -875,6 +889,9 @@ namespace NjTui {
         /// <summary>Makes the change again that Undo took back.</summary>
         public void Redo() {
             if (_doc.Redo(ref _row, ref _col)) {
+                if (_frame >= _doc.PageFrames.Length) {
+                    SelectedFrame = -1;
+                }
                 _ar = -1;
                 Changed();
             }
@@ -2173,6 +2190,10 @@ namespace NjTui {
             if (PageSetup != null) {
                 _layout.DrawFrames(s, t, PageX, TextOrigin(), SelectedFrame);
             }
+            if (_frameState == RichFrameState.Editing) {
+                PlaceEditor();
+                _editor.DrawState(s);
+            }
             s.Clip = clip;
             if (Focused && SelectedFrame < 0) {
                 int k = CaretLine();
@@ -2255,6 +2276,9 @@ namespace NjTui {
             }
             if (FrameKey(e)) {
                 return true;
+            }
+            if (_frameState == RichFrameState.Editing) {
+                return false;                       // the window's keys, not the text's
             }
             if (WikiLinks && e.Code == KeyCode.Enter && e.Ctrl && LinkClicked != null) {
                 string target = WikiTargetAtCaret();

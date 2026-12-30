@@ -8,17 +8,38 @@ press \e[B
 press \e[B
 press \e[C
 press \e[1;2C
+# Enter writes in the frame, Esc goes back; the new content is one step of Undo
 keys \r
 wait 300
-expect Text
+keys big
+wait 300
+expect big
 keys \e
 wait 700
+expect big
+press \x1a
+wait 300
+absent bigPicture
 press \x1a
 press \x1a
 press \x1a
 press \x1a
 keys \e
 wait 300
+# a second click writes as well; a click elsewhere ends it
+click Picture
+wait 700
+click Picture
+wait 700
+keys more
+wait 300
+expect more
+click Paragraph 1
+wait 700
+expect more
+press \x1a
+wait 300
+absent more
 # Del removes it, the text closes up; Ctrl+Z brings it back
 click Picture
 wait 700
