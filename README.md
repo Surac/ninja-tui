@@ -149,6 +149,13 @@ no other tabs stand beside it, it has no close button, and Ctrl+W, Alt+F3 and `C
 editor windows stay in `Windows`, unseen. An editor window that is added or activated meanwhile floats above it. With
 `Solo = null` the tabs come back and those windows dock again.
 
+## File transfer in the terminal
+
+The terminal window sends and receives files with YMODEM (`Ymodem.cs`, after Chuck Forsberg's
+[XMODEM/YMODEM Protocol Reference](https://techheap.packetizer.com/communications/modems/xmodem-ymodem_reference.html)):
+menu entries "Send with YMODEM" (the other side runs `rb`) and "Receive with YMODEM" (the other side runs `sb FILE`),
+over every link. While a transfer runs, XON/XOFF filtering and Telnet's text translation are off (`ITermBinary`).
+
 ## Layout
 
 | Path | What |

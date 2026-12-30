@@ -37,7 +37,14 @@ namespace NjTui {
     }
 
     /// <summary>A serial port link: Send writes, a thread reads; DTR, RTS and break can be set while it is open.</summary>
-    public sealed class SerialLink : ITermLink {
+    public sealed class SerialLink : ITermLink, ITermBinary {
+        /// <inheritdoc/>
+        public void SetBinary(bool on) {
+            if (_flow != null) {
+                _flow.Binary = on;
+            }
+        }
+
         /// <summary>The usual bit rates.</summary>
         public static readonly int[] Bauds = { 300, 600, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1000000, 2000000, 3000000 };
 

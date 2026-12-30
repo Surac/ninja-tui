@@ -381,6 +381,16 @@ namespace NjTui {
         public void Receive(byte[] data) {
             RxBytes += data.Length;
             Log(data, false);
+            if (_transfer != null) {
+                int used = _transfer.Input(data, Environment.TickCount64);
+                if (!_transfer.Over || used >= data.Length) {
+                    return;
+                }
+                byte[] rest = new byte[data.Length - used];         // the host's text after the transfer
+                Array.Copy(data, used, rest, 0, rest.Length);
+                data = rest;
+                EndTransferLink();
+            }
             if (_capture != null) {
                 try {
                     _capture.Write(data, 0, data.Length);
@@ -415,7 +425,7 @@ namespace NjTui {
 
         /// <summary>Sends bytes; echo shows them on the screen.</summary>
         void Send(byte[] data, bool echo) {
-            if (data.Length == 0) {
+            if (data.Length == 0 || Transferring) {       // a key or a reply would land in the middle of a block
                 return;
             }
             TxBytes += data.Length;
@@ -985,6 +995,8 @@ namespace NjTui {
             Opt(m, "Send ~T~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
             Opt(m, "Send B~y~tes (Hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
             Opt(m, "Send ~F~ile...", "the bytes of a file", null, AskSendFile);
+            Opt(m, "Send with YMODE~M~...", "a file with its name and checked blocks; the other side runs rb", null, AskYmodemSend);
+            Opt(m, "Recei~v~e with YMODEM...", "files into a folder; the other side runs sb FILE", null, AskYmodemReceive);
             m.Separator();
             Opt(m, _capture == null ? "Capt~u~re to File..." : "Stop Capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
             m.Separator();
@@ -1060,6 +1072,134 @@ namespace NjTui {
             } catch (Exception ex) {
                 App.MessageBox("Send File", ex.Message, "O~K~");
             }
+        }
+
+        YmodemTransfer _transfer;               // the running YMODEM transfer (null: none)
+        ITermLink _transferLink;
+
+        /// <summary>True while a YMODEM transfer has the link.</summary>
+        public bool Transferring {
+            get { return _transfer != null && !_transfer.Over; }
+        }
+
+        /// <summary>Stops the running transfer and tells the other side.</summary>
+        public void CancelTransfer() {
+            if (_transfer != null) {
+                _transfer.Cancel();
+            }
+        }
+
+        /// <summary>Asks for a file and sends it with YMODEM.</summary>
+        public void AskYmodemSend() {
+            if (!CanTransfer("Send with YMODEM")) {
+                return;
+            }
+            string p = FileDialog.Ask(App, "Send with YMODEM", "*", false, Folder);
+            if (p != null) {
+                SendYmodem(new string[] { p });
+            }
+        }
+
+        /// <summary>Asks for a folder and receives into it with YMODEM.</summary>
+        public void AskYmodemReceive() {
+            if (!CanTransfer("Receive with YMODEM")) {
+                return;
+            }
+            string p = FileDialog.AskFolder(App, "Receive with YMODEM Into", Folder);
+            if (p != null) {
+                ReceiveYmodem(p);
+            }
+        }
+
+        /// <summary>Sends files with YMODEM, showing the progress until it is over; true when all went through.</summary>
+        public bool SendYmodem(IEnumerable<string> files) {
+            if (!CanTransfer("Send with YMODEM")) {
+                return false;
+            }
+            BeginTransferLink();
+            return RunTransfer("Send with YMODEM", YmodemTransfer.Sending(files, SendRaw, Environment.TickCount64));
+        }
+
+        /// <summary>Receives into a folder with YMODEM, showing the progress until it is over; true when it went well.</summary>
+        public bool ReceiveYmodem(string folder) {
+            if (!CanTransfer("Receive with YMODEM")) {
+                return false;
+            }
+            BeginTransferLink();
+            return RunTransfer("Receive with YMODEM", YmodemTransfer.Receiving(folder, SendRaw, Environment.TickCount64));
+        }
+
+        /// <summary>True when there is a link and no transfer yet, else says why not.</summary>
+        bool CanTransfer(string title) {
+            if (_link != null && !Transferring) {
+                return true;
+            }
+            App.MessageBox(title, _link == null ? "The terminal is not connected." : "A transfer is running.", "O~K~");
+            return false;
+        }
+
+        /// <summary>Makes the link pass every byte as it is.</summary>
+        void BeginTransferLink() {
+            _transferLink = _link;
+            ITermBinary b = _transferLink as ITermBinary;
+            if (b != null) {
+                b.SetBinary(true);
+            }
+        }
+
+        /// <summary>Sends a transfer's bytes: counted and logged, never echoed.</summary>
+        void SendRaw(byte[] data) {
+            if (_link == null || _link != _transferLink) {
+                return;
+            }
+            TxBytes += data.Length;
+            Log(data, true);
+            _link.Send(data);
+        }
+
+        /// <summary>Gives the link back to the terminal.</summary>
+        void EndTransferLink() {
+            ITermBinary b = _transferLink as ITermBinary;
+            if (b != null && _transferLink == _link) {
+                b.SetBinary(false);
+            }
+            _transferLink = null;
+            _transfer = null;
+        }
+
+        /// <summary>The progress box of a transfer: it runs the clock and closes itself when the transfer is over.</summary>
+        bool RunTransfer(string title, YmodemTransfer t) {
+            _transfer = t;
+            int w = Math.Min(64, App.Screen.Width);
+            Dialog d = new Dialog(title, 0, 0);
+            d.Center(w, 9, App);
+            d.Add(new ProgressBar(2, 2, w - 6, t));
+            Button cancel = new Button(w / 2 - 5, 5, "Cancel", DialogResult.Cancelled);
+            d.Add(cancel);
+            d.FocusOn(cancel);
+            UiTimer clock = App.Every(100, delegate() {
+                t.Tick(Environment.TickCount64);
+                if (_link != _transferLink) {
+                    t.Cancel();                     // the connection went away
+                }
+                if (t.Over) {
+                    d.Close(DialogResult.Ok);
+                }
+            });
+            App.Exec(d);
+            clock.Stop();
+            t.Cancel();                             // the box was closed by hand
+            if (_transfer == t) {
+                EndTransferLink();
+            }
+            if (t.State == YmodemTransfer.Stage.Done) {
+                App.Message = title + ": " + (t.Finished.Count == 1 ? t.Finished[0] : t.Finished.Count + " files") + " done";
+                return true;
+            }
+            if (!t.CancelRequested) {
+                App.MessageBox(title, t.Error + ".", "O~K~");
+            }
+            return false;
         }
 
         /// <summary>Stops a running capture, else asks for a file and starts one.</summary>

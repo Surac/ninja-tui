@@ -37,6 +37,12 @@ namespace NjTui {
         void SetSize(int cols, int rows, string type);
     }
 
+    /// <summary>A link that changes bytes on the way (flow control, Telnet) and can be told to pass every byte as it is.</summary>
+    public interface ITermBinary {
+        /// <summary>On for a file transfer, off again after it.</summary>
+        void SetBinary(bool on);
+    }
+
     /// <summary>Holds what a link receives (and its end) until the window has set its handlers, then passes it on.</summary>
     sealed class LinkInbox {
         readonly object _lock = new object();
@@ -186,8 +192,18 @@ namespace NjTui {
             }
         }
 
+        /// <summary>True while every byte is data (a file transfer): XON and XOFF are not obeyed.</summary>
+        public volatile bool Binary;
+
         /// <summary>Takes XOFF and XON out of the received bytes and obeys them; returns how many bytes are left.</summary>
         public int Filter(byte[] data, int n) {
+            if (Binary) {
+                lock (_queue) {
+                    _stopped = false;
+                    Monitor.PulseAll(_queue);
+                }
+                return n;
+            }
             int kept = 0;
             for (int i = 0; i < n; i++) {
                 if (data[i] == 0x11 || data[i] == 0x13) {
@@ -234,7 +250,14 @@ namespace NjTui {
     }
 
     /// <summary>A raw TCP connection (no Telnet negotiation).</summary>
-    public sealed class TcpLink : ITermLink {
+    public sealed class TcpLink : ITermLink, ITermBinary {
+        /// <inheritdoc/>
+        public void SetBinary(bool on) {
+            if (_flow != null) {
+                _flow.Binary = on;
+            }
+        }
+
         readonly TcpClient _client;
         readonly NetworkStream _stream;
         readonly string _name;
@@ -269,6 +292,9 @@ namespace NjTui {
                 throw new IOException("no answer from " + host + ":" + port);
             }
             _client.NoDelay = true;
+            // Telnet's Synch sends "IAC DM" with one byte as TCP urgent data (RFC 854): it stays in the stream, else a
+            // lone DM shows up on the screen
+            _client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.OutOfBandInline, true);
             _stream = _client.GetStream();
             if (xonxoffBaud > 0) {
                 _flow = new FlowSender(Write, xonxoffBaud);
@@ -449,9 +475,12 @@ namespace NjTui {
     /// A Telnet connection: commands from the host are answered (we take ECHO and SUPPRESS-GO-AHEAD from it, offer
     /// TERMINAL-TYPE and NAWS, refuse the rest), data bytes 255 are doubled, a lone CR goes out as CR NUL (RFC 854).
     /// </summary>
-    public sealed class TelnetLink : ITermLink, ITermSize {
+    public sealed class TelnetLink : ITermLink, ITermSize, ITermBinary {
         const byte IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240;
-        const byte ECHO = 1, SGA = 3, TTYPE = 24, NAWS = 31;
+        const byte BINARY = 0, ECHO = 1, SGA = 3, TTYPE = 24, NAWS = 31;
+        volatile bool _binary;                  // a file transfer: binary in both directions asked for (RFC 856)
+        volatile bool _sendBinary, _receiveBinary;  // the host agreed (DO BINARY, WILL BINARY)
+        bool _cr;                               // the last data byte received was a CR
         readonly TcpLink _tcp;
         /// <summary>Where the Telnet filter stands: in the data or inside a command.</summary>
         enum Filtering {
@@ -500,7 +529,11 @@ namespace NjTui {
                         if (b == IAC) {
                             _state = Filtering.Command;
                         } else {
-                            outData.Add(b);
+                            // a host that did not agree to binary still sends a bare CR as CR NUL (RFC 854)
+                            if (!(_binary && !_receiveBinary && _cr && b == 0)) {
+                                outData.Add(b);
+                            }
+                            _cr = b == 13;
                         }
                         break;
                     case Filtering.Command:
@@ -549,6 +582,19 @@ namespace NjTui {
 
         /// <summary>The answer to DO, DONT, WILL or WONT for an option.</summary>
         void Negotiate(byte verb, byte opt, List<byte> answer) {
+            if (opt == BINARY) {
+                if (verb == DO || verb == DONT) {
+                    _sendBinary = verb == DO && _binary;
+                } else {
+                    _receiveBinary = verb == WILL && _binary;
+                }
+                if (!_binary && (verb == DO || verb == WILL)) {      // else it answers our own request: no reply to that
+                    answer.Add(IAC);
+                    answer.Add(verb == DO ? WONT : DONT);
+                    answer.Add(opt);
+                }
+                return;
+            }
             if (verb == DO) {
                 bool ok = opt == TTYPE || opt == NAWS;
                 answer.Add(IAC);
@@ -614,13 +660,23 @@ namespace NjTui {
         }
 
         /// <inheritdoc/>
+        public void SetBinary(bool on) {
+            _binary = on;
+            if (!on) {
+                _sendBinary = false;
+                _receiveBinary = false;
+            }
+            _tcp.Send(new byte[] { IAC, on ? WILL : WONT, BINARY, IAC, on ? DO : DONT, BINARY });
+        }
+
+        /// <inheritdoc/>
         public void Send(byte[] data) {
             List<byte> o = new List<byte>(data.Length + 8);
             for (int i = 0; i < data.Length; i++) {
                 o.Add(data[i]);
                 if (data[i] == IAC) {
                     o.Add(IAC);
-                } else if (data[i] == 13 && (i + 1 >= data.Length || data[i + 1] != 10)) {
+                } else if (data[i] == 13 && !_sendBinary && (_binary || i + 1 >= data.Length || data[i + 1] != 10)) {
                     o.Add(0);
                 }
             }
