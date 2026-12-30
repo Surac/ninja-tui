@@ -1,0 +1,9 @@
+# the rendered page: brackets are gone, a link is followed by a click
+expect the garden
+absent [[
+click the garden
+wait 300
+expect Link wiki:Garden Notes
+click #green
+wait 300
+expect Link tag:green

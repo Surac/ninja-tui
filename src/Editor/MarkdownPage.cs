@@ -48,6 +48,8 @@ namespace NjTui {
     sealed class MarkdownPage {
         public const int FgShift = 8, BgShift = 17;    // a style value: 8 style bits, the xterm colour + 1, the background + 1
         public List<string> Source = new List<string>();
+        public bool WikiLinks;          // [[Name]] and #tag are links (WikiText)
+        bool _laidWiki;
         public bool TaskLinks;          // the task boxes are links "task:<source line>"
         public bool BigHeadings;        // headings "#" to "####" in the big fonts, all six in their own colors
         public Theme Th;
@@ -106,13 +108,14 @@ namespace NjTui {
         /// <summary>Lays the page out when the width, the theme or the text (Width -1) changed.</summary>
         public void Layout(Theme theme, int width) {
             width = Math.Max(1, width);
-            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings;
+            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings && _laidWiki == WikiLinks;
             if (same && !Changed) {
                 return;
             }
             Th = theme;
             Width = width;
             _laidTasks = TaskLinks;
+            _laidWiki = WikiLinks;
             _laidBig = BigHeadings;
             Changed = false;
             HitLine = -1;
@@ -793,7 +796,29 @@ namespace NjTui {
                     style |= (ColorModels.Nearest(r.Back) + 1) << BgShift;
                 }
                 byte a = r.Link != null ? t.HelpLink : r.Code ? t.HelpCode : r.Strike ? t.HelpQuote : normal;     // bold and italic show by their form
-                words.Add(r.Text);
+                string text = r.Text;
+                if (WikiLinks && r.Link == null && !r.Code) {
+                    int from = 0, done = 0;
+                    WikiSpan span;
+                    while (WikiText.Next(text, ref from, out span)) {
+                        if (span.Start > done) {
+                            words.Add(text.Substring(done, span.Start - done));
+                            attrs.Add(a);
+                            targets.Add(null);
+                            styles.Add(style);
+                        }
+                        words.Add(text.Substring(span.LabelStart, span.LabelLength));
+                        attrs.Add(t.HelpLink);
+                        targets.Add(span.Target);
+                        styles.Add(style);
+                        done = span.Start + span.Length;
+                    }
+                    if (done == text.Length && done > 0) {
+                        continue;
+                    }
+                    text = text.Substring(done);
+                }
+                words.Add(text);
                 attrs.Add(a);
                 targets.Add(r.Link);
                 styles.Add(style);

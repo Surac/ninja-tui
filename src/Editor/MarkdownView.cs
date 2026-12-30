@@ -42,6 +42,22 @@ namespace NjTui {
         /// <summary>The seals stand at the right edge instead of the left one.</summary>
         public bool SealsRight { get; set; }
 
+        /// <summary>Shows [[Name]], [[Name#Heading]], [[Name|Text]] and #tag as links: following one raises LinkClicked with
+        /// "wiki:Name#Heading" or "tag:name". Off unless a program sets it.</summary>
+        public bool WikiLinks {
+            get { return _page.WikiLinks; }
+            set { _page.WikiLinks = value; }
+        }
+
+        /// <summary>A wiki link or a tag was followed (WikiLinks).</summary>
+        public event Action<string> LinkClicked;
+
+        /// <summary>Scrolls to a heading, given by its text or its anchor ("#my-heading"); false when there is none.</summary>
+        public bool GoToAnchor(string heading) {
+            MarkdownPage p = Laid();
+            return p.GoToAnchor(heading) || p.GoToAnchor(HelpSystem.Slug(heading.TrimStart('#')));
+        }
+
         /// <summary>The page is online help: it takes the help's share of the window, not Markdown's.</summary>
         public bool HelpPage { get; set; }
 
@@ -60,6 +76,11 @@ namespace NjTui {
             second.App = App;
             second.Host = Host;
             second.SyncView(this);
+            second.LinkClicked += delegate(string target) {
+                if (LinkClicked != null) {
+                    LinkClicked(target);
+                }
+            };
             second.PageShown += delegate(string path) {
                 if (PageShown != null) {
                     PageShown(path);
@@ -86,6 +107,7 @@ namespace NjTui {
             LineSeal = f.LineSeal;
             SealsRight = f.SealsRight;
             HelpPage = f.HelpPage;
+            WikiLinks = f.WikiLinks;
         }
 
         /// <inheritdoc/>
@@ -329,6 +351,12 @@ namespace NjTui {
 
         /// <summary>Follows a link target.</summary>
         void Follow(string target) {
+            if (WikiLinks && (target.StartsWith("wiki:", StringComparison.Ordinal) || target.StartsWith("tag:", StringComparison.Ordinal))) {
+                if (LinkClicked != null) {
+                    LinkClicked(target);
+                }
+                return;
+            }
             if (target.StartsWith("task:", StringComparison.Ordinal)) {
                 TickTask(int.Parse(target.Substring(5)));
                 return;

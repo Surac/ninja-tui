@@ -1,0 +1,30 @@
+# wiki links and tags in rich text: a click follows, "[[" offers names
+expect See [[Plan]]
+click Next Steps]]
+wait 300
+expect Link wiki:Plan#Next Steps
+click #todo/today
+wait 300
+expect Link tag:todo/today
+# the list of names opens after "[[", the arrows choose, Enter takes
+press \e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[F
+keys \r[[
+wait 300
+expect Shopping
+keys g
+wait 300
+expect Garden Notes
+absent Shopping
+keys \r
+wait 300
+expect [[Garden Notes]]
+keys \x20[[
+wait 300
+expect Shopping
+keys \e
+wait 700
+absent Shopping
+expect [[Garden Notes]] [[
+keys P\t
+wait 300
+expect [[Plan]]

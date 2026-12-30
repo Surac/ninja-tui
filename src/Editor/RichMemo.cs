@@ -563,6 +563,8 @@ namespace NjTui {
             if (_ar >= _pars.Count || _ar >= 0 && _ac > _pars[_ar].Text.Length) {
                 _ar = -1;
             }
+            WikiLinks = ((RichMemo)first).WikiLinks;
+            WikiSuggest = ((RichMemo)first).WikiSuggest;
         }
 
         /// <inheritdoc/>
@@ -1566,6 +1568,7 @@ namespace NjTui {
 
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
+            string text = anchor.TrimStart('#').Trim();
             string want = RichDocument.Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
             for (int i = 0; i < _pars.Count; i++) {
@@ -1573,7 +1576,7 @@ namespace NjTui {
                     continue;
                 }
                 string slug = RichDocument.Slug(_pars[i].Text.ToString().Replace(RichDocument.NoteChar.ToString(), ""));
-                if (slug == raw || slug == want) {
+                if (slug == raw || slug == want || string.Equals(_pars[i].Text.ToString().Trim(), text, StringComparison.OrdinalIgnoreCase)) {
                     Rewrap();
                     for (int k = 0; k < _lines.Count; k++) {
                         if (_lines[k].Par == i) {
@@ -2073,6 +2076,9 @@ namespace NjTui {
                 if (Spelling != null && !(sel && l.Par >= r0 && l.Par <= r1)) {
                     MarkSpelling(s, l, TextY + y + l.Top + l.Height - 1);
                 }
+                if (WikiLinks && !(sel && l.Par >= r0 && l.Par <= r1)) {
+                    MarkWiki(s, t, l, TextY + y + l.Top + l.Height - 1);
+                }
                 y += l.Rows;
             }
             y = 0;                              // images that start above the view reach into it
@@ -2103,6 +2109,9 @@ namespace NjTui {
             }
             if (MaxScrollX > 0 && Width > 2) {
                 ScrollLane.DrawH(s, t, Bounds.X, LaneY, Width - 1, (t.List >> 4) & 15, PageColumns, Math.Min(_scrollX, MaxScrollX), ViewColumns);
+            }
+            if (_offers != null && Focused) {
+                DrawOffers(s, t);
             }
         }
 
@@ -2157,6 +2166,28 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style and alignment keys, copy, cut and paste; Tab moves list items, else it and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (_offers != null && OfferKey(e)) {
+                return true;
+            }
+            if (WikiLinks && e.Code == KeyCode.Enter && e.Ctrl && LinkClicked != null) {
+                string target = WikiTargetAtCaret();
+                if (target != null) {
+                    LinkClicked(target);
+                    return true;
+                }
+            }
+            bool typing = (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) || (_offers != null && e.Code == KeyCode.Backspace);
+            bool used = EditKey(e);
+            if (typing && used) {
+                Offer();
+            } else {
+                _offers = null;
+            }
+            return used;
+        }
+
+        /// <summary>The keys of the text itself.</summary>
+        bool EditKey(KeyEvent e) {
             if (e.Code == KeyCode.F3 && !e.Ctrl && !e.Alt) {
                 FindNext(e.Shift);
                 return true;
@@ -2556,6 +2587,9 @@ namespace NjTui {
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
         /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (_offers != null && OfferMouse(e)) {
+                return true;
+            }
             if (MaxScrollX > 0) {
                 if (e.Mouse == MouseKind.WheelLeft || e.Mouse == MouseKind.WheelRight) {
                     _scrollX = Math.Max(0, Math.Min(MaxScrollX, _scrollX + (e.Mouse == MouseKind.WheelRight ? 4 : -4)));
@@ -2618,6 +2652,9 @@ namespace NjTui {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it
                 Changed();
+                return true;
+            }
+            if (press && !e.Shift && e.Clicks <= 1 && WikiClick(l, x)) {
                 return true;
             }
             if (press && LinkClicked != null && e.Ctrl && x >= l.X[0] && x < l.X[l.Length]) {

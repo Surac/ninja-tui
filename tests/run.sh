@@ -48,6 +48,9 @@ script icons icons:
 script wave wave:demo/wave.vcd
 script semantic demo/semantic.c
 script term term:
+# the script types into the text: it works on a copy of the page
+script wiki notes:demo/wiki.md
+script wikiview wikiview:demo/wiki.md
 script keys
 script find demo/Demo.cs
 script paste rich:demo/empty.txt

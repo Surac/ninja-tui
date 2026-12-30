@@ -154,6 +154,16 @@ editor windows stay in `Windows`, unseen. An editor window that is added or acti
 `TermBox.LinkFilter` puts something of the program's around every link the terminal connects, to watch or answer what
 comes over it; `TermBox.BaseLink` is the link under it.
 
+## Wiki links and tags for notes
+
+With `WikiLinks` on (off unless a program sets it), `RichMemo` and `MarkdownView` show `[[Name]]`,
+`[[Name#Heading]]`, `[[Name|Text]]` and `#tag` as links. A click follows one (in `RichMemo` also Ctrl+Enter at the
+cursor, where the terminal tells it from Enter; `WikiTargetAtCaret` lets a program bind its own key) and raises
+`LinkClicked` with `wiki:Name#Heading` or `tag:name`. `RichMemo` keeps the text as written and editable;
+`MarkdownView` shows the name without brackets. `RichMemo.WikiSuggest` gives the names offered after `[[`: arrows
+choose, Enter or Tab puts `Name]]`, Esc closes. `GoToAnchor` takes a heading's text or its anchor. Try
+`tui-demo notes:demo/wiki.md` and `tui-demo wikiview:demo/wiki.md`.
+
 ## File transfer in the terminal
 
 The terminal sends and receives files over every link with XMODEM (checksum, CRC, 1K blocks), YMODEM, ZMODEM (CRC-16

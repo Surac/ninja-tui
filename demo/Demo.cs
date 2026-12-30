@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -357,6 +357,43 @@ namespace TuiDemo {
                 };
                 app.AddWindow(rich);
                 app.DockWindow(rich, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("notes:", StringComparison.Ordinal)) {
+                RichTextWindow notes = new RichTextWindow(app, "Notes", RichFeatures.Lists | RichFeatures.Blocks | RichFeatures.Link);
+                notes.Memo.Load(what.Substring(6));
+                notes.Memo.WikiLinks = true;
+                notes.Memo.WikiSuggest = delegate(string prefix) {
+                    string[] names = { "Garden Notes", "Plan", "Shopping" };
+                    List<string> found = new List<string>();
+                    for (int i = 0; i < names.Length; i++) {
+                        if (names[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+                            found.Add(names[i]);
+                        }
+                    }
+                    return found;
+                };
+                notes.Memo.LinkClicked += delegate(string target) {
+                    app.Message = "Link " + target;
+                    int hash = target.IndexOf('#');
+                    if (hash > 0) {
+                        notes.Memo.GoToAnchor(target.Substring(hash + 1));
+                    }
+                };
+                app.AddWindow(notes);
+                app.DockWindow(notes, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("wikiview:", StringComparison.Ordinal)) {
+                MarkdownWindow view = new MarkdownWindow(app);
+                view.View.WikiLinks = true;
+                view.View.LinkClicked += delegate(string target) {
+                    app.Message = "Link " + target;
+                };
+                HelpTopic topic = new HelpSystem().AddText("wiki", "Wiki", File.ReadAllText(what.Substring(9)));
+                view.Current.Show(topic);
+                app.AddWindow(view);
+                app.DockWindow(view, DockSite.Editor, 0);
                 return;
             }
             bool preview = what.StartsWith("md:", StringComparison.Ordinal);
