@@ -484,7 +484,7 @@ namespace NjTui {
         /// <summary>The user's choice for text of 2 rows: formed sextant letters, else spaced (Screen.ShapedRows2).</summary>
         public bool ShapedRows2 { get; set; }
         /// <summary>The user's choice for half blocks of 3 rows: formed letters, else spaced (Screen.ShapedHalf3).</summary>
-        public bool ShapedHalf3 { get; set; }
+        public bool ShapedHalf3 { get; set; } = true;
         /// <summary>The sizes of 3 to 5 rows the user wants as spaced terminal letters, bit n for n rows (Screen.SpacedRows).
         /// </summary>
         public int SpacedRows { get; set; }

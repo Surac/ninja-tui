@@ -1,7 +1,7 @@
 # MarkdownWindow: the live preview follows the editor, a link to a file opens its page, Backspace goes back
 expect the other page
 # the preview shows its heading in the big font
-expect 🬁🬋🬋🬅
+expect ▐🬋🬋🬀 ▐ 🬁▌
 # the preview seals its heading at the right edge
 expect *
 dump

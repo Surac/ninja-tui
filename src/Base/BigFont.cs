@@ -1,13 +1,14 @@
-// The big block fonts: text 3, 4 and 5 screen rows high. A font pixel is one half cell wide and high; it is shown with
-// half blocks, quadrant blocks, sextants or Sixel pixels (PixelRaster), Sextants use their own face (quadrants where it lacks a character). The glyphs are in src/Base/Resources/big-fonts.txt, built
-// into the library. The 2 row faces hold the common characters; the others are the 3 row ones made narrower in Sixel,
-// else the terminal's, spread over those cells. Sixel letters come from SharpFont. Every face has box drawing, block
-// and sextant characters, which join their neighbours.
+// The big block fonts: text of 2 screen rows and more, a character of N rows N cells wide. It is shown with half blocks,
+// quadrant blocks, sextants or Sixel pixels (PixelRaster). Up to 5 rows the letters of Windows-1252 come from the
+// renderer in src/Base/BlockFont, everything else (box drawing, blocks, further letters) from
+// src/Base/Resources/big-fonts.txt; where a raster has no legible letters for a style, the nearest style shows and the
+// text takes a seal. From 6 rows on the block letters come from the line face. Sixel letters come from the renderer.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using BlockFont;
 
 namespace NjTui {
 
@@ -36,29 +37,24 @@ namespace NjTui {
         Both
     }
 
-    /// <summary>A big font of 2 to 5 screen rows, normal or bold, upright or italic. The letters of 3 to 5 rows are drawn and
-    /// proportional; on 2 rows the screen shows the terminal's letters spaced, two columns each (Spaced).</summary>
+    /// <summary>A big font of 2 and more screen rows, normal or bold, upright or italic. A letter is as many cells wide as
+    /// high; on 2 rows the screen shows the terminal's letters spaced, two columns each, unless formed letters are chosen
+    /// (Spaced).</summary>
     public sealed class BigFont {
         /// <summary>Screen rows of a line of text.</summary>
         public readonly int Rows;
         /// <summary>The bold face.</summary>
         public readonly bool Bold;
-        /// <summary>The italic face: the upright letters slanted by whole pixels, their Sixel letters from Liberation Sans
-        /// Italic.</summary>
+        /// <summary>The italic face.</summary>
         public readonly bool Italic;
         readonly BigFont _upright;                      // italic faces: the face that is slanted
         readonly Dictionary<char, byte[][]> _glyphs;   // pixel rows from the top, a grey step 0 to 15 per column
         readonly Dictionary<char, int> _widths;
         readonly Face _quads;                           // quadrant face: 2 x 2 pixels a cell
         readonly Face _sexts;                           // sextant face: 2 x 3 pixels a cell
-        // upright faces: the italic letters drawn by hand, by character, as data lines (the others are slanted)
-        readonly Dictionary<char, string> _italicHalf = new Dictionary<char, string>();
-        readonly Dictionary<char, string> _italicQuads = new Dictionary<char, string>();
-        readonly Dictionary<char, string> _italicSexts = new Dictionary<char, string>();
-        readonly Dictionary<char, string> _italicFormedHalf = new Dictionary<char, string>();
-        readonly Dictionary<char, string> _italicFormedQuads = new Dictionary<char, string>();
-        readonly Face _formedHalf = new Face();         // faces of 2 and 3 rows: the letters formed in half blocks
-        readonly Face _formedQuads = new Face();        // faces of 2 rows: the letters formed in quadrants
+        readonly Face _halves;                          // 2 to 5 rows: half block letters, 2 x 2 pixels a cell
+        readonly Face _quadData;                        // the characters of the data file, under _quads and _sexts
+        readonly Face _sextData;
         readonly Dictionary<(string, int, int), byte[]> _coverage = new Dictionary<(string, int, int), byte[]>();
         // what each size keeps in every kind of pixels, filled as characters are drawn
         readonly Dictionary<char, string[]> _halfCells = new Dictionary<char, string[]>();
@@ -68,12 +64,15 @@ namespace NjTui {
         static readonly Dictionary<int, BigFont> _large = new Dictionary<int, BigFont>();
         static BigFont[] _all;                          // 2 normal, 2 bold, 3 normal, ... 5 bold, then the italic ones
 
-        /// <summary>An empty face.</summary>
+        /// <summary>A face of 2 to 5 rows: its letters come from the block font renderer, box drawing from the data file.</summary>
         BigFont(int rows, bool bold) {
             Rows = rows;
             Bold = bold;
-            _quads = new Face();
-            _sexts = new Face();
+            _quadData = new Face();
+            _sextData = new Face();
+            _quads = new Face(_quadData, this, CellKind.Quad);
+            _sexts = new Face(_sextData, this, CellKind.Sext);
+            _halves = new Face(new Face(), this, CellKind.Half);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -84,11 +83,9 @@ namespace NjTui {
             Bold = upright.Bold;
             Italic = true;
             _upright = upright;
-            _quads = new Face(upright._quads, this, 2, upright._italicQuads);
-            _sexts = new Face(upright._sexts, this, 2, upright._italicSexts);
-            // formed letters are as wide as their box: what has no italic drawing stays upright
-            _formedHalf = new Face(upright._formedHalf, this, 0, upright._italicFormedHalf);
-            _formedQuads = new Face(upright._formedQuads, this, 0, upright._italicFormedQuads);
+            _quads = new Face(upright._quadData, this, CellKind.Quad);
+            _sexts = new Face(upright._sextData, this, CellKind.Sext);
+            _halves = new Face(new Face(), this, CellKind.Half);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -134,25 +131,93 @@ namespace NjTui {
             return pixels;
         }
 
-        /// <summary>Columns the top of an italic letter stands to the right of its foot.</summary>
-        int Slant {
-            get { return Rows >= 4 ? 2 : 1; }
+        /// <summary>True when the block font renderer draws a character (Windows-1252).</summary>
+        static bool Renders(char c) {
+            return FontData.FileOrder.IndexOf(c) >= 0;
         }
 
-        /// <summary>The pixel rows of a character slanted: each row moved right the more the higher it is, perColumn pixels
-        /// a column; box drawing and block characters stay upright, as they must meet.</summary>
-        byte[][] Slanted(char c, byte[][] upright, int perColumn) {
-            int wide = upright[0].Length + perColumn, full = Slant * perColumn, last = upright.Length - 1;
-            bool straight = Drawn(c);
-            byte[][] pixels = new byte[upright.Length][];
-            for (int y = 0; y < upright.Length; y++) {
-                int shift = straight ? 0 : ((last - y) * full + last / 2) / last;
-                pixels[y] = new byte[wide];
-                for (int x = 0; x < upright[y].Length && x < upright[y].Length && x + shift < wide; x++) {
-                    pixels[y][x + shift] = upright[y][x];
+        /// <summary>The renderer's rasters by kind, size and style, null where it has no legible letters.</summary>
+        static readonly Dictionary<(CellKind, int, BlockFont.FontStyle), TerminalRaster> _rasters = new Dictionary<(CellKind, int, BlockFont.FontStyle), TerminalRaster>();
+
+        /// <summary>The renderer's raster for a kind of cells, a size and a style; null where only a seal can say it.</summary>
+        static TerminalRaster Raster(CellKind kind, int size, BlockFont.FontStyle style) {
+            lock (_rasters) {
+                TerminalRaster raster;
+                if (!_rasters.TryGetValue((kind, size, style), out raster)) {
+                    try {
+                        raster = new TerminalRaster(kind, size, style);
+                    } catch (ArgumentException) {
+                        raster = null;
+                    }
+                    _rasters[(kind, size, style)] = raster;
+                }
+                return raster;
+            }
+        }
+
+        /// <summary>The renderer's name of this face's style.</summary>
+        BlockFont.FontStyle Style {
+            get { return (Bold ? BlockFont.FontStyle.Bold : BlockFont.FontStyle.Regular) | (Italic ? BlockFont.FontStyle.Italic : BlockFont.FontStyle.Regular); }
+        }
+
+        /// <summary>True when a raster has this face's own letters; else it shows the upright or normal ones and the text
+        /// needs a seal.</summary>
+        internal bool Legible(PixelRaster raster) {
+            if (Rows > 5 || raster == PixelRaster.Sixel) {
+                return true;
+            }
+            return Raster(Kind(raster), Rows, Style) != null;
+        }
+
+        /// <summary>The renderer's kind of cells of a block raster.</summary>
+        static CellKind Kind(PixelRaster raster) {
+            return raster == PixelRaster.Half ? CellKind.Half : raster == PixelRaster.Sextant ? CellKind.Sext : CellKind.Quad;
+        }
+
+        /// <summary>The pixels of a rendered character in a kind of cells, in the nearest style that is legible there (this
+        /// one, without italic, normal); null when the size has none.</summary>
+        byte[][] Rendered(char c, CellKind kind) {
+            TerminalRaster raster = Raster(kind, Rows, Style) ?? Raster(kind, Rows, Style & ~BlockFont.FontStyle.Italic) ?? Raster(kind, Rows, BlockFont.FontStyle.Regular);
+            if (raster == null) {
+                return null;
+            }
+            bool[,] box = raster.RenderBox(c);
+            byte[][] pixels = new byte[box.GetLength(0)][];
+            for (int y = 0; y < pixels.Length; y++) {
+                pixels[y] = new byte[box.GetLength(1)];
+                for (int x = 0; x < pixels[y].Length; x++) {
+                    pixels[y][x] = box[y, x] ? (byte)FullLevel : (byte)0;
                 }
             }
             return pixels;
+        }
+
+        /// <summary>A rendered character as half block pixels of one column a cell (Pixels, Level): set where either half of a
+        /// cell is. Size 2 has no half block letters: its quadrant ones.</summary>
+        byte[][] Narrow(char c) {
+            byte[][] wide = Rendered(c, Raster(CellKind.Half, Rows, BlockFont.FontStyle.Regular) != null ? CellKind.Half : CellKind.Quad);
+            byte[][] pixels = new byte[wide.Length][];
+            for (int y = 0; y < wide.Length; y++) {
+                pixels[y] = new byte[wide[y].Length / 2];
+                for (int x = 0; x < pixels[y].Length; x++) {
+                    pixels[y][x] = Math.Max(wide[y][2 * x], wide[y][2 * x + 1]);
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>The Sixel pixels of a rendered letter in its box of Rows x Rows cells.</summary>
+        byte[] SixelBox(char c, int cellW, int cellH) {
+            SixelRaster raster = new SixelRaster(Rows, Style, cellW, cellH, true);
+            byte[,] box = raster.RenderBox(c);
+            int w = box.GetLength(1), h = box.GetLength(0);
+            byte[] all = new byte[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    all[y * w + x] = (byte)((box[y, x] * FullCoverage + raster.Levels / 2) / raster.Levels);
+                }
+            }
+            return all;
         }
 
         /// <summary>True for box drawing, block and sextant characters: they must meet their neighbours. A sextant
@@ -220,8 +285,6 @@ namespace NjTui {
             using (StreamReader reader = new StreamReader(UiData.Resource("big-fonts.txt"))) {
                 BigFont font = null;
                 Face face = null;                       // the block face of a section "... quadrant" or "... sextant"
-                Dictionary<char, string> italic = null; // the drawn letters of a section "... italic quadrant|sextant"
-                Face formed = null;                     // the face of a section "... formed half|quadrant"
                 string line;
                 while ((line = reader.ReadLine()) != null) {
                     if (line.Length == 0 || (font == null && line[0] == '#')) {
@@ -229,34 +292,13 @@ namespace NjTui {
                     }
                     if (line[0] == '@') {
                         font = all[Index(line)];
-                        bool slant = line.Contains(" italic");
-                        bool quadrant = line.EndsWith(" quadrant", StringComparison.Ordinal);
-                        bool sextant = line.EndsWith(" sextant", StringComparison.Ordinal);
-                        bool half = line.EndsWith(" half", StringComparison.Ordinal);
-                        formed = null;
-                        face = null;
-                        italic = null;
-                        if (line.Contains(" formed ")) {
-                            if (slant) {
-                                italic = half ? font._italicFormedHalf : font._italicFormedQuads;
-                            } else {
-                                formed = half ? font._formedHalf : font._formedQuads;
-                                face = formed;
-                            }
-                        } else if (slant) {
-                            italic = quadrant ? font._italicQuads : sextant ? font._italicSexts : font._italicHalf;
-                        } else {
-                            face = quadrant ? font._quads : sextant ? font._sexts : null;
-                        }
+                        face = line.EndsWith(" quadrant", StringComparison.Ordinal) ? font._quadData
+                            : line.EndsWith(" sextant", StringComparison.Ordinal) ? font._sextData : null;
                         continue;
                     }
                     string[] parts = line.Split(' ');
                     int code = int.Parse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     char c = code > 0xFFFF ? char.ConvertFromUtf32(code)[1] : (char)code;
-                    if (italic != null) {
-                        italic[c] = line;
-                        continue;
-                    }
                     if (face != null) {
                         face.Lines[c] = line;
                         continue;
@@ -295,10 +337,9 @@ namespace NjTui {
             /// <summary>The lines of the data file by character.</summary>
             public readonly Dictionary<char, string> Lines = new Dictionary<char, string>();
             readonly Dictionary<char, byte[][]> _pixels = new Dictionary<char, byte[][]>();
-            readonly Face _source;                      // italic: the upright face
-            readonly BigFont _slanter;
-            readonly int _perColumn;
-            readonly Dictionary<char, string> _drawn;   // italic: the letters drawn by hand
+            readonly Face _others;                      // rendered faces: what the renderer lacks
+            readonly BigFont _owner;
+            readonly CellKind _kind;
             readonly BigFont _liner;                    // 6 rows and more: the face that draws from lines
             readonly int _perCell;
 
@@ -312,22 +353,31 @@ namespace NjTui {
                 _perCell = perCell;
             }
 
-            /// <summary>The italic face of an upright one.</summary>
-            public Face(Face source, BigFont slanter, int perColumn, Dictionary<char, string> drawn) {
-                _drawn = drawn;
-                _source = source;
-                _slanter = slanter;
-                _perColumn = perColumn;
+            /// <summary>The letters the renderer draws for a font in a kind of cells, over the others.</summary>
+            public Face(Face others, BigFont owner, CellKind kind) {
+                _others = others;
+                _owner = owner;
+                _kind = kind;
             }
 
             /// <summary>The characters of the face.</summary>
             public ICollection<char> Keys {
-                get { return _liner != null ? LineFont.Characters() : _source != null ? _source.Keys : (ICollection<char>)Lines.Keys; }
+                get {
+                    if (_liner != null) {
+                        return LineFont.Characters();
+                    }
+                    if (_owner == null) {
+                        return Lines.Keys;
+                    }
+                    HashSet<char> all = new HashSet<char>(_others.Keys);
+                    all.UnionWith(FontData.FileOrder);
+                    return all;
+                }
             }
 
             /// <summary>True when the face has the character.</summary>
             public bool Has(char c) {
-                return _liner != null ? _liner.Has(c) : _source != null ? _source.Has(c) : Lines.ContainsKey(c);
+                return _liner != null ? _liner.Has(c) : _owner != null ? Renders(c) || _others.Has(c) : Lines.ContainsKey(c);
             }
 
             /// <summary>The pixel rows of a character the face has.</summary>
@@ -336,8 +386,8 @@ namespace NjTui {
                     byte[][] pixels;
                     if (!_pixels.TryGetValue(c, out pixels)) {
                         pixels = _liner != null ? _liner.Lines(c, _perCell, 2)
-                            : _source == null ? Steps(Lines[c].Split(' '))
-                            : _drawn.ContainsKey(c) ? Steps(_drawn[c].Split(' ')) : _slanter.Slanted(c, _source[c], _perColumn);
+                            : _owner == null ? Steps(Lines[c].Split(' '))
+                            : Renders(c) ? _owner.Rendered(c, _kind) : _others[c];
                         _pixels[c] = pixels;
                     }
                     return pixels;
@@ -401,6 +451,9 @@ namespace NjTui {
             if (_lines) {
                 return LineFont.Has(c) || Get(5, Bold, Italic).Has(c);
             }
+            if (Renders(c)) {
+                return true;
+            }
             if (_upright != null) {
                 return _upright.Has(c);
             }
@@ -422,21 +475,14 @@ namespace NjTui {
                 _widths[c] = Rows;
                 return pixels;
             }
-            string drawn;
-            if (_upright != null && _upright._italicHalf.TryGetValue(c, out drawn)) {
-                pixels = Steps(drawn.Split(' '));
+            if (Renders(c)) {
+                pixels = Narrow(c);
                 _glyphs[c] = pixels;
-                _widths[c] = pixels[0].Length;
+                _widths[c] = Rows;
                 return pixels;
-            }
-            if (_upright != null && Rows == 3) {
-                return _upright.Glyph(c);               // 3 rows have no slant: too little room
             }
             if (_upright != null) {
-                pixels = Slanted(c, _upright.Glyph(c), 1);
-                _glyphs[c] = pixels;
-                _widths[c] = pixels[0].Length;
-                return pixels;
+                return _upright.Glyph(c);
             }
             return Shrunk(c);                           // only the 2 row face lacks glyphs it has
         }
@@ -478,8 +524,11 @@ namespace NjTui {
             if (!Has(c)) {
                 c = '?';
             }
-            if (_upright != null && (Rows == 3 || _upright._italicHalf.ContainsKey(c) || _upright._italicQuads.ContainsKey(c))) {
-                return _upright.PixelWidth(c);          // a drawn italic letter is as wide as the upright one
+            if (Renders(c) && !_lines) {
+                return Rows;
+            }
+            if (_upright != null) {
+                return _upright.PixelWidth(c);
             }
             Glyph(c);
             return _widths[c];
@@ -516,24 +565,18 @@ namespace NjTui {
         /// quadrants of 2 rows, half blocks of 2 and 3 rows.</summary>
         public bool Shaped(char c, PixelRaster raster = PixelRaster.Sextant) {
             Face face = FormedFace(raster);
-            if (face == null || Drawn(c) || !face.Has(c)) {
-                return false;
-            }
-            return raster != PixelRaster.Sextant || face[c][0].Length == 4;
+            return face != null && !Drawn(c) && Renders(c);
         }
 
         /// <summary>The face the formed letters of this size come from in a raster (null: none).</summary>
         Face FormedFace(PixelRaster raster) {
-            if (Rows != 2 && Rows != 3) {
-                return null;
-            }
             if (raster == PixelRaster.Half) {
-                return _formedHalf;
+                return Rows == 3 ? _halves : null;      // 2 rows have no half block letters
             }
             if (Rows != 2) {
                 return null;
             }
-            return raster == PixelRaster.Sextant ? _sexts : raster == PixelRaster.Quadrant ? _formedQuads : null;
+            return raster == PixelRaster.Sextant ? _sexts : raster == PixelRaster.Quadrant ? _quads : null;
         }
 
         /// <summary>One screen row of a text of 2 or 3 rows in a raster as code points: formed letters where the face has
@@ -552,8 +595,7 @@ namespace NjTui {
                         } else if (raster == PixelRaster.Quadrant) {
                             line[at + x] = BlockCells.Quadrant(Pattern(face, x, row, 2));
                         } else {
-                            bool top = face[2 * row][x] >= SetLevel, bottom = face[2 * row + 1][x] >= SetLevel;
-                            line[at + x] = top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' ';
+                            line[at + x] = BlockCells.Quadrant(Pattern(face, x, row, 2));    // half blocks too: ▌ and ▐
                         }
                     }
                 } else if (Drawn(c) && raster == PixelRaster.Sextant && _sexts.Has(c)) {
@@ -654,6 +696,8 @@ namespace NjTui {
                 for (int x = 0; x < width; x++) {
                     if (Spaced && !Drawn(c)) {            // the terminal's letter, on the lower row
                         line[x] = row == Rows - 1 && x == 0 ? (Has(c) ? c : '?') : ' ';
+                    } else if (!quadrants && Renders(c) && !_lines && Raster(CellKind.Half, Rows, BlockFont.FontStyle.Regular) != null) {
+                        line[x] = BlockCells.Quadrant(Pattern(_halves[c], x, row, 2));
                     } else if (quadrants) {
                         line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : '?'], x, row, 2));
                     } else {
@@ -731,6 +775,18 @@ namespace NjTui {
                     continue;
                 }
                 byte[] all;
+                if (Renders(c) && cellW >= 6 && cellH >= 12) {
+                    (string, int, int) drawn = (c.ToString() + "\0", cellW, cellH);
+                    if (!_coverage.TryGetValue(drawn, out all)) {
+                        all = SixelBox(c, cellW, cellH);
+                        _coverage[drawn] = all;
+                    }
+                    for (int y = 0; y < cellH; y++) {
+                        Array.Copy(all, (row * cellH + y) * wide, pixels, y * width + left, wide);
+                    }
+                    left += wide;
+                    continue;
+                }
                 if (!_lines && !LineFont.Has(c) && Has(c)) {
                     all = Coverage(c.ToString(), row, cellW, cellH);     // boxes and blocks stay as they are
                     for (int y = 0; y < cellH; y++) {

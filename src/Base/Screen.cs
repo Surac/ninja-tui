@@ -316,7 +316,10 @@ namespace NjTui {
                 return false;
             }
             StyleLook look = LookOf(font.Rows);
-            return look == StyleLook.Seal || look == StyleLook.Both || look == StyleLook.Default && SealsByDefault(font, c, raster);
+            if (look == StyleLook.Letters) {
+                return !font.Legible(Drawing(font, raster));        // letters that are not there take the seal
+            }
+            return look == StyleLook.Seal || look == StyleLook.Both || SealsByDefault(font, c, raster);
         }
 
         /// <summary>A text that takes a seal here shows the normal letters, not the bold or italic ones.</summary>
@@ -324,8 +327,8 @@ namespace NjTui {
             return ItalicSeal && !font.Bold || LookOf(font.Rows) != StyleLook.Both;
         }
 
-        /// <summary>A size reads better with a seal than with its bold or italic letters: all of 2 rows, half blocks of 3
-        /// and 4 rows, bold italic half blocks of 5 rows, spaced letters up to 3 rows.</summary>
+        /// <summary>Where the letters alone cannot say bold or italic: the raster has none for the size, or spaced letters of
+        /// up to 3 rows.</summary>
         bool SealsByDefault(BigFont font, char c, PixelRaster? raster) {
             if (font.Rows > 5) {
                 return false;
@@ -333,14 +336,17 @@ namespace NjTui {
             if (font.Rows <= 3 && IsSpaced(font, raster)) {
                 return true;
             }
+            if (font.Rows == 2 && Resolve(SixelUse.BigText, raster) != PixelRaster.Sixel && !IsShaped(font, c, raster)) {
+                return true;            // the terminal's letter: no shape of its own
+            }
+            return !IsSpaced(font, raster) && !font.Legible(Drawing(font, raster));
+        }
+
+        /// <summary>The raster a big text is drawn with: the resolved one, quadrants for half blocks of 3 rows without formed
+        /// letters.</summary>
+        PixelRaster Drawing(BigFont font, PixelRaster? raster) {
             PixelRaster pixels = Resolve(SixelUse.BigText, raster);
-            if (pixels == PixelRaster.Sixel || IsSpaced(font, raster)) {
-                return false;
-            }
-            if (font.Rows == 2) {
-                return IsShaped(font, c, raster);
-            }
-            return pixels == PixelRaster.Half && (font.Rows < 5 || font.Bold && font.Italic);
+            return pixels == PixelRaster.Half && font.Rows == 3 && !Formed(font, pixels) && !Ascii ? PixelRaster.Quadrant : pixels;
         }
 
         /// <summary>The seal of a bold (F), italic (K) or bold italic (B) run: one cell, the letter in the background color
