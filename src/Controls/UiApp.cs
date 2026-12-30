@@ -692,6 +692,9 @@ namespace NjTui {
             } catch (Exception ex) {
                 ReportError(ex);
             }
+            if (modal != null && modal.Done) {
+                return;                 // a timer closed the dialog: no wait for input before Exec ends
+            }
             _quietMove = false;
             bool holding = Environment.TickCount64 < _holdKeysEnd;
             if (!holding && _heldKeys.Count > 0) {

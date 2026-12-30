@@ -496,6 +496,8 @@ namespace NjTui {
             _app.Command("term.sendfile", delegate() { On(delegate(TermWindow t) { t.Box.AskSendFile(); }); });
             _app.Command("term.ymodemsend", delegate() { On(delegate(TermWindow t) { t.Box.AskYmodemSend(); }); });
             _app.Command("term.ymodemreceive", delegate() { On(delegate(TermWindow t) { t.Box.AskYmodemReceive(); }); });
+            _app.Command("term.transfersend", delegate() { On(delegate(TermWindow t) { t.Box.AskTransferSend(); }); });
+            _app.Command("term.transferreceive", delegate() { On(delegate(TermWindow t) { t.Box.AskTransferReceive(); }); });
             _app.Command("term.capture", delegate() { On(delegate(TermWindow t) { t.Box.AskCapture(); }); });
             _app.Command("term.break", delegate() { On(delegate(TermWindow t) { SerialLink s = t.Box.BaseLink as SerialLink; if (s != null) { s.SendBreak(); } }); });
             _app.Command("term.clear", delegate() { On(delegate(TermWindow t) { t.Box.Clear(); }); });
@@ -532,8 +534,8 @@ namespace NjTui {
                 .Add("Send ~T~ext...", "", "term.sendtext", "A text with \\e \\r \\n \\t \\xNN escapes").When(linked, "Not connected")
                 .Add("Send B~y~tes (Hex)...", "", "term.sendhex", "Bytes written in hex, such as 1B 5B 41").When(linked, "Not connected")
                 .Add("Send ~F~ile...", "", "term.sendfile", "The bytes of a file").When(linked, "Not connected")
-                .Add("Send with YMODE~M~...", "", "term.ymodemsend", "A file with its name and checked blocks; the other side runs rb").When(linked, "Not connected")
-                .Add("Recei~v~e with YMODEM...", "", "term.ymodemreceive", "Files into a folder; the other side runs sb FILE").When(linked, "Not connected")
+                .Add("Send with ~M~odem Protocol...", "", "term.transfersend", "A file with XMODEM, YMODEM, ZMODEM or Kermit").When(linked, "Not connected")
+                .Add("Recei~v~e with Modem Protocol...", "", "term.transferreceive", "Files with XMODEM, YMODEM, ZMODEM or Kermit, or from a Kermit server").When(linked, "Not connected")
                 .Add("Send Brea~k~", "", "term.break", "Hold the serial line at space for a quarter second").When(serial, "Not a serial port")
                 .Separator()
                 .Add("Capt~u~re to File...", "", "term.capture", "Write every received byte to a file (again: stop)").When(has, "No terminal")

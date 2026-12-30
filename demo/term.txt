@@ -4,3 +4,34 @@ wait 300
 expect hello
 dump
 keys \e[21~
+keys \e
+wait 700
+# file transfer: the dialogs of the options menu
+rclick hello
+wait 300
+expect Send with Modem Protocol...
+keys m
+wait 300
+expect Protocol
+expect ZMODEM
+keys \e
+wait 700
+rclick hello
+wait 300
+keys v
+wait 300
+expect Receive Files
+keys \e
+wait 700
+# sz on the other side starts the receiver by itself: its header comes back over the loopback link
+rclick hello
+wait 300
+keys y
+wait 300
+keys 2A 2A 18 42 30 30\r
+wait 800
+expect Receive with ZMODEM
+expect Waiting: start sz FILE
+keys \r
+wait 500
+absent Waiting: start sz

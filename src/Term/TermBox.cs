@@ -406,6 +406,8 @@ namespace NjTui {
                 Array.Copy(data, used, rest, 0, rest.Length);
                 data = rest;
                 EndTransferLink();
+            } else if (ZmodemAutostart && _link != null) {
+                data = WatchZmodem(data);
             }
             if (_capture != null) {
                 try {
@@ -1011,8 +1013,9 @@ namespace NjTui {
             Opt(m, "Send ~T~ext...", "a text with \\e \\r \\n \\t \\xNN escapes", null, AskSendText);
             Opt(m, "Send B~y~tes (Hex)...", "bytes written in hex, such as 1B 5B 41", null, AskSendHex);
             Opt(m, "Send ~F~ile...", "the bytes of a file", null, AskSendFile);
-            Opt(m, "Send with YMODE~M~...", "a file with its name and checked blocks; the other side runs rb", null, AskYmodemSend);
-            Opt(m, "Recei~v~e with YMODEM...", "files into a folder; the other side runs sb FILE", null, AskYmodemReceive);
+            Opt(m, "Send with ~M~odem Protocol...", "a file with XMODEM, YMODEM, ZMODEM or Kermit", null, AskTransferSend);
+            Opt(m, "Recei~v~e with Modem Protocol...", "files with XMODEM, YMODEM, ZMODEM or Kermit, or from a Kermit server", null, AskTransferReceive);
+            Opt(m, "~Z~MODEM Autostart", "start the transfer when sz or rz starts on the other side", delegate() { return ZmodemAutostart; }, delegate() { ZmodemAutostart = !ZmodemAutostart; });
             m.Separator();
             Opt(m, _capture == null ? "Capt~u~re to File..." : "Stop Capt~u~re", "write every received byte to a file", delegate() { return _capture != null; }, AskCapture);
             m.Separator();
@@ -1090,10 +1093,12 @@ namespace NjTui {
             }
         }
 
-        YmodemTransfer _transfer;               // the running YMODEM transfer (null: none)
+        FileTransfer _transfer;                 // the running transfer (null: none)
         ITermLink _transferLink;
+        static readonly byte[] ZmodemStart = { (byte)'*', (byte)'*', 0x18, (byte)'B', (byte)'0' };
+        int _zmodemSeen;                        // bytes of ZmodemStart in a row, then the header's type digit
 
-        /// <summary>True while a YMODEM transfer has the link.</summary>
+        /// <summary>True while a file transfer has the link.</summary>
         public bool Transferring {
             get { return _transfer != null && !_transfer.Over; }
         }
@@ -1102,6 +1107,142 @@ namespace NjTui {
         public void CancelTransfer() {
             if (_transfer != null) {
                 _transfer.Cancel();
+            }
+        }
+
+        /// <summary>Starts a transfer when sz or rz starts on the other side.</summary>
+        public bool ZmodemAutostart { get; set; } = true;
+
+        /// <summary>
+        /// Looks for the opening header of sz (receive into Folder) or of rz (asks for the file) in the host's text;
+        /// returns the bytes that are still text.
+        /// </summary>
+        byte[] WatchZmodem(byte[] data) {
+            for (int i = 0; i < data.Length; i++) {
+                byte b = data[i];
+                if (_zmodemSeen == ZmodemStart.Length) {
+                    _zmodemSeen = 0;
+                    if (b == '0' || b == '1') {
+                        bool send = b == '1';
+                        App.Post(delegate() {
+                            if (send) {
+                                AskZmodemSend();
+                            } else if (CanTransfer("Receive with ZMODEM")) {
+                                ReceiveZmodem(Folder ?? Environment.CurrentDirectory);
+                            }
+                        });
+                        byte[] text = new byte[i];
+                        Array.Copy(data, text, i);
+                        return text;            // the sender repeats what is dropped here
+                    }
+                }
+                if (b == ZmodemStart[_zmodemSeen]) {
+                    _zmodemSeen++;
+                } else if (!(_zmodemSeen == 2 && b == '*')) {
+                    _zmodemSeen = b == '*' ? 1 : 0;
+                }
+            }
+            return data;
+        }
+
+        /// <summary>rz waits on the other side: asks for the file, or tells rz to stop.</summary>
+        void AskZmodemSend() {
+            if (!CanTransfer("Send with ZMODEM")) {
+                return;
+            }
+            string p = FileDialog.Ask(App, "Send with ZMODEM", "*", false, Folder);
+            if (p != null) {
+                SendZmodem(new string[] { p });
+            } else if (_link != null) {
+                Send(new byte[] { 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 8, 8, 8, 8, 8, 8, 8, 8 }, false);
+            }
+        }
+
+        /// <summary>True when this serial line loses or changes the 8th bit, so Kermit has to prefix it.</summary>
+        bool SevenBitLine() {
+            SerialLink s = BaseLink as SerialLink;
+            return s != null && (s.Settings.DataBits < 8 || s.Settings.Parity != 'N');
+        }
+
+        /// <summary>Asks for a protocol and a file and sends it.</summary>
+        public void AskTransferSend() {
+            if (!CanTransfer("Send Files")) {
+                return;
+            }
+            List<FormField> fields = new List<FormField>();
+            fields.Add(FormField.Choice("protocol", "~P~rotocol", 3, "XMODEM", "XMODEM-1K", "YMODEM", "ZMODEM", "Kermit"));
+            if (!FormDialog.Ask(App, "Send Files", fields, null)) {
+                return;
+            }
+            int protocol = fields[0].Value;
+            string p = FileDialog.Ask(App, "Send with " + fields[0].Items[protocol], "*", false, Folder);
+            if (p == null) {
+                return;
+            }
+            switch (protocol) {
+                case 0:
+                case 1:
+                    SendXmodem(p, protocol == 1);
+                    break;
+                case 2:
+                    SendYmodem(new string[] { p });
+                    break;
+                case 3:
+                    SendZmodem(new string[] { p });
+                    break;
+                default:
+                    SendKermit(new string[] { p });
+                    break;
+            }
+        }
+
+        /// <summary>Asks for a protocol and where to, and receives.</summary>
+        public void AskTransferReceive() {
+            if (!CanTransfer("Receive Files")) {
+                return;
+            }
+            List<FormField> fields = new List<FormField>();
+            fields.Add(FormField.Choice("protocol", "~P~rotocol", 3, "XMODEM (CRC)", "XMODEM (Checksum)", "YMODEM", "ZMODEM", "Kermit",
+                "Kermit: Get from Server", "Kermit: Finish Server"));
+            if (!FormDialog.Ask(App, "Receive Files", fields, null)) {
+                return;
+            }
+            int protocol = fields[0].Value;
+            if (protocol == 6) {
+                FinishKermitServer();
+                return;
+            }
+            if (protocol <= 1) {
+                string file = FileDialog.Ask(App, "Receive with XMODEM As", "*", true, Folder);
+                if (file != null) {
+                    ReceiveXmodem(file, protocol == 0);
+                }
+                return;
+            }
+            string name = null;
+            if (protocol == 5) {
+                name = App.InputBox("Get from Kermit Server", "~F~ile on the Server", "");
+                if (name == null || name.Length == 0) {
+                    return;
+                }
+            }
+            string folder = FileDialog.AskFolder(App, "Receive Into", Folder);
+            if (folder == null) {
+                return;
+            }
+            switch (protocol) {
+                case 2:
+                    ReceiveYmodem(folder);
+                    break;
+                case 3:
+                    ReceiveZmodem(folder);
+                    break;
+                case 4:
+                    ReceiveKermit(folder);
+                    break;
+                default:
+                    GetKermit(name, folder);
+                    break;
             }
         }
 
@@ -1129,20 +1270,69 @@ namespace NjTui {
 
         /// <summary>Sends files with YMODEM, showing the progress until it is over; true when all went through.</summary>
         public bool SendYmodem(IEnumerable<string> files) {
-            if (!CanTransfer("Send with YMODEM")) {
-                return false;
-            }
-            BeginTransferLink();
-            return RunTransfer("Send with YMODEM", YmodemTransfer.Sending(files, SendRaw, Environment.TickCount64));
+            return StartTransfer("Send with YMODEM", delegate() { return YmodemTransfer.Sending(files, SendRaw, Environment.TickCount64); });
         }
 
         /// <summary>Receives into a folder with YMODEM, showing the progress until it is over; true when it went well.</summary>
         public bool ReceiveYmodem(string folder) {
-            if (!CanTransfer("Receive with YMODEM")) {
+            return StartTransfer("Receive with YMODEM", delegate() { return YmodemTransfer.Receiving(folder, SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Sends one file with XMODEM (oneK: 1 KB blocks); true when it went through.</summary>
+        public bool SendXmodem(string file, bool oneK) {
+            return StartTransfer("Send with XMODEM", delegate() { return YmodemTransfer.XmodemSending(file, oneK, SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Receives one file with XMODEM into a path; true when it went well.</summary>
+        public bool ReceiveXmodem(string path, bool crc) {
+            return StartTransfer("Receive with XMODEM", delegate() { return YmodemTransfer.XmodemReceiving(path, crc, SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Sends files with ZMODEM; true when all went through.</summary>
+        public bool SendZmodem(IEnumerable<string> files) {
+            return StartTransfer("Send with ZMODEM", delegate() { return ZmodemTransfer.Sending(files, SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Receives into a folder with ZMODEM; true when it went well.</summary>
+        public bool ReceiveZmodem(string folder) {
+            return StartTransfer("Receive with ZMODEM", delegate() { return ZmodemTransfer.Receiving(folder, SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Sends files with Kermit; true when all went through.</summary>
+        public bool SendKermit(IEnumerable<string> files) {
+            return StartTransfer("Send with Kermit", delegate() { return KermitTransfer.Sending(files, SevenBitLine(), SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Receives into a folder with Kermit; true when it went well.</summary>
+        public bool ReceiveKermit(string folder) {
+            return StartTransfer("Receive with Kermit", delegate() { return KermitTransfer.Receiving(folder, SevenBitLine(), SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Fetches a file from a Kermit server into a folder; true when it went well.</summary>
+        public bool GetKermit(string name, string folder) {
+            return StartTransfer("Get from Kermit Server", delegate() { return KermitTransfer.Getting(name, folder, SevenBitLine(), SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Asks a Kermit server to finish its server mode; true when it answered.</summary>
+        public bool FinishKermitServer() {
+            return StartTransfer("Finish Kermit Server", delegate() { return KermitTransfer.Finishing(SendRaw, Environment.TickCount64); });
+        }
+
+        /// <summary>Gives the link to a new transfer and runs it.</summary>
+        bool StartTransfer(string title, Func<FileTransfer> make) {
+            if (!CanTransfer(title)) {
                 return false;
             }
             BeginTransferLink();
-            return RunTransfer("Receive with YMODEM", YmodemTransfer.Receiving(folder, SendRaw, Environment.TickCount64));
+            FileTransfer t;
+            try {
+                t = make();
+            } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) {
+                EndTransferLink();
+                App.MessageBox(title, ex.Message, "O~K~");
+                return false;
+            }
+            return RunTransfer(title, t);
         }
 
         /// <summary>True when there is a link and no transfer yet, else says why not.</summary>
@@ -1184,7 +1374,7 @@ namespace NjTui {
         }
 
         /// <summary>The progress box of a transfer: it runs the clock and closes itself when the transfer is over.</summary>
-        bool RunTransfer(string title, YmodemTransfer t) {
+        bool RunTransfer(string title, FileTransfer t) {
             _transfer = t;
             int w = Math.Min(64, App.Screen.Width);
             Dialog d = new Dialog(title, 0, 0);
@@ -1208,8 +1398,8 @@ namespace NjTui {
             if (_transfer == t) {
                 EndTransferLink();
             }
-            if (t.State == YmodemTransfer.Stage.Done) {
-                App.Message = title + ": " + (t.Finished.Count == 1 ? t.Finished[0] : t.Finished.Count + " files") + " done";
+            if (t.Succeeded) {
+                App.Message = title + ": " + (t.Finished.Count == 1 ? t.Finished[0] : t.Finished.Count == 0 ? "server" : t.Finished.Count + " files") + " done";
                 return true;
             }
             if (!t.CancelRequested) {

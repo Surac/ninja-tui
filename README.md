@@ -156,10 +156,24 @@ comes over it; `TermBox.BaseLink` is the link under it.
 
 ## File transfer in the terminal
 
-The terminal window sends and receives files with YMODEM (`Ymodem.cs`, after Chuck Forsberg's
-[XMODEM/YMODEM Protocol Reference](https://techheap.packetizer.com/communications/modems/xmodem-ymodem_reference.html)):
-menu entries "Send with YMODEM" (the other side runs `rb`) and "Receive with YMODEM" (the other side runs `sb FILE`),
-over every link. While a transfer runs, XON/XOFF filtering and Telnet's text translation are off (`ITermBinary`).
+The terminal sends and receives files over every link with XMODEM (checksum, CRC, 1K blocks), YMODEM, ZMODEM (CRC-16
+and CRC-32, resume) and Kermit (block checks 1 to 3, 8th bit and repeat prefixes, long packets, attribute packets,
+sliding windows). The menu entries "Send with Modem Protocol" and "Receive with Modem Protocol" ask for the protocol;
+Kermit also fetches a file from a Kermit server (GET) and ends its server mode (FINISH). On the other side run `rx`,
+`rb`, `rz` or `kermit -r` to receive, `sx`, `sb`, `sz` or `kermit -s` to send. With "ZMODEM Autostart" (on unless
+switched off) `sz` starts the download into the terminal's folder by itself and `rz` asks for the file. Received names
+are bare file names, and an existing file is never overwritten: it gets a number. Only ZMODEM keeps a half received
+file; a second download resumes it when the sender's CRC of that much of the file matches. XMODEM sends no length, so
+a received file ends with the padding of its last block. While a transfer runs, XON/XOFF filtering and Telnet's text
+translation are off (`ITermBinary`). On a serial line with 7 data bits or parity Kermit prefixes the 8th bit; the other
+protocols need an 8 bit line.
+
+`FileTransfer` is the base of the protocol classes (`YmodemTransfer` for XMODEM and YMODEM, `ZmodemTransfer`,
+`KermitTransfer`); they know no link and no screen, so a program can run them over its own bytes. The specifications:
+Chuck Forsberg, [XMODEM/YMODEM Protocol Reference](https://techheap.packetizer.com/communications/modems/xmodem-ymodem_reference.html)
+and [ZMODEM](https://gallium.inria.fr/~doligez/zmodem/zmodem.txt); Frank da Cruz,
+[Kermit Protocol Manual](https://www.kermitproject.org/protocol/kproto.pdf). `tests/transfer.sh` runs them against
+lrzsz, G-Kermit and C-Kermit (part of `tests/run.sh`; a missing program skips its cases).
 
 ## Sheets
 

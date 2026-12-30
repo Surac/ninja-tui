@@ -2,7 +2,8 @@
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
 // "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
-// against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript).
+// against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
+// file transfer against another program (Transfer.cs).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -535,6 +536,9 @@ namespace TuiDemo {
                 string[] files = new string[args.Length - 2];
                 Array.Copy(args, 2, files, 0, files.Length);
                 return UiDriver.RunScript(new Demo(), files, File.ReadAllLines(args[1]), Stdio.Out) == 0 ? 0 : 1;
+            }
+            if (args.Length >= 1 && args[0] == "--transfer") {
+                return Transfer.Run(args);
             }
             if (args.Length >= 1 && args[0] == "--fuzz-readers") {
                 return FuzzReaders.Run(args);

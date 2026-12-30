@@ -53,4 +53,5 @@ script find demo/Demo.cs
 script paste rich:demo/empty.txt
 script dots dots:
 script frames frames:
+sh tests/transfer.sh "$art/bin/demo/release/tui-demo.dll" || fail=1
 exit $fail
