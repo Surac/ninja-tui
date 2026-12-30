@@ -369,7 +369,8 @@ namespace NjTui {
             if (Made != null) {
                 Made(t);
             }
-            _app.AddWindow(t);
+            t.Dock = NewDock;           // before AddWindow: a window the program's DefaultDock lets float is placed at its
+            _app.AddWindow(t);          // smallest size, and what a link delivers at once would be wrapped to that
             _app.DockWindow(t, NewDock, 0);
             _app.Activate(t);
             _last = t;
