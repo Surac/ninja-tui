@@ -318,7 +318,9 @@ namespace NjTui {
             try {
                 Connect(p.Open(Folder, Emu.Width, Emu.Height));
                 if (p.Name.Length > 0) {
-                    Announce(p.Name + ": " + _link.Name);
+                    // a link that says the profile's name itself is not named twice ("tcp:host:1" and "tcp host:1")
+                    bool said = _link.Name.Replace(':', ' ').Contains(p.Name.Replace(':', ' '), StringComparison.OrdinalIgnoreCase);
+                    Announce(said ? _link.Name : p.Name + ": " + _link.Name);
                 }
                 return true;
             } catch (Exception ex) {
