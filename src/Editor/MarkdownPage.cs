@@ -49,10 +49,6 @@ namespace NjTui {
         public const int FgShift = 8, BgShift = 17;    // a style value: 8 style bits, the xterm colour + 1, the background + 1
         public List<string> Source = new List<string>();
         public bool WikiLinks;          // [[Name]] and #tag are links (WikiText)
-        public bool Formulas;           // $source$ is a formula
-        public Func<string, string> FormulaText;     // what a formula is shown as (null: its source)
-        bool _laidFormulas;
-        Func<string, string> _laidFormulaText;
         bool _laidWiki;
         public bool TaskLinks;          // the task boxes are links "task:<source line>"
         public bool BigHeadings;        // headings "#" to "####" in the big fonts, all six in their own colors
@@ -112,8 +108,7 @@ namespace NjTui {
         /// <summary>Lays the page out when the width, the theme or the text (Width -1) changed.</summary>
         public void Layout(Theme theme, int width) {
             width = Math.Max(1, width);
-            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings && _laidWiki == WikiLinks
-                && _laidFormulas == Formulas && _laidFormulaText == FormulaText;
+            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings && _laidWiki == WikiLinks;
             if (same && !Changed) {
                 return;
             }
@@ -121,8 +116,6 @@ namespace NjTui {
             Width = width;
             _laidTasks = TaskLinks;
             _laidWiki = WikiLinks;
-            _laidFormulas = Formulas;
-            _laidFormulaText = FormulaText;
             _laidBig = BigHeadings;
             Changed = false;
             HitLine = -1;
@@ -524,6 +517,17 @@ namespace NjTui {
                 _lines.Add(CodeLine(l, _language, ref _state, width));
                 return i + 1;
             }
+            if (FormulaLine(l)) {
+                string line = l.Trim();
+                string source = line.Substring(2, line.LastIndexOf("$$", StringComparison.Ordinal) - 2).Trim();
+                foreach (string row in MathFormula.Lines(source)) {     // a formula in the middle of the page
+                    PageLine made = new PageLine();
+                    Append(made, new string(' ', Math.Max(0, (width - row.Length) / 2)), t.EditText);
+                    Append(made, row, t.EditText);
+                    _lines.Add(made);
+                }
+                return i + 1;
+            }
             if (l.StartsWith("#", StringComparison.Ordinal)) {
                 int level = 0;
                 while (level < l.Length && l[level] == '#') {
@@ -617,12 +621,19 @@ namespace NjTui {
             StringBuilder joined = new StringBuilder(text);    // a paragraph of thousands of lines joins in one pass
             while (i < src.Count && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
                    && !src[i].TrimStart().StartsWith("- ", StringComparison.Ordinal) && !src[i].TrimStart().StartsWith("* ", StringComparison.Ordinal)
-                   && !src[i].StartsWith("```", StringComparison.Ordinal) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
+                   && !src[i].StartsWith("```", StringComparison.Ordinal) && !FormulaLine(src[i]) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
                 joined.Append(' ').Append(src[i].Trim());
                 i++;
             }
             Paragraph(bullet, indent, joined.ToString(), width);
             return i;
+        }
+
+        /// <summary>True for a line that is a formula and nothing else, $$source$$ (an attribute block may follow).</summary>
+        static bool FormulaLine(string l) {
+            string line = l.Trim();
+            int close = line.Length > 4 && line.StartsWith("$$", StringComparison.Ordinal) ? line.LastIndexOf("$$", StringComparison.Ordinal) : -1;
+            return close > 2 && (close + 2 == line.Length || line[close + 2] == '{' && line.EndsWith("}", StringComparison.Ordinal));
         }
 
         /// <summary>One line of a code block in the editor's colors, syntax colored when the block names a language.</summary>
@@ -786,12 +797,9 @@ namespace NjTui {
         void Tokens(string s, byte normal, List<string> words, List<byte> attrs, List<string> targets, List<int> styles) {
             if (_inline == null) {
                 _inline = new RichDocument();
+                _inline.Features = (RichFeatures)~0;
             }
             RichDocument d = _inline;
-            d.Features = Formulas ? (RichFeatures)~0 : ~RichFeatures.Formula;     // else a "$" is just a dollar
-            if (d.FormulaText != FormulaText) {
-                d.FormulaText = FormulaText;
-            }
             d.Pars[0] = new RichPar();
             d.Inline(d.Pars[0], s, 0, null, -1, ' ', ' ');
             Theme t = Th;
@@ -807,18 +815,6 @@ namespace NjTui {
                 }
                 byte a = r.Link != null ? t.HelpLink : r.Code ? t.HelpCode : r.Strike ? t.HelpQuote : normal;     // bold and italic show by their form
                 string text = r.Text;
-                if (r.Formula != null) {
-                    // one word, so that it is not broken at its blanks
-                    string shown = (FormulaText != null ? FormulaText(r.Formula) : null) ?? r.Formula;
-                    shown = shown.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Replace(' ', '\u00A0');
-                    for (int k = 0; k < r.Text.Length; k++) {
-                        words.Add(shown);
-                        attrs.Add(t.HelpCode);
-                        targets.Add(null);
-                        styles.Add(style);
-                    }
-                    continue;
-                }
                 if (WikiLinks && r.Link == null && !r.Code) {
                     int from = 0, done = 0;
                     WikiSpan span;
@@ -858,7 +854,7 @@ namespace NjTui {
                 if (tg[i] != null) {
                     AddLink(_lines.Count, hl.Text.Length, w[i].Length, tg[i]);
                 }
-                Append(hl, w[i].Replace('\u00A0', ' '), a[i], st[i]);
+                Append(hl, w[i], a[i], st[i]);
             }
         }
 
@@ -961,7 +957,7 @@ namespace NjTui {
                         }
                         linkStart = false;
                     }
-                    Append(hl, piece.Replace('\u00A0', ' '), a[k], st[k]);
+                    Append(hl, piece, a[k], st[k]);
                 }
             }
             _lines.Add(hl);
@@ -1201,7 +1197,7 @@ namespace NjTui {
                             continue;
                         }
                         CellLink(links, result.Count, hl.Text.Length, word.Length, tg[k]);
-                        Append(hl, piece.Replace('\u00A0', ' '), a[k], st[k]);
+                        Append(hl, piece, a[k], st[k]);
                     }
                 }
                 result.Add(TrimLine(hl));

@@ -361,11 +361,10 @@ namespace TuiDemo {
             }
             if (what.StartsWith("notes:", StringComparison.Ordinal)) {
                 RichTextWindow notes = new RichTextWindow(app, "Notes", RichFeatures.Lists | RichFeatures.Blocks | RichFeatures.Link | RichFeatures.Formula);
-                notes.Memo.FormulaText = SetFormulaText;
-                notes.Memo.FormulaClicked += delegate(string source) {
-                    string changed = app.InputBox("Formula", "~S~ource (Empty: Remove)", source);
+                notes.Memo.FormulaClicked += delegate(int p) {
+                    string changed = app.InputBox("Formula", "~S~ource", notes.Memo.FormulaOf(p));
                     if (changed != null) {
-                        notes.Memo.SetFormula(changed);
+                        notes.Memo.SetFormula(p, changed);
                     }
                 };
                 notes.Memo.Load(what.Substring(6));
@@ -394,8 +393,6 @@ namespace TuiDemo {
             if (what.StartsWith("wikiview:", StringComparison.Ordinal)) {
                 MarkdownWindow view = new MarkdownWindow(app);
                 view.View.WikiLinks = true;
-                view.View.Formulas = true;
-                view.View.FormulaText = SetFormulaText;
                 view.View.LinkClicked += delegate(string target) {
                     app.Message = "Link " + target;
                 };
@@ -431,11 +428,6 @@ namespace TuiDemo {
                 app.DockWindow(page, DockSite.Editor, 1);
                 app.Activate(w);
             }
-        }
-
-        // The formulas of the demo: a few names as their signs.
-        static string SetFormulaText(string source) {
-            return source.Replace("\\alpha", "\u03B1").Replace("\\sqrt", "\u221A").Replace("^2", "\u00B2");
         }
 
         // A folder with a box that a mount shows as a folder: the tree, File > Open and a read only hex view.

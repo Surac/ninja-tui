@@ -226,10 +226,10 @@ namespace NjTui {
                     foreach (Rect free in Free(room, row, rows)) {
                         int indent, w, n = p.Text.Length;
                         RichLayout.Margins(p, at, free.W, out indent, out w);
-                        if (indent >= free.W || at < n && RichLayout.CharWidth(_layout.Document, p, at) > w) {
+                        if (indent >= free.W || at < n && RichLayout.CharWidth(p, at) > w) {
                             continue;
                         }
-                        int end = RichLayout.Break(_layout.Document, p, at, w, indent);
+                        int end = RichLayout.Break(p, at, w, indent);
                         Placed line = new Placed();
                         line.Line = _layout.MakeLine(par, at, end - at, w, indent);
                         int held = notes.Count;
@@ -463,17 +463,6 @@ namespace NjTui {
                 }
                 int fg, bg, style = p.Style[c];
                 RichLayout.Colors(p, c, out fg, out bg);
-                if ((style & RichDocument.Formula) != 0) {
-                    string shown = _layout.Document.FormulaShown(style);
-                    for (int d = 0, k = 0; k < shown.Length; d++, k++) {
-                        int width = char.IsSurrogatePair(shown, k) ? 2 : 1;
-                        if (width == 2) {
-                            k++;                // a flow holds one UTF-16 unit per cell
-                        }
-                        o.Chars.Add(new RichFlowChar { Index = c, Column = start + line.X[i] + d, Width = 1, Ch = width == 2 ? '?' : shown[k], Size = 1, Color = -1, Back = -1 });
-                    }
-                    continue;
-                }
                 if ((style & RichDocument.Note) != 0) {
                     string mark = RichDocument.NoteMark(RichDocument.NoteNumber(p, c), false);
                     for (int d = 0; d < mark.Length; d++) {

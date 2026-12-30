@@ -164,15 +164,17 @@ cursor, where the terminal tells it from Enter; `WikiTargetAtCaret` lets a progr
 choose, Enter or Tab puts `Name]]`, Esc closes. `GoToAnchor` takes a heading's text or its anchor. Try
 `tui-demo notes:demo/wiki.md` and `tui-demo wikiview:demo/wiki.md`.
 
-## Formulas in rich text
+## Formulas
 
-`RichFeatures.Formula` reads `$source$` in Markdown as a formula: one indivisible character for the cursor, Delete,
-Copy, Paste and Undo, which keep the source. As in pandoc, no blank stands behind the opening or before the closing `$`,
-and `$5-$6` stays text. `\$` is a dollar. `FormulaText` (a `Func<string, string>`) says what a formula is shown as; each
-code point takes one column, so it should return narrow, precomposed characters. `RichMemo` has `InsertFormula`,
-`FormulaAtCaret`, `SetFormula` (empty removes) and the event `FormulaClicked` (double click, or Enter before the
-formula); `RichRun.Formula` carries the source in `Runs` and `SetContent`; Find and Replace work on the source.
-`MarkdownView` shows formulas when `Formulas` is set.
+`MathFormula` sets a one-line source like a math book does: `(a+b)/2` becomes a fraction, `sum_(i=1)^n` a sum with its
+limits, `sqrt(x)`, `root(3, x)`, `int_0^1`, `lim_(x->0)`, Greek names, `<= >= != -> +- inf`, `vec(a)`, `[[a,b],[c,d]]`;
+LaTeX's `\frac`, `\sqrt`, `\alpha` and braces work too. `Measure` gives its columns and rows, `Lines` the characters,
+`Draw` puts it into a rectangle of a screen (a Sixel picture where the user's settings show pictures, characters
+elsewhere; a taller rectangle sets the picture larger) and `Cover` gives its ink as pixels of any size.
+
+In rich text (`RichFeatures.Formula`) a formula is a block like an image, `$$source$$` on a line of its own, placed,
+sized and floated the same way: `InsertFormula`, `FormulaOf`, `SetFormula` and the event `FormulaClicked` (double click
+or Enter). `MarkdownView` shows `$$source$$` lines too.
 
 ## File transfer in the terminal
 

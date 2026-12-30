@@ -133,11 +133,9 @@ namespace NjTui {
     }
 
     /// <summary>A rich text: paragraphs with attributes, read and written as Markdown, edited with undo; no screen.</summary>
-    public sealed partial class RichDocument {
+    public sealed class RichDocument {
         internal const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
         internal const int Note = 1 << 30;          // a footnote's character; its "link" is ^ and the note's Markdown
-        internal const int Formula = 1 << 29;       // a formula's character; its "link" is = and the source
-        internal const int Objects = Note | Formula;    // characters that stand for something of their own
         internal const char NoteChar = '\uFFFC';
         internal const int CodeBg = 511;     // the background value that marks inline code
         internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
@@ -184,18 +182,6 @@ namespace NjTui {
                             q.Color.RemoveAt(c);
                         }
                     }
-                    for (int c = q.Style.Count - 1; c >= 0; c--) {
-                        if ((q.Style[c] & Formula) != 0 && !Has(RichFeatures.Formula)) {
-                            string text = "$" + FormulaOf(q.Style[c]) + "$";    // back to what was written
-                            q.Text.Remove(c, 1).Insert(c, text);
-                            q.Style.RemoveAt(c);
-                            q.Color.RemoveAt(c);
-                            for (int k = 0; k < text.Length; k++) {
-                                q.Style.Insert(c, 0);
-                                q.Color.Insert(c, -1);
-                            }
-                        }
-                    }
                     for (int c = 0; c < q.Style.Count; c++) {
                         int st = q.Style[c];
                         st = (st & keep) | (st & ~((1 << LinkShift) - 1));
@@ -214,8 +200,8 @@ namespace NjTui {
                     q.Bullet = q.Bullet && Has(RichFeatures.Bullet);
                     q.Number = q.Number && Has(RichFeatures.Number);
                     q.Table = q.Table && Has(RichFeatures.Table);
-                    if (q.ImagePath != null && !Has(RichFeatures.Image)) {
-                        AppendPlain(q, "![" + q.ImageAlt + "](" + q.ImagePath + ")");
+                    if (q.ImagePath != null && !Keeps(q)) {
+                        AppendPlain(q, IsFormula(q) ? "$$" + q.ImageAlt + "$$" : "![" + q.ImageAlt + "](" + q.ImagePath + ")");
                         q.ImagePath = null;
                         q.ImageAlt = null;
                     }
@@ -283,18 +269,18 @@ namespace NjTui {
         /// <summary>The address of a style value (null: none).</summary>
         internal string LinkOf(int style) {
             int id = style >> LinkShift;
-            return (style & Objects) == 0 && id > 0 && id <= _links.Count ? _links[id - 1] : null;
+            return (style & Note) == 0 && id > 0 && id <= _links.Count ? _links[id - 1] : null;
         }
 
         /// <summary>The Markdown of the footnote a style value marks (null: no footnote).</summary>
         internal string NoteOf(int style) {
-            int id = (style & ~Objects) >> LinkShift;
+            int id = (style & ~Note) >> LinkShift;
             return (style & Note) != 0 && id > 0 && id <= _links.Count ? _links[id - 1].Substring(1) : null;
         }
 
         /// <summary>True when a style value is a link's.</summary>
         internal static bool IsLink(int style) {
-            return (style & Objects) == 0 && style >> LinkShift > 0;
+            return (style & Note) == 0 && style >> LinkShift > 0;
         }
 
         /// <summary>The style of a footnote's character.</summary>
@@ -391,7 +377,11 @@ namespace NjTui {
                 if (q.ImagePath != null) {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
                     bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
-                    sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows);
+                    if (IsFormula(q)) {
+                        sb.Append("$$").Append(q.ImageAlt).Append("$${height=").Append(q.ImageRows);
+                    } else {
+                        sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows);
+                    }
                     if (q.ImageFloat != RichFloat.None) {
                         sb.Append(" width=").Append(q.ImageWidth);
                         if (q.ImageFloat == RichFloat.Column) {
@@ -872,12 +862,6 @@ namespace NjTui {
         /// <summary>Writes a run's text: inline code between backticks, else the characters, escaped when asked.</summary>
         void Leaf(StringBuilder sb, RichRun run, bool escape) {
             string x = run.Text;
-            if (run.Formula != null) {
-                for (int i = 0; i < x.Length; i++) {
-                    sb.Append('$').Append(run.Formula).Append('$');
-                }
-                return;
-            }
             if (run.Note != null) {
                 for (int i = 0; i < x.Length; i++) {
                     _written++;
@@ -898,7 +882,7 @@ namespace NjTui {
                 return;
             }
             for (int i = 0; i < x.Length; i++) {
-                if (escape && ("\\*_`[]~<".IndexOf(x[i]) >= 0 || (x[i] == '$' && Has(RichFeatures.Formula)))) {
+                if (escape && "\\*_`[]~<".IndexOf(x[i]) >= 0) {
                     sb.Append('\\');
                 }
                 sb.Append(x[i]);
@@ -998,7 +982,7 @@ namespace NjTui {
                     right = 0;
                     first = 0;
                 }
-                if (Has(RichFeatures.Image) && !code && Image(q, line.Trim())) {
+                if (!code && (Has(RichFeatures.Image) && Image(q, line.Trim()) || Has(RichFeatures.Formula) && Formula(q, line.Trim()))) {
                     Pars.Add(q);
                     continue;
                 }
@@ -1284,8 +1268,25 @@ namespace NjTui {
             if (to <= from) {
                 return false;
             }
-            string rest = line.Substring(to + (angle ? 2 : 1));
-            int rows = 4, width = 0, column = 0;
+            return Placed(q, line.Substring(from, to - from), line.Substring(2, end - 2), line.Substring(to + (angle ? 2 : 1)), 4);
+        }
+
+        /// <summary>Reads a line that is a formula and nothing else, $$source$$ with the same optional {…} as an image (the
+        /// rows of the formula without), into a paragraph. False for any other line.</summary>
+        static bool Formula(RichPar q, string line) {
+            int close = line.Length > 4 && line.StartsWith("$$", StringComparison.Ordinal) ? line.LastIndexOf("$$", StringComparison.Ordinal) : -1;
+            string source = close > 2 ? line.Substring(2, close - 2).Trim() : "";
+            if (source.Length == 0) {
+                return false;
+            }
+            int columns, rows;
+            MathFormula.Measure(source, out columns, out rows);
+            return Placed(q, MathFormula.Scheme + source, source, line.Substring(close + 2), rows);
+        }
+
+        /// <summary>Makes a paragraph the picture block that rest ({height=… width=… float=… column=…}) places.</summary>
+        static bool Placed(RichPar q, string path, string alt, string rest, int natural) {
+            int rows = natural, width = 0, column = 0;
             RichFloat side = RichFloat.None;
             if (rest.Length > 0) {
                 if (!rest.StartsWith("{", StringComparison.Ordinal) || !rest.EndsWith("}", StringComparison.Ordinal)) {
@@ -1314,8 +1315,8 @@ namespace NjTui {
                     }
                 }
             }
-            q.ImagePath = line.Substring(from, to - from);
-            q.ImageAlt = line.Substring(2, end - 2);
+            q.ImagePath = path;
+            q.ImageAlt = alt;
             q.ImageRows = Math.Max(1, Math.Min(200, rows));
             q.ImageFloat = side;
             q.ImageWidth = side == RichFloat.None ? 0 : width > 0 ? Math.Min(500, width) : 20;
@@ -1342,6 +1343,24 @@ namespace NjTui {
             q.ImageFloat = side;
             q.ImageWidth = side == RichFloat.None ? 0 : Math.Max(1, Math.Min(500, width));
             q.ImageColumn = side == RichFloat.Column ? Math.Max(0, column) : 0;
+        }
+
+        /// <summary>True for a picture block that is a formula.</summary>
+        static bool IsFormula(RichPar q) {
+            return q.ImagePath != null && q.ImagePath.StartsWith(MathFormula.Scheme, StringComparison.Ordinal);
+        }
+
+        /// <summary>True when the features allow a picture block.</summary>
+        bool Keeps(RichPar q) {
+            return Has(IsFormula(q) ? RichFeatures.Formula : RichFeatures.Image);
+        }
+
+        /// <summary>Gives a picture block another picture.</summary>
+        internal void SetPicture(int p, string path, string alt, int rows) {
+            RichPar q = Own(p);
+            q.ImagePath = path;
+            q.ImageAlt = alt;
+            q.ImageRows = Math.Max(1, Math.Min(200, rows));
         }
 
         /// <summary>Changes the rows of an image block.</summary>
@@ -1430,13 +1449,6 @@ namespace NjTui {
                     Put(q, s[i + 1], style, link, color);           // CommonMark: a backslash makes punctuation plain text
                     i += 2;
                     continue;
-                }
-                if (ch == '$' && Has(RichFeatures.Formula)) {
-                    int behind = ReadFormula(q, s, i);
-                    if (behind >= 0) {
-                        i = behind;
-                        continue;
-                    }
                 }
                 if (Has(RichFeatures.Blocks) && ch == '`') {
                     int e = i;
@@ -1630,23 +1642,10 @@ namespace NjTui {
                     if (i > 0) {
                         sb.Append('\n');
                     }
-                    sb.Append(Pars[i].ImagePath != null ? Pars[i].ImageAlt : FormulaPlain(Pars[i]));
+                    sb.Append(Pars[i].ImagePath != null ? Pars[i].ImageAlt : Pars[i].Text.ToString());
                 }
                 return sb.ToString();
             }
-        }
-
-        /// <summary>A paragraph's text with its formulas as shown (footnote marks stay as their character).</summary>
-        string FormulaPlain(RichPar p) {
-            StringBuilder sb = new StringBuilder();
-            for (int c = 0; c < p.Text.Length; c++) {
-                if ((p.Style[c] & Formula) != 0) {
-                    sb.Append(FormulaShown(p.Style[c]));
-                } else {
-                    sb.Append(p.Text[c]);
-                }
-            }
-            return sb.ToString();
         }
 
         /// <summary>The runs of paragraph p: stretches of characters with the same attributes.</summary>
@@ -1664,7 +1663,6 @@ namespace NjTui {
                 run.Strike = (st & Strike) != 0;
                 run.Link = LinkOf(st);
                 run.Note = NoteOf(st);
-                run.Formula = FormulaOf(st);
                 int bgv = (st & BgMask) >> BgShift;
                 run.Code = bgv == CodeBg;
                 run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
@@ -1682,12 +1680,6 @@ namespace NjTui {
                 q.Bullet = bullets != null && i < bullets.Count && bullets[i];
                 for (int k = 0; k < paragraphs[i].Count; k++) {
                     RichRun r = paragraphs[i][k];
-                    if (r.Formula != null) {
-                        q.Text.Append(NoteChar);
-                        q.Style.Add(FormulaStyle(r.Formula));
-                        q.Color.Add(-1);
-                        continue;
-                    }
                     for (int c = 0; c < r.Text.Length; c++) {
                         q.Text.Append(r.Text[c]);
                         if (r.Note != null) {
@@ -1920,7 +1912,7 @@ namespace NjTui {
             List<string> l = new List<string>();
             for (int i = 0; i < Pars.Count; i++) {
                 if (Pars[i].Kind >= 1 && Pars[i].Kind <= 6) {
-                    l.Add(Pars[i].Kind + " " + Plain(Pars[i], 0, Pars[i].Text.Length));
+                    l.Add(Pars[i].Kind + " " + Pars[i].Text.ToString().Replace(NoteChar.ToString(), ""));
                 }
             }
             return l;
@@ -2224,14 +2216,14 @@ namespace NjTui {
 
         /// <summary>Puts copied paragraphs in at a position and moves it behind them.</summary>
         internal void Paste(ref int row, ref int col, List<RichPar> clip, RichDocument from) {
-            if (from != this) {                 // links, footnotes and formulas are numbered per document
+            if (from != this) {                 // links and footnotes are numbered per document
                 List<RichPar> own = new List<RichPar>();
                 for (int i = 0; i < clip.Count; i++) {
                     RichPar q = clip[i].Clone();
                     for (int c = 0; c < q.Style.Count; c++) {
-                        int id = (q.Style[c] & ~Objects) >> LinkShift;
+                        int id = (q.Style[c] & ~Note) >> LinkShift;
                         if (id > 0) {
-                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Objects)) | LinkId(from._links[id - 1]) << LinkShift;
+                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note)) | LinkId(from._links[id - 1]) << LinkShift;
                             _notes = _notes || (q.Style[c] & Note) != 0;
                         }
                     }
@@ -2241,7 +2233,7 @@ namespace NjTui {
             }
             for (int i = 0; i < clip.Count; i++) {
                 RichPar src = clip[i];
-                if (src.ImagePath != null && Has(RichFeatures.Image)) {
+                if (src.ImagePath != null && Keeps(src)) {
                     RichPar image = src.Clone();
                     image.Epoch = _epoch;
                     if (Pars[row].ImagePath == null && Pars[row].Text.Length == 0) {
@@ -2355,7 +2347,7 @@ namespace NjTui {
                 int from, to;
                 Span(p, r, r0, c0, r1, c1, out from, out to);
                 for (int c = from; c < to; c++) {
-                    if ((p.Style[c] & Objects) == 0) {
+                    if ((p.Style[c] & Note) == 0) {
                         p.Style[c] = (p.Style[c] & ((1 << LinkShift) - 1)) | (id << LinkShift);
                     }
                 }
@@ -2438,9 +2430,9 @@ namespace NjTui {
                 RichPar q = part.Pars[i];
                 q.Epoch = _epoch;
                 for (int c = 0; c < q.Style.Count; c++) {          // the addresses of links are numbered per document
-                    int id = (q.Style[c] & ~Objects) >> LinkShift;
+                    int id = (q.Style[c] & ~Note) >> LinkShift;
                     if (id > 0) {
-                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Objects)) | LinkId(part._links[id - 1]) << LinkShift;
+                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note)) | LinkId(part._links[id - 1]) << LinkShift;
                         _notes = _notes || (q.Style[c] & Note) != 0;
                     }
                 }

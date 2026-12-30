@@ -238,7 +238,7 @@ namespace NjTui {
         }
 
         /// <summary>One stroke as points, the marked corners rounded with a quadratic curve.</summary>
-        static double[][] Stroke(string text) {
+        internal static double[][] Stroke(string text) {
             string[] words = text.Split(' ');
             double[][] pts = new double[words.Length][];
             bool[] round = new bool[words.Length];
@@ -272,7 +272,7 @@ namespace NjTui {
         }
 
         /// <summary>The strokes of a character in grid units; capitals under an accent are pressed down.</summary>
-        static List<double[][]> Strokes(char c) {
+        internal static List<double[][]> Strokes(char c) {
             List<double[][]> all;
             if (Parsed.TryGetValue(c, out all)) {
                 return all;
