@@ -51,6 +51,7 @@ script term term:
 # the script types into the text: it works on a copy of the page
 script wiki notes:demo/wiki.md
 script wikiview wikiview:demo/wiki.md
+script pageframes pageframes:demo/pageframes.md
 script formula notes:demo/formula.md
 script formulaview wikiview:demo/formula.md
 script keys

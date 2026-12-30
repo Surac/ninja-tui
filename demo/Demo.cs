@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -332,6 +332,31 @@ namespace TuiDemo {
                 paper.Memo.PageSetup = sheet;
                 app.AddWindow(paper);
                 app.DockWindow(paper, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("pageframes:", StringComparison.Ordinal)) {
+                RichTextWindow layout = new RichTextWindow(app, "Layout", RichFeatures.Lists | RichFeatures.Blocks | RichFeatures.Breaks | RichFeatures.Frames);
+                layout.Memo.Load(what.Substring(11));
+                RichPageSetup sheet = new RichPageSetup();
+                sheet.Columns = 60;
+                sheet.Rows = 20;
+                sheet.Left = 5;
+                sheet.Right = 5;
+                layout.Memo.PageSetup = sheet;
+                layout.Memo.LoadFrames(new List<RichPageFrame> {
+                    new RichPageFrame { Column = 30, Row = 4, Width = 18, Height = 5, Data = "Picture" },
+                    new RichPageFrame { Column = 2, Row = 0, Width = 12, Height = 3, Data = "Master", Master = true }
+                });
+                layout.Memo.FrameActivated += delegate(int i) {
+                    string data = app.InputBox("Frame", "~T~ext", layout.Memo.Frames[i].Data);
+                    if (data != null) {
+                        RichPageFrame f = layout.Memo.Frames[i];
+                        f.Data = data;
+                        layout.Memo.SetFrame(i, f);
+                    }
+                };
+                app.AddWindow(layout);
+                app.DockWindow(layout, DockSite.Editor, 0);
                 return;
             }
             if (what.StartsWith("write:", StringComparison.Ordinal)) {

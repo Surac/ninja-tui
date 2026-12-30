@@ -1,0 +1,343 @@
+// The frame layer of rich text shown on pages: frames placed on a sheet in cells, the text flows around them, the program
+// draws what is in them. A frame is selected, moved and resized with the mouse and the keys; its changes are steps of the
+// same Undo as the text's.
+using System;
+using System.Collections.Generic;
+
+namespace NjTui {
+
+    /// <summary>A frame on a sheet (RichFeatures.Frames with RichMemo.PageSetup).</summary>
+    public sealed class RichPageFrame {
+        /// <summary>The sheet it stands on, from 0 (not used by a master frame).</summary>
+        public int Page { get; set; }
+        /// <summary>Its first column, counted from the sheet's left edge (the margin included).</summary>
+        public int Column { get; set; }
+        /// <summary>Its first row, counted from the sheet's top edge (the margin included).</summary>
+        public int Row { get; set; }
+        /// <summary>Its columns.</summary>
+        public int Width { get; set; } = 20;
+        /// <summary>Its rows.</summary>
+        public int Height { get; set; } = 6;
+        /// <summary>The program's own text about what is in the frame.</summary>
+        public string Data { get; set; } = "";
+        /// <summary>It stands on every sheet (a master page's frame).</summary>
+        public bool Master { get; set; }
+        /// <summary>The text flows around it; else it lies over the text.</summary>
+        public bool Wrap { get; set; } = true;
+
+        /// <summary>A copy of its own.</summary>
+        public RichPageFrame Clone() {
+            return (RichPageFrame)MemberwiseClone();
+        }
+
+        /// <summary>A copy with its values brought into range.</summary>
+        internal RichPageFrame Kept() {
+            RichPageFrame f = Clone();
+            f.Page = Math.Max(0, f.Page);
+            f.Column = Math.Clamp(f.Column, 0, 1000);
+            f.Row = Math.Clamp(f.Row, 0, 1000);
+            f.Width = Math.Clamp(f.Width, 1, 1000);
+            f.Height = Math.Clamp(f.Height, 1, 1000);
+            f.Data = f.Data ?? "";
+            return f;
+        }
+    }
+
+    public sealed partial class RichDocument {
+        /// <summary>The frames as they are: never changed in place, so that the steps of Undo can share them.</summary>
+        internal RichPageFrame[] PageFrames = new RichPageFrame[0];
+
+        /// <summary>True when a frame makes the text flow around it.</summary>
+        internal bool HasWrappingFrames {
+            get {
+                for (int i = 0; i < PageFrames.Length; i++) {
+                    if (PageFrames[i].Wrap) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+    }
+
+    /// <summary>What the mouse does with the selected frame.</summary>
+    enum RichFrameDrag {
+        /// <summary>Nothing</summary>
+        None,
+        /// <summary>It moves with the pointer</summary>
+        Move,
+        /// <summary>Its bottom right corner follows the pointer</summary>
+        Resize
+    }
+
+    public sealed partial class RichMemo {
+        int _frame = -1;                        // the selected frame
+        RichFrameDrag _frameDrag;
+        int _grabX, _grabY;                     // where in the frame the drag began
+
+        /// <summary>A frame was double clicked, or Enter pressed while it is selected.</summary>
+        public event Action<int> FrameActivated;
+        /// <summary>Another frame or none is selected.</summary>
+        public event Action FrameSelected;
+
+        /// <summary>Draws what is in a frame: the screen (clipped to what is in view), the frame and its rectangle, which
+        /// may reach outside the view. Without it a frame shows its Data in a box.</summary>
+        public Action<Screen, RichPageFrame, Rect> DrawFrame {
+            get { return _layout.DrawFrame; }
+            set { _layout.DrawFrame = value; }
+        }
+
+        /// <summary>Master frames are not selected with the mouse or the keys (the default): clicks go to the text.</summary>
+        public bool MastersLocked { get; set; } = true;
+
+        /// <summary>Copies of the frames, in the order they are drawn.</summary>
+        public List<RichPageFrame> Frames {
+            get {
+                List<RichPageFrame> all = new List<RichPageFrame>(_doc.PageFrames.Length);
+                for (int i = 0; i < _doc.PageFrames.Length; i++) {
+                    all.Add(_doc.PageFrames[i].Clone());
+                }
+                return all;
+            }
+        }
+
+        /// <summary>The selected frame (-1: none, the keys write text).</summary>
+        public int SelectedFrame {
+            get { return _frame >= _doc.PageFrames.Length ? -1 : _frame; }
+            set {
+                int frame = value >= 0 && value < _doc.PageFrames.Length ? value : -1;
+                if (frame == _frame) {
+                    return;
+                }
+                _frame = frame;
+                _frameDrag = RichFrameDrag.None;
+                _doc.Break();
+                FrameSelected?.Invoke();
+            }
+        }
+
+        /// <summary>The frames of a loaded document: no step for Undo, the text stays unchanged.</summary>
+        public void LoadFrames(IEnumerable<RichPageFrame> frames) {
+            List<RichPageFrame> all = new List<RichPageFrame>();
+            if (Has(RichFeatures.Frames) && frames != null) {
+                foreach (RichPageFrame f in frames) {
+                    all.Add(f.Kept());
+                }
+            }
+            _doc.PageFrames = all.ToArray();
+            _doc.Touched();
+            SelectedFrame = -1;
+        }
+
+        /// <summary>Puts a frame on top of the others (Features.Frames) and returns its number (-1: not possible).</summary>
+        public int AddFrame(RichPageFrame frame) {
+            if (!Has(RichFeatures.Frames) || frame == null) {
+                return -1;
+            }
+            RichPageFrame[] all = new RichPageFrame[_doc.PageFrames.Length + 1];
+            _doc.PageFrames.CopyTo(all, 0);
+            all[all.Length - 1] = frame.Kept();
+            PutFrames(all, "");
+            return all.Length - 1;
+        }
+
+        /// <summary>Gives frame i another place, size or content.</summary>
+        public void SetFrame(int i, RichPageFrame frame) {
+            if (i < 0 || i >= _doc.PageFrames.Length || frame == null) {
+                return;
+            }
+            RichPageFrame[] all = (RichPageFrame[])_doc.PageFrames.Clone();
+            all[i] = frame.Kept();
+            PutFrames(all, "");
+        }
+
+        /// <summary>Takes frame i away.</summary>
+        public void RemoveFrame(int i) {
+            if (i < 0 || i >= _doc.PageFrames.Length) {
+                return;
+            }
+            List<RichPageFrame> all = new List<RichPageFrame>(_doc.PageFrames);
+            all.RemoveAt(i);
+            SelectedFrame = -1;
+            PutFrames(all.ToArray(), "");
+        }
+
+        /// <summary>A change of the frames as a step of Undo; changes of one kind in a row are one step.</summary>
+        void PutFrames(RichPageFrame[] all, string kind) {
+            if (kind.Length == 0) {
+                _doc.Break();
+            }
+            _doc.Begin(_row, _col, kind);
+            _doc.End(_row, _col);
+            _doc.PageFrames = all;
+            Changed();
+        }
+
+        /// <summary>Moves or sizes the selected frame.</summary>
+        void PlaceFrame(int column, int row, int width, int height) {
+            RichPageFrame old = _doc.PageFrames[_frame];
+            RichPageFrame f = old.Clone();
+            f.Column = Math.Clamp(column, 0, Math.Max(0, PageSetup.Columns - 1));
+            f.Row = Math.Clamp(row, 0, Math.Max(0, PageSetup.Rows - 1));
+            f.Width = Math.Clamp(width, 1, Math.Max(1, PageSetup.Columns - f.Column));
+            f.Height = Math.Clamp(height, 1, Math.Max(1, PageSetup.Rows - f.Row));
+            if (f.Column == old.Column && f.Row == old.Row && f.Width == old.Width && f.Height == old.Height) {
+                return;
+            }
+            RichPageFrame[] all = (RichPageFrame[])_doc.PageFrames.Clone();
+            all[_frame] = f;
+            PutFrames(all, "frame" + _frame);
+        }
+
+        /// <summary>The screen row the first sheet of the text starts on, which lies above the view when scrolled.</summary>
+        int TextOrigin() {
+            int y = TextY - _over;
+            for (int k = 0; k < _top && k < _lines.Count; k++) {
+                y -= _lines[k].Rows;
+            }
+            return y;
+        }
+
+        /// <summary>The frame at a screen cell, the topmost first (-1: none), and its rectangle there.</summary>
+        int FrameAt(int x, int y, out Rect at) {
+            at = new Rect(0, 0, 0, 0);
+            if (PageSetup == null || y < TextY || y >= TextY + Rows) {
+                return -1;
+            }
+            int origin = TextOrigin();
+            for (int i = _doc.PageFrames.Length - 1; i >= 0; i--) {
+                RichPageFrame f = _doc.PageFrames[i];
+                if (f.Master && MastersLocked) {
+                    continue;
+                }
+                for (int page = 0; page < _layout.PageCount; page++) {
+                    if (!f.Master && page != f.Page) {
+                        continue;
+                    }
+                    Rect r = new Rect(PageX + f.Column, origin + _layout.SheetTop(page) + f.Row, f.Width, f.Height);
+                    if (x >= r.X && x < r.X + r.W && y >= r.Y && y < r.Y + r.H) {
+                        at = r;
+                        return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The mouse on the frames: selects, moves, sizes, activates. False when the click is the text's.</summary>
+        bool FrameMouse(KeyEvent e) {
+            if (_frameDrag != RichFrameDrag.None && App.Capture == this && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
+                if (SelectedFrame >= 0) {
+                    RichPageFrame f = _doc.PageFrames[_frame];
+                    int page = f.Master ? 0 : f.Page;
+                    int column = e.X - PageX, row = e.Y - TextOrigin() - _layout.SheetTop(Math.Min(page, _layout.PageCount - 1));
+                    if (_frameDrag == RichFrameDrag.Move) {
+                        PlaceFrame(column - _grabX, row - _grabY, f.Width, f.Height);
+                    } else {
+                        PlaceFrame(f.Column, f.Row, column - f.Column + 1, row - f.Row + 1);
+                    }
+                }
+                if (e.Mouse == MouseKind.Release) {
+                    _frameDrag = RichFrameDrag.None;
+                    App.Capture = null;
+                    _doc.Break();
+                }
+                return true;
+            }
+            if (e.Mouse != MouseKind.Press || e.Button != 0 && e.Button != 2) {
+                return false;
+            }
+            Rect at;
+            int i = FrameAt(e.X, e.Y, out at);
+            if (i < 0) {
+                if (e.Y >= TextY && e.Y < TextY + Rows) {
+                    SelectedFrame = -1;
+                }
+                return false;
+            }
+            SelectedFrame = i;
+            if (e.Button != 0) {
+                return false;                       // the program's context menu
+            }
+            if (e.Clicks >= 2) {
+                FrameActivated?.Invoke(i);
+                return true;
+            }
+            _frameDrag = e.X == at.X + at.W - 1 && e.Y == at.Y + at.H - 1 ? RichFrameDrag.Resize : RichFrameDrag.Move;
+            _grabX = e.X - at.X;
+            _grabY = e.Y - at.Y;
+            _doc.Break();
+            App.Capture = this;
+            return true;
+        }
+
+        /// <summary>The keys while a frame is selected: arrows move, with Shift size, Del removes, Enter activates, Tab goes
+        /// to the next frame, Esc back to the text; typing is not for the text then. False for keys of the whole text.</summary>
+        bool FrameKey(KeyEvent e) {
+            if (SelectedFrame < 0 || PageSetup == null || e.Alt) {
+                return false;
+            }
+            RichPageFrame f = _doc.PageFrames[_frame];
+            int dx = e.Code == KeyCode.Left ? -1 : e.Code == KeyCode.Right ? 1 : 0;
+            int dy = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1 : 0;
+            if ((dx != 0 || dy != 0) && !e.Ctrl) {
+                if (e.Shift) {
+                    PlaceFrame(f.Column, f.Row, f.Width + dx, f.Height + dy);
+                } else {
+                    PlaceFrame(f.Column + dx, f.Row + dy, f.Width, f.Height);
+                }
+                ShowFrame();
+                return true;
+            }
+            switch (e.Code) {
+                case KeyCode.Esc:
+                    SelectedFrame = -1;
+                    return true;
+                case KeyCode.Enter:
+                    FrameActivated?.Invoke(_frame);
+                    return true;
+                case KeyCode.Del:
+                case KeyCode.Backspace:
+                    RemoveFrame(_frame);
+                    return true;
+                case KeyCode.Tab:
+                    for (int n = 1; n <= _doc.PageFrames.Length; n++) {
+                        int i = (_frame + (e.Shift ? _doc.PageFrames.Length - n % _doc.PageFrames.Length : n)) % _doc.PageFrames.Length;
+                        if (!_doc.PageFrames[i].Master || !MastersLocked) {
+                            SelectedFrame = i;
+                            ShowFrame();
+                            break;
+                        }
+                    }
+                    return true;
+                case KeyCode.Char:
+                    return !e.Ctrl;                 // Ctrl+Z and the like stay
+                case KeyCode.Paste:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Scrolls so that the selected frame's top is in view.</summary>
+        void ShowFrame() {
+            Rewrap();
+            if (SelectedFrame < 0 || _lines.Count == 0) {
+                return;
+            }
+            RichPageFrame f = _doc.PageFrames[_frame];
+            int want = _layout.SheetTop(Math.Min(f.Master ? 0 : f.Page, _layout.PageCount - 1)) + f.Row;
+            int seen = TextY - TextOrigin();        // the text's rows above the view
+            if (want >= seen && want + Math.Min(f.Height, Rows) <= seen + Rows) {
+                return;
+            }
+            int rows = Math.Max(0, want - Math.Max(0, (Rows - f.Height) / 2));
+            _top = 0;
+            while (_top + 1 < _lines.Count && rows >= _lines[_top].Rows) {
+                rows -= _lines[_top].Rows;
+                _top++;
+            }
+            _over = Math.Max(0, Math.Min(rows, _lines[_top].Rows - Rows));
+        }
+    }
+}

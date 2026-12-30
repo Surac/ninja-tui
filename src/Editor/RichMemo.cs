@@ -122,7 +122,9 @@ namespace NjTui {
         /// of the sheet, of a RichFlow's frame, or below the text</summary>
         Footnotes = 2097152,
         /// <summary>Formulas ($$source$$ on a line of its own): blocks like images, set by MathFormula</summary>
-        Formula = 4194304
+        Formula = 4194304,
+        /// <summary>Frames on the sheets that the text flows around (RichPageFrame, with PageSetup)</summary>
+        Frames = 8388608
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -276,6 +278,7 @@ namespace NjTui {
         public RichFit Fit { get; set; }
 
         int _scrollX;                   // columns of the page that are left of the view
+        int _over;                      // rows of the first line that are above the view (a line taller than it)
         readonly LaneGrip _lane = new LaneGrip();
 
         /// <summary>The columns the text can show between the edges.</summary>
@@ -535,6 +538,18 @@ namespace NjTui {
                     FormulaClicked(p);
                 }
             };
+            second.DrawFrame = DrawFrame;
+            second.MastersLocked = MastersLocked;
+            second.FrameActivated += delegate(int i) {
+                if (FrameActivated != null) {
+                    FrameActivated(i);
+                }
+            };
+            second.FrameSelected += delegate() {
+                if (FrameSelected != null) {
+                    FrameSelected();
+                }
+            };
             second.LinkClicked += delegate(string target) {
                 if (LinkClicked != null) {
                     LinkClicked(target);
@@ -566,6 +581,8 @@ namespace NjTui {
             Spelling = f.Spelling;
             Fit = f.Fit;
             DrawImage = f.DrawImage;
+            DrawFrame = f.DrawFrame;
+            MastersLocked = f.MastersLocked;
             _row = Math.Max(0, Math.Min(_row, _pars.Count - 1));     // the other view may have removed text
             _col = Math.Max(0, Math.Min(_col, _pars[_row].Text.Length));
             if (_ar >= _pars.Count || _ar >= 0 && _ac > _pars[_ar].Text.Length) {
@@ -1900,6 +1917,13 @@ namespace NjTui {
 
         /// <summary>Keeps the caret on the screen after it moved; the wheel and the scroll bar may look elsewhere.</summary>
         void Follow() {
+            if (_top >= _lines.Count || _lines[_top].Rows <= Rows) {
+                _over = 0;
+            }
+            if (SelectedFrame >= 0) {               // the view stays with the frame, not the caret
+                _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
+                return;
+            }
             if (_row == _followRow && _col == _followCol && _lines.Count == _followLines && Rows == _followHeight) {
                 _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
                 return;
@@ -1911,6 +1935,8 @@ namespace NjTui {
             int k = CaretLine();
             _top = Math.Max(Math.Min(_top, k), FirstTopFor(k, _lines[k].Notes != null));    // footnotes below it come into view
             _top = Math.Max(0, Math.Min(_top, FirstTopFor(_lines.Count - 1)));
+            // a line taller than the view (below a frame): down to the caret's row
+            _over = _top == k ? Math.Max(0, _lines[k].Top + _lines[k].Height - Rows) : 0;
             if (MaxScrollX > 0) {
                 RichLine l = _lines[k];
                 int x = PageLeft + l.Shift + l.Indent + l.X[_col - l.At];      // the caret's column on the page
@@ -2111,7 +2137,7 @@ namespace NjTui {
             int left = Math.Max(clip.X, Bounds.X), top = Math.Max(clip.Y, TextY);
             s.Clip = new Rect(left, top, Math.Max(0, Math.Min(clip.X + clip.W, Bounds.X + Width - 1) - left), Math.Max(0, Math.Min(clip.Y + clip.H, TextY + Rows) - top));
             // lines beside each other share their rows: drawing starts with the first of them, the sheets before the text
-            int from = Math.Max(0, Math.Min(_top, _lines.Count - 1)), y = 0;
+            int from = Math.Max(0, Math.Min(_top, _lines.Count - 1)), y = -_over;
             while (from > 0 && _lines[from - 1].Shared) {
                 from--;
             }
@@ -2121,7 +2147,7 @@ namespace NjTui {
                     y += _lines[k].Rows;
                 }
             }
-            y = 0;
+            y = -_over;
             _layout.CaretPar = Focused ? _row : -1;
             _layout.CaretAt = _col;
             for (int k = from; k < _lines.Count && y < Rows; k++) {
@@ -2136,7 +2162,7 @@ namespace NjTui {
                 }
                 y += l.Rows;
             }
-            y = 0;                              // images that start above the view reach into it
+            y = -_over;                         // images that start above the view reach into it
             for (int k = from - 1; k >= 0 && y > -200; k--) {
                 RichLine l = _lines[k];
                 y -= l.Rows;
@@ -2144,11 +2170,14 @@ namespace NjTui {
                     _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, new Seal(), sel, r0, c0, r1, c1, _marks);
                 }
             }
+            if (PageSetup != null) {
+                _layout.DrawFrames(s, t, PageX, TextOrigin(), SelectedFrame);
+            }
             s.Clip = clip;
-            if (Focused) {
+            if (Focused && SelectedFrame < 0) {
                 int k = CaretLine();
                 RichLine l = _lines[k];
-                int row = l.Top + l.Height - 1;
+                int row = l.Top + l.Height - 1 - _over;
                 for (int i = from; i < k; i++) {
                     row += _lines[i].Rows;
                 }
@@ -2222,6 +2251,9 @@ namespace NjTui {
         /// <summary>Typing and editing keys, the style and alignment keys, copy, cut and paste; Tab moves list items, else it and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
             if (_offers != null && OfferKey(e)) {
+                return true;
+            }
+            if (FrameKey(e)) {
                 return true;
             }
             if (WikiLinks && e.Code == KeyCode.Enter && e.Ctrl && LinkClicked != null) {
@@ -2663,10 +2695,25 @@ namespace NjTui {
             Rewrap();
             if (e.Mouse == MouseKind.WheelUp || e.Mouse == MouseKind.WheelDown) {
                 bool down = e.Mouse == MouseKind.WheelDown;
+                if (down && _lines[_top].Rows - _over > Rows) {
+                    _over = Math.Min(_over + 3, _lines[_top].Rows - Rows);
+                    return true;
+                }
+                if (!down && _over > 0) {
+                    _over = Math.Max(0, _over - 3);
+                    return true;
+                }
+                int was = _top;
                 _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), _top + (down ? 3 : -3)));
                 while (_top > 0 && _top < _lines.Count && _lines[_top - 1].Shared) {
                     _top += down ? 1 : -1;              // never between lines that share their rows
                 }
+                if (_top != was) {
+                    _over = down ? 0 : Math.Max(0, _lines[_top].Rows - Rows);
+                }
+                return true;
+            }
+            if (PageSetup != null && FrameMouse(e)) {
                 return true;
             }
             bool press = e.Mouse == MouseKind.Press && e.Button == 0;
@@ -2697,7 +2744,7 @@ namespace NjTui {
                 }
                 return false;
             }
-            int k = LineAtCell(e.X - FrameX - 1, e.Y - TextY);
+            int k = LineAtCell(e.X - FrameX - 1, e.Y - TextY + _over);
             RichLine l = _lines[k];
             int x = e.X - FrameX - 1 - l.Shift - l.Indent;
             int col = CharPairs.Snap(_pars[l.Par].Text, _layout.ColumnAt(k, x));

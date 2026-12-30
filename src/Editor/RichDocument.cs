@@ -133,7 +133,7 @@ namespace NjTui {
     }
 
     /// <summary>A rich text: paragraphs with attributes, read and written as Markdown, edited with undo; no screen.</summary>
-    public sealed class RichDocument {
+    public sealed partial class RichDocument {
         internal const int Bold = 1, Italic = 2, Underline = 4, Strike = 8;
         internal const int Note = 1 << 30;          // a footnote's character; its "link" is ^ and the note's Markdown
         internal const char NoteChar = '\uFFFC';
@@ -172,6 +172,9 @@ namespace NjTui {
             get { return _features; }
             set {
                 _features = value;
+                if (!Has(RichFeatures.Frames)) {
+                    PageFrames = new RichPageFrame[0];
+                }
                 int keep = StyleMask;
                 for (int i = 0; i < Pars.Count; i++) {
                     RichPar q = Pars[i];
@@ -907,6 +910,7 @@ namespace NjTui {
 
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
         public void SetMarkdown(string md) {
+            PageFrames = new RichPageFrame[0];
             Pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
@@ -1674,6 +1678,7 @@ namespace NjTui {
 
         /// <summary>Replaces the content: the runs of each paragraph and whether it is a bullet item (bullets may be null).</summary>
         public void SetContent(List<List<RichRun>> paragraphs, List<bool> bullets) {
+            PageFrames = new RichPageFrame[0];
             Pars.Clear();
             for (int i = 0; i < paragraphs.Count; i++) {
                 RichPar q = new RichPar();
@@ -1940,6 +1945,7 @@ namespace NjTui {
         /// <summary>One state: the paragraphs (shared until changed) and where the caret was.</summary>
         sealed class Step {
             public RichPar[] Pars;
+            public RichPageFrame[] Frames;
             public int Row, Col;
             public RichHeadingScheme Scheme;
             public string Word;
@@ -2007,6 +2013,7 @@ namespace NjTui {
         Step Keep(int row, int col) {
             Step s = new Step();
             s.Pars = Pars.ToArray();
+            s.Frames = PageFrames;
             s.Scheme = _scheme;
             s.Word = _chapterWord;
             s.Row = row;
@@ -2027,6 +2034,7 @@ namespace NjTui {
             to.Add(now);
             Pars.Clear();
             Pars.AddRange(s.Pars);
+            PageFrames = s.Frames;
             _scheme = s.Scheme;
             _chapterWord = s.Word;
             row = s.Row;

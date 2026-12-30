@@ -1,0 +1,51 @@
+# the text flows around a frame; a click selects it, arrows move it, Enter edits it, Ctrl+Z takes the move back
+expect Picture
+expect Master
+expect Paragraph 1 has enough
+click Picture
+wait 700
+press \e[B
+press \e[B
+press \e[C
+press \e[1;2C
+keys \r
+wait 300
+expect Text
+keys \e
+wait 700
+press \x1a
+press \x1a
+press \x1a
+press \x1a
+keys \e
+wait 300
+# Del removes it, the text closes up; Ctrl+Z brings it back
+click Picture
+wait 700
+keys \e[3~
+wait 300
+absent Picture
+press \x1a
+wait 300
+expect Picture
+# drag with the mouse: the frame moves with the pointer, its lower right corner sizes it
+resize 80 25
+wait 300
+keys \e[<0;45;8M
+wait 200
+keys \e[<32;35;12M
+wait 200
+keys \e[<0;35;12m
+wait 700
+row 11 ■────────────────■
+keys \e[<0;48;15M
+wait 200
+keys \e[<32;54;17M
+wait 200
+keys \e[<0;54;17m
+wait 700
+row 11 ■──────────────────────■
+keys \x1a
+keys \x1a
+keys \e
+wait 300

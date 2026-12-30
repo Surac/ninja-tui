@@ -129,6 +129,97 @@ namespace NjTui {
         /// the text). Drawing is clipped to what is in view.</summary>
         public Action<Screen, Rect, string, string> DrawImage { get; set; }
 
+        /// <summary>Draws what is in a frame (see RichMemo.DrawFrame).</summary>
+        public Action<Screen, RichPageFrame, Rect> DrawFrame { get; set; }
+
+        readonly List<int> _sheetTops = new List<int>();    // the row each sheet starts on, counted from the first line
+        int _topsVersion = -1, _topsWidth = -1;
+
+        /// <summary>The row of the text a sheet starts on (pages).</summary>
+        internal int SheetTop(int page) {
+            if (_topsVersion != _version || _topsWidth != _width) {
+                _topsVersion = _version;
+                _topsWidth = _width;
+                _sheetTops.Clear();
+                int rows = 0;
+                for (int k = 0; k < Lines.Count; k++) {
+                    if (Lines[k].Rows > 0 && Lines[k].Lead > 0 && _sheetTops.Count <= Lines[k].Page) {
+                        while (_sheetTops.Count < Lines[k].Page) {
+                            _sheetTops.Add(rows);
+                        }
+                        _sheetTops.Add(rows + Lines[k].Lead - (_setup != null ? _setup.Top : 0));
+                    }
+                    rows += Lines[k].Rows;
+                }
+            }
+            if (_sheetTops.Count == 0) {
+                return 0;
+            }
+            return _sheetTops[Math.Clamp(page, 0, _sheetTops.Count - 1)];
+        }
+
+        /// <summary>Draws the frames over the text: the sheets' left edge at column left, the text's first row at screen
+        /// row origin. The selected one shows its corners, the lower right one sizes it.</summary>
+        internal void DrawFrames(Screen s, Theme t, int left, int origin, int selected) {
+            if (_setup == null) {
+                return;
+            }
+            Rect clip = s.Clip;
+            for (int i = 0; i < _doc.PageFrames.Length; i++) {
+                RichPageFrame f = _doc.PageFrames[i];
+                for (int page = f.Master ? 0 : f.Page; page < _pageCount && (f.Master || page == f.Page); page++) {
+                    Rect r = new Rect(left + f.Column, origin + SheetTop(page) + f.Row, f.Width, f.Height);
+                    int x = Math.Max(clip.X, r.X), y = Math.Max(clip.Y, r.Y);
+                    int w = Math.Min(clip.X + clip.W, r.X + r.W) - x, h = Math.Min(clip.Y + clip.H, r.Y + r.H) - y;
+                    if (w <= 0 || h <= 0) {
+                        continue;
+                    }
+                    s.Clip = new Rect(x, y, w, h);
+                    if (DrawFrame != null) {
+                        s.Fill(r, ' ', t.Input);
+                        DrawFrame(s, f.Clone(), r);
+                    } else {
+                        s.Fill(r, ' ', t.Input);
+                        if (r.W >= 2 && r.H >= 2) {
+                            s.Frame(r, t.Input, false);
+                        }
+                        string label = f.Data.Length > r.W - 2 ? Hot.Shorten(f.Data, Math.Max(0, r.W - 2)) : f.Data;
+                        s.Text(r.X + 1, r.Y + r.H / 2, label, t.Input);
+                    }
+                    if (i == selected) {
+                        byte a = t.ListSel;
+                        s.Put(r.X, r.Y, s.Ascii ? '#' : '■', a);
+                        s.Put(r.X + r.W - 1, r.Y, s.Ascii ? '#' : '■', a);
+                        s.Put(r.X, r.Y + r.H - 1, s.Ascii ? '#' : '■', a);
+                        s.Put(r.X + r.W - 1, r.Y + r.H - 1, s.Ascii ? '+' : '◢', a);
+                    }
+                    s.Clip = clip;
+                }
+            }
+            s.Clip = clip;
+        }
+
+        /// <summary>Keeps the frames of a sheet free of text; text coordinates, with a blank column beside each.</summary>
+        void Surround(RichFrame text, int page) {
+            for (int i = 0; i < _doc.PageFrames.Length; i++) {
+                RichPageFrame f = _doc.PageFrames[i];
+                if (f.Wrap && (f.Master || f.Page == page)) {
+                    text.Exclude.Add(new Rect(f.Column - _setup.Left - 1, f.Row - _setup.Top, f.Width + 2, f.Height));
+                }
+            }
+        }
+
+        /// <summary>True when something kept free stands in these rows.</summary>
+        static bool Occupied(RichFrame text, int row, int height) {
+            for (int i = 0; i < text.Exclude.Count; i++) {
+                Rect e = text.Exclude[i];
+                if (e.Y < row + height && e.Y + e.H > row && e.X < text.Width && e.X + e.W > 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>The number of visual lines of the last Wrap.</summary>
         public int LineCount {
             get { return Lines.Count; }
@@ -309,13 +400,17 @@ namespace NjTui {
             _doc.Renumber();
             // floating images make a line's room depend on the lines above it: then the lines are placed row by row,
             // on their sheets as they come
-            bool floating = false;
+            bool framed = _setup != null && _doc.HasWrappingFrames;
+            bool floating = framed;
             for (int i = 0; i < _doc.Pars.Count && !floating; i++) {
                 floating = _doc.Pars[i].ImagePath != null && _doc.Pars[i].ImageFloat != RichFloat.None;
             }
             RichFrame text = new RichFrame(width - 2, int.MaxValue);     // its Exclude: the floating images still beside the text
             int row = 0, page = 0, floor = 0, lead = floating && _setup != null ? _setup.Top : 0;
             _pageCount = 1;
+            if (framed) {
+                Surround(text, 0);
+            }
             List<RichLine> notes = new List<RichLine>();    // the footnotes of the sheet so far (floating images)
             bool full = false;                              // the next line and its footnotes need another sheet
             for (int i = 0; i < _doc.Pars.Count; i++) {
@@ -340,6 +435,9 @@ namespace NjTui {
                         if (!flows && !image) {
                             gap = Math.Max(0, floor - row);                 // a block goes below the images
                             text.Exclude.Clear();
+                            if (framed) {
+                                Surround(text, page);
+                            }
                         }
                         int wide = 0, left = 0;
                         if (image) {
@@ -354,6 +452,18 @@ namespace NjTui {
                                     gap = e.Y + e.H - row;
                                     f = -1;
                                 }
+                            }
+                        }
+                        if (framed && !image && !RichDocument.IsBreak(p)) {
+                            // the first rows from here on with room beside or below the frames
+                            int below = gap;
+                            while (row + below + height <= _setup.TextRows && (flows ? text.Exclude.Count > 0 && Fitting(text, row + below, height, p, at).Count == 0 : Occupied(text, row + below, height))) {
+                                below++;
+                            }
+                            if (row + below + height <= _setup.TextRows || row > 0) {
+                                gap = below;
+                            } else {
+                                text.Exclude.Clear();       // no room on a whole sheet: the text lies under its frames
                             }
                         }
                         if (_setup != null && row > 0 && (full || row + gap + height + RowsOf(notes) > _setup.TextRows)) {
@@ -374,11 +484,14 @@ namespace NjTui {
                             row = 0;
                             floor = 0;
                             text.Exclude.Clear();
+                            if (framed) {
+                                Surround(text, page);
+                            }
                             continue;
                         }
                         List<Rect> free = null;
                         if (flows && text.Exclude.Count > 0) {
-                            free = RichFlow.Free(text, row, height);
+                            free = Fitting(text, row + gap, height, p, at);
                             if (free.Count == 0) {
                                 int next = int.MaxValue;                    // nothing free: below the first image that ends
                                 for (int f = 0; f < text.Exclude.Count; f++) {
@@ -433,7 +546,8 @@ namespace NjTui {
                             } else {
                                 if (p.ImagePath == null) {
                                     Margins(p, at, stretch, out indent, out w);
-                                    if (free != null && (indent >= stretch || at < n && CharWidth(p, at) > w) && (k + 1 < free.Count || Lines.Count > first)) {
+                                    if (free != null && (indent >= stretch || at < n && CharWidth(p, at) > w) && (k + 1 < free.Count || Lines.Count > first)
+                                        || Lines.Count > first && stretch < width - 2 && Splits(p, at, w, indent)) {
                                         continue;
                                     }
                                     end = Break(p, at, w, indent);
@@ -559,6 +673,13 @@ namespace NjTui {
                     DrawLine(s, t, Lines[k], r.X + (_setup != null ? _setup.Left - 1 : 0), _setup != null ? _setup.TextColumns + 2 : r.W, r.Y + row + Lines[k].Top, r.X, new Seal(), false, 0, 0, 0, 0);
                 }
             }
+            if (_setup != null) {               // the frames lie over the sheets and their text
+                int above = 0;
+                for (int k = 0; k < from; k++) {
+                    above += Lines[k].Rows;
+                }
+                DrawFrames(s, t, r.X, r.Y - above, -1);
+            }
             s.Clip = clip;
         }
 
@@ -662,6 +783,30 @@ namespace NjTui {
                 }
             }
             return false;
+        }
+
+        /// <summary>The free stretches beside frames and images that take the next word of a paragraph whole; a stretch
+        /// as wide as the text takes every word.</summary>
+        static List<Rect> Fitting(RichFrame text, int row, int height, RichPar p, int at) {
+            List<Rect> free = RichFlow.Free(text, row, height);
+            for (int i = free.Count - 1; i >= 0; i--) {
+                int indent, w;
+                Margins(p, at, free[i].W, out indent, out w);
+                if (free[i].W < text.Width && Splits(p, at, w, indent)) {
+                    free.RemoveAt(i);
+                }
+            }
+            return free;
+        }
+
+        /// <summary>True when a line of w columns from character at on would end inside a word.</summary>
+        static bool Splits(RichPar p, int at, int w, int indent) {
+            if (at >= p.Text.Length) {
+                return false;
+            }
+            int end = Break(p, at, w, indent);
+            return end < p.Text.Length && p.Text[end] != ' ' && p.Text[end] != '\t' && p.Text[end] != '\n'
+                && p.Text[end - 1] != ' ' && p.Text[end - 1] != '\t' && p.Text[end - 1] != '\n';
         }
 
         /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where

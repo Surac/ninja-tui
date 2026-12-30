@@ -176,6 +176,17 @@ In rich text (`RichFeatures.Formula`) a formula is a block like an image, `$$sou
 sized and floated the same way: `InsertFormula`, `FormulaOf`, `SetFormula` and the event `FormulaClicked` (double click
 or Enter). `MarkdownView` shows `$$source$$` lines too.
 
+## Frames on pages
+
+A `RichMemo` with `PageSetup` and `RichFeatures.Frames` has a frame layer: a `RichPageFrame` stands on a sheet at a
+column and row (margins included), the text flows around it (`Wrap`), and a `Master` frame stands on every sheet.
+`AddFrame`, `SetFrame`, `RemoveFrame` and the user's moves are steps of the text's Undo; `Frames` and `LoadFrames` let
+the program save them, with its own text in `Data`. `DrawFrame` draws what is in a frame (characters or a Sixel
+picture). A click selects a frame, dragging moves it, its lower right corner sizes it; while it is selected the arrows
+move it, Shift+arrows size it, Tab goes to the next, Del removes, Enter or a double click raises `FrameActivated`, Esc
+goes back to the text. Master frames stay locked to the text's clicks unless `MastersLocked` is off. Try
+`tui-demo pageframes:demo/pageframes.md`.
+
 ## File transfer in the terminal
 
 The terminal sends and receives files over every link with XMODEM (checksum, CRC, 1K blocks), YMODEM, ZMODEM (CRC-16
