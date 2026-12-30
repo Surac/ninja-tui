@@ -303,9 +303,6 @@ namespace NjTui {
         /// <summary>Puts a sheet's view back after its model was set; null: a sheet that was never shown.</summary>
         public void RestoreView(SheetViewState v) {
             v = v ?? new SheetViewState();
-            if (!Away) {
-                _input = Input.None;            // while a formula points at this sheet the editing goes on
-            }
             _row = v.Row;
             _col = v.Column;
             _anchorRow = v.AnchorRow;
@@ -317,6 +314,10 @@ namespace NjTui {
             _widths.Clear();
             foreach (KeyValuePair<int, int> w in v.Widths) {
                 _widths[w.Key] = w.Value;
+            }
+            if (_input != Input.None && !Away) {        // back on the sheet of the edited cell: the editing goes on there
+                _row = _anchorRow = _editRow;
+                _col = _anchorCol = _editCol;
             }
         }
 
