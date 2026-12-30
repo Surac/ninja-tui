@@ -238,7 +238,7 @@ namespace NjTui {
                 do {
                     int indent, w;
                     Margins(q, at, width - 2, out indent, out w);
-                    int end = Break(q, at, w, indent);
+                    int end = Break(_doc, q, at, w, indent);
                     RichLine l = MakeLine(q, line.Par, at, end - at, w, indent);
                     l.Own = q;
                     notes.Add(l);
@@ -433,10 +433,10 @@ namespace NjTui {
                             } else {
                                 if (p.ImagePath == null) {
                                     Margins(p, at, stretch, out indent, out w);
-                                    if (free != null && (indent >= stretch || at < n && CharWidth(p, at) > w) && (k + 1 < free.Count || Lines.Count > first)) {
+                                    if (free != null && (indent >= stretch || at < n && CharWidth(_doc, p, at) > w) && (k + 1 < free.Count || Lines.Count > first)) {
                                         continue;
                                     }
-                                    end = Break(p, at, w, indent);
+                                    end = Break(_doc, p, at, w, indent);
                                 }
                                 l = MakeLine(i, at, p.ImagePath != null ? 0 : end - at, w, indent);
                                 int held = notes.Count;
@@ -500,7 +500,7 @@ namespace NjTui {
                 do {
                     int indent, w;
                     Margins(p, at, width - 2, out indent, out w);
-                    int end = Break(p, at, w, indent);
+                    int end = Break(_doc, p, at, w, indent);
                     Lines.Add(MakeLine(i, at, end - at, w, indent));
                     at = end;
                 } while (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && Lines[Lines.Count - 1].Length > 0);
@@ -517,16 +517,16 @@ namespace NjTui {
                 return;
             }
             // the text ends below every image, and the last sheet is filled
-            RichLine end_ = Lines[Lines.Count - 1];
-            if (end_.Shared) {
-                end_.Shared = false;
-                end_.Lead = lead;
-                end_.Gap = end_.Down - lead;
-                row += end_.Gap + end_.Height;
+            RichLine en_doc = Lines[Lines.Count - 1];
+            if (en_doc.Shared) {
+                en_doc.Shared = false;
+                en_doc.Lead = lead;
+                en_doc.Gap = en_doc.Down - lead;
+                row += en_doc.Gap + en_doc.Height;
             }
-            end_.After = Math.Max(0, floor - row);
+            en_doc.After = Math.Max(0, floor - row);
             _pageCount = page + 1;
-            Close(end_, notes, row + end_.After);
+            Close(en_doc, notes, row + en_doc.After);
         }
 
         /// <summary>Wraps to the rectangle's width and draws the lines from firstLine on, as far as whole or part of them fit.</summary>
@@ -603,8 +603,22 @@ namespace NjTui {
             return p.Size > 1 ? BigFont.Get(p.Size, (p.Style[c] & RichDocument.Bold) != 0, (p.Style[c] & RichDocument.Italic) != 0) : null;
         }
 
+        /// <summary>The columns of a shown formula: its code points.</summary>
+        internal static int Columns(string text) {
+            int n = 0;
+            for (int i = 0; i < text.Length; i++) {
+                if (!char.IsLowSurrogate(text[i])) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
         /// <summary>The columns character c of a paragraph takes.</summary>
-        internal static int CharWidth(RichPar p, int c) {
+        internal static int CharWidth(RichDocument d, RichPar p, int c) {
+            if ((p.Style[c] & RichDocument.Formula) != 0) {
+                return Math.Min(1000, Columns(d.FormulaShown(p.Style[c])));
+            }
             if ((p.Style[c] & RichDocument.Note) != 0) {
                 return RichDocument.NoteNumber(p, c).ToString().Length;
             }
@@ -616,14 +630,14 @@ namespace NjTui {
 
         /// <summary>The columns of the characters from at to end of a line whose text starts at indent, and of its end, into
         /// x; returns the end's. A tab goes to the next stop after it, with what follows placed as the stop's kind says.</summary>
-        static int Measure(RichPar p, int at, int end, int indent, int[] x) {
+        static int Measure(RichDocument d, RichPar p, int at, int end, int indent, int[] x) {
             int used = 0;
             for (int i = at; i < end; i++) {
                 if (x != null) {
                     x[i - at] = used;
                 }
                 if (p.Text[i] != '\t') {
-                    used += CharWidth(p, i);
+                    used += CharWidth(d, p, i);
                     continue;
                 }
                 int column = indent + used, stop = (column / TabEvery + 1) * TabEvery;
@@ -642,7 +656,7 @@ namespace NjTui {
                         if (point < 0 && (p.Text[k] == '.' || p.Text[k] == ',')) {
                             point = whole;
                         }
-                        whole += CharWidth(p, k);
+                        whole += CharWidth(d, p, k);
                     }
                     back = kind == RichTabKind.Right ? whole : kind == RichTabKind.Center ? whole / 2 : point < 0 ? whole : point;
                 }
@@ -666,12 +680,12 @@ namespace NjTui {
 
         /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where
         /// there is one, after one character at least.</summary>
-        internal static int Break(RichPar p, int at, int w, int indent) {
+        internal static int Break(RichDocument d, RichPar p, int at, int w, int indent) {
             int n = p.Text.Length, end = at, used = 0;
             bool tabs = false;
             while (end < n) {
                 tabs = tabs || p.Text[end] == '\t';
-                int with = tabs ? Measure(p, at, end + 1, indent, null) : used + CharWidth(p, end);
+                int with = tabs ? Measure(d, p, at, end + 1, indent, null) : used + CharWidth(d, p, end);
                 if (end > at && with > w && p.Text[end] != '\n') {
                     break;
                 }
@@ -711,14 +725,14 @@ namespace NjTui {
             }
             int used = 0, blanks = 0;
             for (int i = 0; i < shown; i++) {
-                used += CharWidth(p, at + i);
+                used += CharWidth(_doc, p, at + i);
                 if (p.Text[at + i] == ' ') {
                     blanks++;
                 }
             }
             bool tabbed = HasTab(p, at, at + length);
             if (tabbed) {
-                used = Measure(p, at, at + shown, indent, null);
+                used = Measure(_doc, p, at, at + shown, indent, null);
             }
             if (shown > 0 && p.Size > 1) {
                 used--;                         // the blank column after the last big character
@@ -729,7 +743,7 @@ namespace NjTui {
             int blank = 0;
             for (int i = 0; i < length; i++) {
                 l.X[i] = x;
-                x += CharWidth(p, at + i);
+                x += CharWidth(_doc, p, at + i);
                 if (justify && i < shown && p.Text[at + i] == ' ') {
                     x += free * (blank + 1) / blanks - free * blank / blanks;
                     blank++;
@@ -738,7 +752,7 @@ namespace NjTui {
             l.X[length] = x;
             if (tabbed) {
                 int shift = l.X[0];
-                Measure(p, at, at + length, indent, l.X);
+                Measure(_doc, p, at, at + length, indent, l.X);
                 for (int i = 0; i <= length; i++) {
                     l.X[i] += shift;
                 }
@@ -842,7 +856,7 @@ namespace NjTui {
                 bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
                 bool marked = !inSel && marks != null && RichMemo.Marks(marks, l.Par, c);
                 bool ends = !inSel && !marked && EndsRun(p, c) && !(l.Par == CaretPar && (c == CaretAt || c + 1 == CaretAt));
-                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends);
+                DrawChar(s, t, _doc, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends);
             }
             s.PutSeal(sealX, y, seal);
         }
@@ -858,7 +872,7 @@ namespace NjTui {
             }
             RichPar h = _doc.Pars[l.Target];
             int indent = Math.Min(2 * (h.Kind - 1), width / 2);
-            string text = (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
+            string text = (h.Label != null ? h.Label + " " : "") + _doc.Plain(h, 0, h.Text.Length).Replace('\n', ' ').Replace('\t', ' ');
             int room = width - indent - (page == null ? 0 : page.Length + 3);
             if (room < 1) {
                 return;
@@ -897,7 +911,10 @@ namespace NjTui {
         internal static void Colors(RichPar p, int c, out int fg, out int bg, Theme t = null) {
             bool link = RichDocument.IsLink(p.Style[c]);
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
-            if (bgi == RichDocument.CodeBg) {
+            if ((p.Style[c] & RichDocument.Formula) != 0) {
+                bg = -1;
+                fg = p.Color[c] >= 0 ? p.Color[c] : t != null ? t.Rgb[t.HelpCode & 15] : 0xE0A070;
+            } else if (bgi == RichDocument.CodeBg) {
                 bg = t != null ? t.SideSurface.Rgb : 0x303030;
                 fg = p.Color[c] >= 0 ? p.Color[c] : t != null ? t.Rgb[t.HelpCode & 15] : 0xE0A070;
             } else {
@@ -920,7 +937,7 @@ namespace NjTui {
         internal string EntryText(RichLine l, out int indent) {
             RichPar h = _doc.Pars[l.Target];
             indent = 2 * (h.Kind - 1);
-            return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
+            return (h.Label != null ? h.Label + " " : "") + _doc.Plain(h, 0, h.Text.Length).Replace('\n', ' ').Replace('\t', ' ');
         }
 
         /// <summary>The paragraph and character of the writing mark; the seal under it is hidden (-1: none).</summary>
@@ -944,7 +961,7 @@ namespace NjTui {
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal) {
+        static void DrawChar(Screen s, Theme t, RichDocument d, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal) {
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
             if ((p.Style[c] & RichDocument.Note) != 0) {
@@ -953,6 +970,22 @@ namespace NjTui {
                     s.Put(x + i, y, i < mark.Length ? mark[i] : ' ', a);
                     if (!inSel) {
                         s.SetFgRgb(x + i, y, t.Rgb[t.HelpLink & 15]);
+                    }
+                }
+                return;
+            }
+            if ((p.Style[c] & RichDocument.Formula) != 0) {
+                string shown = d.FormulaShown(p.Style[c]);
+                int row = y + Math.Max(1, p.Size) - 1;          // on the line's last row, in the terminal's font
+                for (int i = 0, k = 0; i < advance; i++) {
+                    int ch = ' ';
+                    if (k < shown.Length) {
+                        ch = char.ConvertToUtf32(shown, k);
+                        k += char.IsSurrogatePair(shown, k) ? 2 : 1;
+                    }
+                    s.Put(x + i, row, ch, a);
+                    if (!inSel) {
+                        s.SetFgRgb(x + i, row, t.Rgb[t.HelpCode & 15]);
                     }
                 }
                 return;
@@ -979,9 +1012,9 @@ namespace NjTui {
                 }
                 return;
             }
-            bool sealed_ = s.NeedsSeal(font, p.Text[c], p.Pixels);
+            bool seale_doc = s.NeedsSeal(font, p.Text[c], p.Pixels);
             bool bold = font.Bold, italic = font.Italic;
-            bool plain = sealed_ && s.SealOnly(font);
+            bool plain = seale_doc && s.SealOnly(font);
             if (plain) {
                 font = BigFont.Get(p.Size, false);
                 style &= ~((bold ? Screen.StyleBold : 0) | (italic ? Screen.StyleItalic : 0));     // the seal says it
@@ -1005,7 +1038,7 @@ namespace NjTui {
                     }
                 }
             }
-            if (sealed_ && seal) {
+            if (seale_doc && seal) {
                 s.StyleSeal(x + advance - 1, y, bold, italic, a);
             }
         }

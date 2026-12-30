@@ -1,0 +1,36 @@
+# a formula is one character: shown as its set text, edited as a whole, its source found by the search
+expect Area α r² costs 5$ or $5-$6 in all.
+click r²
+click r²
+wait 300
+expect Source (Empty: Remove)
+expect \alpha r^2
+keys \e
+wait 700
+absent Source (Empty
+# Home, then behind "Area ": Enter on the formula opens it, Delete takes it whole, Ctrl+Z brings it back
+press \e[H\e[C\e[C\e[C\e[C\e[C
+keys \r
+wait 300
+expect Source (Empty
+keys \e
+wait 700
+keys \e[3~
+wait 300
+expect Area  costs
+keys \x1a
+wait 300
+expect Area α r² costs
+# copy and paste keep the source
+press \e[H
+press \e[1;2F
+press \x03
+press \e[F
+keys \r
+press \x16
+press \e[H\e[C\e[C\e[C\e[C\e[C
+keys \r
+wait 300
+expect \alpha r^2
+keys \e
+wait 700

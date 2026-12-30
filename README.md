@@ -164,6 +164,16 @@ cursor, where the terminal tells it from Enter; `WikiTargetAtCaret` lets a progr
 choose, Enter or Tab puts `Name]]`, Esc closes. `GoToAnchor` takes a heading's text or its anchor. Try
 `tui-demo notes:demo/wiki.md` and `tui-demo wikiview:demo/wiki.md`.
 
+## Formulas in rich text
+
+`RichFeatures.Formula` reads `$source$` in Markdown as a formula: one indivisible character for the cursor, Delete,
+Copy, Paste and Undo, which keep the source. As in pandoc, no blank stands behind the opening or before the closing `$`,
+and `$5-$6` stays text. `\$` is a dollar. `FormulaText` (a `Func<string, string>`) says what a formula is shown as; each
+code point takes one column, so it should return narrow, precomposed characters. `RichMemo` has `InsertFormula`,
+`FormulaAtCaret`, `SetFormula` (empty removes) and the event `FormulaClicked` (double click, or Enter before the
+formula); `RichRun.Formula` carries the source in `Runs` and `SetContent`; Find and Replace work on the source.
+`MarkdownView` shows formulas when `Formulas` is set.
+
 ## File transfer in the terminal
 
 The terminal sends and receives files over every link with XMODEM (checksum, CRC, 1K blocks), YMODEM, ZMODEM (CRC-16

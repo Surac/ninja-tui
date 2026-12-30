@@ -49,6 +49,18 @@ namespace NjTui {
             set { _page.WikiLinks = value; }
         }
 
+        /// <summary>Reads $source$ as a formula. Off unless a program sets it.</summary>
+        public bool Formulas {
+            get { return _page.Formulas; }
+            set { _page.Formulas = value; }
+        }
+
+        /// <summary>What a formula's source is shown as, one line (null: the source).</summary>
+        public Func<string, string> FormulaText {
+            get { return _page.FormulaText; }
+            set { _page.FormulaText = value; }
+        }
+
         /// <summary>A wiki link or a tag was followed (WikiLinks).</summary>
         public event Action<string> LinkClicked;
 
@@ -108,6 +120,8 @@ namespace NjTui {
             SealsRight = f.SealsRight;
             HelpPage = f.HelpPage;
             WikiLinks = f.WikiLinks;
+            Formulas = f.Formulas;
+            FormulaText = f.FormulaText;
         }
 
         /// <inheritdoc/>

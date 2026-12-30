@@ -30,10 +30,19 @@ namespace NjTui {
                 }
             }
             List<string> lines = new List<string>(_pars.Count);
+            List<List<int>> maps = new List<List<int>>(_pars.Count);
             for (int i = 0; i < _pars.Count; i++) {
-                lines.Add(_pars[i].Text.ToString());
+                List<int> map = new List<int>();
+                lines.Add(_doc.Searched(_pars[i], map));    // formulas are searched as their source
+                maps.Add(map);
             }
             List<SearchHit> hits = EditorBox.HitsIn(lines, o, re);
+            for (int i = 0; i < hits.Count; i++) {
+                SearchHit h = hits[i];
+                h.Column = maps[h.Line][h.Column];
+                h.EndColumn = h.EndColumn == 0 ? 0 : maps[h.EndLine][h.EndColumn - 1] + 1;
+                hits[i] = h;
+            }
             int r0, c0, r1, c1;
             if (o.InSelection && Selection(out r0, out c0, out r1, out c1)) {
                 EditorBox.Within(hits, r0, c0, r1, c1);
@@ -119,8 +128,34 @@ namespace NjTui {
                 return 0;
             }
             _doc.Begin(_row, _col, "");
+            int replaced = 0, p0 = 0, k0 = 0, p1 = _pars.Count - 1, k1 = int.MaxValue;
+            if (o.InSelection && !Selection(out p0, out k0, out p1, out k1)) {
+                return 0;
+            }
+            // inside formulas the source is replaced; a match that only reaches into one is left alone
+            Regex re = o.Regex ? EditorBox.Expression(o, ref _rx, ref _rxPattern, ref _rxOptions) : null;
+            for (int r = p0; r <= p1; r++) {
+                for (int c = r == p0 ? k0 : 0; c < _pars[r].Text.Length && (r < p1 || c < k1); c++) {
+                    string source = _doc.FormulaOf(_pars[r].Style[c]);
+                    if (source == null) {
+                        continue;
+                    }
+                    List<SearchHit> inner = EditorBox.HitsIn(new List<string> { source }, o, re);
+                    for (int i = inner.Count - 1; i >= 0; i--) {
+                        source = source.Substring(0, inner[i].Column) + inner[i].Replacement + source.Substring(inner[i].EndColumn);
+                    }
+                    if (inner.Count > 0) {
+                        _doc.SetFormula(r, c, source);
+                        replaced += inner.Count;
+                    }
+                }
+            }
             for (int i = hits.Count - 1; i >= 0; i--) {     // from the end: the places before stay
                 SearchHit h = hits[i];
+                if (TouchesFormula(h)) {
+                    continue;
+                }
+                replaced++;
                 _ar = h.Line;
                 _ac = h.Column;
                 _row = h.EndLine;
@@ -134,7 +169,20 @@ namespace NjTui {
             }
             _doc.End(_row, _col);
             Changed();
-            return hits.Count;
+            return replaced;
+        }
+
+        /// <summary>True when a match holds a formula's character or a part of its source.</summary>
+        bool TouchesFormula(SearchHit h) {
+            for (int r = h.Line; r <= h.EndLine; r++) {
+                int to = r == h.EndLine ? h.EndColumn : _pars[r].Text.Length;
+                for (int c = r == h.Line ? h.Column : 0; c < to && c < _pars[r].Text.Length; c++) {
+                    if ((_pars[r].Style[c] & RichDocument.Formula) != 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 }

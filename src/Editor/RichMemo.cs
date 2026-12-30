@@ -43,6 +43,8 @@ namespace NjTui {
         public string Link { get; set; }
         /// <summary>The run is footnote marks with this text in Markdown (null: text).</summary>
         public string Note { get; set; }
+        /// <summary>The run is a formula with this source (null: text); its Text is the one character that stands for it.</summary>
+        public string Formula { get; set; }
         /// <summary>The background colour 0xRRGGBB (an entry of the 256 colour table), -1 for none.</summary>
         public int Back { get; set; } = -1;
         /// <summary>Inline code (written as `text`).</summary>
@@ -120,7 +122,9 @@ namespace NjTui {
         StyleNames = 1048576,
         /// <summary>Footnotes (text[^1] and a line "[^1]: note"): numbered in the order they stand, their texts at the foot
         /// of the sheet, of a RichFlow's frame, or below the text</summary>
-        Footnotes = 2097152
+        Footnotes = 2097152,
+        /// <summary>Formulas ($source$): one character each, shown by FormulaText</summary>
+        Formula = 4194304
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -527,6 +531,11 @@ namespace NjTui {
             second.Document = _doc;
             second.Bar = Bar;
             second.Fit = Fit;
+            second.FormulaClicked += delegate(string source) {
+                if (FormulaClicked != null) {
+                    FormulaClicked(source);
+                }
+            };
             second.LinkClicked += delegate(string target) {
                 if (LinkClicked != null) {
                     LinkClicked(target);
@@ -958,7 +967,7 @@ namespace NjTui {
             }
             RichPar first = _pars[r0];
             if (c0 < first.Text.Length) {       // what is typed instead looks like the first character taken out
-                _pendStyle = (first.Style[c0] & RichDocument.Note) != 0 ? 0 : first.Style[c0];
+                _pendStyle = (first.Style[c0] & RichDocument.Objects) != 0 ? 0 : first.Style[c0];
                 _pendColor = first.Color[c0];
             }
             _doc.Delete(r0, c0, r1, c1);
@@ -1259,7 +1268,7 @@ namespace NjTui {
             RichPar p = _pars[_row];
             int k = _col > 0 ? _col - 1 : 0;
             if (k < p.Text.Length) {
-                _pendStyle = (p.Style[k] & RichDocument.Note) != 0 ? 0 : p.Style[k];
+                _pendStyle = (p.Style[k] & RichDocument.Objects) != 0 ? 0 : p.Style[k];
                 _pendColor = p.Color[k];
             }
         }
@@ -1536,24 +1545,26 @@ namespace NjTui {
             int selEnd = _ar == _row && _ar >= 0 ? Math.Max(_ac, _col) : _col;
             for (int step = 0; step <= n; step++) {
                 int r = backward ? ((_row - step) % n + n) % n : (_row + step) % n;
-                string s = _pars[r].Text.ToString();
+                List<int> map = new List<int>();
+                string s = _doc.Searched(_pars[r], map);
+                int from = map.IndexOf(selStart), behind = map.IndexOf(selEnd);     // the columns as places of s
                 int at;
                 if (step == 0) {
                     if (backward) {
                         // a match that starts before the selection: LastIndexOf wants the place where it may end
-                        int end = Math.Min(s.Length - 1, selStart + text.Length - 2);
-                        at = selStart > 0 && end >= 0 ? s.LastIndexOf(text, end, cmp) : -1;
+                        int end = Math.Min(s.Length - 1, from + text.Length - 2);
+                        at = from > 0 && end >= 0 ? s.LastIndexOf(text, end, cmp) : -1;
                     } else {
-                        at = selEnd <= s.Length ? s.IndexOf(text, selEnd, cmp) : -1;
+                        at = behind >= 0 && behind <= s.Length ? s.IndexOf(text, behind, cmp) : -1;
                     }
                 } else {
                     at = backward ? s.LastIndexOf(text, cmp) : s.IndexOf(text, cmp);
                 }
                 if (at >= 0) {
                     _ar = r;
-                    _ac = at;
+                    _ac = map[at];
                     _row = r;
-                    _col = at + text.Length;
+                    _col = map[at + text.Length - 1] + 1;
                     _wantX = -1;                // Up and Down start from the found place
                     Rewrap();
                     int k = CaretLine();
@@ -1575,7 +1586,7 @@ namespace NjTui {
                 if (_pars[i].Kind < 1 || _pars[i].Kind > 6) {
                     continue;
                 }
-                string slug = RichDocument.Slug(_pars[i].Text.ToString().Replace(RichDocument.NoteChar.ToString(), ""));
+                string slug = RichDocument.Slug(_doc.Plain(_pars[i], 0, _pars[i].Text.Length));
                 if (slug == raw || slug == want || string.Equals(_pars[i].Text.ToString().Trim(), text, StringComparison.OrdinalIgnoreCase)) {
                     Rewrap();
                     for (int k = 0; k < _lines.Count; k++) {
@@ -1687,7 +1698,7 @@ namespace NjTui {
                 if (r > r0) {
                     sb.Append('\n');
                 }
-                sb.Append(p.Text.ToString(from, to - from).Replace(RichDocument.NoteChar.ToString(), ""));
+                sb.Append(_doc.Plain(p, from, to));
             }
             return sb.ToString();
         }
@@ -1720,6 +1731,7 @@ namespace NjTui {
                 q.Color.AddRange(p.Color.GetRange(from, to - from));
                 _clipPars.Add(q);
             }
+            _clipDoc = _doc;
             _clipText = SelectedText();
             TextClipboard.Set(_clipText);
         }
@@ -1751,7 +1763,7 @@ namespace NjTui {
                 _doc.Break();
                 _doc.Begin(_row, _col, "");
                 DeleteSelection();
-                _doc.Paste(ref _row, ref _col, _clipPars);
+                _doc.Paste(ref _row, ref _col, _clipPars, _clipDoc);
                 Changed();
                 return;
             }
@@ -2173,6 +2185,13 @@ namespace NjTui {
                 string target = WikiTargetAtCaret();
                 if (target != null) {
                     LinkClicked(target);
+                    return true;
+                }
+            }
+            if (e.Code == KeyCode.Enter && !e.Ctrl && !e.Alt && !e.Shift && _ar < 0 && FormulaClicked != null && _col < _pars[_row].Text.Length) {
+                string source = _doc.FormulaOf(_pars[_row].Style[_col]);
+                if (source != null) {
+                    FormulaClicked(source);
                     return true;
                 }
             }
@@ -2652,6 +2671,9 @@ namespace NjTui {
                 _doc.Begin(_row, _col, "");
                 _doc.ToggleTask(l.Par);                         // a click on the box ticks it
                 Changed();
+                return true;
+            }
+            if (press && !e.Shift && e.Clicks >= 2 && FormulaPress(l, x)) {
                 return true;
             }
             if (press && !e.Shift && e.Clicks <= 1 && WikiClick(l, x)) {

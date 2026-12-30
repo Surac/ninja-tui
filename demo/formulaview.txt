@@ -1,0 +1,2 @@
+# the rendered page shows the set text
+expect Area α r² costs 5$ or $5-$6 in all.
