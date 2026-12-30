@@ -53,6 +53,25 @@ namespace NjTui {
         public PixelRaster? Pixels;
     }
 
+    /// <summary>
+    /// What Copy took from a sheet. Boxes that hold the same object paste from each other as from themselves, so that
+    /// formulas move with their cells (the sheets of one workbook, in one box or several).
+    /// </summary>
+    public sealed class SheetClipboard {
+        internal string Copied;         // the last text Copy put on the clipboard, and the cell it starts at
+        internal string Taken;          // what Copy or Cut took: its last row may be empty
+        internal int Row, Column;
+
+        /// <summary>The model the last Copy or Cut took its cells from (null: none yet).</summary>
+        public ISheetModel Source { get; internal set; }
+    }
+
+    /// <summary>Where one sheet stands in a box: cursor, selection, scrolling, column widths and frozen panes.</summary>
+    public sealed class SheetViewState {
+        internal int Row, Column, AnchorRow, AnchorColumn, Top, Left, FrozenRows, FrozenColumns;
+        internal Dictionary<int, int> Widths = new Dictionary<int, int>();
+    }
+
     /// <summary>The data behind a SheetWindow. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
     public interface ISheetModel {
         /// <summary>One past the last row that holds something (0: the sheet is empty).</summary>
@@ -178,9 +197,46 @@ namespace NjTui {
         int _editWidth = 1;             // the width the edited text wraps at, as drawn
         int _sizeColumn;                // Gesture.Sizing: the column
         int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
-        string _copied;                 // the last text Copy put on the clipboard, and the cell it starts at
-        string _taken;                  // what Copy or Cut took from here: its last row may be empty
-        int _copiedRow, _copiedColumn;
+
+        /// <summary>What Copy took; give several boxes the same one to copy between their sheets.</summary>
+        public SheetClipboard Clipboard { get; set; } = new SheetClipboard();
+        /// <summary>The row of sheet names that Ctrl+PgUp and Ctrl+PgDn move (null: these keys pass).</summary>
+        public SheetTabs Tabs { get; set; }
+
+        /// <summary>Where the sheet stands now, to be given back to RestoreView when it is shown again.</summary>
+        public SheetViewState SaveView() {
+            SheetViewState v = new SheetViewState();
+            v.Row = _row;
+            v.Column = _col;
+            v.AnchorRow = _anchorRow;
+            v.AnchorColumn = _anchorCol;
+            v.Top = _top;
+            v.Left = _left;
+            v.FrozenRows = _frozenRows;
+            v.FrozenColumns = _frozenColumns;
+            foreach (KeyValuePair<int, int> w in _widths) {
+                v.Widths[w.Key] = w.Value;
+            }
+            return v;
+        }
+
+        /// <summary>Puts a sheet's view back after its model was set; null: a sheet that was never shown.</summary>
+        public void RestoreView(SheetViewState v) {
+            v = v ?? new SheetViewState();
+            _input = Input.None;
+            _row = v.Row;
+            _col = v.Column;
+            _anchorRow = v.AnchorRow;
+            _anchorCol = v.AnchorColumn;
+            _top = v.Top;
+            _left = v.Left;
+            _frozenRows = v.FrozenRows;
+            _frozenColumns = v.FrozenColumns;
+            _widths.Clear();
+            foreach (KeyValuePair<int, int> w in v.Widths) {
+                _widths[w.Key] = w.Value;
+            }
+        }
 
         /// <summary>A sheet at a position with a size in cells; set Model before it is drawn.</summary>
         public SheetBox(int x, int y, int w, int h) {
@@ -239,6 +295,8 @@ namespace NjTui {
             CellMenu = f.CellMenu;
             PasteText = f.PasteText;
             ReferenceText = f.ReferenceText;
+            Clipboard = f.Clipboard;
+            Tabs = f.Tabs;
         }
 
         /// <summary>The view that loses the keys takes its edited cell over.</summary>
@@ -695,13 +753,14 @@ namespace NjTui {
                     }
                 }
             }
-            _copied = sb.ToString();
-            _copiedRow = FirstRow;
-            _copiedColumn = FirstColumn;
-            _taken = _copied;
-            TextClipboard.Set(_copied);
+            Clipboard.Copied = sb.ToString();
+            Clipboard.Row = FirstRow;
+            Clipboard.Column = FirstColumn;
+            Clipboard.Taken = Clipboard.Copied;
+            Clipboard.Source = Model;
+            TextClipboard.Set(Clipboard.Copied);
             if (passed) {
-                _copied = null;             // rows left out: a paste cannot tell where each line came from
+                Clipboard.Copied = null;             // rows left out: a paste cannot tell where each line came from
             }
         }
 
@@ -712,7 +771,7 @@ namespace NjTui {
             }
             Copy();
             ClearSelection();
-            _copied = null;             // moved cells keep their references
+            Clipboard.Copied = null;             // moved cells keep their references
         }
 
         /// <summary>Puts the clipboard's cells in from the first selected one; a single value fills the whole selection.</summary>
@@ -723,11 +782,11 @@ namespace NjTui {
         /// <summary>Puts a text of cells (see Copy) in from the first selected one.</summary>
         void Paste(string text) {
             // an empty text pastes only when it is what Copy took from an empty cell
-            if (Model == null || ReadOnly || _input != Input.None || text == null || text.Length == 0 && _taken != "") {
+            if (Model == null || ReadOnly || _input != Input.None || text == null || text.Length == 0 && Clipboard.Taken != "") {
                 return;
             }
             text = text.Replace("\r\n", "\n").Replace('\r', '\n');
-            bool ours = text == _copied, mine = text == _taken;
+            bool ours = text == Clipboard.Copied, mine = text == Clipboard.Taken;
             List<List<string>> cells = Cells(text);
             if (mine && text.EndsWith("\n", StringComparison.Ordinal)) {
                 cells.Add(new List<string> { "" });     // Copy ends no line: an empty last row, not a terminator
@@ -751,7 +810,7 @@ namespace NjTui {
                         value = value.Substring(0, MaxCellText);
                     }
                     if (PasteText != null) {
-                        value = PasteText(top + r, left + c, ours ? _copiedRow + (fill ? 0 : r) : -1, ours ? _copiedColumn + (fill ? 0 : c) : -1, value);
+                        value = PasteText(top + r, left + c, ours ? Clipboard.Row + (fill ? 0 : r) : -1, ours ? Clipboard.Column + (fill ? 0 : c) : -1, value);
                     }
                     Model.SetText(top + r, left + c, value);
                 }
@@ -1391,6 +1450,9 @@ namespace NjTui {
             }
             if (e.Alt) {
                 return false;
+            }
+            if (Tabs != null && Tabs.SwitchKey(e)) {
+                return true;
             }
             if (e.Code == KeyCode.F3 && !e.Ctrl) {
                 FindNext(e.Shift);

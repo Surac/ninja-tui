@@ -34,12 +34,35 @@ namespace NjTui {
                 _split.App = App;
                 _split.Host = this;
                 _first.App = App;
-                _split.Bounds = Inner;
+                Rect r = Inner;
+                if (_tabs != null) {
+                    _tabs.App = App;
+                    _tabs.Bounds = new Rect(r.X, r.Y + r.H - 1, r.W, 1);
+                    r = new Rect(r.X, r.Y, r.W, r.H - 1);
+                }
+                _split.Bounds = r;
                 _split.Arrange();
                 return _split;
             }
         }
         SplitBox _split;
+        SheetTabs _tabs;
+
+        /// <summary>The row of sheet names under the sheet; made on first use, the box's Ctrl+PgUp/PgDn move it.</summary>
+        public SheetTabs Tabs {
+            get {
+                if (_tabs == null) {
+                    _tabs = new SheetTabs(0, 0, 1);
+                    _tabs.App = App;
+                    _tabs.Leaving = delegate() { return Current.CommitEdit(); };
+                    _first.Tabs = _tabs;
+                    if (_split != null) {
+                        ((SheetBox)_split.Current).Tabs = _tabs;
+                    }
+                }
+                return _tabs;
+            }
+        }
 
         /// <summary>The view with the keys, laid into the window as it is now.</summary>
         public SheetBox Current {
@@ -81,6 +104,9 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override Menu ContextMenu(int x, int y) {
+            if (_tabs != null && _tabs.Bounds.Contains(x, y)) {
+                return _tabs.MenuAt(x, y);
+            }
             return Current.MenuAt(x, y);
         }
 
@@ -92,6 +118,9 @@ namespace NjTui {
         /// <inheritdoc/>
         public override void DrawContent(Screen s) {
             Splitter.DrawState(s);
+            if (_tabs != null) {
+                _tabs.Draw(s);
+            }
         }
 
         /// <inheritdoc/>
@@ -101,6 +130,9 @@ namespace NjTui {
 
         /// <inheritdoc/>
         public override bool OnMouse(KeyEvent e) {
+            if (!Dragging && _tabs != null && Splitter != null && _tabs.Bounds.Contains(e.X, e.Y) && _tabs.OnMouse(e)) {
+                return true;
+            }
             if (!Dragging && Splitter.OnMouse(e)) {
                 return true;
             }

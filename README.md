@@ -156,6 +156,13 @@ The terminal window sends and receives files with YMODEM (`Ymodem.cs`, after Chu
 menu entries "Send with YMODEM" (the other side runs `rb`) and "Receive with YMODEM" (the other side runs `sb FILE`),
 over every link. While a transfer runs, XON/XOFF filtering and Telnet's text translation are off (`ITermBinary`).
 
+## Sheets
+
+`SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,
+Ctrl+PgUp/PgDn, a mark for pivot sheets). The program swaps `Box.Model` when `SelectionChanged` comes and keeps each
+sheet's place with `SaveView` and `RestoreView`. Boxes that hold the same `SheetClipboard` copy and paste between their
+sheets as within one, so formulas move with their cells.
+
 ## Layout
 
 | Path | What |
