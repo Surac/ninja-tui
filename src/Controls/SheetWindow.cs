@@ -54,7 +54,7 @@ namespace NjTui {
                 if (_tabs == null) {
                     _tabs = new SheetTabs(0, 0, 1);
                     _tabs.App = App;
-                    _tabs.Leaving = delegate() { return Current.CommitEdit(); };
+                    _tabs.Leaving = delegate() { return Current.LeaveSheet(); };
                     _first.Tabs = _tabs;
                     if (_split != null) {
                         ((SheetBox)_split.Current).Tabs = _tabs;

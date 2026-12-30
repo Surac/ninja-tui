@@ -147,6 +147,15 @@ namespace NjTui {
         /// </summary>
         public Func<int, int, int, int, string> ReferenceText { get; set; }
 
+        /// <summary>Asked when editing ends while another sheet is shown: the program shows the sheet of EditModel again (its
+        /// tab, Model and RestoreView). Without it, only the model is put back.</summary>
+        public Action ReturnToEdit { get; set; }
+        /// <summary>The sheet of the edited cell (null when not editing); Model differs from it while a formula points at
+        /// another sheet, and ReferenceText then writes that sheet's name too.</summary>
+        public ISheetModel EditModel {
+            get { return _input != Input.None ? _editModel : null; }
+        }
+
         /// <summary>The longest text a cell takes from typing or pasting (the limit Excel documents for a cell).</summary>
         public const int MaxCellText = 32767;
 
@@ -194,6 +203,10 @@ namespace NjTui {
         Gesture _drag;
         string _edit = "";
         int _caret;
+        ISheetModel _editModel;         // the sheet and cell the editing belongs to: another sheet may be shown
+        int _editRow;
+        int _editCol;
+        ISheetModel _refModel;          // the sheet the reference just written points at
         int _editWidth = 1;             // the width the edited text wraps at, as drawn
         int _sizeColumn;                // Gesture.Sizing: the column
         int _tabStart = -1;             // the column a row of entries moved on with Tab began in: Enter returns there
@@ -223,7 +236,9 @@ namespace NjTui {
         /// <summary>Puts a sheet's view back after its model was set; null: a sheet that was never shown.</summary>
         public void RestoreView(SheetViewState v) {
             v = v ?? new SheetViewState();
-            _input = Input.None;
+            if (!Away) {
+                _input = Input.None;            // while a formula points at this sheet the editing goes on
+            }
             _row = v.Row;
             _col = v.Column;
             _anchorRow = v.AnchorRow;
@@ -295,6 +310,7 @@ namespace NjTui {
             CellMenu = f.CellMenu;
             PasteText = f.PasteText;
             ReferenceText = f.ReferenceText;
+            ReturnToEdit = f.ReturnToEdit;
             Clipboard = f.Clipboard;
             Tabs = f.Tabs;
         }
@@ -445,11 +461,41 @@ namespace NjTui {
             Start(Model.EditText(_row, _col) ?? "", false);
         }
 
+        /// <summary>Whether another sheet than the edited cell's is shown.</summary>
+        bool Away {
+            get { return _input != Input.None && Model != _editModel; }
+        }
+
+        /// <summary>Called before another sheet is shown: true when the editing stays open to point at its cells (a formula
+        /// at a place where a reference fits), otherwise the cell is committed; false when it was refused.</summary>
+        public bool LeaveSheet() {
+            if (Away || Formula && (_refStart >= 0 || RefFollows.IndexOf(_edit[_caret - 1]) >= 0)) {
+                return true;
+            }
+            return CommitEdit();
+        }
+
+        /// <summary>Shows the edited cell's sheet again, with the cursor on the cell.</summary>
+        void Return() {
+            if (!Away) {
+                return;
+            }
+            ISheetModel home = _editModel;
+            if (ReturnToEdit != null) {
+                ReturnToEdit();
+            }
+            Model = home;
+            _row = _anchorRow = _editRow;
+            _col = _anchorCol = _editCol;
+            ShowCursor();
+        }
+
         /// <summary>Gives the edited text to the model; false when it refused and the cell stays in editing.</summary>
         public bool CommitEdit() {
             if (_input == Input.None) {
                 return true;
             }
+            Return();
             if (!Model.SetText(_row, _col, _edit)) {
                 return false;
             }
@@ -475,7 +521,8 @@ namespace NjTui {
                 _refStart = _caret;
                 extend = false;
             }
-            if (!extend) {
+            if (!extend || _refModel != Model) {
+                _refModel = Model;
                 _refRow = row;
                 _refCol = column;
             }
@@ -521,6 +568,7 @@ namespace NjTui {
 
         /// <summary>Writes the edited text into every selected cell, references moved as a paste would.</summary>
         void FillSelection() {
+            Return();
             if (!Model.SetText(_row, _col, _edit)) {
                 return;
             }
@@ -705,6 +753,7 @@ namespace NjTui {
         /// <summary>Ends editing and keeps the cell as it was.</summary>
         public void CancelEdit() {
             if (_input != Input.None) {
+                Return();
                 _input = Input.None;
                 Edited();
             }
@@ -862,6 +911,10 @@ namespace NjTui {
         void Start(string text, bool typed) {
             // the selection stays: Ctrl+Enter writes the text into all of it
             _input = typed ? Input.Entering : Input.Editing;
+            _editModel = Model;
+            _editRow = _row;
+            _editCol = _col;
+            _refStart = -1;
             _edit = text;
             _caret = text.Length;
             ShowCursor();
@@ -1138,7 +1191,7 @@ namespace NjTui {
                     } else if (picked) {
                         a = t.ListSel;
                     }
-                    if (_input != Input.None && _refStart >= 0 && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
+                    if (_input != Input.None && _refStart >= 0 && _refModel == Model && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
                         && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
                         a = t.ListSel;              // the cells the reference in the formula stands for
                     }
@@ -1231,7 +1284,8 @@ namespace NjTui {
         /// <summary>Draws the edited text over the neighbours, as wide and high as it needs, with the caret.</summary>
         void DrawEditor(Screen s) {
             Rect r = Rectangle;
-            if (_row >= PinnedRows && _row < _top || _col >= PinnedColumns && _col < _left) {
+            bool away = Away;                   // the text of a cell of another sheet lies on the bottom line
+            if (!away && (_row >= PinnedRows && _row < _top || _col >= PinnedColumns && _col < _left)) {
                 return;
             }
             int y = r.Y + 1;
@@ -1242,6 +1296,10 @@ namespace NjTui {
             for (int c = FirstShownColumn; c < _col && x < r.X + r.W; c = NextColumn(c)) {
                 x += ColumnWidth(c);
             }
+            if (away) {
+                x = r.X;
+                y = r.Y + r.H - 1;
+            }
             int room = r.X + r.W - x;
             if (room <= 0 || y >= r.Y + r.H) {
                 return;
@@ -1251,7 +1309,7 @@ namespace NjTui {
             for (int i = 0; i < paragraphs.Length; i++) {
                 longest = Math.Max(longest, paragraphs[i].Length);
             }
-            int w = Math.Min(room, Math.Max(ColumnWidth(_col) - 1, longest + 1));
+            int w = away ? room : Math.Min(room, Math.Max(ColumnWidth(_col) - 1, longest + 1));
             _editWidth = Math.Max(1, w - 1);                    // the last cell is the caret's
             List<int> starts = LineStarts(_edit, _editWidth);
             int high = Math.Min(Body, starts.Count);
@@ -1330,6 +1388,9 @@ namespace NjTui {
 
         /// <summary>The keys of the cell editor.</summary>
         void EditKey(KeyEvent e) {
+            if (Tabs != null && Tabs.SwitchKey(e)) {
+                return;
+            }
             bool ctrlV = e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'v' || e.Ch == 'V' || e.Ch == '\x16');
             bool ctrlEnter = (e.Code == KeyCode.Enter && !e.Alt && (e.Ctrl || e.LineFeed))
                 || (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && (e.Ch == 'j' || e.Ch == 'J'));
@@ -1646,7 +1707,7 @@ namespace NjTui {
                     App.Capture = this;
                     return true;
                 }
-                if (_input != Input.None && row == _row && c == _col) {
+                if (_input != Input.None && !Away && row == _row && c == _col) {
                     return true;
                 }
                 if (row >= 0 && c >= 0 && Formula) {

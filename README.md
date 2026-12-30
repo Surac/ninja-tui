@@ -163,6 +163,11 @@ Ctrl+PgUp/PgDn, a mark for pivot sheets). The program swaps `Box.Model` when `Se
 sheet's place with `SaveView` and `RestoreView`. Boxes that hold the same `SheetClipboard` copy and paste between their
 sheets as within one, so formulas move with their cells.
 
+While a formula is typed (`ReferenceText` set), another sheet can be chosen where a reference fits: the editing stays
+open (`LeaveSheet`), a click or the arrows there write references, the text lies on the bottom line, and
+`ReferenceText` adds the sheet's name when `Model` differs from `EditModel`. Enter, Tab and Esc come back to the cell's
+sheet through `ReturnToEdit`.
+
 ## Layout
 
 | Path | What |
