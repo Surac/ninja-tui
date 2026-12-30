@@ -68,6 +68,10 @@ namespace NjTui {
         public bool Colored;
         /// <summary>Color attribute (Color.Attr) used when Colored is set and the cell is not selected.</summary>
         public byte Attr;
+        /// <summary>A character that fills the cell behind the text ('\0': none), in the cell's text color.</summary>
+        public char Pattern;
+        /// <summary>The characters stand one under the other; the row grows with them.</summary>
+        public bool Stacked;
         /// <summary>The text stands underlined.</summary>
         public bool Underline;
         /// <summary>The text is struck through.</summary>
@@ -118,6 +122,7 @@ namespace NjTui {
     public sealed class SheetViewState {
         internal int Row, Column, AnchorRow, AnchorColumn, Top, Left, FrozenRows, FrozenColumns;
         internal Dictionary<int, int> Widths = new Dictionary<int, int>();
+        internal Dictionary<int, int> Heights = new Dictionary<int, int>();
     }
 
     /// <summary>The data behind a SheetWindow. Rows and columns are counted from 0 and have no upper limit of their own.</summary>
@@ -147,6 +152,11 @@ namespace NjTui {
             return false;
         }
 
+        /// <summary>The screen lines a row is given (0: as many as its tallest cell needs); borders come on top.</summary>
+        int RowLines(int row) {
+            return 0;
+        }
+
         /// <summary>True for a column the sheet does not show: the cursor, Copy and filling pass it over, the column letters
         /// have a gap. Clear gets whole rectangles, as with hidden rows.</summary>
         bool HiddenColumn(int column) {
@@ -166,7 +176,7 @@ namespace NjTui {
     /// Alt+Enter or Ctrl+J start a new line in the cell; Ctrl+Enter writes the text into every selected cell, also into
     /// a single one (terminals without enhanced keys send Ctrl+J and Ctrl+Enter alike: in one cell that starts a new line). Del empties the selection; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste cells. Enter after a row typed with Tab
     /// goes back to the column the row began in. Mouse: click and drag select, Shift+click extends, a double click edits, the heads
-    /// select a column or row, the line after a column head drags its width
+    /// select a column or row, the line after a row's number drags its height (a double click: automatic), the line after a column head drags its width
     /// (a double click fits it to the texts), the mark at the selection's lower right corner drags to fill the cells
     /// beside it, the wheel scrolls.
     /// </summary>
@@ -185,6 +195,9 @@ namespace NjTui {
         public event Action EditChanged;
         /// <summary>Cells were changed here: first row, first column, last row, last column.</summary>
         public event Action<int, int, int, int> CellsChanged;
+        /// <summary>A row's height was dragged: row, screen lines (0: automatic again). With a handler the program keeps the
+        /// height (ISheetModel.RowLines); without one the sheet keeps it itself.</summary>
+        public event Action<int, int> RowResized;
         /// <summary>The width of a column was changed by dragging: column, width.</summary>
         public event Action<int, int> ColumnResized;
         /// <summary>The right-click menu of a cell: row, column (null: none).</summary>
@@ -242,6 +255,9 @@ namespace NjTui {
         int _fillRight;
 
         Dictionary<int, int> _widths = new Dictionary<int, int>();
+        Dictionary<int, int> _heights = new Dictionary<int, int>();    // rows with a height of their own
+        int _sizeRow;                   // Gesture.SizingRow: the row ...
+        int _sizeTop;                   // ... and the screen line it starts on
         int _top;                       // first row in view
         int _left;                      // first scrolling column in view
         int _frozenRows;                // the rows and columns that stay in view
@@ -263,7 +279,8 @@ namespace NjTui {
             Selecting,
             Pointing,                   // at the cells of a reference in a formula
             Filling,                    // the fill mark
-            Sizing                      // a column's width
+            Sizing,                     // a column's width
+            SizingRow                   // a row's height
         }
 
         Input _input;
@@ -297,6 +314,9 @@ namespace NjTui {
             foreach (KeyValuePair<int, int> w in _widths) {
                 v.Widths[w.Key] = w.Value;
             }
+            foreach (KeyValuePair<int, int> h in _heights) {
+                v.Heights[h.Key] = h.Value;
+            }
             return v;
         }
 
@@ -314,6 +334,10 @@ namespace NjTui {
             _widths.Clear();
             foreach (KeyValuePair<int, int> w in v.Widths) {
                 _widths[w.Key] = w.Value;
+            }
+            _heights.Clear();
+            foreach (KeyValuePair<int, int> h in v.Heights) {
+                _heights[h.Key] = h.Value;
             }
             if (_input != Input.None && !Away) {        // back on the sheet of the edited cell: the editing goes on there
                 _row = _anchorRow = _editRow;
@@ -335,6 +359,7 @@ namespace NjTui {
             second.App = App;
             second.Host = Host;
             second._widths = _widths;
+            second._heights = _heights;
             second.Model = Model;
             second.CursorChanged += delegate() {
                 if (CursorChanged != null) {
@@ -351,6 +376,11 @@ namespace NjTui {
                     CellsChanged(r0, c0, r1, c1);
                 }
             };
+            if (RowResized != null) {
+                second.RowResized += delegate(int row, int lines) {
+                    RowResized(row, lines);
+                };
+            }
             second.ColumnResized += delegate(int column, int width) {
                 if (ColumnResized != null) {
                     ColumnResized(column, width);
@@ -469,6 +499,30 @@ namespace NjTui {
         /// <summary>Gives a column a width of its own (at least 3).</summary>
         public void SetColumnWidth(int column, int width) {
             _widths[column] = Math.Max(MinColumnWidth, width);
+        }
+
+        /// <summary>The screen lines a row was given here or by the model (0: automatic).</summary>
+        public int RowLines(int row) {
+            int lines;
+            return _heights.TryGetValue(row, out lines) ? lines : Model != null ? Model.RowLines(row) : 0;
+        }
+
+        /// <summary>Gives a row a height of its own in screen lines (0: automatic again).</summary>
+        public void SetRowLines(int row, int lines) {
+            if (lines > 0) {
+                _heights[row] = lines;
+            } else {
+                _heights.Remove(row);
+            }
+        }
+
+        /// <summary>Takes a dragged height: to the program when it keeps heights, else kept here.</summary>
+        void ResizeRow(int row, int lines) {
+            if (RowResized != null) {
+                RowResized(row, lines);
+            } else {
+                SetRowLines(row, lines);
+            }
         }
 
         /// <summary>Selects from the anchor cell to the cursor cell and scrolls the cursor into view.</summary>
@@ -1055,12 +1109,19 @@ namespace NjTui {
                 return 0;
             }
             int height = 1;
-            int used = Model != null ? Model.UsedColumns : 0;
+            int given = RowLines(row);
+            int used = Model != null ? given > 0 ? 0 : Model.UsedColumns : 0;
+            height = Math.Max(height, given);
             for (int c = 0; c < used && height < Body; c++) {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
                 int w = Wide(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
                 if (string.IsNullOrEmpty(text) || Model.HiddenColumn(c)) {
+                    continue;
+                }
+                if (cell.Stacked) {
+                    BigFont stacked = BigFont.Get(cell.Rows, cell.Bold, cell.Italic);
+                    height = Math.Max(height, text.Length * (stacked != null ? stacked.Rows : 1));
                     continue;
                 }
                 if (cell.Align == SheetAlign.Across) {
@@ -1350,7 +1411,7 @@ namespace NjTui {
                     v.Attr = (byte)(back << 4 | fore);
                 }
                 v.Fill = picked && c < LastColumn || v.Own && v.Cell.Background != null ? Math.Min(w, r.X + r.W - x) : Math.Min(w - 1, r.X + r.W - x);
-                s.Fill(new Rect(x, sy, v.Fill, high), ' ', v.Attr);
+                s.Fill(new Rect(x, sy, v.Fill, high), v.Cell.Pattern == '\0' ? ' ' : s.Ascii && v.Cell.Pattern > '~' ? '.' : v.Cell.Pattern, v.Attr);
                 shownCells.Add(v);
                 x += w;
             }
@@ -1419,7 +1480,11 @@ namespace NjTui {
             if (sealed_ && s.SealOnly(big)) {
                 big = BigFont.Fit(all, cell.Rows, false, wrap);
             }
-            List<int> starts = noWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
+            if (cell.Stacked) {
+                big = BigFont.Fit(all.Length > 0 ? all.Substring(0, 1) : "", cell.Rows, cell.Bold, wrap, cell.Italic);
+                noWrap = false;
+            }
+            List<int> starts = noWrap ? null : cell.Stacked ? Each(all) : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
             int count = starts == null ? 1 : starts.Count;
             int high = big != null ? big.Rows : 1;
             count = Math.Min(count, Math.Max(1, lines / high));
@@ -1461,6 +1526,15 @@ namespace NjTui {
                     s.SetStyle(tx + i, y + k, style);
                 }
             }
+        }
+
+        /// <summary>The starts of a stacked text: every character its own line.</summary>
+        static List<int> Each(string text) {
+            List<int> starts = new List<int>();
+            for (int i = 0; i < Math.Max(1, text.Length); i++) {
+                starts.Add(i);
+            }
+            return starts;
         }
 
         /// <summary>Draws the lines around the cells of a row: upright ones between the columns, level ones above or below.</summary>
@@ -1910,6 +1984,11 @@ namespace NjTui {
                     }
                     break;
                 }
+                case Gesture.SizingRow: {
+                    int lines = e.Y - _sizeTop + 1 - (LineOver(_sizeRow) ? 1 : 0) - (LineUnder(_sizeRow) ? 1 : 0);
+                    ResizeRow(_sizeRow, Math.Max(1, lines));
+                    break;
+                }
                 case Gesture.Sizing: {
                     int x = r.X + HeadWidth;
                     for (int c = FirstShownColumn; c < _sizeColumn; c = NextColumn(c)) {
@@ -1939,6 +2018,8 @@ namespace NjTui {
                     if (ColumnResized != null) {
                         ColumnResized(_sizeColumn, ColumnWidth(_sizeColumn));
                     }
+                    break;
+                case Gesture.SizingRow:
                     break;
                 case Gesture.Filling:
                     Fill();
@@ -2009,6 +2090,21 @@ namespace NjTui {
                         App.Capture = this;
                         return true;
                     }
+                }
+                if (c < 0 && row >= 0 && e.X == r.X + HeadWidth - 1) {     // the line after a row's number
+                    if (e.Clicks >= 2) {
+                        ResizeRow(row, 0);
+                        return true;
+                    }
+                    int top = r.Y + 1;
+                    for (int above = FirstShownRow; above != row && top < r.Y + r.H; above = NextRow(above)) {
+                        top += RowHeight(above);
+                    }
+                    _drag = Gesture.SizingRow;
+                    _sizeRow = row;
+                    _sizeTop = top;
+                    App.Capture = this;
+                    return true;
                 }
                 if (!CommitEdit()) {
                     return true;
