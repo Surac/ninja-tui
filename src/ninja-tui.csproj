@@ -7,9 +7,12 @@
     <OutputType>Library</OutputType>
     <RootNamespace>NjTui</RootNamespace>
     <AssemblyName>ninja-tui</AssemblyName>
-    <Version>0.56.0</Version>
+    <Version>0.57.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../vektorfont/Vektorfont.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Base/Resources/*" LogicalName="NjTui.%(Filename)%(Extension)" />
   </ItemGroup>

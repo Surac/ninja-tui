@@ -5,27 +5,63 @@ namespace BlockFont {
     internal static class MarkLayer {
         private const int Top = RasterLayer.Top;
 
-        // Base letters, each followed by its forms with grave, acute, circumflex, tilde, two dots, ring and caron; '.' means none
+        // Base letters, each followed by its forms with grave, acute, circumflex, tilde, two dots, ring, caron, breve, macron, dot, double acute and dots with acute; '.' means none
+        // The small g with a comma above uses the acute
         private static readonly string[] Accented = {
-            "A\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5.", "a\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5.",
-            "E\u00c8\u00c9\u00ca.\u00cb..", "e\u00e8\u00e9\u00ea.\u00eb..",
-            "I\u00cc\u00cd\u00ce.\u00cf..", "i\u00ec\u00ed\u00ee.\u00ef..",
-            "O\u00d2\u00d3\u00d4\u00d5\u00d6..", "o\u00f2\u00f3\u00f4\u00f5\u00f6..",
-            "U\u00d9\u00da\u00db.\u00dc..", "u\u00f9\u00fa\u00fb.\u00fc..",
-            "N...\u00d1...", "n...\u00f1...",
-            "Y.\u00dd..\u0178..", "y.\u00fd..\u00ff..",
-            "S......\u0160", "s......\u0161", "Z......\u017d", "z......\u017e"
+            "A\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5.\u0102\u0100...",
+            "a\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5.\u0103\u0101...",
+            "E\u00c8\u00c9\u00ca.\u00cb.\u011a.\u0112\u0116..",
+            "e\u00e8\u00e9\u00ea.\u00eb.\u011b.\u0113\u0117..",
+            "I\u00cc\u00cd\u00ce.\u00cf...\u012a\u0130..",
+            "i\u00ec\u00ed\u00ee.\u00ef...\u012b...",
+            "O\u00d2\u00d3\u00d4\u00d5\u00d6.....\u0150.",
+            "o\u00f2\u00f3\u00f4\u00f5\u00f6.....\u0151.",
+            "U\u00d9\u00da\u00db.\u00dc\u016e..\u016a.\u0170.",
+            "u\u00f9\u00fa\u00fb.\u00fc\u016f..\u016b.\u0171.",
+            "N.\u0143.\u00d1..\u0147.....",
+            "n.\u0144.\u00f1..\u0148.....",
+            "Y.\u00dd..\u0178.......",
+            "y.\u00fd..\u00ff..\u045e....",
+            "S.\u015a....\u0160.....",
+            "s.\u015b....\u0161.....",
+            "Z.\u0179....\u017d..\u017b..",
+            "z.\u017a....\u017e..\u017c..",
+            "C.\u0106....\u010c.....",
+            "c.\u0107....\u010d.....",
+            "D......\u010e.....",
+            "G.......\u011e....",
+            "g.\u0123.....\u011f....",
+            "L.\u0139..........",
+            "l.\u013a..........",
+            "R.\u0154....\u0158.....",
+            "r.\u0155....\u0159.....",
+            "T......\u0164.....",
+            "\u0413.\u0403..........",
+            "\u0433.\u0453..........",
+            "K.\u040c..........",
+            "\u043a.\u045c..........",
+            "\u0423.......\u040e....",
+            "\u0418.......\u0419....",
+            "\u0438.......\u0439....",
+            "H.\u0389..........",
+            "\u03a9.\u038f..........",
+            "\u03b1.\u03ac..........",
+            "\u03b5.\u03ad..........",
+            "\u03b7.\u03ae..........",
+            "\u03b9.\u03af..\u03ca......\u0390",
+            "\u03c5.\u03cd..\u03cb......\u03b0",
+            "\u03c9.\u03ce.........."
         };
 
         // Marks: first index is the class (widths 3, 4, 5, 6 with one row, then widths 3, 4, 5 with two rows), second index is the kind of accent
         private static readonly string[,] Marks = {
-            { "#..", "..#", ".#.", "###", "#.#", "##.", "#.#" },
-            { "#...", "...#", ".##.", "##.#", "#..#", ".##.|.##.", "#..#" },
-            { ".#...", "...#.", ".###.", "##.##", ".#.#.", "..#..", ".#.#." },
-            { ".#....", "....#.", ".####.", "##.##.", ".#..#.", "..##..", ".#..#." },
-            { "#..|.#.", "..#|.#.", ".#.|#.#", ".##|##.", "#.#", "##.|##.", "#.#|.#." },
-            { ".#..|..#.", "..#.|.#..", ".##.|#..#", ".#.#|#.#.", "#..#", ".##.|#..#|.##.", "#..#|.##." },
-            { ".#...|..#..", "...#.|..#..", "..#..|.#.#.", ".##.#|#.##.", ".#.#.", "..#..|.#.#.|..#..", ".#.#.|..#.." }
+            { "#..", "..#", ".#.", "###", "#.#", "##.", "#.#", ".##", "###", ".#.", ".##", "###" },
+            { "#...", "...#", ".##.", "##.#", "#..#", ".##.|.##.", "#..#", "#.##", "####", ".#..", ".#.#", "#.##" },
+            { ".#...", "...#.", ".###.", "##.##", ".#.#.", "..#..", ".#.#.", "#...#", "#####", "..#..", "..#.#", "#.#.#" },
+            { ".#....", "....#.", ".####.", "##.##.", ".#..#.", "..##..", ".#..#.", "#....#", "######", "..##..", "..#.##", "#.##.#" },
+            { "#..|.#.", "..#|.#.", ".#.|#.#", ".##|##.", "#.#", "##.|##.", "#.#|.#.", "#.#|###", "###", ".#.", ".##|.##", "###|#.#" },
+            { ".#..|..#.", "..#.|.#..", ".##.|#..#", ".#.#|#.#.", "#..#", ".##.|#..#|.##.", "#..#|.##.", "#..#|####", "####", ".#..", ".#.#|.#.#", ".##.|#.##" },
+            { ".#...|..#..", "...#.|..#..", "..#..|.#.#.", ".##.#|#.##.", ".#.#.", "..#..|.#.#.|..#..", ".#.#.|..#..", "#...#|.###.", "#####", "..#..", "..#.#|.#.#.", "..#..|#.#.#" }
         };
 
         // Renders the character or returns null if the line font has to draw it
@@ -67,10 +103,10 @@ namespace BlockFont {
             int stem = 0;
             GlyphBitmap bitmap = new GlyphBitmap(height + 5, field.Columns + 1, Top);
             FieldSpec part = new FieldSpec(field);
-            if (char.IsUpper(letter)) {
+            if (IsTall(letter)) {
                 int cut = CountCutRows(letter, kind, rows, field, out gap);
                 part.CapRows = height - cut;
-                GlyphBitmap body = FormLayer.Render(letter, part);
+                GlyphBitmap body = RenderBody(letter, part);
                 first = Top + cut;
                 for (int r = 0; r < height - cut; r++) {
                     for (int c = 0; c < body.Columns && c < bitmap.Columns; c++) {
@@ -88,7 +124,7 @@ namespace BlockFont {
                     part.Columns = field.Columns - 1;
                 }
                 part.SmallColumns = Math.Min(part.Columns, field.SmallColumns);
-                bitmap = new GlyphBitmap(FormLayer.Render(letter, part), field.Columns + 1);
+                bitmap = new GlyphBitmap(RenderBody(letter, part), field.Columns + 1);
                 first = Top + xRow;
                 if (letter == 'i') {
                     stem = PrepareI(bitmap, field, first);
@@ -142,6 +178,16 @@ namespace BlockFont {
             return bitmap;
         }
 
+        // Draws the letter below a mark; the letters that were added later get their bold form from StyleLayer
+        private static GlyphBitmap RenderBody(char letter, FieldSpec part) {
+            return part.Bold && ExtraVectors.Characters.IndexOf(letter) >= 0 ? StyleLayer.Render(letter, part, FontStyle.Bold) : FormLayer.Render(letter, part);
+        }
+
+        // Capitals and the small l reach the cap line and give up rows for a mark
+        private static bool IsTall(char letter) {
+            return char.IsUpper(letter) || letter == 'l';
+        }
+
         // First row of a letter below its mark, counted from the cap line; -1 for a character without a mark
         internal static int FindBodyRow(char character, FieldSpec field) {
             for (int i = 0; i < Accented.Length; i++) {
@@ -151,7 +197,7 @@ namespace BlockFont {
                 }
                 char letter = Accented[i][0];
                 int rows = field.CapRows >= 9 ? 2 : 1;
-                if (char.IsUpper(letter)) {
+                if (IsTall(letter)) {
                     int gap;
                     return CountCutRows(letter, kind, rows, field, out gap);
                 }
@@ -172,10 +218,14 @@ namespace BlockFont {
 
         // Rows that a capital gives up for its mark, and the free rows between both
         private static int CountCutRows(char letter, int kind, int rows, FieldSpec field, out int gap) {
+            if (field.EvenMarks) {
+                gap = 1;
+                return Math.Max(0, 2 - field.RowsAbove);
+            }
             // The capital stays taller than the small letters
             gap = field.CapRows >= 6 && field.CapRows - (rows + 1 - field.RowsAbove) > field.CapRows - field.XRow ? 1 : 0;
-            if (letter == 'U' && field.Columns == 5) {
-                // Without a gap the mark closes the U to an O
+            if ((letter == 'U' && field.Columns == 5) || (letter == '\u0418' && kind == 7)) {
+                // Without a gap the mark closes the U to an O, and the breve looks like the stems of the Cyrillic i
                 gap = 1;
             }
             if (gap == 0 && (letter == 'U' || letter == 'Y') && kind >= 4 && kind != 5 && (field.Columns <= 4 || field.Bold)) {

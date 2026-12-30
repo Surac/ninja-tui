@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace BlockFont {
     // Pixel field of one character; row CapRow is the cap line
-    internal sealed class GlyphBitmap {
+    public sealed class GlyphBitmap {
         public readonly bool[,] Pixels;
         public readonly int Rows;
         public readonly int Columns;
@@ -34,10 +34,10 @@ namespace BlockFont {
             }
         }
 
-        // Sets or clears a rectangle, both corners included
+        // Sets or clears a rectangle, both corners included; parts outside the field are left out
         internal void Fill(int row0, int row1, int column0, int column1, bool value) {
-            for (int r = row0; r <= row1; r++) {
-                for (int c = column0; c <= column1; c++) {
+            for (int r = System.Math.Max(0, row0); r <= row1 && r < Rows; r++) {
+                for (int c = System.Math.Max(0, column0); c <= column1 && c < Columns; c++) {
                     Pixels[r, c] = value;
                 }
             }

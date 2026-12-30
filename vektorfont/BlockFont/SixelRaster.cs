@@ -2,7 +2,7 @@ using System;
 
 namespace BlockFont {
     // Draws characters for Sixel terminals: a character is Size cells wide and Size cells high, like the block fonts
-    internal sealed class SixelRaster {
+    public sealed class SixelRaster {
         // Pixel size of a cell in Windows Terminal and on the VT340
         public const int DefaultCellWidth = 10;
         public const int DefaultCellHeight = 20;
@@ -35,8 +35,10 @@ namespace BlockFont {
             int capRows = (int)Math.Round(BoxRows * 0.60, MidpointRounding.AwayFromZero);
             int stroke = Math.Max(1, (int)Math.Round(capRows / 9.0, MidpointRounding.AwayFromZero));
             field = new FieldSpec((int)Math.Round(BoxColumns * 0.72, MidpointRounding.AwayFromZero), capRows);
+            // In a narrow box the width limits the stroke, otherwise a bar would be shorter than thick
+            stroke = Math.Max(1, Math.Min(stroke, field.Columns / 4));
             field.StrokeWidth = stroke;
-            field.BoldStrokeWidth = Math.Max(stroke + 1, (int)Math.Round(capRows / 6.5, MidpointRounding.AwayFromZero));
+            field.BoldStrokeWidth = Math.Max(stroke + 1, Math.Min((int)Math.Round(capRows / 6.5, MidpointRounding.AwayFromZero), field.Columns / 3));
             field.Samples = smooth ? SmoothSamples : 1;
             Levels = field.Samples * field.Samples;
             capTop = (int)Math.Round(BoxRows * 0.20, MidpointRounding.AwayFromZero);

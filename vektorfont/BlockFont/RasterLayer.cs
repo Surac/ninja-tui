@@ -12,9 +12,23 @@ namespace BlockFont {
             int height = field.CapRows;
             StrokeSet set = new StrokeSet(character, width, height);
             StretchToFullWidth(character, set);
+            if (field.CapRows - field.XRow == 4 && LowLetters.IndexOf(character) >= 0) {
+                RaiseMiddle(set, field);
+            }
             set.FindRuns();
+            if (field.EvenMarks && field.PixelWidth < 1.0 && set.HasCentre(true, 4.0)) {
+                // Half cells have no middle for a stem, so the hand-made rule counts: it stands left of the axis
+                set.Axes = 0;
+            }
             AnchorMap mapX = BuildColumns(character, field, width, set);
             AnchorMap mapY = BuildRows(character, field, set);
+            // First the stored form, then the form of the rules, which the optimizer may replace
+            string key = set.Axes == 0 || !set.HasSlopes() ? null : SymmetricForms.BuildKey(character, field, width);
+            bool stored = key != null && SymmetricForms.Contains(key);
+            GlyphBitmap form = stored ? SymmetricForms.Find(key, field, width) : null;
+            if (form != null) {
+                return form;
+            }
             GlyphBitmap bitmap = new GlyphBitmap(height + 5, width, Top);
             bool[,] drawn = new bool[bitmap.Rows, bitmap.Columns];
             List<double[]> segments = new List<double[]>();
@@ -33,10 +47,27 @@ namespace BlockFont {
                 return bitmap;
             }
             RemoveLumps(bitmap, drawn, distance);
+            SymmetryLayer.Fold(bitmap, set.Axes, set.Parts, set.Holes, true);
             if (tolerance < 0.74 && bitmap.CountParts() > set.Parts) {
                 return Render(character, field, width, tolerance + 0.1);
             }
-            return bitmap;
+            form = key == null || stored ? null : SymmetryOptimizer.Find(key, set, mapX, mapY, bitmap);
+            return form ?? bitmap;
+        }
+
+        // Small letters with three bars: with four rows the middle bar goes up to the second row, so the lower bow stays open
+        private const string LowLetters = "\u0432\u0437\u044a\u044b\u044c\u044d\u0454\u0459\u045a\u03b5";
+
+        // Moves the middle bar and the bows next to it
+        private static void RaiseMiddle(StrokeSet set, FieldSpec field) {
+            set.Raised = true;
+            double middle = (field.XRow + 1) * 16.0 / (field.CapRows - 1);
+            for (int s = 0; s < set.Y.Length; s++) {
+                for (int i = 0; i < set.Y[s].Length; i++) {
+                    double y = set.Y[s][i];
+                    set.Y[s][i] = y <= 6.0 || y >= 16.0 ? y : y <= 11.0 ? 6.0 + (y - 6.0) * (middle - 6.0) / 5.0 : middle + (y - 11.0) * (16.0 - middle) / 5.0;
+                }
+            }
         }
 
         // Hyphen, plus and equals sign take the full width
@@ -81,6 +112,9 @@ namespace BlockFont {
             if (width % 2 == 0 && width > 2 && (((set.Symmetric || set.IsForm) && centreStem && fullWidth) || set.CrossesInCentre())) {
                 columns = width - 1;
             }
+            if (width % 2 == 0 && width > 2 && (set.Axes & (SymmetryLayer.LeftRight | SymmetryLayer.HalfTurn)) != 0 && (set.HasCentre(true, 4.0) || (set.HasRoof() && !(field.EvenMarks && field.PixelWidth < 1.0)))) {
+                columns = width - 1;
+            }
             if (columns == width && set.LongBowSmall && fullWidth) {
                 columns = Math.Min(width, field.SmallColumns);
             }
@@ -88,12 +122,54 @@ namespace BlockFont {
             map.Add(0.0, 0.0);
             map.Add(8.0, columns - 1);
             for (int i = 0; i < set.Stems.Count; i++) {
-                map.Add(set.Stems[i].Position, AnchorMap.Snap(set.Stems[i].Position / 8.0 * (columns - 1)));
+                map.Add(set.Stems[i].Position, SnapColumn(set, set.Stems[i].Position, columns));
             }
             for (int i = 0; i < set.Bars.Count; i++) {
                 for (int k = 0; k < set.Bars[i].HardEnds.Count; k++) {
-                    map.Add(set.Bars[i].HardEnds[k], AnchorMap.Snap(set.Bars[i].HardEnds[k] / 8.0 * (columns - 1)));
+                    map.Add(set.Bars[i].HardEnds[k], SnapColumn(set, set.Bars[i].HardEnds[k], columns));
                 }
+            }
+            map.Build();
+            return map;
+        }
+
+        // Rounds a position to a column; in a symmetric character the right half is the mirror of the left half
+        private static double SnapColumn(StrokeSet set, double x, int columns) {
+            if (x > 4.0 && (set.Axes & (SymmetryLayer.LeftRight | SymmetryLayer.HalfTurn)) != 0) {
+                return columns - 1 - AnchorMap.Snap((8.0 - x) / 8.0 * (columns - 1));
+            }
+            return AnchorMap.Snap(x / 8.0 * (columns - 1));
+        }
+
+        // Builds the row map of a sign with a horizontal axis: the rows below the axis are the mirror of the rows above it
+        private static AnchorMap BuildMirroredRows(FieldSpec field, StrokeSet set, double low, double high) {
+            double scale = (field.CapRows - 1) / 16.0;
+            double middle = (low + high) / 2.0;
+            int first = AnchorMap.Snap(low * scale);
+            int span = AnchorMap.Snap((high - low) * scale);
+            for (int i = 0; i < set.Bars.Count; i++) {
+                double y = set.Bars[i].Position;
+                if (span < 4 && field.CapRows > 4 && y - low >= 2.0 && middle - y >= 1.0) {
+                    // Two inner bars, as in a double arrow, need five rows: the tips, the bars and the gap
+                    span = 4;
+                    first = Math.Min(first, field.CapRows - 5);
+                }
+            }
+            if (set.HasCentre(false, middle) && span % 2 != 0) {
+                // The axis needs a row of its own
+                span += first + span + 1 < field.CapRows ? 1 : -1;
+            }
+            AnchorMap map = new AnchorMap();
+            map.Add(low, first);
+            map.Add(high, first + span);
+            for (int i = 0; i < set.Bars.Count; i++) {
+                double y = set.Bars[i].Position;
+                double row = AnchorMap.Snap((Math.Min(y, low + high - y) - low) / (high - low) * span);
+                if (Math.Abs(2.0 * y - low - high) >= 2.0 && span >= 2) {
+                    // Two mirrored bars keep a free row between them
+                    row = Math.Min(row, (span - 2) / 2);
+                }
+                map.Add(y, Math.Abs(y - middle) < 0.05 ? first + span / 2.0 : y < middle ? first + row : first + span - row);
             }
             map.Build();
             return map;
@@ -102,6 +178,12 @@ namespace BlockFont {
         // Builds the row map: zones and bars stand on whole pixels
         private static AnchorMap BuildRows(char character, FieldSpec field, StrokeSet set) {
             int height = field.CapRows;
+            double low;
+            double high;
+            StrokeSet.FindRange(set.Y, out low, out high);
+            if (!set.IsLetter && (set.Axes & (SymmetryLayer.TopBottom | SymmetryLayer.HalfTurn)) != 0 && low >= 0.0 && high <= 16.0 && high - low > 3.0) {
+                return BuildMirroredRows(field, set, low, high);
+            }
             List<double> bars = new List<double>();
             for (int i = 0; i < set.Bars.Count; i++) {
                 double y = Math.Round(set.Bars[i].Position, 2);
@@ -128,7 +210,7 @@ namespace BlockFont {
                         row = Math.Ceiling(exact);
                     }
                 }
-                if (i > 0 && row - highestRow == 1.0 && y - bars[i - 1] >= 2.0) {
+                if (i > 0 && row - highestRow == 1.0 && y - bars[i - 1] >= 2.0 && !set.Raised) {
                     row += 1.0;
                 }
                 rows.Add(row);
@@ -333,7 +415,7 @@ namespace BlockFont {
         }
 
         // Distance of a pixel centre to a piece
-        private static double DistanceTo(double[] segment, double x, double y) {
+        internal static double DistanceTo(double[] segment, double x, double y) {
             double dx = segment[2] - segment[0];
             double dy = segment[3] - segment[1];
             double length = dx * dx + dy * dy;

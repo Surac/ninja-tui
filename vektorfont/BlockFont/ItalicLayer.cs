@@ -7,7 +7,7 @@ namespace BlockFont {
         private const double Slant = 0.15;
 
         // Lines, calculation signs and marks in a circle stay upright
-        private const string UprightSigns = "-\u00ad\u2013\u2014_=\u00af\u2026+\u00b1\u00d7\u00f7\u00b7\u2022<>\u00ab\u00bb\u2039\u203a\u00a9\u00ae\u2122\u00b0^~\u00a8\u00ac\u02c6\u02dc*\u00b9\u00b2\u00b3\u00aa\u00ba";
+        private const string UprightSigns = "-\u00ad\u2013\u2014_=\u00af\u2026+\u00b1\u00d7\u00f7\u00b7\u2022<>\u00ab\u00bb\u2039\u203a\u00a9\u00ae\u2122\u00b0^~\u00a8\u00ac\u02c6\u02dc*\u00b9\u00b2\u00b3\u00aa\u00ba\u2016\u221a\u2202\u221e\u25e6\u2032\u2033\u203c\u2116\u20a7\u20b9\u20ba\u20bd\u2196\u21a8\u21b3\u21b5\u23ce\u21b6\u21ba\u21c4\u21c5\u21d0\u21d1\u21e7\u2200\u2203\u2205\u2208\u2209\u221f\u2220\u2227\u2229\u222b\u2320\u2321\u2261\u2263\u2282\u22a5\u22ef\u2302\u2310\u2318\u2325\u2328\u232b\u24d8\u2611\u25a1\u25a4\u25a6\u25b3\u25b7\u25c7\u2b21\u2640\u2642\u263c\u263a\u2699\u26a0\u270e\u2913\u293c\u2630\ufffc\u20a4\u20a9\u20bf\u2248\u2260\u2197\u21b7\u21bb\u21d2\u2283\u25c1\u2199\u2198\u21d3\u2228\u222a\u25bd\u2070\u2074\u2075\u2076\u2077\u2078\u2079\u207f\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u2153\u2154\u215b\u215c\u215d\u215e\u2400\u2401\u2402\u2403\u2404\u2405\u2406\u2407\u2408\u2409\u240a\u240b\u240c\u240d\u240e\u240f\u2410\u2411\u2412\u2413\u2414\u2415\u2416\u2417\u2418\u2419\u241a\u241b\u241c\u241d\u241e\u241f\u2420\u2421\u2424\u2606";
 
         // Characters with a stroke or a bar inside: closing its gap would fill the character
         private const string OpenSigns = "e\u00e8\u00e9\u00ea\u00eb0\u00d8\u00f8";
@@ -107,7 +107,7 @@ namespace BlockFont {
         private const string LettersE = "e\u00e8\u00e9\u00ea\u00eb";
 
         // Small letters whose body has three rows only when the cap height has five; they have no room for a step and stay straight, as do i and j
-        private const string LowLetters = "ij\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00ec\u00ed\u00ee\u00ef\u00f2\u00f3\u00f4\u00f5\u00f6\u00f9\u00fa\u00fb\u00fc";
+        private const string LowLetters = "ij\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00ec\u00ed\u00ee\u00ef\u00f2\u00f3\u00f4\u00f5\u00f6\u00f9\u00fa\u00fb\u00fc\u0101\u0103\u012b\u0151\u016b\u016f\u0171";
 
         // True if a character does not lean
         internal static bool IsUpright(char character) {
@@ -119,11 +119,11 @@ namespace BlockFont {
             return Math.Max(1, (int)Math.Floor(field.CapRows * field.PixelHeight / field.PixelWidth * Slant + 0.01));
         }
 
-        // Moves the rows to the right, the more the higher they are; the result is wider by the number of steps
+        // Moves the rows to the right, the more the higher they are; three more columns than steps give the table forms room in every field
         internal static GlyphBitmap Shear(char character, GlyphBitmap source, FieldSpec field, int steps) {
             GlyphBitmap upright = JoinParts(character, source, field);
             int delay = steps == 1 ? FindDelay(character, field) : 0;
-            GlyphBitmap bitmap = new GlyphBitmap(upright.Rows, upright.Columns + steps, upright.CapRow);
+            GlyphBitmap bitmap = new GlyphBitmap(upright.Rows, upright.Columns + steps + 3, upright.CapRow);
             bitmap.KeepsPosition = upright.KeepsPosition;
             for (int r = 0; r < upright.Rows; r++) {
                 int shift = FindShift(r - upright.CapRow - delay, field, steps);

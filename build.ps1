@@ -37,6 +37,8 @@ if (Test-Path $out) {
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.dll') $out
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.xml') $out
+Copy-Item (Join-Path $art 'bin\ninja-tui\release\Vektorfont.dll') $out
+Copy-Item -Recurse (Join-Path $root 'vektorfont\lizenzen') (Join-Path $out 'lizenzen')
 Copy-Item -Recurse (Join-Path $root 'data') (Join-Path $out 'data')
 Copy-Item -Recurse (Join-Path $art 'bin\demo\release') (Join-Path $out 'demo')
 Copy-Item (Join-Path $root 'README.md') $out

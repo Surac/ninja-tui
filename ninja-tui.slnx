@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="src/ninja-tui.csproj" />
+  <Project Path="vektorfont/Vektorfont.csproj" />
   <Project Path="demo/demo.csproj" />
 </Solution>

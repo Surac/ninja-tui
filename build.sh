@@ -13,7 +13,8 @@ git -C "$here" config core.hooksPath tools/githooks
 dotnet build "$here/ninja-tui.slnx" -c Release --artifacts-path "$art" -nologo -v quiet
 rm -rf "$out"
 mkdir -p "$out"
-cp "$art/bin/ninja-tui/release/ninja-tui.dll" "$art/bin/ninja-tui/release/ninja-tui.xml" "$out/"
+cp "$art/bin/ninja-tui/release/ninja-tui.dll" "$art/bin/ninja-tui/release/ninja-tui.xml" "$art/bin/ninja-tui/release/Vektorfont.dll" "$out/"
+cp -r "$here/vektorfont/lizenzen" "$out/lizenzen"
 cp -r "$here/data" "$out/data"
 cp -r "$art/bin/demo/release" "$out/demo"
 cp "$here/README.md" "$here/THIRD-PARTY-NOTICES.md" "$out/"

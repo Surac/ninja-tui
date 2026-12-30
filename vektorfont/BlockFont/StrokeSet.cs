@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace BlockFont {
     // A vertical or horizontal run of a stroke with its hard ends
@@ -20,16 +21,30 @@ namespace BlockFont {
         internal bool LongBowSmall;
         internal bool IsSmall;
         internal bool IsLetter;
+
+        // Symmetries of the drawing: 1 left-right, 2 top-bottom, 4 half turn; 0 for the first line font
+        internal int Axes;
+
+        // Enclosed areas of the drawing
+        internal int Holes;
+
+        // True if the middle bar was moved up on purpose
+        internal bool Raised;
         internal List<StrokeRun> Stems = new List<StrokeRun>();
         internal List<StrokeRun> Bars = new List<StrokeRun>();
 
-        // Finds the index of a character or returns -1
+        // Finds the index of a character of the first line font or returns -1
         internal static int IndexOf(char character) {
             return FontData.Characters.IndexOf(character);
         }
 
         // Loads the first form whose size range contains the field
         internal StrokeSet(char character, int columns, int rows) {
+            int extra = ExtraVectors.Characters.IndexOf(character);
+            if (extra >= 0) {
+                ReadExtra(ExtraVectors.Strokes[extra]);
+                return;
+            }
             int index = IndexOf(character);
             if (index < 0) {
                 throw new ArgumentException("Unknown character U+" + ((int)character).ToString("X4"));
@@ -58,6 +73,31 @@ namespace BlockFont {
             LongBowSmall = FontData.Traits[index * 5 + 2] == 1;
             IsSmall = FontData.Traits[index * 5 + 3] == 1;
             IsLetter = FontData.Traits[index * 5 + 4] == 1;
+        }
+
+        // Reads the traits and strokes of a character that was added later
+        private void ReadExtra(string text) {
+            string[] halves = text.Split('|');
+            string[] traits = halves[0].Split(' ');
+            Parts = int.Parse(traits[0], CultureInfo.InvariantCulture);
+            Symmetric = traits[1] == "1";
+            IsSmall = traits[2] == "1";
+            IsLetter = traits[3] == "1";
+            Axes = int.Parse(traits[4], CultureInfo.InvariantCulture);
+            Holes = int.Parse(traits[5], CultureInfo.InvariantCulture);
+            string[] strokes = halves[1].Split(';');
+            X = new double[strokes.Length][];
+            Y = new double[strokes.Length][];
+            for (int s = 0; s < strokes.Length; s++) {
+                string[] points = strokes[s].Split(' ');
+                X[s] = new double[points.Length];
+                Y[s] = new double[points.Length];
+                for (int i = 0; i < points.Length; i++) {
+                    int comma = points[i].IndexOf(',');
+                    X[s][i] = double.Parse(points[i].Substring(0, comma), CultureInfo.InvariantCulture);
+                    Y[s][i] = double.Parse(points[i].Substring(comma + 1), CultureInfo.InvariantCulture);
+                }
+            }
         }
 
         // Finds stems and bars; an end is hard at the end of a stroke or at a sharp corner
@@ -100,6 +140,65 @@ namespace BlockFont {
                     }
                 }
             }
+        }
+
+        // Finds the lowest and the highest coordinate
+        internal static void FindRange(double[][] values, out double low, out double high) {
+            low = double.MaxValue;
+            high = double.MinValue;
+            for (int s = 0; s < values.Length; s++) {
+                for (int i = 0; i < values[s].Length; i++) {
+                    low = Math.Min(low, values[s][i]);
+                    high = Math.Max(high, values[s][i]);
+                }
+            }
+        }
+
+        // True if a stem, a bar or a dot lies on the given axis, so that the axis needs a pixel of its own
+        internal bool HasCentre(bool stems, double axis) {
+            List<StrokeRun> runs = stems ? Stems : Bars;
+            for (int i = 0; i < runs.Count; i++) {
+                if (Math.Abs(runs[i].Position - axis) < 0.3) {
+                    return true;
+                }
+            }
+            for (int s = 0; s < X.Length; s++) {
+                if (X[s].Length == 1 && Math.Abs((stems ? X[s][0] : Y[s][0]) - axis) < 0.3) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // True if a piece is neither horizontal nor vertical; without slopes the rules already give the best form
+        internal bool HasSlopes() {
+            for (int s = 0; s < X.Length; s++) {
+                for (int i = 0; i + 1 < X[s].Length; i++) {
+                    if (Math.Abs(X[s][i] - X[s][i + 1]) > 0.05 && Math.Abs(Y[s][i] - Y[s][i + 1]) > 0.05) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // True if two slopes meet in a point on the vertical axis, as in a roof; the point needs a column of its own
+        internal bool HasRoof() {
+            bool left = false;
+            bool right = false;
+            for (int s = 0; s < X.Length; s++) {
+                for (int i = 0; i + 1 < X[s].Length; i++) {
+                    for (int k = 0; k < 2; k++) {
+                        double dx = X[s][i + 1 - k] - X[s][i + k];
+                        double dy = Y[s][i + 1 - k] - Y[s][i + k];
+                        if (Math.Abs(X[s][i + k] - 4.0) < 0.1 && Math.Abs(dx) > 1.5 && Math.Abs(dy) > 0.8 * Math.Abs(dx)) {
+                            left |= dx < 0.0;
+                            right |= dx > 0.0;
+                        }
+                    }
+                }
+            }
+            return left && right;
         }
 
         // Finds stroke ends and sharp corners between two straight pieces

@@ -2,7 +2,7 @@ using System;
 
 namespace BlockFont {
     // Describes the pixel field of one font size
-    internal sealed class FieldSpec {
+    public sealed class FieldSpec {
         // Width of a capital in pixels
         public int Columns;
 
@@ -25,6 +25,9 @@ namespace BlockFont {
         public double PixelWidth;
         public double PixelHeight;
 
+        // True if a mark and its gap always take two rows, as in the half block fonts
+        public bool EvenMarks;
+
         // True if every character has the same box, so W and M must not grow
         public bool FixedWidth;
 
@@ -44,6 +47,9 @@ namespace BlockFont {
 
         // Fine rows and columns per pixel in the large layer, 1 for hard edges
         public int Samples = 1;
+
+        // Rows of the field that become one pixel row; a horizontal stroke starts on a multiple of it
+        internal int RowUnit = 1;
 
         // Creates a field with the usual zones for the given size
         public FieldSpec(int columns, int capRows) {
@@ -74,6 +80,7 @@ namespace BlockFont {
             PixelWidth = other.PixelWidth;
             PixelHeight = other.PixelHeight;
             FixedWidth = other.FixedWidth;
+            EvenMarks = other.EvenMarks;
             Round = other.Round;
             Bold = other.Bold;
             BoldColumns = other.BoldColumns;

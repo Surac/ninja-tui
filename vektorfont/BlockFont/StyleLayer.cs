@@ -3,7 +3,7 @@ using System;
 namespace BlockFont {
     // Weight and slope of a letter; the values can be combined
     [Flags]
-    internal enum FontStyle {
+    public enum FontStyle {
         Regular = 0,
         Bold = 1,
         Italic = 2
@@ -17,7 +17,7 @@ namespace BlockFont {
         private const string Lines = "-\u00ad\u2013\u2014_=\u00af\u2026";
 
         // Letters with two stems: with five columns only the left stem is bold
-        private const string LeftBold = "ABCDEFHKLMNOPQRUVYabcdeghknopquvy689\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c7\u00c8\u00c9\u00ca\u00cb\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u0178\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e7\u00e8\u00e9\u00ea\u00eb\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff\u00b5\u00a2";
+        private const string LeftBold = "ABCDEFHKLMNOPQRUVYabcdeghknopquvy689\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c7\u00c8\u00c9\u00ca\u00cb\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u0178\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e7\u00e8\u00e9\u00ea\u00eb\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff\u00b5\u00a2\u0102\u0100\u0106\u010c\u010e\u011a\u0112\u0116\u011e\u0143\u0147\u0150\u0154\u0158\u016e\u016a\u0170\u0103\u0101\u0107\u010d\u011b\u0113\u0117\u011f\u0123\u0144\u0148\u0151\u016f\u016b\u0171\u0411\u0414\u0418\u0419\u041b\u041f\u0423\u040e\u0424\u0426\u0427\u0428\u0429\u042a\u042b\u042c\u042e\u042f\u0409\u040a\u040b\u0402\u040f\u0394\u0398\u039b\u03a8\u03a9\u038f\u0389\u0431\u0432\u0434\u0438\u0439\u043b\u043c\u043d\u043f\u0444\u0446\u0447\u0448\u0449\u044a\u044b\u044c\u044d\u044e\u044f\u0459\u045a\u045b\u0452\u045f\u03b1\u03ac\u03b2\u03b4\u03b7\u03ae\u03b8\u03c0\u03c1\u03c3\u03c5\u03cd\u03cb\u03b0\u03c6\u03c8\u03c9\u03ce";
 
         // Dense signs stay regular, otherwise they become lumps; some of them have room for bold in the large sizes
         private const string ThinSigns = "*\u00a9\u00ae\u0152\u0153\u00c6\u00e6\u00bc\u00bd\u00be\u2030\u2122\u00b6\u00aa\u00ba\u00a4";
@@ -28,6 +28,13 @@ namespace BlockFont {
 
         // Renders a character in a style
         internal static GlyphBitmap Render(char character, FieldSpec field, FontStyle style) {
+            if (character == '\u0110') {
+                return Render('\u00d0', field, style);
+            }
+            GlyphBitmap extra = ExtraMarks.Render(character, field, style);
+            if (extra != null) {
+                return extra;
+            }
             if (character == '\u00bf') {
                 return Turn(Render('?', field, style), field);
             }
@@ -73,7 +80,7 @@ namespace BlockFont {
 
         // True for letters and digits, also for raised ones
         private static bool IsLetterOrDigit(char character) {
-            return (character >= '0' && character <= '9') || new StrokeSet(character, 5, 7).IsLetter || "\u00b2\u00b3\u00b9\u00bc\u00bd\u00be".IndexOf(character) >= 0;
+            return (character >= '0' && character <= '9') || ExtraMarks.Contains(character) || new StrokeSet(character, 5, 7).IsLetter || "\u00b2\u00b3\u00b9\u00bc\u00bd\u00be".IndexOf(character) >= 0;
         }
 
         // Builds the bold character, whether it fits or not

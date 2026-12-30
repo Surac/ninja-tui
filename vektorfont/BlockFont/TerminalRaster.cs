@@ -3,14 +3,14 @@ using System.Text;
 
 namespace BlockFont {
     // Pixels per terminal cell: half 1 x 2, quad 2 x 2, sext 2 x 3
-    internal enum CellKind {
+    public enum CellKind {
         Half,
         Quad,
         Sext
     }
 
     // Box of a font size in the terminal and the conversion of pixels to block characters
-    internal sealed class TerminalRaster {
+    public sealed class TerminalRaster {
         // Pixel fields of quadrants and sextants per kind and size: columns, cap rows, first small row, descender rows, small columns, rows above, left margin, box rows, box columns
         private static readonly int[,] Boxes = {
             { 1, 3, 5, 5, 1, 1, 5, 0, 0, 6, 6 },
@@ -92,8 +92,15 @@ namespace BlockFont {
 
         // Renders a character into its fixed box
         public bool[,] RenderBox(char character) {
-            if (FontData.FileOrder.IndexOf(character) < 0) {
+            if (!BlockRenderer.HasCharacter(character)) {
                 throw new ArgumentException("The font has no character U+" + ((int)character).ToString("X4") + ".");
+            }
+            bool drawn = FontData.FileOrder.IndexOf(character) >= 0;
+            if (Kind == CellKind.Half && !drawn) {
+                return RuleForms.RenderHalf(character, Size, Style);
+            }
+            if (Kind == CellKind.Quad && Size == 2 && !drawn) {
+                return RuleForms.RenderSmall(character);
             }
             if (Kind == CellKind.Half) {
                 return HalfForms.Render(character, Size, halfColumn);
@@ -152,7 +159,7 @@ namespace BlockFont {
             if (weight != FontStyle.Regular && offset + right + 1 > BoxColumns) {
                 offset = Math.Max(0, BoxColumns - right - 1);
             }
-            if ("\u00ec\u00ed\u00ee\u00ef".IndexOf(character) >= 0) {
+            if ("\u00ec\u00ed\u00ee\u00ef\u012b\u012f\u0131".IndexOf(character) >= 0) {
                 offset = AlignWithPlainI(glyph, start, room);
             }
             if (glyph.KeepsPosition) {

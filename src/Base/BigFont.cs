@@ -1,14 +1,13 @@
 // The big block fonts: text of 2 screen rows and more, a character of N rows N cells wide. It is shown with half blocks,
-// quadrant blocks, sextants or Sixel pixels (PixelRaster). Up to 5 rows the letters of Windows-1252 come from the
-// renderer in src/Base/BlockFont, everything else (box drawing, blocks, further letters) from
-// src/Base/Resources/big-fonts.txt; where a raster has no legible letters for a style, the nearest style shows and the
-// text takes a seal. From 6 rows on the block letters come from the line face. Sixel letters come from the renderer.
+// quadrant blocks, sextants or Sixel pixels (PixelRaster). The letters come from the vector font (vektorfont/), what it
+// lacks (sextants) from src/Base/Resources/big-fonts.txt; where a raster has no legible letters for a style, the nearest
+// style shows and the text takes a seal.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using BlockFont;
+using Vektorfont;
 
 namespace NjTui {
 
@@ -70,9 +69,9 @@ namespace NjTui {
             Bold = bold;
             _quadData = new Face();
             _sextData = new Face();
-            _quads = new Face(_quadData, this, CellKind.Quad);
-            _sexts = new Face(_sextData, this, CellKind.Sext);
-            _halves = new Face(new Face(), this, CellKind.Half);
+            _quads = new Face(_quadData, this, FontRaster.Quadrant);
+            _sexts = new Face(_sextData, this, FontRaster.Sextant);
+            _halves = new Face(new Face(), this, FontRaster.Half);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -83,9 +82,9 @@ namespace NjTui {
             Bold = upright.Bold;
             Italic = true;
             _upright = upright;
-            _quads = new Face(upright._quadData, this, CellKind.Quad);
-            _sexts = new Face(upright._sextData, this, CellKind.Sext);
-            _halves = new Face(new Face(), this, CellKind.Half);
+            _quads = new Face(upright._quadData, this, FontRaster.Quadrant);
+            _sexts = new Face(upright._sextData, this, FontRaster.Sextant);
+            _halves = new Face(new Face(), this, FontRaster.Half);
             _glyphs = new Dictionary<char, byte[][]>();
             _widths = new Dictionary<char, int>();
         }
@@ -103,21 +102,18 @@ namespace NjTui {
         }
 
         /// <summary>The pixels of a character of a face of 6 rows or more: per pixel rows a cell (2: half blocks or
-        /// quadrants, by wide; 3: sextants). What the line face lacks is the 5 row letter made larger.</summary>
+        /// quadrants, by wide; 3: sextants). What the vector font lacks is the 5 row letter made larger.</summary>
         byte[][] Lines(char c, int per, int wide) {
             int w = Rows * wide, h = Rows * per;
+            if (Renders(c)) {
+                byte[][] own = per == 3 ? Rendered(c, FontRaster.Sextant) : Rendered(c, FontRaster.Quadrant);
+                if (own != null) {
+                    return wide == 1 ? Halved(Rendered(c, FontRaster.Half) ?? own) : own;
+                }
+            }
             byte[][] pixels = new byte[h][];
             for (int y = 0; y < h; y++) {
                 pixels[y] = new byte[w];
-            }
-            if (LineFont.Has(c)) {
-                byte[] cover = LineFont.Cover(c, Rows, w, h, Bold, Italic);
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        pixels[y][x] = cover[y * w + x] * 2 > LineFont.Steps ? (byte)FullLevel : (byte)0;
-                    }
-                }
-                return pixels;
             }
             BigFont five = Get(5, Bold, Italic);
             char known = five.Has(c) ? c : '?';
@@ -131,33 +127,48 @@ namespace NjTui {
             return pixels;
         }
 
-        /// <summary>True when the block font renderer draws a character (Windows-1252).</summary>
-        static bool Renders(char c) {
-            return FontData.FileOrder.IndexOf(c) >= 0;
+        /// <summary>The characters the vector font has a form for (those of one UTF-16 unit).</summary>
+        static readonly HashSet<char> Vectors = VectorCharacters();
+
+        /// <summary>Reads them once.</summary>
+        static HashSet<char> VectorCharacters() {
+            HashSet<char> all = new HashSet<char>();
+            int[] codes = VectorFont.CodePoints;
+            for (int i = 0; i < codes.Length; i++) {
+                if (codes[i] <= 0xFFFF) {
+                    all.Add((char)codes[i]);
+                }
+            }
+            return all;
         }
 
-        /// <summary>The renderer's rasters by kind, size and style, null where it has no legible letters.</summary>
-        static readonly Dictionary<(CellKind, int, BlockFont.FontStyle), TerminalRaster> _rasters = new Dictionary<(CellKind, int, BlockFont.FontStyle), TerminalRaster>();
+        /// <summary>True when the vector font draws a character.</summary>
+        static bool Renders(char c) {
+            return Vectors.Contains(c);
+        }
 
-        /// <summary>The renderer's raster for a kind of cells, a size and a style; null where only a seal can say it.</summary>
-        static TerminalRaster Raster(CellKind kind, int size, BlockFont.FontStyle style) {
+        /// <summary>The vector fonts by raster, size and style, null where the size has no room for the style.</summary>
+        static readonly Dictionary<(FontRaster, int, int, bool, bool), VectorFont> _rasters = new Dictionary<(FontRaster, int, int, bool, bool), VectorFont>();
+
+        /// <summary>The vector font for a raster, a size (cells, with Sixel pixels) and a style; null where only a seal can say it.</summary>
+        static VectorFont Raster(FontRaster kind, int width, int height, bool bold, bool italic) {
             lock (_rasters) {
-                TerminalRaster raster;
-                if (!_rasters.TryGetValue((kind, size, style), out raster)) {
+                VectorFont raster;
+                if (!_rasters.TryGetValue((kind, width, height, bold, italic), out raster)) {
                     try {
-                        raster = new TerminalRaster(kind, size, style);
+                        raster = new VectorFont(kind, width, height, bold, italic);
                     } catch (ArgumentException) {
                         raster = null;
                     }
-                    _rasters[(kind, size, style)] = raster;
+                    _rasters[(kind, width, height, bold, italic)] = raster;
                 }
                 return raster;
             }
         }
 
-        /// <summary>The renderer's name of this face's style.</summary>
-        BlockFont.FontStyle Style {
-            get { return (Bold ? BlockFont.FontStyle.Bold : BlockFont.FontStyle.Regular) | (Italic ? BlockFont.FontStyle.Italic : BlockFont.FontStyle.Regular); }
+        /// <summary>A block raster of a size in cells in this face's style.</summary>
+        VectorFont Raster(FontRaster kind, int size) {
+            return Raster(kind, size, size, Bold, Italic);
         }
 
         /// <summary>True when a raster has this face's own letters; else it shows the upright or normal ones and the text
@@ -166,36 +177,40 @@ namespace NjTui {
             if (Rows > 5 || raster == PixelRaster.Sixel) {
                 return true;
             }
-            return Raster(Kind(raster), Rows, Style) != null;
+            return Raster(Kind(raster), Rows) != null;
         }
 
-        /// <summary>The renderer's kind of cells of a block raster.</summary>
-        static CellKind Kind(PixelRaster raster) {
-            return raster == PixelRaster.Half ? CellKind.Half : raster == PixelRaster.Sextant ? CellKind.Sext : CellKind.Quad;
+        /// <summary>The vector font's name of a block raster.</summary>
+        static FontRaster Kind(PixelRaster raster) {
+            return raster == PixelRaster.Half ? FontRaster.Half : raster == PixelRaster.Sextant ? FontRaster.Sextant : FontRaster.Quadrant;
         }
 
         /// <summary>The pixels of a rendered character in a kind of cells, in the nearest style that is legible there (this
         /// one, without italic, normal); null when the size has none.</summary>
-        byte[][] Rendered(char c, CellKind kind) {
-            TerminalRaster raster = Raster(kind, Rows, Style) ?? Raster(kind, Rows, Style & ~BlockFont.FontStyle.Italic) ?? Raster(kind, Rows, BlockFont.FontStyle.Regular);
+        byte[][] Rendered(char c, FontRaster kind) {
+            VectorFont raster = Raster(kind, Rows) ?? Raster(kind, Rows, Rows, Bold, false) ?? Raster(kind, Rows, Rows, false, false);
             if (raster == null) {
                 return null;
             }
-            bool[,] box = raster.RenderBox(c);
+            byte[,] box = raster.Render(c);
             byte[][] pixels = new byte[box.GetLength(0)][];
             for (int y = 0; y < pixels.Length; y++) {
                 pixels[y] = new byte[box.GetLength(1)];
                 for (int x = 0; x < pixels[y].Length; x++) {
-                    pixels[y][x] = box[y, x] ? (byte)FullLevel : (byte)0;
+                    pixels[y][x] = box[y, x] != 0 ? (byte)FullLevel : (byte)0;
                 }
             }
             return pixels;
         }
 
-        /// <summary>A rendered character as half block pixels of one column a cell (Pixels, Level): set where either half of a
-        /// cell is. Size 2 has no half block letters: its quadrant ones.</summary>
+        /// <summary>A rendered character as half block pixels of one column a cell (Pixels, Level). Size 2 has no half
+        /// block letters: its quadrant ones.</summary>
         byte[][] Narrow(char c) {
-            byte[][] wide = Rendered(c, Raster(CellKind.Half, Rows, BlockFont.FontStyle.Regular) != null ? CellKind.Half : CellKind.Quad);
+            return Halved(Rendered(c, Raster(FontRaster.Half, Rows, Rows, false, false) != null ? FontRaster.Half : FontRaster.Quadrant));
+        }
+
+        /// <summary>Pixels of two columns a cell as one: set where either half of a cell is.</summary>
+        static byte[][] Halved(byte[][] wide) {
             byte[][] pixels = new byte[wide.Length][];
             for (int y = 0; y < wide.Length; y++) {
                 pixels[y] = new byte[wide[y].Length / 2];
@@ -206,15 +221,18 @@ namespace NjTui {
             return pixels;
         }
 
-        /// <summary>The Sixel pixels of a rendered letter in its box of Rows x Rows cells.</summary>
+        /// <summary>The Sixel pixels of a vector letter in its box of Rows x Rows cells; null where the box is too small.</summary>
         byte[] SixelBox(char c, int cellW, int cellH) {
-            SixelRaster raster = new SixelRaster(Rows, Style, cellW, cellH, true);
-            byte[,] box = raster.RenderBox(c);
+            VectorFont raster = Raster(FontRaster.Sixel, Rows * cellW, Rows * cellH, Bold, Italic);
+            if (raster == null) {
+                return null;
+            }
+            byte[,] box = raster.Render(c);
             int w = box.GetLength(1), h = box.GetLength(0);
-            byte[] all = new byte[w * h];
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    all[y * w + x] = (byte)((box[y, x] * FullCoverage + raster.Levels / 2) / raster.Levels);
+            byte[] all = new byte[Rows * cellW * Rows * cellH];
+            for (int y = 0; y < h && y < Rows * cellH; y++) {
+                for (int x = 0; x < w && x < Rows * cellW; x++) {
+                    all[y * Rows * cellW + x] = (byte)((box[y, x] * FullCoverage + raster.Levels / 2) / raster.Levels);
                 }
             }
             return all;
@@ -339,7 +357,7 @@ namespace NjTui {
             readonly Dictionary<char, byte[][]> _pixels = new Dictionary<char, byte[][]>();
             readonly Face _others;                      // rendered faces: what the renderer lacks
             readonly BigFont _owner;
-            readonly CellKind _kind;
+            readonly FontRaster _kind;
             readonly BigFont _liner;                    // 6 rows and more: the face that draws from lines
             readonly int _perCell;
 
@@ -354,7 +372,7 @@ namespace NjTui {
             }
 
             /// <summary>The letters the renderer draws for a font in a kind of cells, over the others.</summary>
-            public Face(Face others, BigFont owner, CellKind kind) {
+            public Face(Face others, BigFont owner, FontRaster kind) {
                 _others = others;
                 _owner = owner;
                 _kind = kind;
@@ -364,13 +382,13 @@ namespace NjTui {
             public ICollection<char> Keys {
                 get {
                     if (_liner != null) {
-                        return LineFont.Characters();
+                        return Vectors;
                     }
                     if (_owner == null) {
                         return Lines.Keys;
                     }
                     HashSet<char> all = new HashSet<char>(_others.Keys);
-                    all.UnionWith(FontData.FileOrder);
+                    all.UnionWith(Vectors);
                     return all;
                 }
             }
@@ -399,7 +417,7 @@ namespace NjTui {
         /// stands as its low surrogate.</summary>
         public char[] Characters(PixelRaster raster) {
             List<char> all = new List<char>(raster == PixelRaster.Quadrant ? _quads.Keys
-                : raster == PixelRaster.Sextant ? _sexts.Keys : _lines ? LineFont.Characters() : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
+                : raster == PixelRaster.Sextant ? _sexts.Keys : _lines ? Vectors : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
             all.Sort();
             return all.ToArray();
         }
@@ -449,7 +467,7 @@ namespace NjTui {
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
             if (_lines) {
-                return LineFont.Has(c) || Get(5, Bold, Italic).Has(c);
+                return Renders(c) || Get(5, Bold, Italic).Has(c);
             }
             if (Renders(c)) {
                 return true;
@@ -696,7 +714,7 @@ namespace NjTui {
                 for (int x = 0; x < width; x++) {
                     if (Spaced && !Drawn(c)) {            // the terminal's letter, on the lower row
                         line[x] = row == Rows - 1 && x == 0 ? (Has(c) ? c : '?') : ' ';
-                    } else if (!quadrants && Renders(c) && !_lines && Raster(CellKind.Half, Rows, BlockFont.FontStyle.Regular) != null) {
+                    } else if (!quadrants && Renders(c) && !_lines && Raster(FontRaster.Half, Rows, Rows, false, false) != null) {
                         line[x] = BlockCells.Quadrant(Pattern(_halves[c], x, row, 2));
                     } else if (quadrants) {
                         line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : '?'], x, row, 2));
@@ -722,7 +740,7 @@ namespace NjTui {
         /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
-            if (_lines || !(text.Length == 1 && !LineFont.Has(text[0]))) {
+            if (_lines || !(text.Length == 1 && !LineFont.Has(text[0]) && !Renders(text[0]))) {
                 return LineCoverage(text, row, cellW, cellH);
             }
             int width = 0;
@@ -775,10 +793,11 @@ namespace NjTui {
                     continue;
                 }
                 byte[] all;
-                if (Renders(c) && cellW >= 6 && cellH >= 12) {
+                if (Renders(c)) {
                     (string, int, int) drawn = (c.ToString() + "\0", cellW, cellH);
                     if (!_coverage.TryGetValue(drawn, out all)) {
-                        all = SixelBox(c, cellW, cellH);
+                        // cells too small for the style: the line face
+                        all = SixelBox(c, cellW, cellH) ?? (LineFont.Has(c) ? LineBox(c, wide, Rows * cellH) : LineBox('?', wide, Rows * cellH));
                         _coverage[drawn] = all;
                     }
                     for (int y = 0; y < cellH; y++) {
