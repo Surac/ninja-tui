@@ -149,6 +149,11 @@ no other tabs stand beside it, it has no close button, and Ctrl+W, Alt+F3 and `C
 editor windows stay in `Windows`, unseen. An editor window that is added or activated meanwhile floats above it. With
 `Solo = null` the tabs come back and those windows dock again.
 
+## Wrapped links
+
+`TermBox.LinkFilter` puts something of the program's around every link the terminal connects, to watch or answer what
+comes over it; `TermBox.BaseLink` is the link under it.
+
 ## File transfer in the terminal
 
 The terminal window sends and receives files with YMODEM (`Ymodem.cs`, after Chuck Forsberg's
@@ -162,6 +167,11 @@ over every link. While a transfer runs, XON/XOFF filtering and Telnet's text tra
 Ctrl+PgUp/PgDn, a mark for pivot sheets). The program swaps `Box.Model` when `SelectionChanged` comes and keeps each
 sheet's place with `SaveView` and `RestoreView`. Boxes that hold the same `SheetClipboard` copy and paste between their
 sheets as within one, so formulas move with their cells.
+
+A `SheetCell` has its own RGB text and background colors (16-color terminals take the nearest), underline and strike,
+top, middle or bottom alignment, `SheetAlign.Across` over following empty cells, and a line per side (single, double,
+thick, dashed, with a color): upright ones lie between the columns, level ones on a screen row of their own.
+`ISheetModel.HiddenColumn` hides columns as `Hidden` hides rows.
 
 While a formula is typed (`ReferenceText` set), another sheet can be chosen where a reference fits: the editing stays
 open (`LeaveSheet`), a click or the arrows there write references, the text lies on the bottom line, and

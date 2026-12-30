@@ -497,7 +497,7 @@ namespace NjTui {
             _app.Command("term.ymodemsend", delegate() { On(delegate(TermWindow t) { t.Box.AskYmodemSend(); }); });
             _app.Command("term.ymodemreceive", delegate() { On(delegate(TermWindow t) { t.Box.AskYmodemReceive(); }); });
             _app.Command("term.capture", delegate() { On(delegate(TermWindow t) { t.Box.AskCapture(); }); });
-            _app.Command("term.break", delegate() { On(delegate(TermWindow t) { SerialLink s = t.Box.Link as SerialLink; if (s != null) { s.SendBreak(); } }); });
+            _app.Command("term.break", delegate() { On(delegate(TermWindow t) { SerialLink s = t.Box.BaseLink as SerialLink; if (s != null) { s.SendBreak(); } }); });
             _app.Command("term.clear", delegate() { On(delegate(TermWindow t) { t.Box.Clear(); }); });
             _app.Command("term.reset", delegate() { On(delegate(TermWindow t) { t.Box.Emu.Reset(); }); });
         }
@@ -511,7 +511,7 @@ namespace NjTui {
         public Menu TerminalMenu() {
             Func<bool> has = HasTerminal;
             Func<bool> linked = delegate() { TermWindow t = Active; return t != null && t.Box.Link != null; };
-            Func<bool> serial = delegate() { TermWindow t = Active; return t != null && t.Box.Link is SerialLink; };
+            Func<bool> serial = delegate() { TermWindow t = Active; return t != null && t.Box.BaseLink is SerialLink; };
             Menu m = new Menu("~T~erminal")
                 .Add("~N~ew Terminal...", "", "term.new", "A new terminal window and the Connect dialog")
                 .Add("~C~onnect...", "", "term.connect", "Loopback, a serial port, TCP, Telnet, a shell in a pseudo terminal or a program")

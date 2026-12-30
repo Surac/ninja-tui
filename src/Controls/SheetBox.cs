@@ -17,7 +17,41 @@ namespace NjTui {
         /// <summary>In the middle.</summary>
         Center,
         /// <summary>At the right edge (numbers).</summary>
-        Right
+        Right,
+        /// <summary>In the middle of this cell and the empty cells with the same setting that follow it, on one line.</summary>
+        Across
+    }
+
+    /// <summary>Where the text of a cell stands in a row that is higher than it.</summary>
+    public enum SheetVAlign {
+        /// <summary>On the row's first lines.</summary>
+        Top,
+        /// <summary>In the middle.</summary>
+        Middle,
+        /// <summary>On its last lines.</summary>
+        Bottom
+    }
+
+    /// <summary>The kind of line on one side of a cell.</summary>
+    public enum SheetLine {
+        /// <summary>No line.</summary>
+        None,
+        /// <summary>A thin line.</summary>
+        Single,
+        /// <summary>Two lines.</summary>
+        Double,
+        /// <summary>A heavy line.</summary>
+        Thick,
+        /// <summary>A broken line.</summary>
+        Dashed
+    }
+
+    /// <summary>The line on one side of a cell.</summary>
+    public struct SheetBorder {
+        /// <summary>Its kind.</summary>
+        public SheetLine Line;
+        /// <summary>Its RGB color, 0xRRGGBB (null: the theme's).</summary>
+        public int? Color;
     }
 
     /// <summary>What a cell shows; the default value is an empty cell.</summary>
@@ -34,6 +68,20 @@ namespace NjTui {
         public bool Colored;
         /// <summary>Color attribute (Color.Attr) used when Colored is set and the cell is not selected.</summary>
         public byte Attr;
+        /// <summary>The text stands underlined.</summary>
+        public bool Underline;
+        /// <summary>The text is struck through.</summary>
+        public bool Strike;
+        /// <summary>Where the text stands in a higher row.</summary>
+        public SheetVAlign VAlign;
+        /// <summary>RGB text color, 0xRRGGBB (null: from Attr or the theme); 16-color terminals take the nearest one. A
+        /// selected cell shows the selection's colors.</summary>
+        public int? Foreground;
+        /// <summary>RGB color behind the text, like Foreground.</summary>
+        public int? Background;
+        /// <summary>The lines on the four sides. Vertical ones lie in the column between two cells, horizontal ones on a
+        /// screen row of their own between two rows. The sheet looks for them up to UsedColumns.</summary>
+        public SheetBorder LeftLine, TopLine, RightLine, BottomLine;
         /// <summary>The text stays on one line and is cut at the column's edge (else it wraps and the row grows).</summary>
         public bool NoWrap;
         /// <summary>The seal in the cell's top right corner; it keeps its colors when the cell is selected.</summary>
@@ -98,6 +146,12 @@ namespace NjTui {
         bool Hidden(int row) {
             return false;
         }
+
+        /// <summary>True for a column the sheet does not show: the cursor, Copy and filling pass it over, the column letters
+        /// have a gap. Clear gets whole rectangles, as with hidden rows.</summary>
+        bool HiddenColumn(int column) {
+            return false;
+        }
     }
 
     /// <summary>
@@ -158,6 +212,19 @@ namespace NjTui {
 
         /// <summary>The longest text a cell takes from typing or pasting (the limit Excel documents for a cell).</summary>
         public const int MaxCellText = 32767;
+
+        // by the arms of a junction: 1 up, 2 down, 4 left, 8 right
+        const string SingleLines = " │││─┘┐┤─└┌├─┴┬┼";
+        const string ThickLines = " ┃┃┃━┛┓┫━┗┏┣━┻┳╋";
+        const string DoubleLines = " ║║║═╝╗╣═╚╔╠═╩╦╬";
+
+        /// <summary>A cell of the row being drawn.</summary>
+        sealed class ShownCell {
+            internal int Column, X, Width, Fill;
+            internal SheetCell Cell;
+            internal byte Attr;
+            internal bool Own;              // shows its own colors: not selected, not marked
+        }
 
         const string RefFollows = "=+-*/^&(,;:<>";     // after these the arrows point at cells
 
@@ -595,7 +662,7 @@ namespace NjTui {
             bool any = false;
             for (int r = _fillTop; r <= _fillBottom; r++) {
                 for (int c = _fillLeft; c <= _fillRight && !Model.Hidden(r); c++) {
-                    if (r >= top && r <= LastRow && c >= left && c <= LastColumn) {
+                    if (r >= top && r <= LastRow && c >= left && c <= LastColumn || Model.HiddenColumn(c)) {
                         continue;
                     }
                     int fromRow = top + ((r - top) % high + high) % high;
@@ -688,6 +755,33 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The screen columns a column takes: none when it is hidden.</summary>
+        int Wide(int column) {
+            return Model != null && Model.HiddenColumn(column) ? 0 : ColumnWidth(column);
+        }
+
+        /// <summary>Whether a horizontal line lies under a row: a cell of it has one below or a cell of the next row one above.</summary>
+        bool LineUnder(int row) {
+            int used = Model != null ? Model.UsedColumns : 0;
+            for (int c = 0; c < used; c++) {
+                if (!Model.HiddenColumn(c) && (Model.Cell(row, c).BottomLine.Line != SheetLine.None || Model.Cell(row + 1, c).TopLine.Line != SheetLine.None)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Whether the first row needs a line above it.</summary>
+        bool LineOver(int row) {
+            int used = Model != null && row == 0 ? Model.UsedColumns : 0;
+            for (int c = 0; c < used; c++) {
+                if (!Model.HiddenColumn(c) && Model.Cell(0, c).TopLine.Line != SheetLine.None) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>The frozen rows the view has room for: a few lines always stay for the rows that scroll.</summary>
         int PinnedRows {
             get {
@@ -704,8 +798,8 @@ namespace NjTui {
         int PinnedColumns {
             get {
                 int n = 0, cells = 0, room = Area - Math.Min(Math.Max(MinColumnWidth, DefaultColumnWidth), Area / 2);
-                while (n < _frozenColumns && cells + ColumnWidth(n) <= room) {
-                    cells += ColumnWidth(n);
+                while (n < _frozenColumns && cells + Wide(n) <= room) {
+                    cells += Wide(n);
                     n++;
                 }
                 return n;
@@ -745,7 +839,7 @@ namespace NjTui {
         int FrozenWidth() {
             int cells = 0;
             for (int i = 0; i < PinnedColumns && cells < Area; i++) {
-                cells += ColumnWidth(i);
+                cells += Wide(i);
             }
             return Math.Min(cells, Area - 1);
         }
@@ -790,11 +884,17 @@ namespace NjTui {
                     sb.Append('\n');
                 }
                 begun = true;
+                bool wrote = false;
                 for (int c = FirstColumn; c <= lastColumn; c++) {
+                    if (Model.HiddenColumn(c)) {
+                        passed = true;
+                        continue;
+                    }
                     string text = Model.EditText(r, c) ?? "";
-                    if (c > FirstColumn) {
+                    if (wrote) {
                         sb.Append('\t');
                     }
+                    wrote = true;
                     if (text.IndexOf('\t') >= 0 || text.IndexOf('\n') >= 0 || text.StartsWith("\"", StringComparison.Ordinal)) {
                         sb.Append('"').Append(text.Replace("\"", "\"\"")).Append('"');
                     } else {
@@ -958,8 +1058,13 @@ namespace NjTui {
             for (int c = 0; c < used && height < Body; c++) {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
-                int w = ColumnWidth(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
-                if (string.IsNullOrEmpty(text)) {
+                int w = Wide(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
+                if (string.IsNullOrEmpty(text) || Model.HiddenColumn(c)) {
+                    continue;
+                }
+                if (cell.Align == SheetAlign.Across) {
+                    BigFont across = BigFont.Fit(text, cell.Rows, cell.Bold, int.MaxValue, cell.Italic);
+                    height = Math.Max(height, across != null ? across.Rows : 1);
                     continue;
                 }
                 BigFont big = BigFont.Fit(text, cell.Rows, cell.Bold, w, cell.Italic);
@@ -977,6 +1082,7 @@ namespace NjTui {
                 }
                 height = Math.Max(height, n);
             }
+            height += (LineUnder(row) ? 1 : 0) + (LineOver(row) ? 1 : 0);
             return Math.Min(height, Body);
         }
 
@@ -1021,6 +1127,11 @@ namespace NjTui {
                 if (r + way < 0) {
                     r = _row;               // nothing shown above: stay
                     break;
+                }
+            }
+            for (int way = c < _col ? -1 : 1; Model != null && Model.HiddenColumn(c); c += way) {
+                if (c + way < 0) {
+                    way = 1;                // nothing shown left of it: the first column that is
                 }
             }
             Move(extend ? _anchorRow : r, extend ? _anchorCol : c, r, c);
@@ -1071,11 +1182,11 @@ namespace NjTui {
                 return;
             }
             int first = column;           // the leftmost column that still leaves the cursor's column whole
-            int sum = ColumnWidth(column);
+            int sum = Wide(column);
             int wide = Area - FrozenWidth();
-            while (first > PinnedColumns && sum + ColumnWidth(first - 1) <= wide) {
+            while (first > PinnedColumns && sum + Wide(first - 1) <= wide) {
                 first--;
-                sum += ColumnWidth(first);
+                sum += Wide(first);
             }
             _left = Math.Max(_left, first);
         }
@@ -1083,7 +1194,7 @@ namespace NjTui {
         /// <summary>The columns that are at least partly in view.</summary>
         int VisibleColumns() {
             int n = 0;
-            for (int x = FrozenWidth(); x < Area; x += ColumnWidth(_left + n), n++) {
+            for (int x = FrozenWidth(); x < Area; x += Wide(_left + n), n++) {
             }
             return n;
         }
@@ -1095,8 +1206,8 @@ namespace NjTui {
                 return -1;
             }
             int c = FirstShownColumn;
-            while (x >= cx + ColumnWidth(c)) {
-                cx += ColumnWidth(c);
+            while (x >= cx + Wide(c)) {
+                cx += Wide(c);
                 c = NextColumn(c);
             }
             return c;
@@ -1106,8 +1217,8 @@ namespace NjTui {
         int EdgeAt(int x) {
             int cx = Rectangle.X + HeadWidth;
             for (int c = FirstShownColumn; cx <= x; c = NextColumn(c)) {
-                cx += ColumnWidth(c);
-                if (x == cx - 1) {
+                cx += Wide(c);
+                if (x == cx - 1 && Wide(c) > 0) {
                     return c;
                 }
             }
@@ -1145,7 +1256,10 @@ namespace NjTui {
             s.Put(r.X + head - 1, r.Y, line, t.ToolHot);
             int x = r.X + head;
             for (int c = FirstShownColumn; x < r.X + r.W; c = NextColumn(c)) {
-                int w = ColumnWidth(c);
+                int w = Wide(c);
+                if (w == 0) {
+                    continue;
+                }
                 int shown = Math.Min(w - 1, r.X + r.W - x);
                 bool picked = c >= FirstColumn && c <= LastColumn;
                 byte a = picked ? t.ListSel : t.ToolHot;
@@ -1170,106 +1284,7 @@ namespace NjTui {
                 if (high == 0) {
                     continue;                   // a hidden row
                 }
-                bool rowPicked = row >= FirstRow && row <= LastRow;
-                byte h = rowPicked ? t.ListSel : t.ToolHot;
-                s.Fill(new Rect(r.X, sy, head - 1, high), ' ', h);
-                string number = ((long)row + 1).ToString(CultureInfo.InvariantCulture);
-                s.Text(r.X + head - 2 - number.Length, sy, number, h);
-                for (int k = 0; k < high; k++) {
-                    s.Put(r.X + head - 1, sy + k, line, t.ToolHot);
-                }
-                x = r.X + head;
-                for (int c = FirstShownColumn; x < r.X + r.W; c = NextColumn(c)) {
-                    int w = ColumnWidth(c);
-                    int shown = Math.Min(w - 1, r.X + r.W - x);
-                    SheetCell cell = Model != null ? Model.Cell(row, c) : new SheetCell();
-                    bool cursor = row == _row && c == _col;
-                    bool picked = rowPicked && c >= FirstColumn && c <= LastColumn;
-                    byte a = cell.Colored ? cell.Attr : t.Tool;
-                    if (cursor) {
-                        a = Focused ? t.ListFocusSel : t.ListIdleSel;
-                    } else if (picked) {
-                        a = t.ListSel;
-                    }
-                    if (_input != Input.None && _refStart >= 0 && _refModel == Model && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
-                        && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
-                        a = t.ListSel;              // the cells the reference in the formula stands for
-                    }
-                    if (_drag == Gesture.Filling && !picked && row >= _fillTop && row <= _fillBottom && c >= _fillLeft && c <= _fillRight) {
-                        a = t.ListIdleSel;          // the cells the fill mark is dragged over
-                    }
-                    int fill = picked && c < LastColumn ? Math.Min(w, r.X + r.W - x) : shown;
-                    s.Fill(new Rect(x, sy, fill, high), ' ', a);
-                    string all = cell.Text ?? "";
-                    int room = cell.Seal.Mark == '\0' ? shown : Math.Min(shown, w - 2);
-                    int wrap = cell.Seal.Mark == '\0' ? w - 1 : w - 2;
-                    BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, wrap, cell.Italic);
-                    bool sealed_ = s.NeedsSeal(big, all.Length > 0 ? all[0] : ' ', cell.Pixels);
-                    if (sealed_ && s.SealOnly(big)) {
-                        big = BigFont.Fit(all, cell.Rows, false, wrap);
-                    }
-                    List<int> starts = cell.NoWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
-                    int count = starts == null ? 1 : Math.Min(high, starts.Count);
-                    if (big != null) {
-                        for (int k = 0; k < count; k++) {
-                            string part = all;
-                            if (starts != null) {
-                                int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
-                                part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
-                            }
-                            while (part.Length > 0 && big.Measure(part) > room) {
-                                part = part.Substring(0, part.Length - 1);
-                            }
-                            int tx = x;
-                            if (cell.Align == SheetAlign.Right) {
-                                tx = x + room - big.Measure(part);
-                            } else if (cell.Align == SheetAlign.Center) {
-                                tx = x + (room - big.Measure(part)) / 2;
-                            }
-                            for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < high; y2++) {
-                                s.BigRow(tx, sy + k * big.Rows + y2, part, big, y2, a, cell.Smooth, -1, cell.Pixels);
-                            }
-                            if (sealed_ && !cursor && !picked && k == count - 1 && k * big.Rows < high && part.Length > 0) {
-                                s.StyleSeal(tx + big.Measure(part) - 1, sy + k * big.Rows, cell.Bold, cell.Italic, a);
-                            }
-                        }
-                        count = 0;
-                    }
-                    for (int k = 0; k < count; k++) {
-                        string part = all;
-                        if (starts != null) {
-                            int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
-                            part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
-                        }
-                        string text = Fit(part, room, s.Ascii);
-                        int tx = x;
-                        if (cell.Align == SheetAlign.Right) {
-                            tx = x + room - text.Length;
-                        } else if (cell.Align == SheetAlign.Center) {
-                            tx = x + (room - text.Length) / 2;
-                        }
-                        s.Text(tx, sy + k, text, a);
-                        if (cell.Bold || cell.Italic) {
-                            for (int i = 0; i < text.Length; i++) {
-                                s.SetStyle(tx + i, sy + k, (cell.Bold ? Screen.StyleBold : 0) | (cell.Italic ? Screen.StyleItalic : 0));
-                            }
-                        }
-                    }
-                    if (x + w - 2 < r.X + r.W) {
-                        s.PutSeal(x + w - 2, sy, cell.Seal);
-                    }
-                    if (row == LastRow && c == LastColumn && Focused && _input == Input.None && !ReadOnly && Model != null && x + w - 1 < r.X + r.W) {
-                        _handleX = x + w - 1;       // the fill mark, on the line after the selection
-                        _handleY = sy + high - 1;
-                        s.Put(_handleX, _handleY, s.Ascii ? '+' : '▪', t.Tool);
-                    }
-                    if (c == PinnedColumns - 1 && x + w - 1 < r.X + r.W) {
-                        for (int k = 0; k < high; k++) {
-                            s.Put(x + w - 1, sy + k, s.Ascii ? '#' : '║', t.ToolHot);     // where the frozen columns end
-                        }
-                    }
-                    x += w;
-                }
+                DrawRow(s, row, sy, high);
                 if (row == PinnedRows - 1) {
                     for (int k = r.X; k < r.X + r.W; k++) {
                         s.SetStyle(k, sy + high - 1, Screen.StyleUnderline);             // and the frozen rows
@@ -1279,6 +1294,270 @@ namespace NjTui {
             if (_input != Input.None) {
                 DrawEditor(s);
             }
+        }
+
+        /// <summary>Draws a row: the backgrounds, then the texts, the cells' own colors and the lines.</summary>
+        void DrawRow(Screen s, int row, int sy, int high) {
+            Rect r = Rectangle;
+            Theme t = App.Theme;
+            char line = s.Ascii ? '|' : '│';
+            bool over = LineOver(row);
+            bool under = high > 1 && LineUnder(row);
+            int top = sy + (over ? 1 : 0);
+            int lines = Math.Max(0, high - (over ? 1 : 0) - (under ? 1 : 0));
+            bool rowPicked = row >= FirstRow && row <= LastRow;
+            byte h = rowPicked ? t.ListSel : t.ToolHot;
+            s.Fill(new Rect(r.X, sy, HeadWidth - 1, high), ' ', h);
+            string number = ((long)row + 1).ToString(CultureInfo.InvariantCulture);
+            s.Text(r.X + HeadWidth - 2 - number.Length, top, number, h);
+            for (int k = 0; k < high; k++) {
+                s.Put(r.X + HeadWidth - 1, sy + k, line, t.ToolHot);
+            }
+            List<ShownCell> shownCells = new List<ShownCell>();
+            int x = r.X + HeadWidth;
+            for (int c = FirstShownColumn; x < r.X + r.W; c = NextColumn(c)) {
+                int w = Wide(c);
+                if (w == 0) {
+                    continue;
+                }
+                ShownCell v = new ShownCell();
+                v.Column = c;
+                v.X = x;
+                v.Width = w;
+                v.Cell = Model != null ? Model.Cell(row, c) : new SheetCell();
+                bool cursor = row == _row && c == _col;
+                bool picked = rowPicked && c >= FirstColumn && c <= LastColumn;
+                v.Attr = v.Cell.Colored ? v.Cell.Attr : t.Tool;
+                if (cursor) {
+                    v.Attr = Focused ? t.ListFocusSel : t.ListIdleSel;
+                } else if (picked) {
+                    v.Attr = t.ListSel;
+                }
+                v.Own = !cursor && !picked;
+                if (_input != Input.None && _refStart >= 0 && _refModel == Model && row >= Math.Min(_refRow, _refToRow) && row <= Math.Max(_refRow, _refToRow)
+                    && c >= Math.Min(_refCol, _refToCol) && c <= Math.Max(_refCol, _refToCol)) {
+                    v.Attr = t.ListSel;             // the cells the reference in the formula stands for
+                    v.Own = false;
+                }
+                if (_drag == Gesture.Filling && !picked && row >= _fillTop && row <= _fillBottom && c >= _fillLeft && c <= _fillRight) {
+                    v.Attr = t.ListIdleSel;         // the cells the fill mark is dragged over
+                    v.Own = false;
+                }
+                if (v.Own && !s.Color256 && (v.Cell.Foreground != null || v.Cell.Background != null)) {
+                    int fore = v.Cell.Foreground != null ? Nearest(s, v.Cell.Foreground.Value) : v.Attr & 15;
+                    int back = v.Cell.Background != null ? Nearest(s, v.Cell.Background.Value) : v.Attr >> 4;
+                    v.Attr = (byte)(back << 4 | fore);
+                }
+                v.Fill = picked && c < LastColumn || v.Own && v.Cell.Background != null ? Math.Min(w, r.X + r.W - x) : Math.Min(w - 1, r.X + r.W - x);
+                s.Fill(new Rect(x, sy, v.Fill, high), ' ', v.Attr);
+                shownCells.Add(v);
+                x += w;
+            }
+            // the colors behind come first: big text blends its grey steps with them
+            for (int i = 0; i < shownCells.Count; i++) {
+                ShownCell v = shownCells[i];
+                for (int k = 0; k < v.Fill * high; k++) {
+                    if (v.Own && v.Cell.Background != null) {
+                        s.SetBgRgb(v.X + k % v.Fill, sy + k / v.Fill, v.Cell.Background.Value);
+                    }
+                }
+            }
+            for (int i = 0; i < shownCells.Count; i++) {
+                DrawText(s, shownCells, i, top, lines);
+            }
+            for (int i = 0; i < shownCells.Count; i++) {
+                ShownCell v = shownCells[i];
+                for (int k = 0; k < v.Fill * high; k++) {
+                    int cx = v.X + k % v.Fill;
+                    int cy = sy + k / v.Fill;
+                    if (v.Own && v.Cell.Background != null) {
+                        s.SetBgRgb(cx, cy, v.Cell.Background.Value);
+                    }
+                    if (v.Own && v.Cell.Foreground != null) {
+                        s.SetFgRgb(cx, cy, v.Cell.Foreground.Value);
+                    }
+                }
+                int gap = v.X + v.Width - 1;
+                if (v.Column == PinnedColumns - 1 && gap < r.X + r.W) {
+                    for (int k = 0; k < high; k++) {
+                        s.Put(gap, sy + k, s.Ascii ? '#' : '║', t.ToolHot);     // where the frozen columns end
+                    }
+                }
+                if (v.Cell.Seal.Mark != '\0' && v.X + v.Width - 2 < r.X + r.W) {
+                    s.PutSeal(v.X + v.Width - 2, top, v.Cell.Seal);
+                }
+                if (row == LastRow && v.Column == LastColumn && Focused && _input == Input.None && !ReadOnly && Model != null && gap < r.X + r.W) {
+                    _handleX = gap;             // the fill mark, on the line after the selection
+                    _handleY = sy + high - 1;
+                    s.Put(_handleX, _handleY, s.Ascii ? '+' : '▪', t.Tool);
+                }
+            }
+            DrawLines(s, row, shownCells, sy, high, over, under);
+        }
+
+        /// <summary>Draws the text of one cell of a row; a text across cells reaches over the empty ones after it.</summary>
+        void DrawText(Screen s, List<ShownCell> row, int at, int top, int lines) {
+            ShownCell v = row[at];
+            SheetCell cell = v.Cell;
+            string all = cell.Text ?? "";
+            int width = v.Width;
+            if (cell.Align == SheetAlign.Across) {
+                if (all.Length == 0) {
+                    return;
+                }
+                for (int i = at + 1; i < row.Count && row[i].Cell.Align == SheetAlign.Across && string.IsNullOrEmpty(row[i].Cell.Text); i++) {
+                    width += row[i].Width;
+                }
+            }
+            width = Math.Min(width, Rectangle.X + Rectangle.W - v.X + 1);
+            int room = width - (cell.Seal.Mark == '\0' ? 1 : 2);
+            int wrap = cell.Align == SheetAlign.Across ? Math.Max(1, room) : v.Width - (cell.Seal.Mark == '\0' ? 1 : 2);
+            bool noWrap = cell.NoWrap || cell.Align == SheetAlign.Across;
+            BigFont big = BigFont.Fit(all, cell.Rows, cell.Bold, noWrap && cell.Align == SheetAlign.Across ? int.MaxValue : wrap, cell.Italic);
+            bool sealed_ = s.NeedsSeal(big, all.Length > 0 ? all[0] : ' ', cell.Pixels);
+            if (sealed_ && s.SealOnly(big)) {
+                big = BigFont.Fit(all, cell.Rows, false, wrap);
+            }
+            List<int> starts = noWrap ? null : big != null ? big.Wrap(all, wrap) : LineStarts(all, wrap);
+            int count = starts == null ? 1 : starts.Count;
+            int high = big != null ? big.Rows : 1;
+            count = Math.Min(count, Math.Max(1, lines / high));
+            int free = Math.Max(0, lines - count * high);
+            int y = top + (cell.VAlign == SheetVAlign.Bottom ? free : cell.VAlign == SheetVAlign.Middle ? free / 2 : 0);
+            for (int k = 0; k < count && lines > 0; k++) {
+                string part = all;
+                if (starts != null) {
+                    int end = k + 1 < starts.Count ? starts[k + 1] : all.Length;
+                    part = all.Substring(starts[k], end - starts[k]).TrimEnd(' ', '\n');
+                }
+                if (big != null) {
+                    while (part.Length > 0 && big.Measure(part) > room) {
+                        part = part.Substring(0, part.Length - 1);
+                    }
+                } else {
+                    part = Fit(part, room, s.Ascii);
+                }
+                int length = big != null ? big.Measure(part) : part.Length;
+                int tx = v.X;
+                if (cell.Align == SheetAlign.Right) {
+                    tx = v.X + room - length;
+                } else if (cell.Align == SheetAlign.Center || cell.Align == SheetAlign.Across) {
+                    tx = v.X + (room - length) / 2;
+                }
+                if (big != null) {
+                    for (int y2 = 0; y2 < big.Rows && k * big.Rows + y2 < lines; y2++) {
+                        s.BigRow(tx, y + k * big.Rows + y2, part, big, y2, v.Attr, cell.Smooth, v.Own && cell.Foreground != null ? cell.Foreground.Value : -1, cell.Pixels);
+                    }
+                    if (sealed_ && v.Own && k == count - 1 && k * big.Rows < lines && part.Length > 0) {
+                        s.StyleSeal(tx + length - 1, y + k * big.Rows, cell.Bold, cell.Italic, v.Attr);
+                    }
+                    continue;
+                }
+                s.Text(tx, y + k, part, v.Attr);
+                int style = (cell.Bold ? Screen.StyleBold : 0) | (cell.Italic ? Screen.StyleItalic : 0)
+                    | (cell.Underline ? Screen.StyleUnderline : 0) | (cell.Strike ? Screen.StyleStrike : 0);
+                for (int i = 0; style != 0 && i < part.Length; i++) {
+                    s.SetStyle(tx + i, y + k, style);
+                }
+            }
+        }
+
+        /// <summary>Draws the lines around the cells of a row: upright ones between the columns, level ones above or below.</summary>
+        void DrawLines(Screen s, int row, List<ShownCell> cells, int sy, int high, bool over, bool under) {
+            if (Model == null || cells.Count == 0) {
+                return;
+            }
+            // edge 0 lies left of the first shown cell, edge i + 1 right of cell i
+            for (int i = -1; i < cells.Count; i++) {
+                int x = i < 0 ? cells[0].X - 1 : cells[i].X + cells[i].Width - 1;
+                if (x >= Rectangle.X + Rectangle.W) {
+                    break;
+                }
+                SheetBorder upright = Upright(cells, i, row);
+                for (int k = over ? 1 : 0; upright.Line != SheetLine.None && k < high - (under ? 1 : 0); k++) {
+                    PutLine(s, x, sy + k, 3, upright);
+                }
+                for (int side = 0; side < 2; side++) {
+                    if (side == 0 ? !over : !under) {
+                        continue;
+                    }
+                    int y = side == 0 ? sy : sy + high - 1;
+                    SheetBorder left = i >= 0 ? Level(cells[i].Column, row, side) : new SheetBorder();
+                    SheetBorder right = i + 1 < cells.Count ? Level(cells[i + 1].Column, row, side) : new SheetBorder();
+                    SheetBorder below = side == 1 ? Upright(cells, i, row + 1) : new SheetBorder();
+                    int arms = (side == 1 && upright.Line != SheetLine.None ? 1 : 0) | (side == 0 && upright.Line != SheetLine.None || below.Line != SheetLine.None ? 2 : 0)
+                        | (left.Line != SheetLine.None ? 4 : 0) | (right.Line != SheetLine.None ? 8 : 0);
+                    if ((arms & 12) != 0 || arms == 3) {
+                        PutLine(s, x, y, arms, right.Line != SheetLine.None ? right : left.Line != SheetLine.None ? left : upright.Line != SheetLine.None ? upright : below);
+                    }
+                    if (i + 1 < cells.Count && right.Line != SheetLine.None) {
+                        for (int k = cells[i + 1].X; k < cells[i + 1].X + cells[i + 1].Width - 1 && k < Rectangle.X + Rectangle.W; k++) {
+                            PutLine(s, k, y, 12, right);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>The upright line at an edge of a row: the left cell's right side, else the right cell's left side.</summary>
+        SheetBorder Upright(List<ShownCell> cells, int edge, int row) {
+            SheetBorder line = edge >= 0 ? Model.Cell(row, cells[edge].Column).RightLine : new SheetBorder();
+            if (line.Line == SheetLine.None && edge + 1 < cells.Count) {
+                line = Model.Cell(row, cells[edge + 1].Column).LeftLine;
+            }
+            return line;
+        }
+
+        /// <summary>The level line above (side 0) or below (side 1) a cell.</summary>
+        SheetBorder Level(int column, int row, int side) {
+            if (side == 0) {
+                return Model.Cell(row, column).TopLine;
+            }
+            SheetBorder line = Model.Cell(row, column).BottomLine;
+            return line.Line != SheetLine.None ? line : Model.Cell(row + 1, column).TopLine;
+        }
+
+        /// <summary>One character of a line; arms: 1 up, 2 down, 4 left, 8 right.</summary>
+        void PutLine(Screen s, int x, int y, int arms, SheetBorder border) {
+            char c;
+            if (s.Ascii) {
+                c = (arms & 12) == 0 ? '|' : (arms & 3) != 0 ? '+' : border.Line == SheetLine.Single || border.Line == SheetLine.Dashed ? '-' : '=';
+            } else if (border.Line == SheetLine.Double) {
+                c = DoubleLines[arms];
+            } else if (border.Line == SheetLine.Thick) {
+                c = ThickLines[arms];
+            } else {
+                c = SingleLines[arms];
+                if (border.Line == SheetLine.Dashed) {
+                    c = (arms & 12) == 0 ? '┊' : (arms & 3) == 0 ? '┄' : c;
+                }
+            }
+            s.Put(x, y, c, App.Theme.Tool);
+            if (border.Color != null) {
+                if (s.Color256) {
+                    s.SetFgRgb(x, y, border.Color.Value);
+                } else {
+                    s.Put(x, y, c, (byte)(App.Theme.Tool & 0xF0 | Nearest(s, border.Color.Value)));
+                }
+            }
+        }
+
+        /// <summary>The one of the 16 colors closest to an RGB color.</summary>
+        static int Nearest(Screen s, int rgb) {
+            int[] palette = s.Rgb != null && s.Rgb.Length >= 16 ? s.Rgb : ColorModels.Basic;
+            int best = 0;
+            long least = long.MaxValue;
+            for (int i = 0; i < 16; i++) {
+                long red = (rgb >> 16 & 255) - (palette[i] >> 16 & 255);
+                long green = (rgb >> 8 & 255) - (palette[i] >> 8 & 255);
+                long blue = (rgb & 255) - (palette[i] & 255);
+                long far = red * red + green * green + blue * blue;
+                if (far < least) {
+                    least = far;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         /// <summary>Draws the edited text over the neighbours, as wide and high as it needs, with the caret.</summary>
@@ -1292,9 +1571,10 @@ namespace NjTui {
             for (int row = FirstShownRow; row < _row && y < r.Y + r.H; row = NextRow(row)) {
                 y += RowHeight(row);
             }
+            y += LineOver(_row) ? 1 : 0;
             int x = r.X + HeadWidth;
             for (int c = FirstShownColumn; c < _col && x < r.X + r.W; c = NextColumn(c)) {
-                x += ColumnWidth(c);
+                x += Wide(c);
             }
             if (away) {
                 x = r.X;
@@ -1632,7 +1912,7 @@ namespace NjTui {
                 case Gesture.Sizing: {
                     int x = r.X + HeadWidth;
                     for (int c = FirstShownColumn; c < _sizeColumn; c = NextColumn(c)) {
-                        x += ColumnWidth(c);
+                        x += Wide(c);
                     }
                     SetColumnWidth(_sizeColumn, e.X - x + 1);
                     break;

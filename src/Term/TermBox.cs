@@ -143,6 +143,7 @@ namespace NjTui {
         public readonly InputLine Line;
 
         ITermLink _link;
+        ITermLink _baseLink;            // _link without what LinkFilter put around it
         string _encoding = "utf-8";
         Decoder _decoder = TextEncoding.Utf8.GetDecoder();
         readonly List<byte[]> _pending = new List<byte[]>();
@@ -236,10 +237,21 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The data link (null: not connected).</summary>
+        /// <summary>The data link (null: not connected); with a LinkFilter, what the filter gave.</summary>
         public ITermLink Link {
             get { return _link; }
         }
+
+        /// <summary>The link as it was given to Connect, under what LinkFilter put around it (null: not connected); ask it for
+        /// what only one kind of link has, a serial port's lines say.</summary>
+        public ITermLink BaseLink {
+            get { return _link != null ? _baseLink : null; }
+        }
+
+        /// <summary>Puts something around every link that is connected from now on, those of a profile and reconnected ones
+        /// too (null: links as they are). What it returns stands for the link: it passes Name, ITermBinary and ITermSize
+        /// through where the link has them, and its Close closes the link.</summary>
+        public Func<ITermLink, ITermLink> LinkFilter { get; set; }
 
         /// <summary>The encoding received bytes are decoded in and typed text is sent in (a name of TextEncoding).</summary>
         public string Encoding {
@@ -253,6 +265,8 @@ namespace NjTui {
         /// <summary>Connects to a link (a link before it is closed).</summary>
         public void Connect(ITermLink link) {
             Disconnect();
+            _baseLink = link;
+            link = LinkFilter != null ? LinkFilter(link) : link;
             _link = link;
             _closedWhy = null;
             link.Received = OnReceived;
@@ -982,7 +996,7 @@ namespace NjTui {
             m.Separator();
             Opt(m, "Co~p~y", "the selection, or the screen without one (Ctrl+Ins, Ctrl+Shift+C; dragging copies too)", null, Copy);
             Opt(m, "Paste", "the clipboard to the host (Shift+Ins, Ctrl+Shift+V)", null, delegate() { Paste(TextClipboard.Get()); });
-            SerialLink serial = _link as SerialLink;
+            SerialLink serial = BaseLink as SerialLink;
             if (serial != null) {
                 m.Separator();
                 Opt(m, "DTR", "the Data Terminal Ready line", delegate() { return serial.Settings.Dtr; }, delegate() { serial.SetDtr(!serial.Settings.Dtr); });
