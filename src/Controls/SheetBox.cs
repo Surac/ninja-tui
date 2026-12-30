@@ -277,6 +277,8 @@ namespace NjTui {
         enum Gesture {
             None,
             Selecting,
+            SelectingRows,              // whole rows, from their numbers
+            SelectingColumns,           // whole columns, from their letters
             Pointing,                   // at the cells of a reference in a formula
             Filling,                    // the fill mark
             Sizing,                     // a column's width
@@ -1997,6 +1999,18 @@ namespace NjTui {
                     SetColumnWidth(_sizeColumn, e.X - x + 1);
                     break;
                 }
+                case Gesture.SelectingRows: {
+                    int row = RowAt(Math.Min(e.Y, r.Y + r.H));           // one past the edge scrolls
+                    Move(_anchorRow, _anchorCol, Math.Max(0, row), _col);
+                    Show(_row, _left);
+                    break;
+                }
+                case Gesture.SelectingColumns: {
+                    int column = ColumnAt(Math.Min(e.X, r.X + r.W));
+                    Move(_anchorRow, _anchorCol, _row, column < 0 ? Math.Max(0, _left - 1) : column);
+                    Show(_top, _col);
+                    break;
+                }
                 case Gesture.Selecting: {
                     int column = ColumnAt(Math.Min(e.X, r.X + r.W));     // one past the edge scrolls
                     int row = RowAt(Math.Min(e.Y, r.Y + r.H));
@@ -2025,6 +2039,8 @@ namespace NjTui {
                     Fill();
                     break;
                 case Gesture.Selecting:
+                case Gesture.SelectingRows:
+                case Gesture.SelectingColumns:
                 case Gesture.Pointing:
                 case Gesture.None:
                     break;
@@ -2115,8 +2131,12 @@ namespace NjTui {
                     Move(used, wide, 0, 0);
                 } else if (row < 0) {
                     Move(used, e.Shift ? _anchorCol : c, 0, c);
+                    _drag = Gesture.SelectingColumns;
+                    App.Capture = this;
                 } else if (c < 0) {
                     Move(e.Shift ? _anchorRow : row, wide, row, 0);
+                    _drag = Gesture.SelectingRows;
+                    App.Capture = this;
                 } else {
                     bool again = row == _row && c == _col && e.Clicks >= 2;
                     Move(e.Shift ? _anchorRow : row, e.Shift ? _anchorCol : c, row, c);
