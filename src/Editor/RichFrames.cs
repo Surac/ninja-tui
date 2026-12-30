@@ -22,6 +22,8 @@ namespace NjTui {
         public string Data { get; set; } = "";
         /// <summary>It stands on every sheet (a master page's frame).</summary>
         public bool Master { get; set; }
+        /// <summary>A master frame's kind of sheet: it stands only on sheets of that kind; empty: on every sheet.</summary>
+        public string Kind { get; set; } = "";
         /// <summary>The text flows around it; else it lies over the text.</summary>
         public bool Wrap { get; set; } = true;
 
@@ -39,6 +41,7 @@ namespace NjTui {
             f.Width = Math.Clamp(f.Width, 1, 1000);
             f.Height = Math.Clamp(f.Height, 1, 1000);
             f.Data = f.Data ?? "";
+            f.Kind = f.Kind ?? "";
             return f;
         }
     }
@@ -46,6 +49,20 @@ namespace NjTui {
     public sealed partial class RichDocument {
         /// <summary>The frames as they are: never changed in place, so that the steps of Undo can share them.</summary>
         internal RichPageFrame[] PageFrames = new RichPageFrame[0];
+        /// <summary>The kind of each sheet from the first (empty: the default); never changed in place either.</summary>
+        internal string[] PageKinds = new string[0];
+        /// <summary>The kind of the sheets that have none of their own.</summary>
+        internal string DefaultKind = "";
+
+        /// <summary>The kind of a sheet, from 0.</summary>
+        internal string KindOfPage(int page) {
+            return page >= 0 && page < PageKinds.Length && PageKinds[page].Length > 0 ? PageKinds[page] : DefaultKind;
+        }
+
+        /// <summary>True when a frame stands on a sheet: its own one, or for a master frame one of its kind.</summary>
+        internal bool StandsOn(RichPageFrame f, int page) {
+            return f.Master ? f.Kind.Length == 0 || f.Kind == KindOfPage(page) : f.Page == page;
+        }
 
         /// <summary>True when a frame makes the text flow around it.</summary>
         internal bool HasWrappingFrames {
@@ -84,6 +101,7 @@ namespace NjTui {
         RichFrameState _frameState;
         Control _editor;                        // the control in the frame that is edited
         bool _editClick;                        // a press on the selected frame: released where it was, it edits
+        int _framePage;                         // the sheet a master frame was last touched on
         int _frame = -1;                        // the selected frame
         RichFrameDrag _frameDrag;
         int _grabX, _grabY;                     // where in the frame the drag began
@@ -147,10 +165,29 @@ namespace NjTui {
             FrameEditEnded?.Invoke(_frame);
         }
 
+        /// <summary>The sheet the keys mean with frame i: its own one; for a master frame the sheet it was touched on, else
+        /// the first of its kind (-1: there is none).</summary>
+        int PageOfFrame(int i) {
+            RichPageFrame f = _doc.PageFrames[i];
+            int count = _layout.PageCount;
+            if (!f.Master) {
+                return Math.Min(f.Page, count - 1);
+            }
+            if (_framePage < count && _doc.StandsOn(f, _framePage)) {
+                return _framePage;
+            }
+            for (int page = 0; page < count; page++) {
+                if (_doc.StandsOn(f, page)) {
+                    return page;
+                }
+            }
+            return -1;
+        }
+
         /// <summary>Puts the editor where the selected frame stands on the screen.</summary>
         void PlaceEditor() {
             RichPageFrame f = _doc.PageFrames[_frame];
-            int page = Math.Min(f.Master ? 0 : f.Page, Math.Max(0, _layout.PageCount - 1));
+            int page = Math.Max(0, PageOfFrame(_frame));
             Rect at = new Rect(PageX + f.Column, TextOrigin() + _layout.SheetTop(page) + f.Row, f.Width, f.Height);
             _editor.Width = at.W;
             _editor.Height = at.H;
@@ -206,6 +243,58 @@ namespace NjTui {
             SelectedFrame = -1;
             _doc.PageFrames = all.ToArray();
             _doc.Touched();
+        }
+
+        /// <summary>The kind of the sheets that were given none (empty at first); master frames of that kind stand on them.</summary>
+        public string DefaultPageKind {
+            get { return _doc.DefaultKind; }
+            set {
+                _doc.DefaultKind = value ?? "";
+                _doc.Touched();
+            }
+        }
+
+        /// <summary>The kinds given to the sheets, from the first one (empty: DefaultPageKind); for saving.</summary>
+        public List<string> PageKinds {
+            get { return new List<string>(_doc.PageKinds); }
+        }
+
+        /// <summary>The kind of sheet page, from 0.</summary>
+        public string PageKindOf(int page) {
+            return _doc.KindOfPage(page);
+        }
+
+        /// <summary>The kinds of the sheets of a loaded document: no step for Undo.</summary>
+        public void LoadPageKinds(IEnumerable<string> kinds) {
+            List<string> all = new List<string>();
+            if (Has(RichFeatures.Frames) && kinds != null) {
+                foreach (string kind in kinds) {
+                    all.Add(kind ?? "");
+                }
+            }
+            _doc.PageKinds = all.ToArray();
+            _doc.Touched();
+        }
+
+        /// <summary>Gives sheet page (from 0) a kind, or with an empty one the default again; a step of Undo.</summary>
+        public void SetPageKind(int page, string kind) {
+            kind = kind ?? "";
+            if (!Has(RichFeatures.Frames) || page < 0 || page > 100000) {
+                return;
+            }
+            string[] all = new string[Math.Max(_doc.PageKinds.Length, page + 1)];
+            for (int i = 0; i < all.Length; i++) {
+                all[i] = i < _doc.PageKinds.Length ? _doc.PageKinds[i] : "";
+            }
+            if (all[page] == kind) {
+                return;
+            }
+            all[page] = kind;
+            _doc.Break();
+            _doc.Begin(_row, _col, "");
+            _doc.End(_row, _col);
+            _doc.PageKinds = all;
+            Changed();
         }
 
         /// <summary>Puts a frame on top of the others (Features.Frames) and returns its number (-1: not possible).</summary>
@@ -278,8 +367,9 @@ namespace NjTui {
         }
 
         /// <summary>The frame at a screen cell, the topmost first (-1: none), and its rectangle there.</summary>
-        int FrameAt(int x, int y, out Rect at) {
+        int FrameAt(int x, int y, out Rect at, out int sheet) {
             at = new Rect(0, 0, 0, 0);
+            sheet = 0;
             if (PageSetup == null || y < TextY || y >= TextY + Rows) {
                 return -1;
             }
@@ -290,12 +380,13 @@ namespace NjTui {
                     continue;
                 }
                 for (int page = 0; page < _layout.PageCount; page++) {
-                    if (!f.Master && page != f.Page) {
+                    if (!_doc.StandsOn(f, page)) {
                         continue;
                     }
                     Rect r = new Rect(PageX + f.Column, origin + _layout.SheetTop(page) + f.Row, f.Width, f.Height);
                     if (x >= r.X && x < r.X + r.W && y >= r.Y && y < r.Y + r.H) {
                         at = r;
+                        sheet = page;
                         return i;
                     }
                 }
@@ -320,8 +411,8 @@ namespace NjTui {
             if (_frameDrag != RichFrameDrag.None && App.Capture == this && (e.Mouse == MouseKind.Drag || e.Mouse == MouseKind.Release)) {
                 if (SelectedFrame >= 0) {
                     RichPageFrame f = _doc.PageFrames[_frame];
-                    int page = f.Master ? 0 : f.Page;
-                    int column = e.X - PageX, row = e.Y - TextOrigin() - _layout.SheetTop(Math.Min(page, _layout.PageCount - 1));
+                    int page = Math.Max(0, PageOfFrame(_frame));
+                    int column = e.X - PageX, row = e.Y - TextOrigin() - _layout.SheetTop(page);
                     if (e.X - PageX != _pressX || e.Y != _pressY) {
                         _editClick = false;
                     }
@@ -346,7 +437,8 @@ namespace NjTui {
                 return false;
             }
             Rect at;
-            int i = FrameAt(e.X, e.Y, out at);
+            int sheet;
+            int i = FrameAt(e.X, e.Y, out at, out sheet);
             if (i < 0) {
                 if (e.Y >= TextY && e.Y < TextY + Rows) {
                     SelectedFrame = -1;
@@ -355,6 +447,7 @@ namespace NjTui {
             }
             bool again = i == SelectedFrame;
             SelectedFrame = i;
+            _framePage = sheet;
             if (e.Button != 0) {
                 return false;                       // the program's context menu
             }
@@ -442,7 +535,7 @@ namespace NjTui {
                 return;
             }
             RichPageFrame f = _doc.PageFrames[_frame];
-            int want = _layout.SheetTop(Math.Min(f.Master ? 0 : f.Page, _layout.PageCount - 1)) + f.Row;
+            int want = _layout.SheetTop(Math.Max(0, PageOfFrame(_frame))) + f.Row;
             int seen = TextY - TextOrigin();        // the text's rows above the view
             if (want >= seen && want + Math.Min(f.Height, Rows) <= seen + Rows) {
                 return;

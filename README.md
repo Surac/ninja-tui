@@ -179,7 +179,9 @@ or Enter). `MarkdownView` shows `$$source$$` lines too.
 ## Frames on pages
 
 A `RichMemo` with `PageSetup` and `RichFeatures.Frames` has a frame layer: a `RichPageFrame` stands on a sheet at a
-column and row (margins included), the text flows around it (`Wrap`), and a `Master` frame stands on every sheet.
+column and row (margins included), the text flows around it (`Wrap`), and a `Master` frame stands on every sheet, or with a `Kind` on every sheet of that kind: `SetPageKind` (a step of Undo)
+gives a sheet its kind, `PageKinds` and `LoadPageKinds` save and restore them, and sheets without one are of
+`DefaultPageKind`.
 `AddFrame`, `SetFrame`, `RemoveFrame` and the user's moves are steps of the text's Undo; `Frames` and `LoadFrames` let
 the program save them, with its own text in `Data`. `DrawFrame` draws what is in a frame (characters or a Sixel
 picture). A click selects a frame, dragging moves it, its lower right corner sizes it; while it is selected the arrows

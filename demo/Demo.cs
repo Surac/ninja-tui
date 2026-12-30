@@ -345,8 +345,10 @@ namespace TuiDemo {
                 layout.Memo.PageSetup = sheet;
                 layout.Memo.LoadFrames(new List<RichPageFrame> {
                     new RichPageFrame { Column = 30, Row = 4, Width = 18, Height = 5, Data = "Picture" },
-                    new RichPageFrame { Column = 2, Row = 0, Width = 12, Height = 3, Data = "Master", Master = true }
+                    new RichPageFrame { Column = 2, Row = 0, Width = 12, Height = 3, Data = "Master", Master = true },
+                    new RichPageFrame { Column = 44, Row = 0, Width = 12, Height = 3, Data = "Titles", Master = true, Kind = "Title" }
                 });
+                layout.Memo.LoadPageKinds(new string[] { "Title" });
                 RichMemo writer = null;
                 layout.Memo.FrameEditor = delegate(int i) {
                     writer = new RichMemo(0, 0, 1, 1);

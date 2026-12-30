@@ -174,6 +174,7 @@ namespace NjTui {
                 _features = value;
                 if (!Has(RichFeatures.Frames)) {
                     PageFrames = new RichPageFrame[0];
+                    PageKinds = new string[0];
                 }
                 int keep = StyleMask;
                 for (int i = 0; i < Pars.Count; i++) {
@@ -911,6 +912,7 @@ namespace NjTui {
         /// <summary>Replaces the content with Markdown (the inverse of ToMarkdown, at the control's level: lists and table rows are plain text below their level).</summary>
         public void SetMarkdown(string md) {
             PageFrames = new RichPageFrame[0];
+            PageKinds = new string[0];
             Pars.Clear();
             string[] lines = (md ?? "").Replace("\r", "").Split('\n');
             bool code = false;
@@ -1679,6 +1681,7 @@ namespace NjTui {
         /// <summary>Replaces the content: the runs of each paragraph and whether it is a bullet item (bullets may be null).</summary>
         public void SetContent(List<List<RichRun>> paragraphs, List<bool> bullets) {
             PageFrames = new RichPageFrame[0];
+            PageKinds = new string[0];
             Pars.Clear();
             for (int i = 0; i < paragraphs.Count; i++) {
                 RichPar q = new RichPar();
@@ -1946,6 +1949,7 @@ namespace NjTui {
         sealed class Step {
             public RichPar[] Pars;
             public RichPageFrame[] Frames;
+            public string[] Kinds;
             public int Row, Col;
             public RichHeadingScheme Scheme;
             public string Word;
@@ -2014,6 +2018,7 @@ namespace NjTui {
             Step s = new Step();
             s.Pars = Pars.ToArray();
             s.Frames = PageFrames;
+            s.Kinds = PageKinds;
             s.Scheme = _scheme;
             s.Word = _chapterWord;
             s.Row = row;
@@ -2035,6 +2040,7 @@ namespace NjTui {
             Pars.Clear();
             Pars.AddRange(s.Pars);
             PageFrames = s.Frames;
+            PageKinds = s.Kinds;
             _scheme = s.Scheme;
             _chapterWord = s.Word;
             row = s.Row;

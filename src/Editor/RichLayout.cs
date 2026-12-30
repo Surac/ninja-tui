@@ -168,6 +168,9 @@ namespace NjTui {
             for (int i = 0; i < _doc.PageFrames.Length; i++) {
                 RichPageFrame f = _doc.PageFrames[i];
                 for (int page = f.Master ? 0 : f.Page; page < _pageCount && (f.Master || page == f.Page); page++) {
+                    if (!_doc.StandsOn(f, page)) {
+                        continue;
+                    }
                     Rect r = new Rect(left + f.Column, origin + SheetTop(page) + f.Row, f.Width, f.Height);
                     int x = Math.Max(clip.X, r.X), y = Math.Max(clip.Y, r.Y);
                     int w = Math.Min(clip.X + clip.W, r.X + r.W) - x, h = Math.Min(clip.Y + clip.H, r.Y + r.H) - y;
@@ -203,7 +206,7 @@ namespace NjTui {
         void Surround(RichFrame text, int page) {
             for (int i = 0; i < _doc.PageFrames.Length; i++) {
                 RichPageFrame f = _doc.PageFrames[i];
-                if (f.Wrap && (f.Master || f.Page == page)) {
+                if (f.Wrap && _doc.StandsOn(f, page)) {
                     text.Exclude.Add(new Rect(f.Column - _setup.Left - 1, f.Row - _setup.Top, f.Width + 2, f.Height));
                 }
             }
