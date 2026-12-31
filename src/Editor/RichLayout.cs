@@ -433,6 +433,7 @@ namespace NjTui {
                 }
                 if (floating) {
                     // one line after the other: find its rows and the stretches beside the images that are free there
+                    full = _setup != null && i > 0 && _doc.Pars[i - 1].Kind == (int)RichKind.Page;    // a page break ends the sheet
                     int entry = 0;
                     bool more = true;
                     List<RichEntry> entries = RichDocument.IsDirectory(p) ? _doc.EntriesOf(p) : null;

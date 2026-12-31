@@ -417,6 +417,9 @@ namespace NjTui {
                 _help.SortIndex();
             }
             if (_helpWindow == null || !_app.Windows.Contains(_helpWindow)) {
+                if (_helpWindow != null) {          // torn off or docked by hand: stays so
+                    Kit.Set("help.dock", _helpWindow.Dock == DockSite.Float ? "float" : "right");
+                }
                 _helpWindow = new HelpWindow(_app, _help);
                 Rect desk = _app.DesktopArea;
                 _helpWindow.Bounds = new Rect(desk.X + Math.Max(0, desk.W / 2 - 38), desk.Y + 1, Math.Min(desk.W, 76), Math.Max(8, desk.H - 4));
@@ -425,7 +428,7 @@ namespace NjTui {
                 _helpWindow.DockChanged += delegate(bool docked) {
                     Kit.Set("help.dock", docked ? "right" : "float");
                 };
-                if (Kit.Get("help.dock", "float") == "right") {
+                if (Kit.Get("help.dock", "right") == "right") {
                     _app.DockWindow(_helpWindow, DockSite.Right, 0);
                     _app.Activate(_helpWindow);
                 }
