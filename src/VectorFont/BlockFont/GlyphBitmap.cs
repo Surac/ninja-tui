@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace BlockFont {
     // Pixel field of one character; row CapRow is the cap line
-    public sealed class GlyphBitmap {
+    internal sealed class GlyphBitmap {
         public readonly bool[,] Pixels;
         public readonly int Rows;
         public readonly int Columns;

@@ -3,14 +3,14 @@ using System.Text;
 
 namespace BlockFont {
     // Pixels per terminal cell: half 1 x 2, quad 2 x 2, sext 2 x 3
-    public enum CellKind {
+    internal enum CellKind {
         Half,
         Quad,
         Sext
     }
 
     // Box of a font size in the terminal and the conversion of pixels to block characters
-    public sealed class TerminalRaster {
+    internal sealed class TerminalRaster {
         // Pixel fields of quadrants and sextants per kind and size: columns, cap rows, first small row, descender rows, small columns, rows above, left margin, box rows, box columns
         private static readonly int[,] Boxes = {
             { 1, 3, 5, 5, 1, 1, 5, 0, 0, 6, 6 },

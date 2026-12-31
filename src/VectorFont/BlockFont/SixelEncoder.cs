@@ -4,7 +4,7 @@ using System.Text;
 
 namespace BlockFont {
     // Converts a rendered line of text to a Sixel sequence
-    public static class SixelEncoder {
+    internal static class SixelEncoder {
         // Largest number of colours between background and foreground
         private const int LargestShades = 8;
 

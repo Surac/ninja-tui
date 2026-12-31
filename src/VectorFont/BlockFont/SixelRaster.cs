@@ -2,7 +2,7 @@ using System;
 
 namespace BlockFont {
     // Draws characters for Sixel terminals: a character is Size cells wide and Size cells high, like the block fonts
-    public sealed class SixelRaster {
+    internal sealed class SixelRaster {
         // Pixel size of a cell in Windows Terminal and on the VT340
         public const int DefaultCellWidth = 10;
         public const int DefaultCellHeight = 20;

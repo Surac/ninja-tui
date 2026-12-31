@@ -2,7 +2,7 @@ using System;
 
 namespace BlockFont {
     // Describes the pixel field of one font size
-    public sealed class FieldSpec {
+    internal sealed class FieldSpec {
         // Width of a capital in pixels
         public int Columns;
 

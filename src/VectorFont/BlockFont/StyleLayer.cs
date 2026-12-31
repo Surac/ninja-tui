@@ -3,7 +3,7 @@ using System;
 namespace BlockFont {
     // Weight and slope of a letter; the values can be combined
     [Flags]
-    public enum FontStyle {
+    internal enum FontStyle {
         Regular = 0,
         Bold = 1,
         Italic = 2

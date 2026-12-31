@@ -2,7 +2,7 @@ using System;
 
 namespace BlockFont {
     // Public entry point: renders characters for any field from 3 x 5 pixels
-    public static class BlockRenderer {
+    internal static class BlockRenderer {
         // Characters that the font contains, without the space
         public static string Characters {
             get { return FontData.Characters; }

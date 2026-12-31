@@ -1,5 +1,5 @@
 // The big block fonts: text of 2 screen rows and more, a character of N rows N cells wide. It is shown with half blocks,
-// quadrant blocks, sextants or Sixel pixels (PixelRaster). The letters come from the vector font (vektorfont/), what it
+// quadrant blocks, sextants or Sixel pixels (PixelRaster). The letters come from the vector font (src/VectorFont/), what it
 // lacks (sextants) from src/Base/Resources/big-fonts.txt; where a raster has no legible letters for a style, the nearest
 // style shows and the text takes a seal.
 using System;

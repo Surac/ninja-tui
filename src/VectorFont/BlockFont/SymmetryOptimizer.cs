@@ -5,7 +5,7 @@ using System.Threading;
 namespace BlockFont {
     // Improves symmetric characters in small fields: flips pixels in mirrored pairs and keeps what fits the vectors better
     // The work runs in the background; until a form is ready the rules of the raster layer give the picture
-    public static class SymmetryOptimizer {
+    internal static class SymmetryOptimizer {
         // Rounds for each search; the first wrong steps are allowed, the last ones are not
         public const int Rounds = 10000;
 
@@ -28,7 +28,7 @@ namespace BlockFont {
         private static int workers;
 
         // True if fields without a stored form shall be computed
-        public static bool Enabled;
+        public static bool Enabled = false;
 
         // Raised on a worker thread when the last open form is ready
         public static event EventHandler Finished;

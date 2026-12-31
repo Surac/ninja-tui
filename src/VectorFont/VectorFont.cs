@@ -4,7 +4,7 @@ using FontMischer;
 
 namespace Vektorfont {
     // The four ways to show large characters in a terminal
-    public enum FontRaster {
+    internal enum FontRaster {
         Half,
         Quadrant,
         Sextant,
@@ -12,7 +12,7 @@ namespace Vektorfont {
     }
 
     // The vector font for other programs: one object for each size and style
-    public sealed class VectorFont {
+    internal sealed class VectorFont {
         private readonly GlyphPainter painter;
 
         // Width and height count terminal cells, with Sixel they count pixels; throws an ArgumentException if the size has no room for the style
