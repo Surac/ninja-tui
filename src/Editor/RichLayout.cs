@@ -25,6 +25,7 @@ namespace NjTui {
             get { return Shared ? Down : Lead + Gap; }
         }
         public int[] X;                                 // column of each character from the text's start, and of the end
+        public bool Hyphen;                             // it ends inside a word: a hyphen follows its last character
         public int Target = -1;                         // of a line of a table of contents: the heading it names
         public RichPar Own;                             // a line outside the text (a footnote): its paragraph
         public List<RichLine> Notes;                    // the footnotes drawn below this line, the rule above them first
@@ -332,7 +333,7 @@ namespace NjTui {
                 do {
                     int indent, w;
                     Margins(q, at, width - 2, out indent, out w);
-                    int end = Break(q, at, w, indent);
+                    int end = Break(q, at, w, indent, _doc.Hyphenator);
                     RichLine l = MakeLine(q, line.Par, at, end - at, w, indent);
                     l.Own = q;
                     notes.Add(l);
@@ -460,7 +461,7 @@ namespace NjTui {
                         if (framed && !image && !RichDocument.IsBreak(p)) {
                             // the first rows from here on with room beside or below the frames
                             int below = gap;
-                            while (row + below + height <= _setup.TextRows && (flows ? text.Exclude.Count > 0 && Fitting(text, row + below, height, p, at).Count == 0 : Occupied(text, row + below, height))) {
+                            while (row + below + height <= _setup.TextRows && (flows ? text.Exclude.Count > 0 && Fitting(text, row + below, height, p, at, _doc.Hyphenator).Count == 0 : Occupied(text, row + below, height))) {
                                 below++;
                             }
                             if (row + below + height <= _setup.TextRows || row > 0) {
@@ -494,7 +495,7 @@ namespace NjTui {
                         }
                         List<Rect> free = null;
                         if (flows && text.Exclude.Count > 0) {
-                            free = Fitting(text, row + gap, height, p, at);
+                            free = Fitting(text, row + gap, height, p, at, _doc.Hyphenator);
                             if (free.Count == 0) {
                                 int next = int.MaxValue;                    // nothing free: below the first image that ends
                                 for (int f = 0; f < text.Exclude.Count; f++) {
@@ -550,10 +551,10 @@ namespace NjTui {
                                 if (p.ImagePath == null) {
                                     Margins(p, at, stretch, out indent, out w);
                                     if (free != null && (indent >= stretch || at < n && CharWidth(p, at) > w) && (k + 1 < free.Count || Lines.Count > first)
-                                        || Lines.Count > first && stretch < width - 2 && Splits(p, at, w, indent)) {
+                                        || Lines.Count > first && stretch < width - 2 && Splits(p, at, w, indent, _doc.Hyphenator)) {
                                         continue;
                                     }
-                                    end = Break(p, at, w, indent);
+                                    end = Break(p, at, w, indent, _doc.Hyphenator);
                                 }
                                 l = MakeLine(i, at, p.ImagePath != null ? 0 : end - at, w, indent);
                                 int held = notes.Count;
@@ -617,7 +618,7 @@ namespace NjTui {
                 do {
                     int indent, w;
                     Margins(p, at, width - 2, out indent, out w);
-                    int end = Break(p, at, w, indent);
+                    int end = Break(p, at, w, indent, _doc.Hyphenator);
                     Lines.Add(MakeLine(i, at, end - at, w, indent));
                     at = end;
                 } while (at < n || at == n && n > 0 && p.Text[n - 1] == '\n' && Lines[Lines.Count - 1].Length > 0);
@@ -790,12 +791,12 @@ namespace NjTui {
 
         /// <summary>The free stretches beside frames and images that take the next word of a paragraph whole; a stretch
         /// as wide as the text takes every word.</summary>
-        static List<Rect> Fitting(RichFrame text, int row, int height, RichPar p, int at) {
+        static List<Rect> Fitting(RichFrame text, int row, int height, RichPar p, int at, Func<string, IList<int>> hyphens) {
             List<Rect> free = RichFlow.Free(text, row, height);
             for (int i = free.Count - 1; i >= 0; i--) {
                 int indent, w;
                 Margins(p, at, free[i].W, out indent, out w);
-                if (free[i].W < text.Width && Splits(p, at, w, indent)) {
+                if (free[i].W < text.Width && Splits(p, at, w, indent, hyphens)) {
                     free.RemoveAt(i);
                 }
             }
@@ -803,18 +804,46 @@ namespace NjTui {
         }
 
         /// <summary>True when a line of w columns from character at on would end inside a word.</summary>
-        static bool Splits(RichPar p, int at, int w, int indent) {
+        static bool Splits(RichPar p, int at, int w, int indent, Func<string, IList<int>> hyphens) {
             if (at >= p.Text.Length) {
                 return false;
             }
-            int end = Break(p, at, w, indent);
+            int end = Break(p, at, w, indent, hyphens);
             return end < p.Text.Length && p.Text[end] != ' ' && p.Text[end] != '\t' && p.Text[end] != '\n'
-                && p.Text[end - 1] != ' ' && p.Text[end - 1] != '\t' && p.Text[end - 1] != '\n';
+                && p.Text[end - 1] != ' ' && p.Text[end - 1] != '\t' && p.Text[end - 1] != '\n' && !Divides(p, end, hyphens);
+        }
+
+        /// <summary>True when the hyphenator lets the line end before character cut, inside a word.</summary>
+        static bool Divides(RichPar p, int cut, Func<string, IList<int>> hyphens) {
+            if (hyphens == null || cut < 2 || cut >= p.Text.Length || !char.IsLetter(p.Text[cut])) {
+                return false;
+            }
+            if (p.Text[cut - 1] == '-') {
+                return char.IsLetter(p.Text[cut - 2]);      // behind the hyphen of a compound word
+            }
+            if (!char.IsLetter(p.Text[cut - 1])) {
+                return false;
+            }
+            int start = cut, end = cut;
+            while (start > 0 && char.IsLetter(p.Text[start - 1])) {
+                start--;
+            }
+            while (end < p.Text.Length && char.IsLetter(p.Text[end])) {
+                end++;
+            }
+            IList<int> places = hyphens(p.Text.ToString(start, end - start));
+            return places != null && places.Contains(cut - start);
+        }
+
+        /// <summary>The columns of the hyphen behind character c.</summary>
+        static int HyphenWidth(RichPar p, int c) {
+            BigFont f = FontOf(p, c);
+            return f == null ? 1 : f.WidthOf('-');
         }
 
         /// <summary>Where a line of a paragraph that starts at character at and is w columns wide ends: at a blank where
         /// there is one, after one character at least.</summary>
-        internal static int Break(RichPar p, int at, int w, int indent) {
+        internal static int Break(RichPar p, int at, int w, int indent, Func<string, IList<int>> hyphens) {
             int n = p.Text.Length, end = at, used = 0;
             bool tabs = false;
             while (end < n) {
@@ -835,6 +864,9 @@ namespace NjTui {
             if (end < n && p.Text[end - 1] != ' ' && p.Text[end] != '\t') {
                 for (int k = end; k > at; k--) {
                     if (p.Text[k - 1] == ' ' || p.Text[k - 1] == '\t') {
+                        return k;
+                    }
+                    if (Divides(p, k, hyphens) && Measure(p, at, k, indent, null) + (p.Text[k - 1] == '-' ? 0 : HyphenWidth(p, k - 1)) <= w) {
                         return k;
                     }
                 }
@@ -870,6 +902,11 @@ namespace NjTui {
             bool tabbed = HasTab(p, at, at + length);
             if (tabbed) {
                 used = Measure(p, at, at + shown, indent, null);
+            }
+            if (length > 0 && shown == length && p.Text[at + length - 1] != '-' && Divides(p, at + length, _doc.Hyphenator)
+                    && used + HyphenWidth(p, at + length - 1) <= width) {
+                l.Hyphen = true;
+                used += HyphenWidth(p, at + length - 1);
             }
             if (shown > 0 && p.Size > 1) {
                 used--;                         // the blank column after the last big character
@@ -997,6 +1034,9 @@ namespace NjTui {
                 bool ends = !inSel && !marked && EndsRun(p, c) && !(l.Par == CaretPar && (c == CaretAt || c + 1 == CaretAt));
                 DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends);
             }
+            if (l.Hyphen) {
+                DrawChar(s, t, p, l.At + l.Length - 1, left + 1 + l.Indent + l.X[l.Length], y, HyphenWidth(p, l.At + l.Length - 1), false, false, false, true);
+            }
             s.PutSeal(sealX, y, seal);
         }
 
@@ -1097,7 +1137,8 @@ namespace NjTui {
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal) {
+        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal, bool hyphen = false) {
+            char ch = hyphen ? '-' : p.Text[c];           // a hyphen looks like the character it follows
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
             if ((p.Style[c] & RichDocument.Note) != 0) {
@@ -1121,7 +1162,7 @@ namespace NjTui {
             BigFont font = FontOf(p, c);
             if (font == null) {
                 for (int i = 0; i < advance; i++) {         // a justified blank is wider than one column
-                    s.Put(x + i, y, i == 0 && p.Text[c] != '\t' ? p.Text[c] : ' ', a);
+                    s.Put(x + i, y, i == 0 && ch != '\t' ? ch : ' ', a);
                     s.SetStyle(x + i, y, style);
                     if (bg >= 0) {
                         s.SetBgRgb(x + i, y, bg);
@@ -1132,7 +1173,7 @@ namespace NjTui {
                 }
                 return;
             }
-            bool sealed_ = s.NeedsSeal(font, p.Text[c], p.Pixels);
+            bool sealed_ = s.NeedsSeal(font, ch, p.Pixels);
             bool bold = font.Bold, italic = font.Italic;
             bool plain = sealed_ && s.SealOnly(font);
             if (plain) {
@@ -1142,14 +1183,14 @@ namespace NjTui {
             // big: bold and italic have their own faces or a seal; underline and strike go on one row
             for (int row = 0; row < font.Rows; row++) {
                 int line = (row == font.Rows - 1 ? style & Screen.StyleUnderline : 0) | (row == font.Rows / 2 ? style & RichDocument.Strike : 0);
-                if (font.Spaced && row == font.Rows - 1 && !s.IsShaped(font, p.Text[c], p.Pixels)) {      // the terminal's letter keeps its own bold and italic
+                if (font.Spaced && row == font.Rows - 1 && !s.IsShaped(font, ch, p.Pixels)) {      // the terminal's letter keeps its own bold and italic
                     line |= style & (Screen.StyleBold | Screen.StyleItalic);
                 }
                 for (int i = 0; i < advance; i++) {
                     s.Put(x + i, y + row, ' ', a);
                 }
-                if (p.Text[c] != '\t') {
-                    s.BigRow(x, y + row, p.Text[c].ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                if (ch != '\t') {
+                    s.BigRow(x, y + row, ch.ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
                 }
                 for (int i = 0; i < advance; i++) {
                     s.SetStyle(x + i, y + row, line);

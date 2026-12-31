@@ -241,6 +241,13 @@ blocks. Editors narrower than 40 columns keep the scroll bar.
 where that word begins). `RichMemo.Replace(paragraph, column, length, text)` changes that text in an undo step of its
 own, keeps its look and leaves the caret where it was, so Undo brings back exactly what was typed.
 
+## Hyphenation
+
+`Hyphenator` (of `RichMemo`, `RichFlow` and `RichDocument`) is a function of the program: given a word it returns how
+many letters may stand before a hyphen. Lines then end inside such words with a hyphen where the rest does not fit;
+compound words also end behind their own hyphen. The text itself stays as it is. Lines of a `RichFlow` list the added
+hyphen with `Index` -1.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

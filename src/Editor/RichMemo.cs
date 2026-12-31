@@ -912,6 +912,12 @@ namespace NjTui {
             get { return _doc.Modified; }
             set { _doc.Modified = value; }
         }
+        /// <summary>Says where a word may be divided at a line's end (see RichDocument.Hyphenator).</summary>
+        public Func<string, IList<int>> Hyphenator {
+            get { return _doc.Hyphenator; }
+            set { _doc.Hyphenator = value; }
+        }
+
         /// <summary>Called after the text was saved to a file.</summary>
         public event Action<string> Saved;
 

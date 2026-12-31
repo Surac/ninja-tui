@@ -86,6 +86,12 @@ namespace NjTui {
         readonly List<RichFrame> _frames = new List<RichFrame>();
         readonly List<List<Placed>> _lines = new List<List<Placed>>();
 
+        /// <summary>Says where a word may be divided at a line's end (see RichDocument.Hyphenator).</summary>
+        public Func<string, IList<int>> Hyphenator {
+            get { return _layout.Document.Hyphenator; }
+            set { _layout.Document.Hyphenator = value; }
+        }
+
         /// <summary>The text did not fit into the frames given.</summary>
         public bool Overflow { get; private set; }
 
@@ -229,7 +235,7 @@ namespace NjTui {
                         if (indent >= free.W || at < n && RichLayout.CharWidth(p, at) > w) {
                             continue;
                         }
-                        int end = RichLayout.Break(p, at, w, indent);
+                        int end = RichLayout.Break(p, at, w, indent, _layout.Document.Hyphenator);
                         Placed line = new Placed();
                         line.Line = _layout.MakeLine(par, at, end - at, w, indent);
                         int held = notes.Count;
@@ -479,6 +485,14 @@ namespace NjTui {
                     Index = c, Column = start + line.X[i], Width = line.X[i + 1] - line.X[i], Ch = p.Text[c] == '\t' ? ' ' : p.Text[c], Size = p.Size,
                     Bold = (style & RichDocument.Bold) != 0 || heading && p.Size == 1, Italic = (style & RichDocument.Italic) != 0,
                     Underline = (style & RichDocument.Underline) != 0 || RichDocument.IsLink(style), Strike = (style & RichDocument.Strike) != 0, Color = fg, Back = bg });
+            }
+            if (line.Hyphen) {
+                int fg, bg, last = line.At + line.Length - 1, style = p.Style[last];
+                RichLayout.Colors(p, last, out fg, out bg);
+                BigFont font = p.Size > 1 ? BigFont.Get(p.Size, false) : null;
+                o.Chars.Add(new RichFlowChar {
+                    Index = -1, Column = start + line.X[line.Length], Width = font == null ? 1 : font.WidthOf('-'), Ch = '-', Size = p.Size,
+                    Bold = (style & RichDocument.Bold) != 0 || heading && p.Size == 1, Italic = (style & RichDocument.Italic) != 0, Color = fg, Back = bg });
             }
         }
 

@@ -1,0 +1,7 @@
+# words are divided at the end of a line where the hyphenator allows it; a compound ends behind its own hyphen too
+resize 40 20
+wait 500
+expect organisa-
+expect tion of a documentation is importa-
+expect An extraordinarily-complicated co-
+expect mpound.

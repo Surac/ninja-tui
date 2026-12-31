@@ -152,6 +152,22 @@ namespace NjTui {
 
         /// <summary>Counts the changes; a view lays out again when it differs.</summary>
         public int Version { get; private set; }
+
+        Func<string, IList<int>> _hyphenator;
+
+        /// <summary>Says where a word may be divided at a line's end: given a word (letters only), the numbers of letters
+        /// that may stand before the hyphen (null or empty: nowhere). Null: words are not divided.</summary>
+        public Func<string, IList<int>> Hyphenator {
+            get { return _hyphenator; }
+            set {
+                _hyphenator = value;
+                for (int i = 0; i < Pars.Count; i++) {
+                    Pars[i].Wrapped = null;
+                    Pars[i].Wrapped2 = null;
+                }
+                Version++;
+            }
+        }
         /// <summary>The Markdown file the text was loaded from or saved to (null: none yet).</summary>
         public string FileName { get; set; }
         /// <summary>The text changed since it was loaded or saved.</summary>
