@@ -141,6 +141,10 @@ namespace NjTui {
         static readonly int[] AnsiOf = { 0, 4, 2, 6, 1, 5, 3, 7 };
         /// <summary>Send the RGB of each slot as the nearest 256-color index instead of the 16 terminal colors</summary>
         public bool Color256 { get; set; }
+
+        /// <summary>Cells with their own RGB colors go out as they are (SGR 38;2 and 48;2), else as the nearest of the 256
+        /// colors. The theme's colors and the grey steps of big text are palette colors either way.</summary>
+        public bool TrueColor { get; set; }
         /// <summary>RGB of the 16 color slots (the theme's palette)</summary>
         public int[] Rgb { get; set; }
         /// <summary>Style bit: bold.</summary>
@@ -547,12 +551,12 @@ namespace NjTui {
             int fore = color >= 0 ? color : Rgb[a & 15];
             int back = Rgb[(a >> 4) & 15];
             if (high < BigFont.FullLevel) {
-                SetFgRgb(x, y, Blend(fore, back, high));
+                SetFgRgb(x, y, ColorModels.Xterm(ColorModels.Nearest(Blend(fore, back, high))));      // grey steps: 256 colors
             } else if (color >= 0) {
                 SetFgRgb(x, y, color);
             }
             if (low > 0 && low < high) {
-                SetBgRgb(x, y, Blend(fore, back, low));
+                SetBgRgb(x, y, ColorModels.Xterm(ColorModels.Nearest(Blend(fore, back, low))));
             }
         }
 
@@ -1579,10 +1583,12 @@ namespace NjTui {
             _oldRgbB[i] = _rgbB[i];
         }
 
+        const int Direct = 1 << 24;         // a colour key that holds 0xRRGGBB itself
+
         /// <summary>Colour key of the foreground of cell i (own RGB cells use the 256-colour palette for both colours).</summary>
         int FgKey(int i) {
             if (_rgb[i] >= 0 || _rgbB[i] >= 0) {
-                return Index256(_rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15]);
+                return _rgb[i] < 0 ? Index256(Rgb[_at[i] & 15]) : TrueColor ? Direct | _rgb[i] : Index256(_rgb[i]);
             }
             return _pal[_at[i] & 15];
         }
@@ -1590,7 +1596,7 @@ namespace NjTui {
         /// <summary>Colour key of the background of cell i.</summary>
         int BgKey(int i) {
             if (_rgb[i] >= 0 || _rgbB[i] >= 0) {
-                return Index256(_rgbB[i] >= 0 ? _rgbB[i] : Rgb[(_at[i] >> 4) & 15]);
+                return _rgbB[i] < 0 ? Index256(Rgb[(_at[i] >> 4) & 15]) : TrueColor ? Direct | _rgbB[i] : Index256(_rgbB[i]);
             }
             return _pal[(_at[i] >> 4) & 15];
         }
@@ -1683,10 +1689,15 @@ namespace NjTui {
             _curS = st;
         }
 
-        /// <summary>SGR parameters of a colour key: 38;5;n / 48;5;n, or 30-37, 90-97 / 40-47, 100-107.</summary>
+        /// <summary>SGR parameters of a colour key: 38;5;n / 48;5;n, 38;2;r;g;b / 48;2;r;g;b, or 30-37, 90-97 / 40-47,
+        /// 100-107.</summary>
         static void AppendColor(StringBuilder sb, int key, bool back) {
             if (key < 256) {
                 sb.Append(back ? "48;5;" : "38;5;").Append(key);
+                return;
+            }
+            if (key >= Direct) {
+                sb.Append(back ? "48;2;" : "38;2;").Append((key >> 16) & 255).Append(';').Append((key >> 8) & 255).Append(';').Append(key & 255);
                 return;
             }
             int s = key - 256;

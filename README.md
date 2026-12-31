@@ -68,6 +68,9 @@ row filters it away: the row takes no line, the cursor, Copy and filling pass it
 `TabLabels.Fit` shortens the names of a tab row that has too little room, so that each tab keeps its name (the longest
 are cut first).
 
+Colors go out as the 256 colors. A program with colors of its own (`Screen.PutRgb`) sets `UiApp.TrueColor` to send them
+as 24-bit color where the terminal announces it (`COLORTERM`, Windows Terminal).
+
 Graphics are drawn with half blocks, quadrant blocks, sextants or Sixel pixels (`PixelRaster`): `UiApp.Raster` sets it
 for all (null: automatic, sextants where the terminal shows them, else quadrants; Sixel only when chosen), and a call, a
 sheet cell, a paragraph or a `PictureBox` follows it or chooses its own. All rasters take the same cells.

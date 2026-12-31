@@ -324,6 +324,29 @@ namespace NjTui {
         public string ColorMode { get; set; } = "auto";
         int _detected = -1;
 
+        /// <summary>The program shows colors of its own (Screen.PutRgb, SetFgRgb, SetBgRgb) exactly where the terminal has
+        /// 24-bit color, else as the nearest of 256. Off by default: everything is one of 256 colors.</summary>
+        public bool TrueColor { get; set; }
+
+        /// <summary>Guesses 24-bit color: ColorMode or NJTUI_COLORS "truecolor" or "24bit", else (when they are "auto")
+        /// COLORTERM "truecolor" or "24bit", Windows Terminal, or a TERM name ending in "-direct".</summary>
+        public bool HasTrueColor() {
+            string mode = Environment.GetEnvironmentVariable("NJTUI_COLORS");
+            if (string.IsNullOrEmpty(mode)) {
+                mode = ColorMode;
+            }
+            if (mode == "truecolor" || mode == "24bit") {
+                return true;
+            }
+            if (mode == "256" || mode == "16") {
+                return false;
+            }
+            string colors = Environment.GetEnvironmentVariable("COLORTERM");
+            string term = Environment.GetEnvironmentVariable("TERM");
+            return colors == "truecolor" || colors == "24bit"
+                || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WT_SESSION")) || term != null && term.EndsWith("-direct", StringComparison.Ordinal);
+        }
+
         /// <summary>
         /// True when colors go out as indexes of the 256-color palette (the theme's RGB mapped to the nearest entry);
         /// NJTUI_COLORS=256|16 overrides the setting.
@@ -805,6 +828,11 @@ namespace NjTui {
             bool tc = Use256Colors();
             if (s.Color256 != tc) {
                 s.Color256 = tc;
+                s.Invalidate();
+            }
+            bool exact = tc && TrueColor && HasTrueColor();
+            if (s.TrueColor != exact) {
+                s.TrueColor = exact;
                 s.Invalidate();
             }
             if (s.Rgb != Theme.Rgb) {
