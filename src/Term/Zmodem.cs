@@ -77,6 +77,7 @@ namespace NjTui {
         bool _duplex = true;
         long _at, _acked, _asked, _frame;   // position sent, confirmed, of the last ZCRCQ, of the frame's start
         bool _paused;                       // a ZCRCW is out: nothing until its ZACK
+        bool _careful;                      // data was lost: one packet, then stream again after its ZACK
         byte _previous;                     // the last byte put out, for CR after "@"
         int _size = Block;                  // bytes per data packet: smaller on a bad line
 
@@ -587,6 +588,7 @@ namespace NjTui {
                         _tries = 0;
                         _acked = value;
                         _size = Math.Min(Block, _size * 2);
+                        _careful = false;
                         Count = value;
                         Deadline = Now + Wait;
                         if (_paused) {
@@ -633,6 +635,7 @@ namespace NjTui {
                 return;
             }
             _size = Math.Max(128, _size / 2);
+            _careful = true;            // else every repeated ZRPOS piles a whole window on the line
             StartData(position);
         }
 
@@ -718,7 +721,7 @@ namespace NjTui {
                 byte end = ZCRCG;
                 if (_at >= Size) {
                     end = ZCRCE;
-                } else if (!_duplex || (_buffer > 0 && _at - _frame >= _buffer)) {
+                } else if (!_duplex || _careful || (_buffer > 0 && _at - _frame >= _buffer)) {
                     end = ZCRCW;
                 } else if (_at - _asked >= AskEvery) {
                     end = ZCRCQ;
