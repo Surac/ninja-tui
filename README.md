@@ -280,6 +280,14 @@ place is shown on a yellow marker. `Comments()` lists them with their places, `C
 `SetComment(id, text)` changes one ("" takes it away). In the Markdown a comment is the link
 `[words](comment:author|text#1)`; a place takes either a comment, a link or an index mark.
 
+## Calendar
+
+`CalendarView` shows a week, a month or a year (`Span`), weeks from Monday with their ISO 8601 numbers. `Entries` gives a
+day's entries (words, color, a letter for the seal in the day's corner); the week wraps long ones, the month cuts them,
+the year only marks days that have some. Arrows move by days and weeks, Page Up and Down (and the wheel, and the arrows in
+the title) by the span, Home and End to its ends; `DayChanged`, `DayActivated` (Enter, double click). `MonthNames` and
+`DayNames` can be set. No holidays.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

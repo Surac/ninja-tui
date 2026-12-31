@@ -1,0 +1,10 @@
+# a month with week numbers, entries and seals; arrows move the day, Page Down the month, a click selects
+resize 80 25
+wait 500
+expect December 2026
+expect 51
+expect 09:00 Re
+keys \e[6~
+expect January 2027
+keys \e[5~
+expect December 2026

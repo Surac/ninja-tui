@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "pageview:FILE" the page view of a text, "overview:FILE" the source editor with its reduced view, "typed:FILE" a rich text that corrects "teh" as typed, "hyphen:FILE" a rich text with divided words, "refs:FILE" a rich text with captions, cross references and an index, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "pageview:FILE" the page view of a text, "overview:FILE" the source editor with its reduced view, "calendar:month" (week, year) a calendar, "typed:FILE" a rich text that corrects "teh" as typed, "hyphen:FILE" a rich text with divided words, "refs:FILE" a rich text with captions, cross references and an index, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -204,6 +204,29 @@ namespace TuiDemo {
                 hex.Load(Sample("notes.md"));
                 app.AddWindow(hex);
                 app.DockWindow(hex, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("calendar:", StringComparison.Ordinal)) {       // a week, month or year with a few entries
+                DockingPane pane = new DockingPane(app, "Calendar", 1, 1);
+                CalendarView days = new CalendarView(1, 1, 1, 1);
+                days.Anchor = Anchor.All;
+                days.Span = what == "calendar:week" ? CalendarSpan.Week : what == "calendar:year" ? CalendarSpan.Year : CalendarSpan.Month;
+                days.Day = new DateTime(2026, 12, 15);
+                days.Entries = delegate(DateTime day) {
+                    List<CalendarEntry> list = new List<CalendarEntry>();
+                    if (day.Year == 2026 && day.Month == 12 && day.Day == 15) {
+                        list.Add(new CalendarEntry { Text = "09:00 Review", Color = 0x87D7FF, Seal = 'R' });
+                        list.Add(new CalendarEntry { Text = "14:00 Dentist", Color = 0xFFD75F });
+                        list.Add(new CalendarEntry { Text = "19:00 Choir", Color = -1 });
+                    }
+                    if (day.Month == 12 && day.Day == 31) {
+                        list.Add(new CalendarEntry { Text = "New Year's Eve", Color = 0xFF8787, Seal = '!' });
+                    }
+                    return list;
+                };
+                pane.Add(days);
+                app.AddWindow(pane);
+                app.DockWindow(pane, DockSite.Editor, 0);
                 return;
             }
             if (what == "icons:") {
