@@ -273,6 +273,13 @@ grid has no half rows), kept as `{space=1}` before the paragraph (needs `RichFea
 `RichFeatures.Scripts`, `ToggleSuperscript` and `ToggleSubscript` write `<sup>` and `<sub>`; letters, digits and signs
 are drawn with the raised and lowered Unicode characters where there are any, else as they are.
 
+## Comments
+
+With `RichFeatures.Comments`, `AddComment(author, text)` puts a comment on the selection or the word at the caret; the
+place is shown on a yellow marker. `Comments()` lists them with their places, `CommentAtCaret` the one there,
+`SetComment(id, text)` changes one ("" takes it away). In the Markdown a comment is the link
+`[words](comment:author|text#1)`; a place takes either a comment, a link or an index mark.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

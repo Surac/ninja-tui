@@ -1101,7 +1101,10 @@ namespace NjTui {
         internal static void Colors(RichPar p, int c, out int fg, out int bg, Theme t = null) {
             bool link = RichDocument.IsLink(p.Style[c]);
             int bgi = (p.Style[c] & RichDocument.BgMask) >> RichDocument.BgShift;
-            if (bgi == RichDocument.CodeBg) {
+            if ((p.Style[c] & RichDocument.CommentBit) != 0) {
+                bg = 0xFFF0A0;                      // a marker's yellow with black, readable in every theme
+                fg = 0x000000;
+            } else if (bgi == RichDocument.CodeBg) {
                 bg = t != null ? t.SideSurface.Rgb : 0x303030;
                 fg = p.Color[c] >= 0 ? p.Color[c] : t != null ? t.Rgb[t.HelpCode & 15] : 0xE0A070;
             } else {

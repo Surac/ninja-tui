@@ -1,0 +1,4 @@
+# a comment shows on the text, typing stays outside its address
+resize 80 25
+wait 500
+expect The quick fox jumps.

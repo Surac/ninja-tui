@@ -134,7 +134,9 @@ namespace NjTui {
         /// <summary>Index marks and an index of the marked terms</summary>
         Index = 33554432,
         /// <summary>Superscript and subscript (&lt;sup&gt;, &lt;sub&gt;)</summary>
-        Scripts = 67108864
+        Scripts = 67108864,
+        /// <summary>Comments at places of the text</summary>
+        Comments = 134217728
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>

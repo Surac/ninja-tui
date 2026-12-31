@@ -220,6 +220,9 @@ namespace NjTui {
                         if (!Has(RichFeatures.Index) && (st & IndexBit) != 0) {
                             st &= (1 << LinkShift) - 1;
                         }
+                        if (!Has(RichFeatures.Comments) && (st & CommentBit) != 0) {
+                            st &= (1 << LinkShift) - 1;
+                        }
                         q.Style[c] = st;
                         if (!Has(RichFeatures.Scripts)) {
                             q.Style[c] &= ~(Superscript | Subscript);
@@ -304,7 +307,7 @@ namespace NjTui {
 
         /// <summary>The address of a style value (null: none).</summary>
         internal string LinkOf(int style) {
-            int id = (style & ~IndexBit) >> LinkShift;
+            int id = (style & ~(IndexBit | CommentBit)) >> LinkShift;
             return (style & Note) == 0 && id > 0 && id <= _links.Count ? _links[id - 1] : null;
         }
 
@@ -316,7 +319,7 @@ namespace NjTui {
 
         /// <summary>True when a style value is a link's.</summary>
         internal static bool IsLink(int style) {
-            return (style & (Note | IndexBit)) == 0 && style >> LinkShift > 0;
+            return (style & (Note | IndexBit | CommentBit)) == 0 && style >> LinkShift > 0;
         }
 
         /// <summary>The style of a footnote's character.</summary>
@@ -2359,9 +2362,9 @@ namespace NjTui {
                 for (int i = 0; i < clip.Count; i++) {
                     RichPar q = clip[i].Clone();
                     for (int c = 0; c < q.Style.Count; c++) {
-                        int id = (q.Style[c] & ~(Note | IndexBit)) >> LinkShift;
+                        int id = (q.Style[c] & ~(Note | IndexBit | CommentBit)) >> LinkShift;
                         if (id > 0) {
-                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit)) | LinkId(from._links[id - 1]) << LinkShift;
+                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit | CommentBit)) | LinkId(from._links[id - 1]) << LinkShift;
                             _notes = _notes || (q.Style[c] & Note) != 0;
                         }
                     }
@@ -2569,9 +2572,9 @@ namespace NjTui {
                 RichPar q = part.Pars[i];
                 q.Epoch = _epoch;
                 for (int c = 0; c < q.Style.Count; c++) {          // the addresses of links are numbered per document
-                    int id = (q.Style[c] & ~(Note | IndexBit)) >> LinkShift;
+                    int id = (q.Style[c] & ~(Note | IndexBit | CommentBit)) >> LinkShift;
                     if (id > 0) {
-                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit)) | LinkId(part._links[id - 1]) << LinkShift;
+                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit | CommentBit)) | LinkId(part._links[id - 1]) << LinkShift;
                         _notes = _notes || (q.Style[c] & Note) != 0;
                     }
                 }

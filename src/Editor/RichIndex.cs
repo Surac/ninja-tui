@@ -24,9 +24,12 @@ namespace NjTui {
         internal const int IndexBit = 1 << 29;      // the link of a character is an index mark
         const string IndexScheme = "index:";
 
-        /// <summary>The style bits of a link to an address.</summary>
+        /// <summary>The style bits of a link to an address: index marks and comments have a bit of their own, which keeps them
+        /// from looking and acting like links.</summary>
         int LinkStyle(string url) {
-            return (LinkId(url) << LinkShift) | (url != null && url.StartsWith(IndexScheme, StringComparison.Ordinal) ? IndexBit : 0);
+            int mark = url == null ? 0 : url.StartsWith(IndexScheme, StringComparison.Ordinal) ? IndexBit
+                : url.StartsWith(CommentScheme, StringComparison.Ordinal) ? CommentBit : 0;
+            return (LinkId(url) << LinkShift) | mark;
         }
 
         /// <summary>A term as it sorts in an index: without case, umlauts as their letters (DIN 5007-1).</summary>
@@ -79,7 +82,7 @@ namespace NjTui {
                 return false;
             }
             for (int c = column; c < column + length; c++) {
-                if ((Pars[p].Style[c] & Note) != 0 || IsLink(Pars[p].Style[c])) {
+                if ((Pars[p].Style[c] & (Note | CommentBit)) != 0 || IsLink(Pars[p].Style[c])) {
                     return false;
                 }
             }

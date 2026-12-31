@@ -53,6 +53,7 @@ script hyphen hyphen:demo/hyphen.md
 script refs refs:demo/refs.md
 script index refs:demo/index.md
 script scripts refs:demo/scripts.md
+script comments refs:demo/comments.md
 script term term:
 # the script types into the text: it works on a copy of the page
 script wiki notes:demo/wiki.md
