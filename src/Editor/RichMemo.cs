@@ -2154,10 +2154,12 @@ namespace NjTui {
             return p.ImagePath == null && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Code && !RichDocument.IsDirectory(p);
         }
 
-        /// <summary>Marks the misspelled words of a line whose text's last row is screen row y.</summary>
+        /// <summary>Marks the misspelled words of a line whose text takes the screen rows from y on: the whole word in the
+        /// mark's colour, underlined on the last row.</summary>
         void MarkSpelling(Screen s, RichLine l, int y) {
             RichPar p = _pars[l.Par];
-            if (!Prose(p) || y < s.Clip.Y || y >= s.Clip.Y + s.Clip.H) {
+            int rows = Math.Max(1, l.Height - p.LineSpace);     // large text takes several; the line spacing takes none
+            if (!Prose(p) || y + rows <= s.Clip.Y || y >= s.Clip.Y + s.Clip.H) {
                 return;
             }
             string text = p.Text.ToString();
@@ -2171,8 +2173,10 @@ namespace NjTui {
                     int x = FrameX + (l.Span > 0 ? l.Shift : 0) + 1 + l.Indent + l.X[c - l.At];
                     for (int w = l.X[c - l.At + 1] - l.X[c - l.At] - 1; w >= 0; w--) {
                         if (x + w >= s.Clip.X && x + w < s.Clip.X + s.Clip.W) {
-                            s.SetStyle(x + w, y, (p.Style[c] & 15) | Screen.StyleUnderline);
-                            s.SetFgRgb(x + w, y, SpellWords.Color);
+                            s.SetStyle(x + w, y + rows - 1, (p.Style[c] & 15) | Screen.StyleUnderline);
+                            for (int row = Math.Max(0, s.Clip.Y - y); row < rows && y + row < s.Clip.Y + s.Clip.H; row++) {
+                                s.SetFgRgb(x + w, y + row, SpellWords.Color);
+                            }
                         }
                     }
                 }
@@ -2224,7 +2228,7 @@ namespace NjTui {
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
                 _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, seal, sel, r0, c0, r1, c1, _marks);
                 if (Spelling != null && !(sel && l.Par >= r0 && l.Par <= r1)) {
-                    MarkSpelling(s, l, TextY + y + l.Top + l.Height - 1);
+                    MarkSpelling(s, l, TextY + y + l.Top);
                 }
                 if (WikiLinks && !(sel && l.Par >= r0 && l.Par <= r1)) {
                     MarkWiki(s, t, l, TextY + y + l.Top + l.Height - 1);
