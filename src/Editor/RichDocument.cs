@@ -119,6 +119,7 @@ namespace NjTui {
         public bool Smooth = true;                      // grey steps in the big font
         public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
+        public string ImageTitle;                       // its title in Markdown, with the blank before it (null: none)
         public int ImageRows;                           // the rows it takes
         public RichFloat ImageFloat;                    // a floating image: the next paragraphs flow around it
         public int ImageWidth, ImageColumn;             // of a floating image: its columns, and where RichFloat.Column starts it
@@ -143,11 +144,13 @@ namespace NjTui {
         internal const int Note = 1 << 30;          // a footnote's character; its "link" is ^ and the note's Markdown
         internal const char NoteChar = '\uFFFC';
         internal const int CodeBg = 511;     // the background value that marks inline code
-        internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 15;     // a style value: 4 style bits, the background index + 1, raised, lowered, the link number
+        internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 16;     // a style value: 4 style bits, the background index + 1, raised, lowered, escaped, the link number
+        internal const int Escaped = 1 << 15;       // the Markdown source wrote the character with a backslash
         const int UndoSteps = 1000;
 
         internal readonly List<RichPar> Pars = new List<RichPar>();
         readonly List<string> _links = new List<string>();     // the addresses; the style of a character holds its number (from 1) above the style bits
+        readonly Dictionary<string, string> _titles = new Dictionary<string, string>();     // of links: blank and quoted title, by address
         readonly List<Step> _undo = new List<Step>(), _redo = new List<Step>();
         RichFeatures _features = RichFeatures.Lists;
         RichHeadingScheme _scheme;
@@ -417,10 +420,18 @@ namespace NjTui {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
                     bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
                     if (IsFormula(q)) {
-                        sb.Append("$$").Append(q.ImageAlt).Append("$${height=").Append(q.ImageRows);
+                        sb.Append("$$").Append(q.ImageAlt).Append("$$");
                     } else {
-                        sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append("){height=").Append(q.ImageRows);
+                        sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append(q.ImageTitle).Append(')');
                     }
+                    int natural = 4, columns;
+                    if (IsFormula(q)) {
+                        MathFormula.Measure(q.ImageAlt, out columns, out natural);
+                    }
+                    if (q.ImageFloat == RichFloat.None && q.ImageRows == Math.Max(1, Math.Min(200, natural))) {
+                        continue;                       // as it is read without a {...}
+                    }
+                    sb.Append("{height=").Append(q.ImageRows);
                     if (q.ImageFloat != RichFloat.None) {
                         sb.Append(" width=").Append(q.ImageWidth);
                         if (q.ImageFloat == RichFloat.Column) {
@@ -799,7 +810,7 @@ namespace NjTui {
                 md = md.Insert(at + d, "\\");
             } else if (item && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal) || rest.StartsWith("|", StringComparison.Ordinal))
                 || atStart && (h >= 1 && h <= 6 && h < rest.Length && rest[h] == ' ' || rest.StartsWith("> ", StringComparison.Ordinal)
-                    || line == ContentsMark || line == IndexMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line.StartsWith("<!--", StringComparison.Ordinal)
+                    || line == ContentsMark || line == IndexMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line == PageMark && Has(RichFeatures.Breaks)     // other HTML comments stay comments
                     || line.StartsWith("![", StringComparison.Ordinal) || line.StartsWith("{", StringComparison.Ordinal) && line.EndsWith("}", StringComparison.Ordinal)
                     || line.Length >= 3 && (line.Replace("-", "").Length == 0 || line.Replace("*", "").Length == 0 || line.Replace("_", "").Length == 0))) {
                 md = md.Insert(at, "\\");
@@ -834,7 +845,7 @@ namespace NjTui {
                 if (t.Text[i] != q.Text[i]) {
                     return false;
                 }
-                int a = q.Style[i], b = t.Style[i];
+                int a = q.Style[i] & ~Escaped, b = t.Style[i] & ~Escaped;
                 if (char.IsWhiteSpace(t.Text[i])) {
                     int keep = Underline | ~((1 << LinkShift) - 1);
                     if ((a & BgMask) >> BgShift == CodeBg) {
@@ -900,7 +911,9 @@ namespace NjTui {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
                     bool angle = r.Link.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
                     open = "[";
-                    close = "](" + (angle ? "<" + r.Link + ">" : r.Link) + ")";
+                    string title;
+                    _titles.TryGetValue(r.Link, out title);
+                    close = "](" + (angle ? "<" + r.Link + ">" : r.Link) + title + ")";
                 } else if (level == 1 && r.Underline && Has(RichFeatures.Underline)) {
                     open = "<u>";
                     close = "</u>";
@@ -972,11 +985,45 @@ namespace NjTui {
                 return;
             }
             for (int i = 0; i < x.Length; i++) {
-                if (escape && "\\*_`[]~<".IndexOf(x[i]) >= 0) {
+                if (escape && "\\*_`[]~<".IndexOf(x[i]) >= 0 || run.Escaped && Escapable(x[i])) {
                     sb.Append('\\');
                 }
                 sb.Append(x[i]);
             }
+        }
+
+        /// <summary>True for a character a backslash makes plain text (CommonMark: ASCII punctuation).</summary>
+        static bool Escapable(char c) {
+            return c < 128 && (char.IsPunctuation(c) || char.IsSymbol(c));
+        }
+
+        /// <summary>Reads the destination of a link or image from from on, in angle brackets or not, with its title if it has
+        /// one (with the blank before it); after is where the text goes on behind the ")". False when it does not close.</summary>
+        static bool Destination(string s, int from, out string address, out string title, out int after) {
+            address = null;
+            title = null;
+            after = 0;
+            bool angle = from < s.Length && s[from] == '<';
+            if (angle) {
+                from++;
+            }
+            int end = s.IndexOf(angle ? '>' : ')', from);
+            int blank = angle ? (end >= 0 && end + 1 < s.Length && s[end + 1] == ' ' ? end + 1 : -1) : s.IndexOf(' ', from);
+            if (blank >= 0 && blank + 1 < s.Length && (angle || end < 0 || blank < end) && (s[blank + 1] == '"' || s[blank + 1] == '\'')) {
+                int quote = s.IndexOf(s[blank + 1] + ")", blank + 2, StringComparison.Ordinal);
+                if (quote >= 0) {
+                    address = s.Substring(from, (angle ? end : blank) - from);
+                    title = s.Substring(blank, quote + 1 - blank);
+                    after = quote + 2;
+                    return true;
+                }
+            }
+            if (end < 0 || angle && (end + 1 >= s.Length || s[end + 1] != ')')) {
+                return false;
+            }
+            address = s.Substring(from, end - from);
+            after = end + (angle ? 2 : 1);
+            return true;
         }
 
         /// <summary>Where the next run of exactly n backticks starts at or after from (-1: none).</summary>
@@ -1361,18 +1408,16 @@ namespace NjTui {
             if (end < 0 || end + 1 >= line.Length || line[end + 1] != '(') {
                 return false;
             }
-            int from = end + 2, to;
-            bool angle = from < line.Length && line[from] == '<';
-            if (angle) {
-                from++;
-                to = line.IndexOf(">)", from, StringComparison.Ordinal);
-            } else {
-                to = line.IndexOf(')', from);
-            }
-            if (to <= from) {
+            string path, title;
+            int after;
+            if (!Destination(line, end + 2, out path, out title, out after) || path.Length == 0) {
                 return false;
             }
-            return Placed(q, line.Substring(from, to - from), line.Substring(2, end - 2), line.Substring(to + (angle ? 2 : 1)), 4);
+            if (!Placed(q, path, line.Substring(2, end - 2), line.Substring(after), 4)) {
+                return false;
+            }
+            q.ImageTitle = title;
+            return true;
         }
 
         /// <summary>Reads a line that is a formula and nothing else, $$source$$ with the same optional {…} as an image (the
@@ -1550,7 +1595,7 @@ namespace NjTui {
                 char ch = s[i];
                 int close;
                 if (ch == '\\' && i + 1 < s.Length && s[i + 1] < 128 && (char.IsPunctuation(s[i + 1]) || char.IsSymbol(s[i + 1]))) {
-                    Put(q, s[i + 1], style, link, color);           // CommonMark: a backslash makes punctuation plain text
+                    Put(q, s[i + 1], style | Escaped, link, color); // CommonMark: a backslash makes punctuation plain text
                     i += 2;
                     continue;
                 }
@@ -1595,12 +1640,14 @@ namespace NjTui {
                         }
                     }
                     if (Has(RichFeatures.Link) && end > 0 && end + 1 < s.Length && s[end + 1] == '(') {      // [text](address): a link
-                        bool angle = end + 2 < s.Length && s[end + 2] == '<';
-                        int close2 = angle ? s.IndexOf(">)", end + 3, StringComparison.Ordinal) : s.IndexOf(')', end + 2);
-                        if (close2 > 0) {
-                            int from = end + (angle ? 3 : 2);
-                            Inline(q, s.Substring(i + 1, end - i - 1), style, s.Substring(from, close2 - from), color, '[', ']');
-                            i = close2 + (angle ? 2 : 1);
+                        string address, title;
+                        int behind;
+                        if (Destination(s, end + 2, out address, out title, out behind)) {
+                            if (title != null) {
+                                _titles[address] = title;
+                            }
+                            Inline(q, s.Substring(i + 1, end - i - 1), style, address, color, '[', ']');
+                            i = behind;
                             continue;
                         }
                     }
@@ -1780,6 +1827,7 @@ namespace NjTui {
                 run.Note = NoteOf(st);
                 int bgv = (st & BgMask) >> BgShift;
                 run.Code = bgv == CodeBg;
+                run.Escaped = (st & Escaped) != 0;
                 run.Back = bgv != 0 && !run.Code ? ColorModels.Xterm(bgv - 1) : -1;
                 l.Add(run);
                 i = j;

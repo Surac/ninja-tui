@@ -51,6 +51,7 @@ namespace NjTui {
         public int Back { get; set; } = -1;
         /// <summary>Inline code (written as `text`).</summary>
         public bool Code { get; set; }
+        internal bool Escaped;                  // the Markdown source wrote its punctuation with a backslash
 
         /// <summary>A run.</summary>
         public RichRun(string text, bool bold, bool italic, bool underline, int color) {
@@ -1108,9 +1109,9 @@ namespace NjTui {
                     Split();
                 }
                 if (line.Length == 1) {
-                    _doc.Insert(_row, _col, line[0], _pendStyle, _pendColor);
+                    _doc.Insert(_row, _col, line[0], _pendStyle & ~RichDocument.Escaped, _pendColor);
                 } else if (line.Length > 1) {
-                    _doc.Insert(_row, _col, line, _pendStyle, _pendColor);
+                    _doc.Insert(_row, _col, line, _pendStyle & ~RichDocument.Escaped, _pendColor);
                 }
                 _col += line.Length;
             }
@@ -1840,6 +1841,7 @@ namespace NjTui {
                 q.Pixels = p.Pixels;
                 q.ImagePath = p.ImagePath;
                 q.ImageAlt = p.ImageAlt;
+                q.ImageTitle = p.ImageTitle;
                 q.ImageRows = p.ImageRows;
                 q.ImageFloat = p.ImageFloat;
                 q.ImageWidth = p.ImageWidth;
