@@ -1,0 +1,19 @@
+# the dictionary spelling checker: affixes and compounds are right, a right click offers corrections
+expect recieve the leters
+rclick recieve
+expect receive
+expect Add to Dictionary
+click receive
+expect Please receive the leters
+rclick leters
+expect letters
+click letters
+expect Please receive the letters in the boxcar.
+# a compound and a word with a prefix are not marked
+rclick boxcar
+absent Add to Dictionary
+keys \e
+rclick Unhappy
+absent Add to Dictionary
+keys \e
+keys \x11

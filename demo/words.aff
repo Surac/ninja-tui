@@ -1,0 +1,11 @@
+SET UTF-8
+TRY esianrtolcdugmphbyfvkw
+
+SFX S Y 1
+SFX S 0 s .
+
+PFX U Y 1
+PFX U 0 un .
+
+COMPOUNDBEGIN b
+COMPOUNDEND e

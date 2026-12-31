@@ -43,6 +43,7 @@ script float rich:demo/float.md
 script footnote paper:demo/footnote.md
 script spell spell:demo/spell.md
 script spell spelledit:demo/spell.md
+script words words:demo/words.md
 script big big:
 script icons icons:
 script wave wave:demo/wave.vcd
