@@ -50,6 +50,7 @@ script semantic demo/semantic.c
 script overview overview:demo/overview.c
 script calendar calendar:month
 script checks checks:
+script cells cells:
 script art rich:demo/art.md
 script typed typed:demo/typed.md
 script hyphen hyphen:demo/hyphen.md

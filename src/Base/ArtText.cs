@@ -88,6 +88,96 @@ namespace NjTui {
             return found;
         }
 
+        /// <summary>A Markdown table of rows of cell texts; the first row stands as its head. Line breaks in a cell become
+        /// &lt;br&gt; and what Markdown would read as marks gets a backslash.</summary>
+        public static string Table(List<List<string>> rows) {
+            int columns = 1;
+            for (int r = 0; r < rows.Count; r++) {
+                columns = Math.Max(columns, rows[r].Count);
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int r = 0; r < rows.Count; r++) {
+                sb.Append(r > 0 ? "\n|" : "|");
+                for (int c = 0; c < columns; c++) {
+                    string cell = c < rows[r].Count ? rows[r][c] : "";
+                    sb.Append(' ');
+                    for (int i = 0; i < cell.Length; i++) {
+                        char ch = cell[i];
+                        bool word = ch == '_' && i > 0 && i + 1 < cell.Length && char.IsLetterOrDigit(cell[i - 1]) && char.IsLetterOrDigit(cell[i + 1]);
+                        if (ch == '\n') {
+                            sb.Append("<br>");
+                            continue;
+                        }
+                        if (ch == '\\' || ch == '|' || ch == '*' || ch == '`' || ch == '[' || ch == '~' || ch == '_' && !word
+                            || ch == '<' && string.CompareOrdinal(cell, i, "<br>", 0, 4) == 0) {
+                            sb.Append('\\');
+                        }
+                        sb.Append(ch);
+                    }
+                    sb.Append(" |");
+                }
+                if (r == 0) {
+                    sb.Append("\n|");
+                    for (int c = 0; c < columns; c++) {
+                        sb.Append(" --- |");
+                    }
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The cell texts of a Markdown table (the head row is the first); null when the text does not begin with
+        /// one.</summary>
+        public static List<List<string>> Cells(string markdown) {
+            string[] lines = (markdown ?? "").Replace("\r", "").Split('\n');
+            if (lines.Length < 2 || !lines[0].StartsWith("|", StringComparison.Ordinal) || !Separator(lines[1])) {
+                return null;
+            }
+            List<List<string>> rows = new List<List<string>>();
+            for (int k = 0; k < lines.Length && lines[k].StartsWith("|", StringComparison.Ordinal); k++) {
+                if (k == 1) {
+                    continue;
+                }
+                string line = lines[k].TrimEnd();
+                List<string> row = new List<string>();
+                StringBuilder cell = new StringBuilder();
+                int blanks = 0;                         // blanks not yet known to stand inside the cell
+                for (int i = 1; i < line.Length; i++) {
+                    char ch = line[i];
+                    if (ch == '|') {
+                        row.Add(cell.ToString());
+                        cell.Clear();
+                        blanks = 0;
+                        continue;
+                    }
+                    if (ch == ' ') {
+                        blanks += cell.Length > 0 ? 1 : 0;
+                        continue;
+                    }
+                    cell.Append(' ', blanks);
+                    blanks = 0;
+                    if (ch == '\\' && i + 1 < line.Length && line[i + 1] < 128 && !char.IsLetterOrDigit(line[i + 1]) && line[i + 1] != ' ') {
+                        cell.Append(line[++i]);
+                    } else if (string.CompareOrdinal(line, i, "<br>", 0, 4) == 0) {
+                        cell.Append('\n');
+                        i += 3;
+                    } else {
+                        cell.Append(ch);
+                    }
+                }
+                if (cell.Length > 0) {
+                    row.Add(cell.ToString());           // a row without its closing bar
+                }
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        /// <summary>True for the line between a table's head and body: bars, dashes, colons and blanks.</summary>
+        static bool Separator(string line) {
+            return line.StartsWith("|", StringComparison.Ordinal) && line.Contains('-') && line.Replace("|", "").Replace("-", "").Replace(":", "").Trim().Replace(" ", "").Length == 0;
+        }
+
         /// <summary>The last line of the full part that begins at line i (-1: none begins there, or it never ends).</summary>
         internal static int End(IList<string> lines, int i) {
             if (!lines[i].StartsWith(Start, StringComparison.Ordinal)) {

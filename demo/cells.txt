@@ -1,0 +1,11 @@
+# a sheet with ExchangeKind: copy two by two cells, paste them further down; the program gets its own cells back
+resize 80 25
+wait 800
+expect Rent
+keys \e[1;2C
+keys \e[1;2B
+keys \x03
+keys \e[B\e[B\e[B
+keys \x16
+wait 300
+row 8 Rent

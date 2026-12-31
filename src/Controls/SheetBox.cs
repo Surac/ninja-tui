@@ -113,6 +113,7 @@ namespace NjTui {
         internal string Copied;         // the last text Copy put on the clipboard, and the cell it starts at
         internal string Taken;          // what Copy or Cut took: its last row may be empty
         internal int Row, Column;
+        internal string Cells;          // the cells of Copied with tabs, when Copied is an exchange text (null: it is these)
 
         /// <summary>The model the last Copy or Cut took its cells from (null: none yet).</summary>
         public ISheetModel Source { get; internal set; }
@@ -206,6 +207,18 @@ namespace NjTui {
         /// is not a copy of cells of this sheet) and the text; the result is given to the model. A model with formulas
         /// moves their references here. null: the text as it is.</summary>
         public Func<int, int, int, int, string, string> PasteText { get; set; }
+
+        /// <summary>What the cells are on the clipboard, as "njcalc" or "njdata". Set, Copy gives a Markdown table of what
+        /// the cells show (ArtText), Paste reads such tables, and the menu has "Copy for Other Programs". Null: tabs.</summary>
+        public string ExchangeKind { get; set; }
+
+        /// <summary>The full part of the cells from (row, column) to (last row, last column), as the program's own file has
+        /// them; null: the table says it all.</summary>
+        public Func<int, int, int, int, string> CopyFull { get; set; }
+
+        /// <summary>Puts the full part of a pasted object in from (row, column). The part says what it is (Kind, the source
+        /// range in Attributes) and whether its table was edited since (Changed). False: the table is pasted instead.</summary>
+        public Func<ArtPart, int, int, bool> PasteFull { get; set; }
         /// <summary>
         /// The text that stands for the cells first row, first column, last row, last column in a formula ("A1:B3"). With it,
         /// while a text that starts with "=" is edited, a click or a drag on cells writes their reference at the caret, and
@@ -921,9 +934,20 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Puts the selected cells on the clipboard: what editing them would show, a tab between cells, a line per
-        /// row; a text with a tab, a line break or a quote at its start stands in quotes.</summary>
+        /// <summary>Puts the selected cells on the clipboard: as an exchange text where ExchangeKind is set, else as
+        /// CopyPlain does.</summary>
         public void Copy() {
+            Copy(ExchangeKind != null);
+        }
+
+        /// <summary>Puts the selected cells on the clipboard for any program: what editing them would show, a tab between
+        /// cells, a line per row; a text with a tab, a line break or a quote at its start stands in quotes.</summary>
+        public void CopyPlain() {
+            Copy(false);
+        }
+
+        /// <summary>Copies the selected cells, with tabs or as an exchange text.</summary>
+        void Copy(bool exchange) {
             if (Model == null || !CommitEdit()) {
                 return;
             }
@@ -960,6 +984,11 @@ namespace NjTui {
                 }
             }
             Clipboard.Copied = sb.ToString();
+            Clipboard.Cells = null;
+            if (exchange) {
+                Clipboard.Cells = Clipboard.Copied;
+                Clipboard.Copied = Exchange(Clipboard.Cells, FirstRow, FirstColumn, lastRow, lastColumn);
+            }
             Clipboard.Row = FirstRow;
             Clipboard.Column = FirstColumn;
             Clipboard.Taken = Clipboard.Copied;
@@ -968,6 +997,29 @@ namespace NjTui {
             if (passed) {
                 Clipboard.Copied = null;             // rows left out: a paste cannot tell where each line came from
             }
+        }
+
+        /// <summary>The exchange text of a range: a table of what its cells show, with the full part below it.</summary>
+        string Exchange(string cells, int firstRow, int firstColumn, int lastRow, int lastColumn) {
+            string full = CopyFull != null ? CopyFull(firstRow, firstColumn, lastRow, lastColumn) : null;
+            if (full == null && firstRow == lastRow && firstColumn == lastColumn) {
+                return cells;                   // one plain value is only its text
+            }
+            List<List<string>> shown = new List<List<string>>();
+            for (int r = firstRow; r <= lastRow; r++) {
+                if (Model.Hidden(r)) {
+                    continue;
+                }
+                List<string> row = new List<string>();
+                for (int c = firstColumn; c <= lastColumn; c++) {
+                    if (!Model.HiddenColumn(c)) {
+                        row.Add(Model.Cell(r, c).Text ?? "");
+                    }
+                }
+                shown.Add(row);
+            }
+            string range = "src=" + ColumnName(firstColumn) + (firstRow + 1) + ":" + ColumnName(lastColumn) + (lastRow + 1);
+            return ArtText.Compose(ArtText.Table(shown), ExchangeKind, full, range);
         }
 
         /// <summary>Copy and then empty the selected cells.</summary>
@@ -993,7 +1045,22 @@ namespace NjTui {
             }
             text = text.Replace("\r\n", "\n").Replace('\r', '\n');
             bool ours = text == Clipboard.Copied, mine = text == Clipboard.Taken;
-            List<List<string>> cells = Cells(text);
+            List<List<string>> cells = null;
+            if (mine && Clipboard.Cells != null) {
+                text = Clipboard.Cells;         // this program's own cells: formulas move as between its sheets
+            } else if (ExchangeKind != null) {
+                List<ArtPart> parts = ArtText.Read(text);
+                if (parts.Count > 0) {
+                    if (PasteFull != null && PasteFull(parts[0], FirstRow, FirstColumn)) {
+                        return;
+                    }
+                    text = parts[0].Visible;
+                }
+                cells = ArtText.Cells(text);
+            }
+            if (cells == null) {
+                cells = Cells(text);
+            }
             if (mine && text.EndsWith("\n", StringComparison.Ordinal)) {
                 cells.Add(new List<string> { "" });     // Copy ends no line: an empty last row, not a terminator
             }
@@ -2169,6 +2236,9 @@ namespace NjTui {
             Menu m = new Menu("Cells");
             Entry(m, "Cu~t~", "Ctrl+X", Cut);
             Entry(m, "~C~opy", "Ctrl+C", Copy);
+            if (ExchangeKind != null) {
+                m.Add("Copy for ~O~ther Programs", "", null, "columns with tabs, for spreadsheets outside").Do(CopyPlain);
+            }
             Entry(m, "~P~aste", "Ctrl+V", Paste);
             m.Separator();
             m.Add("~F~ind...", "Ctrl+F", null, "search for text").Do(AskFind);
