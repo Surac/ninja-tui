@@ -2546,6 +2546,13 @@ namespace NjTui {
                 if (Has(RichFeatures.StyleNames) && (i > 0 || p.Text.Length == 0)) {
                     p.StyleName = src.StyleName;
                 }
+                if (i > 0 || p.Text.Length == 0) {      // a new or an empty line takes the kind of what comes
+                    p.Kind = src.Kind;
+                    p.Bullet = src.Bullet;
+                    p.Number = src.Number;
+                    p.Task = src.Task;
+                    p.Depth = src.Depth;
+                }
                 p.Text.Insert(col, src.Text.ToString());
                 p.Style.InsertRange(col, src.Style);
                 p.Color.InsertRange(col, src.Color);

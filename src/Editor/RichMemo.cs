@@ -841,6 +841,20 @@ namespace NjTui {
             return n;
         }
 
+        /// <summary>Puts a Markdown text in at the caret, in place of the selection, with its form: headings, lists and
+        /// attributes. One step for Undo; the caret stands behind it.</summary>
+        public void PasteMarkdown(string markdown) {
+            RichDocument source = new RichDocument { Features = _doc.Features };
+            source.SetMarkdown(markdown);
+            _doc.Break();
+            _doc.Begin(_row, _col, "");
+            DeleteSelection();
+            _doc.Paste(ref _row, ref _col, source.Pars, source);
+            _ar = -1;
+            Changed();
+            _doc.Break();
+        }
+
         /// <summary>Takes count paragraphs from at on out (one empty one stays of an emptied text). One step for Undo.</summary>
         public void DeleteParagraphs(int at, int count) {
             at = Math.Max(0, Math.Min(_pars.Count - 1, at));
@@ -1830,25 +1844,15 @@ namespace NjTui {
             _clipDoc = _doc;
             _clipPars = new List<RichPar>();
             for (int r = r0; r <= r1; r++) {
-                RichPar p = _pars[r], q = new RichPar();
+                RichPar p = _pars[r], q = p.Clone();       // with every attribute of the paragraph
                 int from = r == r0 ? c0 : 0, to = r == r1 ? c1 : p.Text.Length;
-                q.Bullet = p.Bullet;
-                q.Number = p.Number;
-                q.Table = p.Table;
-                q.Size = p.Size;
-                q.Align = p.Align;
-                q.Smooth = p.Smooth;
-                q.Pixels = p.Pixels;
-                q.ImagePath = p.ImagePath;
-                q.ImageAlt = p.ImageAlt;
-                q.ImageTitle = p.ImageTitle;
-                q.ImageRows = p.ImageRows;
-                q.ImageFloat = p.ImageFloat;
-                q.ImageWidth = p.ImageWidth;
-                q.ImageColumn = p.ImageColumn;
-                q.Text.Append(p.Text.ToString(from, to - from));
-                q.Style.AddRange(p.Style.GetRange(from, to - from));
-                q.Color.AddRange(p.Color.GetRange(from, to - from));
+                q.Text = new StringBuilder(p.Text.ToString(from, to - from));
+                q.Style = p.Style.GetRange(from, to - from);
+                q.Color = p.Color.GetRange(from, to - from);
+                q.Anchor = null;                // an anchor stays where it is
+                if (from > 0 || to < p.Text.Length) {
+                    q.Art = null;
+                }
                 _clipPars.Add(q);
             }
             _clipText = SelectedText();

@@ -281,7 +281,7 @@ namespace NjTui {
                 _app.Message = "Nothing is selected.";
                 return;
             }
-            string path = FileDialog.Ask(_app, "Save Selection", new FileDialogOptions { Save = true, Preset = "selection.md" });
+            string path = FileDialog.Ask(_app, "Save Selection", new FileDialogOptions { Save = true, Preset = "selection.md", Mask = "*.md" });
             if (path == null) {
                 return;
             }
