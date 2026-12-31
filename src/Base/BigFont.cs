@@ -450,8 +450,22 @@ namespace NjTui {
         /// <summary>The characters the face of a raster holds, in code order (Sixel: those of the half block face); a sextant
         /// stands as its low surrogate.</summary>
         public char[] Characters(PixelRaster raster) {
-            List<char> all = new List<char>(raster == PixelRaster.Quadrant ? _quads.Keys
-                : raster == PixelRaster.Sextant ? _sexts.Keys : _lines ? Vectors : (IEnumerable<char>)(_upright ?? this)._glyphs.Keys);
+            List<char> all;
+            if (raster == PixelRaster.Quadrant) {
+                all = new List<char>(_quads.Keys);
+            } else if (raster == PixelRaster.Sextant) {
+                all = new List<char>(_sexts.Keys);
+            } else {
+                // half blocks and Sixel: the letters the renderer draws besides those of the font's own glyphs
+                HashSet<char> found = new HashSet<char>(Vectors);
+                found.UnionWith((_upright ?? this)._glyphs.Keys);
+                if (_taller != null) {
+                    found.UnionWith(_taller._glyphs.Keys);
+                }
+                found.Remove(Glyph0);
+                all = new List<char>(found);
+                all.RemoveAll(delegate(char c) { return !Has(c); });
+            }
             all.Sort();
             return all.ToArray();
         }
