@@ -60,7 +60,7 @@ the text. `RichMemo.InsertNote`, `NoteAtCaret`, `SetNote` and `AskNote` (Format 
 lists them.
 
 A program's spelling checker (`ISpellChecker`) set as `EditorBox.Spelling` or `RichMemo.Spelling` marks misspelled
-words (red and underlined; in large text the whole letters are red) and offers its suggestions and "Add to Dictionary" on a
+words (their text keeps its colour, on the theme's spelling background: `Theme.Spelling`, `Theme.SpellingRgb`) and offers its suggestions and "Add to Dictionary" on a
 right click. A sheet model that answers `Hidden` for a
 row filters it away: the row takes no line, the cursor, Copy and filling pass it over.
 

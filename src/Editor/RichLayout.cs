@@ -1044,7 +1044,8 @@ namespace NjTui {
                 bool inSel = sel && (l.Par > r0 || l.Par == r0 && c >= c0) && (l.Par < r1 || l.Par == r1 && c < c1);
                 bool marked = !inSel && marks != null && RichMemo.Marks(marks, l.Par, c);
                 bool ends = !inSel && !marked && EndsRun(p, c) && !(l.Par == CaretPar && (c == CaretAt || c + 1 == CaretAt));
-                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends);
+                bool wrong = Misspelled != null && RichMemo.Marks(Misspelled, l.Par, c);
+                DrawChar(s, t, p, c, x, y, l.X[i + 1] - l.X[i], inSel, marked, ends, false, wrong);
             }
             if (l.Hyphen) {
                 DrawChar(s, t, p, l.At + l.Length - 1, left + 1 + l.Indent + l.X[l.Length], y, HyphenWidth(p, l.At + l.Length - 1), false, false, false, true);
@@ -1126,6 +1127,9 @@ namespace NjTui {
         /// <summary>The paragraph and character of the writing mark; the seal under it is hidden (-1: none).</summary>
         internal int CaretPar = -1, CaretAt = -1;
 
+        /// <summary>The misspelled words of the line being drawn (null: none).</summary>
+        internal List<SearchHit> Misspelled;
+
         /// <summary>Character c is the last visible one of a run of its bold and italic.</summary>
         static bool EndsRun(RichPar p, int c) {
             if (char.IsWhiteSpace(p.Text[c])) {
@@ -1144,7 +1148,7 @@ namespace NjTui {
         }
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
-        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal, bool hyphen = false) {
+        static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal, bool hyphen = false, bool wrong = false) {
             char ch = hyphen ? '-' : p.Size <= 1 && !s.Ascii ? RichDocument.ScriptChar(p.Text[c], p.Style[c]) : p.Text[c];           // a hyphen looks like the character it follows
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
@@ -1164,6 +1168,11 @@ namespace NjTui {
             int fg = -1, bg = -1;
             if (!inSel) {
                 Colors(p, c, out fg, out bg, t);
+            }
+            bool wrongShown = wrong && !inSel;
+            if (wrongShown) {                       // a misspelled word: its own text color on the theme's background
+                a = (byte)((a & 0x0F) | (t.Spelling & 0xF0));
+                bg = t.SpellingRgb;
             }
             int style = (p.Style[c] & 15) | (heading ? Screen.StyleBold : 0) | (p.Kind == 5 && p.Size <= 1 ? Screen.StyleUnderline : 0) | (link ? Screen.StyleUnderline : 0);
             BigFont font = FontOf(p, c);
@@ -1199,7 +1208,7 @@ namespace NjTui {
                 if (ch != '\t') {
                     // the low half of a surrogate pair is drawn with its high half: one code point, one glyph
                     string one = c > 0 && char.IsSurrogatePair(p.Text[c - 1], ch) ? p.Text.ToString(c - 1, 2) : ch.ToString();
-                    s.BigRow(x, y + row, one, font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                    s.BigRow(x, y + row, one, font, row, a, p.Smooth && !inSel && (bg < 0 || wrongShown && s.Resolve(SixelUse.BigText, p.Pixels) == PixelRaster.Sixel), fg, p.Pixels);
                 }
                 for (int i = 0; i < advance; i++) {
                     s.SetStyle(x + i, y + row, line);

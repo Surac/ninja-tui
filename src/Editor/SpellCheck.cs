@@ -20,7 +20,6 @@ namespace NjTui {
 
     /// <summary>The words of a line as a spelling checker sees them.</summary>
     static class SpellWords {
-        internal const int Color = 0xFF5F5F;        // of a marked word, beside its underline
         const int MaxSuggestions = 8;
 
         /// <summary>The next word from character from on: letters with apostrophes between them. Words with digits or

@@ -2154,14 +2154,13 @@ namespace NjTui {
             return p.ImagePath == null && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Code && !RichDocument.IsDirectory(p);
         }
 
-        /// <summary>Marks the misspelled words of a line whose text takes the screen rows from y on: the whole word in the
-        /// mark's colour, underlined on the last row.</summary>
-        void MarkSpelling(Screen s, RichLine l, int y) {
+        /// <summary>The misspelled words of a line, for the layout to draw on the theme's spelling background.</summary>
+        List<SearchHit> Misspelled(RichLine l) {
             RichPar p = _pars[l.Par];
-            int rows = Math.Max(1, l.Height - p.LineSpace);     // large text takes several; the line spacing takes none
-            if (!Prose(p) || y + rows <= s.Clip.Y || y >= s.Clip.Y + s.Clip.H) {
-                return;
+            if (!Prose(p)) {
+                return null;
             }
+            List<SearchHit> words = null;
             string text = p.Text.ToString();
             int next = 0, at, length;
             while (SpellWords.Next(text, ref next, out at, out length) && at < l.At + l.Length) {
@@ -2169,18 +2168,12 @@ namespace NjTui {
                 if (at + length <= l.At || l.Par == _row && _col == at + length || (p.Style[at] & BgMask) >> BgShift == RichDocument.CodeBg || !Spelling.IsMisspelled(text.Substring(at, length))) {
                     continue;
                 }
-                for (int c = Math.Max(at, l.At); c < Math.Min(at + length, l.At + l.Length); c++) {
-                    int x = FrameX + (l.Span > 0 ? l.Shift : 0) + 1 + l.Indent + l.X[c - l.At];
-                    for (int w = l.X[c - l.At + 1] - l.X[c - l.At] - 1; w >= 0; w--) {
-                        if (x + w >= s.Clip.X && x + w < s.Clip.X + s.Clip.W) {
-                            s.SetStyle(x + w, y + rows - 1, (p.Style[c] & 15) | Screen.StyleUnderline);
-                            for (int row = Math.Max(0, s.Clip.Y - y); row < rows && y + row < s.Clip.Y + s.Clip.H; row++) {
-                                s.SetFgRgb(x + w, y + row, SpellWords.Color);
-                            }
-                        }
-                    }
+                if (words == null) {
+                    words = new List<SearchHit>();
                 }
+                words.Add(new SearchHit { Line = l.Par, Column = at, EndLine = l.Par, EndColumn = at + length });
             }
+            return words;
         }
 
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
@@ -2226,10 +2219,9 @@ namespace NjTui {
             for (int k = from; k < _lines.Count && y < Rows; k++) {
                 RichLine l = _lines[k];
                 Seal seal = l.At == 0 && LineSeal != null ? LineSeal(l.Par) : new Seal();
+                _layout.Misspelled = Spelling != null && !(sel && l.Par >= r0 && l.Par <= r1) ? Misspelled(l) : null;
                 _layout.DrawLine(s, t, l, FrameX, FrameWidth == Width - SealRoom ? Width : FrameWidth, TextY + y + l.Top, SealX, seal, sel, r0, c0, r1, c1, _marks);
-                if (Spelling != null && !(sel && l.Par >= r0 && l.Par <= r1)) {
-                    MarkSpelling(s, l, TextY + y + l.Top);
-                }
+                _layout.Misspelled = null;
                 if (WikiLinks && !(sel && l.Par >= r0 && l.Par <= r1)) {
                     MarkWiki(s, t, l, TextY + y + l.Top + l.Height - 1);
                 }

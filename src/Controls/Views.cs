@@ -157,6 +157,11 @@ namespace NjTui {
         public byte StatusHot { get; set; } = Color.Attr(Color.Red, Color.LightGray);
         /// <summary>Error message.</summary>
         public byte Error { get; set; } = Color.Attr(Color.White, Color.Red);
+        /// <summary>A misspelled word: its background, the text keeps its own colour; where the terminal shows 16 colors
+        /// (else SpellingRgb).</summary>
+        public byte Spelling { get; set; } = Color.Attr(Color.White, Color.Red);
+        /// <summary>The background of a misspelled word, 0xRRGGBB.</summary>
+        public int SpellingRgb { get; set; } = 0x870000;
         // workbench (docked layout)
         /// <summary>Activity bar of the workbench.</summary>
         public byte Activity { get; set; } = Color.Attr(Color.White, Color.DarkGray);
@@ -290,6 +295,8 @@ namespace NjTui {
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);
+            t.Spelling = Color.Attr(Color.White, Color.Red);
+            t.SpellingRgb = 0x870000;
             t.EditScroll = Color.Attr(Color.LightGray, bg);
             t.Dialog = Color.Attr(Color.LightGray, bar);
             t.DialogFrame = Color.Attr(Color.White, bar);
@@ -400,6 +407,8 @@ namespace NjTui {
             t.EditBreak = Color.Attr(Color.White, Color.Red);
             t.EditExec = Color.Attr(Color.Black, Color.Yellow);
             t.EditError = Color.Attr(Color.White, Color.Red);
+            t.Spelling = Color.Attr(Color.Black, Color.LightRed);
+            t.SpellingRgb = 0xFFAFAF;
             t.EditScroll = Color.Attr(Color.DarkGray, bg);
             t.Dialog = Color.Attr(Color.Black, bar);
             t.DialogFrame = Color.Attr(Color.Black, bar);
@@ -535,6 +544,7 @@ namespace NjTui {
                     return Light();
                 case "highcontrast.dark":   // black page, pure colors (WCAG AAA where the slots allow)
                     Theme dark = Dark();
+                    dark.SpellingRgb = 0xAF0000;
                     dark.HeadingRgb = new int[] { 0xFFFF5F, 0xFFAF5F, 0xFF8787, 0xFF87FF, 0x87D7FF, 0x5FFFAF };
                     return Palette(dark, name, new int[] {
                         0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFF8787, 0xFFFFFF,

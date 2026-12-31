@@ -3524,8 +3524,10 @@ namespace NjTui {
                             for (int i = Math.Max(at, from); i < Math.Min(at + length, to); i++) {
                                 int x = ColOf(text, i) - left;
                                 if (x >= 0 && x < r.W) {
-                                    s.SetStyle(r.X + x, r.Y + y, Screen.StyleUnderline);
-                                    s.SetFgRgb(r.X + x, r.Y + y, SpellWords.Color);
+                                    // the text keeps its colour; the background is the theme's for a misspelled word
+                                    byte on = (byte)((s.AttrAt(r.X + x, r.Y + y) & 0x0F) | (t.Spelling & 0xF0));
+                                    s.Put(r.X + x, r.Y + y, s.CodeAt(r.X + x, r.Y + y), on);
+                                    s.SetBgRgb(r.X + x, r.Y + y, t.SpellingRgb);
                                 }
                             }
                         }
