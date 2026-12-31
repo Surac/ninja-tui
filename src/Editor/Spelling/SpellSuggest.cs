@@ -44,7 +44,9 @@ namespace NjTui {
         /// <summary>Takes a right word into the suggestions, in the capitals of the word typed.</summary>
         static void Offer(List<string> found, string typed, string word, bool capital, bool all) {
             string w = all ? word.ToUpperInvariant() : capital ? Capital(word) : word;
-            if (w != typed && !found.Contains(w)) {
+            // the forms a dictionary keeps for the inside of hyphenated words ("-hose") are not words to put in
+            bool hyphen = w.StartsWith('-') && !typed.StartsWith('-') || w.EndsWith('-') && !typed.EndsWith('-');
+            if (w != typed && !hyphen && !found.Contains(w)) {
                 found.Add(w);
             }
         }
