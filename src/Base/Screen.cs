@@ -1064,6 +1064,12 @@ namespace NjTui {
             return c > 0xFFFF ? '\uFFFD' : (char)c;
         }
 
+        /// <summary>The color a cell's character is drawn in (the screen needs Rgb; the cell must lie on it).</summary>
+        internal int InkRgb(int x, int y) {
+            int i = y * Width + x;
+            return _rgb[i] >= 0 ? _rgb[i] : Rgb[_at[i] & 15];
+        }
+
         /// <summary>Code point of a cell; a blank outside the screen.</summary>
         public int CodeAt(int x, int y) {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {

@@ -201,6 +201,10 @@ the program draws the frames meanwhile with a `RichFlow` of the same sizes. `Cha
 `tui-demo chain:demo/chain.md`. Try
 `tui-demo pageframes:demo/pageframes.md`.
 
+With `PageView` on, a `RichMemo` shows its sheets whole and reduced, side by side: Sixel pictures where the screen shows
+pictures, block characters elsewhere. The arrows and PgUp/PgDn choose a sheet (`ViewedPage`), Enter or a double click
+goes to it, Esc back to where the caret was. Try `tui-demo pageview:demo/pageview.md`.
+
 ## File transfer in the terminal
 
 The terminal sends and receives files over every link with XMODEM (checksum, CRC, 1K blocks), YMODEM, ZMODEM (CRC-16

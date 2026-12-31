@@ -1,0 +1,9 @@
+# the sheets whole and reduced: the arrows choose one, Enter goes to it, Esc back to the text
+expect Page 1
+expect Page 2
+press \e[C
+keys \r
+wait 300
+absent Page 2
+keys \e
+wait 300

@@ -247,6 +247,7 @@ namespace NjTui {
             get { return _layout.Pages; }
             set {
                 SelectedFrame = -1;
+                _pageView = _pageView && value != null;
                 _layout.Pages = value;
                 _followRow = -1;
                 _top = 0;
@@ -2141,6 +2142,10 @@ namespace NjTui {
                 DrawChain(s);
                 return;
             }
+            if (_pageView) {
+                DrawPageView(s);
+                return;
+            }
             Theme t = App.Theme;
             Rewrap();
             Follow();
@@ -2275,6 +2280,9 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style and alignment keys, copy, cut and paste; Tab moves list items, else it and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (_pageView) {
+                return PageViewKey(e);
+            }
             if (_offers != null && OfferKey(e)) {
                 return true;
             }
@@ -2735,6 +2743,9 @@ namespace NjTui {
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
         /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (_pageView) {
+                return PageViewMouse(e);
+            }
             if (_offers != null && OfferMouse(e)) {
                 return true;
             }

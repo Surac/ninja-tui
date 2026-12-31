@@ -53,6 +53,7 @@ script wiki notes:demo/wiki.md
 script wikiview wikiview:demo/wiki.md
 script pageframes pageframes:demo/pageframes.md
 script chain chain:demo/chain.md
+script pageview pageview:demo/pageview.md
 script formula notes:demo/formula.md
 script formulaview wikiview:demo/formula.md
 script keys

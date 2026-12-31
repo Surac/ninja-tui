@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "pageview:FILE" the page view of a text, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -366,6 +366,23 @@ namespace TuiDemo {
                 };
                 app.AddWindow(layout);
                 app.DockWindow(layout, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("pageview:", StringComparison.Ordinal)) {
+                RichTextWindow book = new RichTextWindow(app, "Page View", RichFeatures.Lists | RichFeatures.Blocks | RichFeatures.Breaks | RichFeatures.Frames | RichFeatures.Layout);
+                book.Memo.Load(what.Substring(9));
+                RichPageSetup leaf = new RichPageSetup();
+                leaf.Columns = 60;
+                leaf.Rows = 66;
+                leaf.Left = 5;
+                leaf.Right = 5;
+                book.Memo.PageSetup = leaf;
+                book.Memo.LoadFrames(new List<RichPageFrame> {
+                    new RichPageFrame { Page = 1, Column = 10, Row = 10, Width = 40, Height = 16, Data = "Picture" }
+                });
+                app.AddWindow(book);
+                app.DockWindow(book, DockSite.Editor, 0);
+                book.Memo.PageView = true;
                 return;
             }
             if (what.StartsWith("chain:", StringComparison.Ordinal)) {
