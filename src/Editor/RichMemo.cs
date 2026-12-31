@@ -124,7 +124,9 @@ namespace NjTui {
         /// <summary>Formulas ($$source$$ on a line of its own): blocks like images, set by MathFormula</summary>
         Formula = 4194304,
         /// <summary>Frames on the sheets that the text flows around (RichPageFrame, with PageSetup)</summary>
-        Frames = 8388608
+        Frames = 8388608,
+        /// <summary>Jump marks, numbered captions and cross references that stay up to date</summary>
+        References = 16777216
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -1018,6 +1020,7 @@ namespace NjTui {
 
         /// <summary>Tells the program that the document changed.</summary>
         void Changed() {
+            RefreshReferences(null);
             _marks = null;              // marked matches belong to the text as it was
             _doc.Touched();
             _wantX = -1;                // an edit moves the caret: up and down start from its new column
@@ -1081,6 +1084,13 @@ namespace NjTui {
 
         /// <summary>Puts text in at the caret with the pending attributes, within a step begun.</summary>
         void InsertAtCaret(string text) {
+            int first, end;
+            if (ReferenceRun(_row, _col, out first, out end) && first < _col) {
+                _col = end;                 // a reference's text is the document's: typing goes behind it
+            }
+            if (RichDocument.ReferenceTarget(_doc.LinkOf(_pendStyle)) != null) {
+                _pendStyle &= (1 << LinkShift) - 1;
+            }
             string[] lines = text.Replace("\r", "").Split('\n');
             for (int i = 0; i < lines.Length; i++) {
                 string line = Has(RichFeatures.TabStops) ? lines[i] : lines[i].Replace('\t', ' ');
@@ -1663,6 +1673,18 @@ namespace NjTui {
 
         /// <summary>Scrolls to the heading an anchor names ("#my-heading" or "my-heading", as GitHub writes it); false when there is none.</summary>
         public bool GoToAnchor(string anchor) {
+            int marked = _doc.FindAnchor(anchor.TrimStart('#'));
+            if (marked >= 0) {
+                Rewrap();
+                for (int k = 0; k < _lines.Count; k++) {
+                    if (_lines[k].Par == marked) {
+                        _top = Math.Max(0, Math.Min(FirstTopFor(_lines.Count - 1), k));
+                        _row = marked;
+                        _col = 0;
+                        return true;
+                    }
+                }
+            }
             string text = anchor.TrimStart('#').Trim();
             string want = RichDocument.Slug(anchor.TrimStart('#').Replace('-', ' ')).Replace("--", "-");
             string raw = anchor.TrimStart('#').ToLowerInvariant();
@@ -1861,6 +1883,10 @@ namespace NjTui {
         /// <summary>Wraps the document to the control's width.</summary>
         void Rewrap() {
             _layout.Wrap(FrameWidth);
+            // page numbers are known after wrapping; a number that grows may move lines, so wrap once more
+            if (Has(RichFeatures.References) && _layout.PageCount > 1 && RefreshReferences(_layout.PageOf)) {
+                _layout.Wrap(FrameWidth);
+            }
         }
 
         /// <summary>The visual line the caret is on.</summary>
@@ -2529,7 +2555,11 @@ namespace NjTui {
                         LeaveList();                            // at the start of an item it leaves the list first
                     } else if (_col > 0) {
                         _doc.Begin(_row, _col, "back");
-                        int from = CharPairs.Step(p.Text, _col, -1);
+                        int from = CharPairs.Step(p.Text, _col, -1), first, end;
+                        if (ReferenceRun(_row, from, out first, out end)) {
+                            from = first;                   // a reference goes as a whole
+                            _col = end;
+                        }
                         while (_col > from) {
                             _doc.Remove(_row, --_col);
                         }
@@ -2550,7 +2580,12 @@ namespace NjTui {
                     }
                     if (_col < p.Text.Length) {
                         _doc.Begin(_row, _col, "del");
-                        for (int i = CharPairs.Step(p.Text, _col, 1) - _col; i > 0; i--) {
+                        int first, end = CharPairs.Step(p.Text, _col, 1), last;
+                        if (ReferenceRun(_row, _col, out first, out last)) {
+                            _col = first;
+                            end = last;
+                        }
+                        for (int i = end - _col; i > 0; i--) {
                             _doc.Remove(_row, _col);
                         }
                         _doc.End(_row, _col);
@@ -2850,9 +2885,14 @@ namespace NjTui {
             if (press && !e.Shift && e.Clicks <= 1 && WikiClick(l, x)) {
                 return true;
             }
-            if (press && LinkClicked != null && e.Ctrl && x >= l.X[0] && x < l.X[l.Length]) {
+            if (press && e.Ctrl && x >= l.X[0] && x < l.X[l.Length]) {
                 string url = col < _pars[l.Par].Style.Count ? _doc.LinkOf(_pars[l.Par].Style[col]) : null;
-                if (url != null) {
+                string mark = RichDocument.ReferenceTarget(url);
+                if (mark != null) {
+                    GoToAnchor(mark);
+                    return true;                // a cross reference leads to its target
+                }
+                if (url != null && LinkClicked != null) {
                     if (url.StartsWith("#", StringComparison.Ordinal) && GoToAnchor(url)) {
                         return true;            // a link to a heading of the same text
                     }

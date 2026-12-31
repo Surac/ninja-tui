@@ -248,6 +248,16 @@ many letters may stand before a hyphen. Lines then end inside such words with a 
 compound words also end behind their own hyphen. The text itself stays as it is. Lines of a `RichFlow` list the added
 hyphen with `Index` -1.
 
+## Cross references and captions
+
+With `RichFeatures.References` a paragraph can carry a jump mark (`SetAnchor`) and be a numbered caption
+(`SetCaption("Figure")`; counted per category, the label "Figure 2:" stands before the words and is not part of them).
+`InsertReference(mark, RichReference.Number | Page | Text)` puts in a cross reference that keeps itself up to date: it is
+a link `ref:kind:mark#serial` in the Markdown, typed text never becomes part of it, Backspace and Del remove it whole,
+Ctrl+click and `GoToAnchor` lead to the mark. `Targets()` lists the marked paragraphs. Page numbers need pages
+(`PageSetup`); a program that lays the text out itself calls `RichDocument.UpdateReferences` with its own page numbers.
+In the Markdown the paragraph's line `{anchor="name" caption="Figure"}` stands before it.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

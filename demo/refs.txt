@@ -1,0 +1,10 @@
+# references show the numbers and words of their targets and follow them; a caption put in front renumbers
+resize 80 25
+wait 500
+expect See figure 1 named "The floor plan" and 2.
+expect Figure 1: The floor plan
+expect Figure 2: The garden
+keys \e[B\e[B
+keys \e[F
+keys  new
+expect named "The floor plan new" and 2.

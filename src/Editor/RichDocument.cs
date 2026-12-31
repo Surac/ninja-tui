@@ -105,6 +105,8 @@ namespace NjTui {
         public bool Continue;                           // the item counts on from the list before
         public bool Unnumbered;                         // a heading without a number
         public string StyleName;                        // the program's style of the paragraph (null: none)
+        public string Anchor;                           // the mark references point at (null: none)
+        public string Caption;                          // the caption category (null: no caption)
         public int FirstNote;                           // derived by Renumber: the number of its first footnote
         public int Count;                               // derived by Renumber: the number of a numbered item
         public string Label;                            // derived by Renumber: what stands before the text (null: nothing)
@@ -253,6 +255,10 @@ namespace NjTui {
                     }
                     if (!Has(RichFeatures.StyleNames)) {
                         q.StyleName = null;
+                    }
+                    if (!Has(RichFeatures.References)) {
+                        q.Anchor = null;
+                        q.Caption = null;
                     }
                     if (!Has(RichFeatures.TabStops)) {
                         q.Text.Replace('\t', ' ');
@@ -448,8 +454,9 @@ namespace NjTui {
                 bool listed = q.Number && Has(RichFeatures.ListStyles) && (q.ListStart > 0 || q.Continue
                     || q.ListStyle != '\0' && !(i > 0 && Pars[i - 1].Number && Pars[i - 1].Depth == q.Depth && Pars[i - 1].ListStyle == q.ListStyle));
                 bool styled = q.StyleName != null && Has(RichFeatures.StyleNames);
-                if (indented || stopped || listed || styled) {
-                    AppendLayout(sb, q, indented, stopped, listed, styled);
+                bool marked = (q.Anchor != null || q.Caption != null) && Has(RichFeatures.References);
+                if (indented || stopped || listed || styled || marked) {
+                    AppendLayout(sb, q, indented, stopped, listed, styled, marked);
                 }
                 int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
@@ -487,8 +494,14 @@ namespace NjTui {
         const int ContentsLevels = 3;       // the heading levels a table of contents lists when nothing else is said
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
-        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed, bool styled) {
+        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed, bool styled, bool marked) {
             sb.Append('{');
+            if (marked && q.Anchor != null) {
+                sb.Append("anchor=\"").Append(q.Anchor).Append("\" ");
+            }
+            if (marked && q.Caption != null) {
+                sb.Append("caption=\"").Append(q.Caption).Append("\" ");
+            }
             if (styled) {
                 sb.Append("style=\"").Append(q.StyleName).Append("\" ");
             }
@@ -612,8 +625,10 @@ namespace NjTui {
         }
 
         /// <summary>Reads a line of indents and tab stops, {indent=4 right=2 first=-2 tabs="20l 48r"}; false for any other line.</summary>
-        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn, out string name) {
+        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn, out string name, out string anchor, out string caption) {
             name = null;
+            anchor = null;
+            caption = null;
             list = '\0';
             start = 0;
             goOn = false;
@@ -633,6 +648,24 @@ namespace NjTui {
                 }
                 name = body.Substring(named + 7, end - named - 7);
                 body = body.Remove(named, end + 1 - named);
+            }
+            int marked = body.IndexOf("anchor=\"", StringComparison.Ordinal);
+            if (marked >= 0) {
+                int end = body.IndexOf('"', marked + 8);
+                if (end < 0) {
+                    return false;
+                }
+                anchor = body.Substring(marked + 8, end - marked - 8);
+                body = body.Remove(marked, end + 1 - marked);
+            }
+            int captioned = body.IndexOf("caption=\"", StringComparison.Ordinal);
+            if (captioned >= 0) {
+                int end = body.IndexOf('"', captioned + 9);
+                if (end < 0) {
+                    return false;
+                }
+                caption = body.Substring(captioned + 9, end - captioned - 9);
+                body = body.Remove(captioned, end + 1 - captioned);
             }
             int at = body.IndexOf("tabs=\"", StringComparison.Ordinal);
             if (at >= 0) {
@@ -668,7 +701,7 @@ namespace NjTui {
                     return false;
                 }
             }
-            return parts.Length > 0 || tabs != null || name != null;
+            return parts.Length > 0 || tabs != null || name != null || anchor != null || caption != null;
         }
 
         /// <summary>True when the text ends in an odd number of backslashes, which would read as a line break.</summary>
@@ -938,7 +971,7 @@ namespace NjTui {
             char list = '\0';
             int start = 0;
             bool goOn = false;
-            string named = null, codeStyle = null, tableStyle = null;
+            string named = null, codeStyle = null, tableStyle = null, nextAnchor = null, nextCaption = null;
             _scheme = RichHeadingScheme.None;
             int from = 0;
             if (Has(RichFeatures.HeadingNumbers) && SchemeLine(lines[0].Trim())) {
@@ -984,8 +1017,10 @@ namespace NjTui {
                 char style;
                 int number;
                 bool more;
-                string name;
-                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles) || Has(RichFeatures.StyleNames)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more, out name)) {
+                string name, anchor, caption;
+                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles) || Has(RichFeatures.StyleNames) || Has(RichFeatures.References)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more, out name, out anchor, out caption)) {
+                    nextAnchor = Has(RichFeatures.References) ? anchor : null;
+                    nextCaption = Has(RichFeatures.References) ? caption : null;
                     named = Has(RichFeatures.StyleNames) && name != null && name.Length > 0 ? name : null;
                     list = Has(RichFeatures.ListStyles) ? style : '\0';
                     start = Has(RichFeatures.ListStyles) ? number : 0;
@@ -997,6 +1032,10 @@ namespace NjTui {
                     continue;
                 }
                 if (!code) {
+                    q.Anchor = nextAnchor;
+                    q.Caption = nextCaption;
+                    nextAnchor = null;
+                    nextCaption = null;
                     SetIndents(q, left, right, first);
                     q.Tabs = Sorted(tabs);
                     tabs = null;
@@ -1110,6 +1149,7 @@ namespace NjTui {
             if (Pars.Count == 0) {
                 Pars.Add(new RichPar());
             }
+            UpdateReferences(null);             // the texts in the file may be out of date; pages follow with the layout
             Forget();
         }
 
@@ -1777,6 +1817,7 @@ namespace NjTui {
                 lists[k] = new List<RichPar>();
             }
             int notes = 0;
+            Dictionary<string, int> captions = null;        // the captions counted so far, per category
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 q.Label = null;
@@ -1803,6 +1844,13 @@ namespace NjTui {
                 for (int k = q.Bullet ? q.Depth : 0; k < open.Length; k++) {
                     open[k] = false;            // a bullet deeper down leaves the list above it open
                     Align(lists[k]);
+                }
+                if (q.Caption != null && !q.Bullet && q.Kind == 0) {
+                    captions = captions ?? new Dictionary<string, int>(StringComparer.Ordinal);
+                    int count;
+                    captions.TryGetValue(q.Caption, out count);
+                    q.Count = captions[q.Caption] = count + 1;
+                    q.Label = q.Caption + " " + q.Count + ":";
                 }
                 if (q.Kind >= 1 && q.Kind <= 6 && _scheme != RichHeadingScheme.None && !q.Unnumbered) {
                     int h = q.Kind - 1;
@@ -2201,6 +2249,15 @@ namespace NjTui {
             q.Tabs = p.Tabs;
             q.ListStyle = p.ListStyle;
             q.StyleName = p.StyleName;
+            if (c == 0) {
+                q.Caption = p.Caption;          // Enter in front of a caption leaves an empty line, caption and mark stay with the words
+                q.Anchor = p.Anchor;
+                p.Caption = null;
+                p.Anchor = null;
+            } else {
+                q.Caption = null;               // the text that moves down is plain
+                q.Anchor = null;
+            }
             q.Size = p.Size;
             q.Align = p.Align;
             q.Smooth = p.Smooth;
