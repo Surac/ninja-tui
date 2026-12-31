@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace NjTui {
 
@@ -130,9 +131,33 @@ namespace NjTui {
                         } catch (IOException) {             // a link that points nowhere
                         }
                     }
+                    if (file != null && size == 0 && Special(e.FullName)) {
+                        continue;                           // a pipe or device: opening it would block
+                    }
                     list.Add(new FileSystemEntry(e.Name, size, e.LastWriteTimeUtc, file == null));
                 }
                 return list;
+            }
+
+            /// <summary>statx(2); the result is 256 bytes with the mode at byte 28.</summary>
+            [DllImport("libc", EntryPoint = "statx")]
+            static extern int Statx(int folder, byte[] path, int flags, uint mask, byte[] result);
+
+            /// <summary>True on Linux for a pipe, socket or device (also behind a link).</summary>
+            static bool Special(string path) {
+                if (!OperatingSystem.IsLinux()) {
+                    return false;
+                }
+                byte[] result = new byte[256];
+                try {
+                    if (Statx(-100, System.Text.Encoding.UTF8.GetBytes(path + "\0"), 0, 1, result) != 0) {
+                        return false;                       // a link that points nowhere
+                    }
+                } catch (EntryPointNotFoundException) {     // a C library without statx
+                    return false;
+                }
+                int kind = BitConverter.ToUInt16(result, 28) & 0xF000;
+                return kind != 0x8000 && kind != 0x4000;    // neither a regular file nor a folder
             }
 
             /// <inheritdoc/>
