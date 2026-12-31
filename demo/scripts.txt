@@ -1,0 +1,4 @@
+# raised and lowered digits, and double spacing
+resize 80 25
+wait 500
+expect H₂O and E=mc².

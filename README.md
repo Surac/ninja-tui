@@ -266,6 +266,13 @@ DIN 5007-1) with the pages of its marks. A mark is the link `[word](index:term)`
 text; the block is the line `[INDEX]`. `IndexEntries()` lists the terms with their paragraphs for programs that build
 their own.
 
+## Line spacing, superscript and subscript
+
+`SetLineSpace(rows)` puts 0 to 3 empty rows after every line of the selected paragraphs (1 is double spacing; a cell
+grid has no half rows), kept as `{space=1}` before the paragraph (needs `RichFeatures.Layout`). With
+`RichFeatures.Scripts`, `ToggleSuperscript` and `ToggleSubscript` write `<sup>` and `<sub>`; letters, digits and signs
+are drawn with the raised and lowered Unicode characters where there are any, else as they are.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

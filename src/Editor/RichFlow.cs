@@ -489,7 +489,7 @@ namespace NjTui {
                     continue;
                 }
                 o.Chars.Add(new RichFlowChar {
-                    Index = c, Column = start + line.X[i], Width = line.X[i + 1] - line.X[i], Ch = p.Text[c] == '\t' ? ' ' : p.Text[c], Size = p.Size,
+                    Index = c, Column = start + line.X[i], Width = line.X[i + 1] - line.X[i], Ch = p.Text[c] == '\t' ? ' ' : p.Size <= 1 ? RichDocument.ScriptChar(p.Text[c], style) : p.Text[c], Size = p.Size,
                     Bold = (style & RichDocument.Bold) != 0 || heading && p.Size == 1, Italic = (style & RichDocument.Italic) != 0,
                     Underline = (style & RichDocument.Underline) != 0 || RichDocument.IsLink(style), Strike = (style & RichDocument.Strike) != 0, Color = fg, Back = bg });
             }

@@ -306,7 +306,7 @@ namespace TuiDemo {
                 return;
             }
             if (what.StartsWith("refs:", StringComparison.Ordinal)) {           // a rich text with captions and cross references
-                RichTextWindow refs = new RichTextWindow(app, "Write", RichFeatures.All | RichFeatures.Breaks | RichFeatures.References | RichFeatures.Index);
+                RichTextWindow refs = new RichTextWindow(app, "Write", RichFeatures.All | RichFeatures.Breaks | RichFeatures.References | RichFeatures.Index | RichFeatures.Scripts | RichFeatures.Layout);
                 refs.Memo.Load(what.Substring(5));
                 app.AddWindow(refs);
                 app.DockWindow(refs, DockSite.Editor, 0);

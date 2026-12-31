@@ -37,6 +37,10 @@ namespace NjTui {
         public bool Underline { get; set; }
         /// <summary>Struck through.</summary>
         public bool Strike { get; set; }
+        /// <summary>Raised.</summary>
+        public bool Superscript { get; set; }
+        /// <summary>Lowered.</summary>
+        public bool Subscript { get; set; }
         /// <summary>The colour 0xRRGGBB, -1 for the control's own.</summary>
         public int Color { get; set; } = -1;
         /// <summary>The address the text links to (null: no link).</summary>
@@ -128,7 +132,9 @@ namespace NjTui {
         /// <summary>Jump marks, numbered captions and cross references that stay up to date</summary>
         References = 16777216,
         /// <summary>Index marks and an index of the marked terms</summary>
-        Index = 33554432
+        Index = 33554432,
+        /// <summary>Superscript and subscript (&lt;sup&gt;, &lt;sub&gt;)</summary>
+        Scripts = 67108864
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -1373,12 +1379,13 @@ namespace NjTui {
 
         /// <summary>Sets or clears a style bit on the selection; without a selection on what is typed next.</summary>
         void Style(int bit) {
-            if (((int)Features & bit) == 0) {
+            if (bit <= RichDocument.Strike && ((int)Features & bit) == 0) {      // the first bits are their features' too
                 return;
             }
+            int other = bit == RichDocument.Superscript ? RichDocument.Subscript : bit == RichDocument.Subscript ? RichDocument.Superscript : 0;
             int r0, c0, r1, c1;
             if (!Selection(out r0, out c0, out r1, out c1)) {
-                _pendStyle ^= bit;
+                _pendStyle = (_pendStyle ^ bit) & ~other;
                 return;
             }
             _doc.Begin(_row, _col, "");

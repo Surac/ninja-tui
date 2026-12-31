@@ -66,7 +66,7 @@ namespace NjTui {
     /// <summary>The lines of a paragraph at one width and what they were made from: an unchanged paragraph keeps them.</summary>
     internal sealed class RichWrapped {
         public readonly int Width;
-        readonly int _size, _left, _right, _first, _depth, _kind, _rows, _room, _note;
+        readonly int _size, _left, _right, _first, _depth, _kind, _rows, _room, _note, _space;
         readonly RichAlign _align;
         readonly bool _bullet, _number, _table;
         readonly string _text, _label, _image;
@@ -87,6 +87,7 @@ namespace NjTui {
             _rows = p.ImageRows;
             _room = p.LabelRoom;
             _note = p.FirstNote;
+            _space = p.LineSpace;
             _bullet = p.Bullet;
             _number = p.Number;
             _table = p.Table;
@@ -100,7 +101,7 @@ namespace NjTui {
         /// <summary>True when the lines still fit the paragraph.</summary>
         public bool Fits(RichPar p) {
             return _size == p.Size && _align == p.Align && _left == p.Left && _right == p.Right && _first == p.First
-                && _depth == p.Depth && _kind == p.Kind && _rows == p.ImageRows && _room == p.LabelRoom && _note == p.FirstNote && _bullet == p.Bullet && _number == p.Number
+                && _depth == p.Depth && _kind == p.Kind && _rows == p.ImageRows && _room == p.LabelRoom && _note == p.FirstNote && _space == p.LineSpace && _bullet == p.Bullet && _number == p.Number
                 && _table == p.Table && _label == p.Label && _image == p.ImagePath && _tabs == p.Tabs
                 && p.Text.Equals(_text.AsSpan()) && CollectionsMarshal.AsSpan(p.Style).SequenceEqual(_style);
         }
@@ -436,7 +437,7 @@ namespace NjTui {
                     bool more = true;
                     List<RichEntry> entries = RichDocument.IsDirectory(p) ? _doc.EntriesOf(p) : null;
                     while (more) {
-                        int gap = 0, height = p.ImagePath != null ? p.ImageRows : p.Size;
+                        int gap = 0, height = p.ImagePath != null ? p.ImageRows : p.Size + p.LineSpace;
                         if (!flows && !image) {
                             gap = Math.Max(0, floor - row);                 // a block goes below the images
                             text.Exclude.Clear();
@@ -889,7 +890,7 @@ namespace NjTui {
             l.At = at;
             l.Length = length;
             l.Indent = indent;
-            l.Height = p.ImagePath != null ? p.ImageRows : p.Size;
+            l.Height = p.ImagePath != null ? p.ImageRows : p.Size + p.LineSpace;
             l.X = new int[length + 1];
             int shown = length;                 // blanks at the end do not count for the alignment
             while (shown > 0 && (p.Text[at + shown - 1] == ' ' || p.Text[at + shown - 1] == '\n')) {
@@ -1141,7 +1142,7 @@ namespace NjTui {
 
         /// <summary>Draws character c of a paragraph at (x, y) over advance columns, in its font and colors.</summary>
         static void DrawChar(Screen s, Theme t, RichPar p, int c, int x, int y, int advance, bool inSel, bool marked, bool seal, bool hyphen = false) {
-            char ch = hyphen ? '-' : p.Text[c];           // a hyphen looks like the character it follows
+            char ch = hyphen ? '-' : p.Size <= 1 && !s.Ascii ? RichDocument.ScriptChar(p.Text[c], p.Style[c]) : p.Text[c];           // a hyphen looks like the character it follows
             byte a = inSel ? t.EditSel : marked ? t.EditExec : t.Input;
             inSel = inSel || marked;                // a marked character shows the mark's colors alone
             if ((p.Style[c] & RichDocument.Note) != 0) {

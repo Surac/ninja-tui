@@ -107,6 +107,7 @@ namespace NjTui {
         public bool Continue;                           // the item counts on from the list before
         public bool Unnumbered;                         // a heading without a number
         public string StyleName;                        // the program's style of the paragraph (null: none)
+        public int LineSpace;                           // empty rows after every line
         public string Anchor;                           // the mark references point at (null: none)
         public string Caption;                          // the caption category (null: no caption)
         public int FirstNote;                           // derived by Renumber: the number of its first footnote
@@ -142,7 +143,7 @@ namespace NjTui {
         internal const int Note = 1 << 30;          // a footnote's character; its "link" is ^ and the note's Markdown
         internal const char NoteChar = '\uFFFC';
         internal const int CodeBg = 511;     // the background value that marks inline code
-        internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 13;     // a style value: 4 style bits, the background index + 1, the link number
+        internal const int BgShift = 4, BgMask = 0x1FF << 4, LinkShift = 15;     // a style value: 4 style bits, the background index + 1, raised, lowered, the link number
         const int UndoSteps = 1000;
 
         internal readonly List<RichPar> Pars = new List<RichPar>();
@@ -220,6 +221,9 @@ namespace NjTui {
                             st &= (1 << LinkShift) - 1;
                         }
                         q.Style[c] = st;
+                        if (!Has(RichFeatures.Scripts)) {
+                            q.Style[c] &= ~(Superscript | Subscript);
+                        }
                         if (!Has(RichFeatures.Color)) {
                             q.Color[c] = -1;
                         }
@@ -237,6 +241,7 @@ namespace NjTui {
                         q.Align = RichAlign.Left;
                         q.Smooth = true;
                         q.Pixels = null;
+                        q.LineSpace = 0;
                     }
                     if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : q.Kind == (int)RichKind.Index ? RichFeatures.Index : RichFeatures.Blocks)) {
                         q.Kind = 0;
@@ -463,9 +468,10 @@ namespace NjTui {
                 bool listed = q.Number && Has(RichFeatures.ListStyles) && (q.ListStart > 0 || q.Continue
                     || q.ListStyle != '\0' && !(i > 0 && Pars[i - 1].Number && Pars[i - 1].Depth == q.Depth && Pars[i - 1].ListStyle == q.ListStyle));
                 bool styled = q.StyleName != null && Has(RichFeatures.StyleNames);
+                bool spaced = q.LineSpace > 0 && Has(RichFeatures.Layout);
                 bool marked = (q.Anchor != null || q.Caption != null) && Has(RichFeatures.References);
-                if (indented || stopped || listed || styled || marked) {
-                    AppendLayout(sb, q, indented, stopped, listed, styled, marked);
+                if (indented || stopped || listed || styled || marked || spaced) {
+                    AppendLayout(sb, q, indented, stopped, listed, styled, marked, spaced);
                 }
                 int start = sb.Length;
                 if (q.Kind >= 1 && q.Kind <= 6 && Has(RichFeatures.Blocks)) {
@@ -504,8 +510,11 @@ namespace NjTui {
         const int ContentsLevels = 3;       // the heading levels a table of contents lists when nothing else is said
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
-        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed, bool styled, bool marked) {
+        static void AppendLayout(StringBuilder sb, RichPar q, bool indented, bool stopped, bool listed, bool styled, bool marked, bool spaced) {
             sb.Append('{');
+            if (spaced) {
+                sb.Append("space=").Append(q.LineSpace).Append(' ');
+            }
             if (marked && q.Anchor != null) {
                 sb.Append("anchor=\"").Append(q.Anchor).Append("\" ");
             }
@@ -635,7 +644,8 @@ namespace NjTui {
         }
 
         /// <summary>Reads a line of indents and tab stops, {indent=4 right=2 first=-2 tabs="20l 48r"}; false for any other line.</summary>
-        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn, out string name, out string anchor, out string caption) {
+        static bool LayoutLine(string line, out int left, out int right, out int first, out List<RichTab> tabs, out char list, out int start, out bool goOn, out string name, out string anchor, out string caption, out int space) {
+            space = 0;
             name = null;
             anchor = null;
             caption = null;
@@ -705,6 +715,8 @@ namespace NjTui {
                     first = n;
                 } else if (key == "start") {
                     start = Math.Max(0, n);
+                } else if (key == "space") {
+                    space = Math.Max(0, Math.Min(MaxLineSpace, n));
                 } else if (key == "continue") {
                     goOn = n != 0;
                 } else {
@@ -925,6 +937,18 @@ namespace NjTui {
         /// <summary>Writes a run's text: inline code between backticks, else the characters, escaped when asked.</summary>
         void Leaf(StringBuilder sb, RichRun run, bool escape) {
             string x = run.Text;
+            if (Has(RichFeatures.Scripts) && (run.Superscript || run.Subscript) && run.Note == null) {
+                string tag = run.Superscript ? "sup" : "sub";
+                bool raised = run.Superscript, lowered = run.Subscript;
+                run.Superscript = false;
+                run.Subscript = false;
+                sb.Append('<').Append(tag).Append('>');
+                Leaf(sb, run, escape);
+                sb.Append("</").Append(tag).Append('>');
+                run.Superscript = raised;
+                run.Subscript = lowered;
+                return;
+            }
             if (run.Note != null) {
                 for (int i = 0; i < x.Length; i++) {
                     _written++;
@@ -982,6 +1006,7 @@ namespace NjTui {
             int start = 0;
             bool goOn = false;
             string named = null, codeStyle = null, tableStyle = null, nextAnchor = null, nextCaption = null;
+            int nextSpace = 0;
             _scheme = RichHeadingScheme.None;
             int from = 0;
             if (Has(RichFeatures.HeadingNumbers) && SchemeLine(lines[0].Trim())) {
@@ -1033,7 +1058,9 @@ namespace NjTui {
                 int number;
                 bool more;
                 string name, anchor, caption;
-                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles) || Has(RichFeatures.StyleNames) || Has(RichFeatures.References)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more, out name, out anchor, out caption)) {
+                int space;
+                if (!code && (Has(RichFeatures.Indent) || Has(RichFeatures.TabStops) || Has(RichFeatures.ListStyles) || Has(RichFeatures.StyleNames) || Has(RichFeatures.References) || Has(RichFeatures.Layout)) && i + 1 < lines.Length && LayoutLine(line.Trim(), out a, out b, out c, out stops, out style, out number, out more, out name, out anchor, out caption, out space)) {
+                    nextSpace = Has(RichFeatures.Layout) ? space : 0;
                     nextAnchor = Has(RichFeatures.References) ? anchor : null;
                     nextCaption = Has(RichFeatures.References) ? caption : null;
                     named = Has(RichFeatures.StyleNames) && name != null && name.Length > 0 ? name : null;
@@ -1049,6 +1076,8 @@ namespace NjTui {
                 if (!code) {
                     q.Anchor = nextAnchor;
                     q.Caption = nextCaption;
+                    q.LineSpace = nextSpace;
+                    nextSpace = 0;
                     nextAnchor = null;
                     nextCaption = null;
                     SetIndents(q, left, right, first);
@@ -1573,6 +1602,15 @@ namespace NjTui {
                         }
                     }
                 }
+                if (ch == '<' && Has(RichFeatures.Scripts) && (string.CompareOrdinal(s, i, "<sup>", 0, 5) == 0 || string.CompareOrdinal(s, i, "<sub>", 0, 5) == 0)) {
+                    string end = "</" + s.Substring(i + 1, 4);
+                    int stop = s.IndexOf(end, i + 5, StringComparison.Ordinal);
+                    if (stop >= 0) {
+                        Inline(q, s.Substring(i + 5, stop - i - 5), style | (s[i + 3] == 'p' ? Superscript : Subscript), link, color, '>', '<');
+                        i = stop + 6;
+                        continue;
+                    }
+                }
                 if (ch == '<') {
                     int tag = i + 1 < s.Length ? "ubis".IndexOf(s[i + 1]) : -1;
                     if (tag >= 0 && i + 2 < s.Length && s[i + 2] == '>') {
@@ -1733,6 +1771,8 @@ namespace NjTui {
                 int st = q.Style[i];
                 RichRun run = new RichRun(q.Text.ToString(i, j - i), (st & Bold) != 0, (st & Italic) != 0, (st & Underline) != 0, q.Color[i]);
                 run.Strike = (st & Strike) != 0;
+                run.Superscript = (st & Superscript) != 0;
+                run.Subscript = (st & Subscript) != 0;
                 run.Link = LinkOf(st);
                 run.Note = NoteOf(st);
                 int bgv = (st & BgMask) >> BgShift;
@@ -1761,7 +1801,7 @@ namespace NjTui {
                             q.Color.Add(-1);
                             continue;
                         }
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | LinkStyle(r.Link) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (r.Superscript ? Superscript : 0) | (r.Subscript ? Subscript : 0) | LinkStyle(r.Link) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
                 }
@@ -2259,6 +2299,7 @@ namespace NjTui {
             q.Tabs = p.Tabs;
             q.ListStyle = p.ListStyle;
             q.StyleName = p.StyleName;
+            q.LineSpace = p.LineSpace;
             if (c == 0) {
                 q.Caption = p.Caption;          // Enter in front of a caption leaves an empty line, caption and mark stay with the words
                 q.Anchor = p.Anchor;
@@ -2401,7 +2442,8 @@ namespace NjTui {
                 int from, to;
                 Span(p, r, r0, c0, r1, c1, out from, out to);
                 for (int c = from; c < to; c++) {
-                    p.Style[c] = all ? p.Style[c] & ~bit : p.Style[c] | bit;
+                    int other = bit == Superscript ? Subscript : bit == Subscript ? Superscript : 0;    // one excludes the other
+                    p.Style[c] = all ? p.Style[c] & ~bit : (p.Style[c] | bit) & ~other;
                 }
             }
         }
