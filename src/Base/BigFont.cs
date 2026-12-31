@@ -116,7 +116,7 @@ namespace NjTui {
                 pixels[y] = new byte[w];
             }
             BigFont five = Get(5, Bold, Italic);
-            char known = five.Has(c) ? c : '?';
+            char known = five.Has(c) ? c : Glyph0;
             byte[][] small = wide == 1 ? five.Glyph(known) : per == 3 ? five._sexts[known] : five._quads[known];
             for (int y = 0; y < h; y++) {
                 byte[] line = small[y * small.Length / h];
@@ -251,6 +251,39 @@ namespace NjTui {
 
         /// <summary>The high surrogate of the sextants: it takes no columns, its low surrogate carries the character.</summary>
         const char SextantLead = '\uD83E';
+
+        /// <summary>Glyph 0 of every font, the box that stands for a character the font lacks (U+FFFF is never a character).
+        /// </summary>
+        public const char Glyph0 = '\uFFFF';
+
+        /// <summary>A text as the glyph tables see it: of a surrogate pair the low half stands for the whole code point, so
+        /// that of a pair other than a sextant it becomes glyph 0; the length stays.</summary>
+        internal static string Units(string text) {
+            char[] units = null;
+            for (int i = 1; i < text.Length; i++) {
+                if (char.IsSurrogatePair(text[i - 1], text[i]) && !(text[i - 1] == SextantLead && Sextant(text[i]))) {
+                    if (units == null) {
+                        units = text.ToCharArray();
+                    }
+                    units[i] = Glyph0;
+                }
+            }
+            return units == null ? text : new string(units);
+        }
+
+        /// <summary>The pixels of glyph 0: the outline of a box of w x h pixels, its last column and row left blank where
+        /// there is room.</summary>
+        static byte[][] Box(int h, int w) {
+            int right = w > 2 ? w - 2 : w - 1, bottom = h > 5 ? h - 2 : h - 1;
+            byte[][] pixels = new byte[h][];
+            for (int y = 0; y < h; y++) {
+                pixels[y] = new byte[w];
+                for (int x = 0; x <= right && y <= bottom; x++) {
+                    pixels[y][x] = x == 0 || x == right || y == 0 || y == bottom ? (byte)FullLevel : (byte)0;
+                }
+            }
+            return pixels;
+        }
 
         /// <summary>The face of a height in screen rows: 2 to 5 from drawn letters, 6 and more (as many cells wide as high)
         /// from the line face; null below 2 rows, which use the terminal's font.</summary>
@@ -395,7 +428,7 @@ namespace NjTui {
 
             /// <summary>True when the face has the character.</summary>
             public bool Has(char c) {
-                return _liner != null ? _liner.Has(c) : _owner != null ? Renders(c) || _others.Has(c) : Lines.ContainsKey(c);
+                return _liner != null ? _liner.Has(c) : _owner != null ? c == Glyph0 || Renders(c) || _others.Has(c) : Lines.ContainsKey(c);
             }
 
             /// <summary>The pixel rows of a character the face has.</summary>
@@ -405,6 +438,7 @@ namespace NjTui {
                     if (!_pixels.TryGetValue(c, out pixels)) {
                         pixels = _liner != null ? _liner.Lines(c, _perCell, 2)
                             : _owner == null ? Steps(Lines[c].Split(' '))
+                            : c == Glyph0 ? Box((_kind == FontRaster.Sextant ? 3 : 2) * _owner.Rows, 2 * _owner.Rows)
                             : Renders(c) ? _owner.Rendered(c, _kind) : _others[c];
                         _pixels[c] = pixels;
                     }
@@ -466,6 +500,9 @@ namespace NjTui {
 
         /// <summary>True when the font has the character.</summary>
         public bool Has(char c) {
+            if (c == Glyph0) {
+                return true;
+            }
             if (_lines) {
                 return Renders(c) || Get(5, Bold, Italic).Has(c);
             }
@@ -478,14 +515,20 @@ namespace NjTui {
             return _glyphs.ContainsKey(c) || (_taller != null && _taller.Has(c));
         }
 
-        /// <summary>The pixel rows of a character; '?' for one the font lacks.</summary>
+        /// <summary>The pixel rows of a character; glyph 0 for one the font lacks.</summary>
         byte[][] Glyph(char c) {
             byte[][] pixels;
             if (_glyphs.TryGetValue(c, out pixels)) {
                 return pixels;
             }
+            if (c == Glyph0) {
+                pixels = Box(2 * Rows, Rows);
+                _glyphs[c] = pixels;
+                _widths[c] = Rows;
+                return pixels;
+            }
             if (!Has(c)) {
-                return Glyph('?');
+                return Glyph(Glyph0);
             }
             if (_lines) {
                 pixels = Lines(c, 2, 1);
@@ -528,19 +571,22 @@ namespace NjTui {
 
         /// <summary>Columns a character takes, the blank column after it included.</summary>
         public int WidthOf(char c) {
-            if (c == SextantLead) {
-                return 0;
+            if (char.IsHighSurrogate(c)) {
+                return 0;                       // the low half stands for the code point
             }
             if (!Has(c)) {
-                c = '?';
+                c = Glyph0;
             }
             return Spaced && !Drawn(c) ? 2 : PixelWidth(c);
         }
 
         /// <summary>Columns the drawn glyph of a character takes in the font's pixels.</summary>
         int PixelWidth(char c) {
+            if (char.IsHighSurrogate(c)) {
+                return 0;
+            }
             if (!Has(c)) {
-                c = '?';
+                c = Glyph0;
             }
             if (Renders(c) && !_lines) {
                 return Rows;
@@ -572,6 +618,7 @@ namespace NjTui {
         /// <summary>One screen row of a text as quadrant blocks, from the font's quadrant face; row runs from 0 to
         /// Rows - 1.</summary>
         public string QuadrantRow(string text, int row) {
+            text = Units(text);
             StringBuilder line = new StringBuilder();
             for (int i = 0; i < text.Length; i++) {
                 line.Append(Cells(text[i], true)[row]);
@@ -600,6 +647,7 @@ namespace NjTui {
         /// <summary>One screen row of a text of 2 or 3 rows in a raster as code points: formed letters where the face has
         /// them, else the spaced letters.</summary>
         public int[] ShapedRow(string text, int row, PixelRaster raster = PixelRaster.Sextant) {
+            text = Units(text);
             int[] line = new int[Measure(text)];
             int at = 0;
             for (int i = 0; i < text.Length; i++) {
@@ -633,8 +681,9 @@ namespace NjTui {
 
         /// <summary>True when the sextant face has every character of a text.</summary>
         public bool HasSextants(string text) {
+            text = Units(text);
             for (int i = 0; i < text.Length; i++) {
-                if (Spaced && !Drawn(text[i]) || !_sexts.Has(text[i])) {
+                if (!char.IsHighSurrogate(text[i]) && (Spaced && !Drawn(text[i]) || !_sexts.Has(text[i]))) {
                     return false;
                 }
             }
@@ -643,6 +692,7 @@ namespace NjTui {
 
         /// <summary>One screen row of a text as sextant code points, from the font's sextant face (HasSextants).</summary>
         public int[] SextantRow(string text, int row) {
+            text = Units(text);
             int[] line = new int[Measure(text)];
             int at = 0;
             for (int i = 0; i < text.Length; i++) {
@@ -713,11 +763,11 @@ namespace NjTui {
             for (int row = 0; row < Rows; row++) {
                 for (int x = 0; x < width; x++) {
                     if (Spaced && !Drawn(c)) {            // the terminal's letter, on the lower row
-                        line[x] = row == Rows - 1 && x == 0 ? (Has(c) ? c : '?') : ' ';
+                        line[x] = row == Rows - 1 && x == 0 ? (char.IsSurrogate(c) || c == Glyph0 ? '\uFFFD' : c) : ' ';
                     } else if (!quadrants && Renders(c) && !_lines && Raster(FontRaster.Half, Rows, Rows, false, false) != null) {
                         line[x] = BlockCells.Quadrant(Pattern(_halves[c], x, row, 2));
                     } else if (quadrants) {
-                        line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : '?'], x, row, 2));
+                        line[x] = BlockCells.Quadrant(Pattern(_quads[_quads.Has(c) ? c : Glyph0], x, row, 2));
                     } else {
                         bool upper = Pixel(c, x, 2 * row);
                         bool lower = Pixel(c, x, 2 * row + 1);
@@ -740,6 +790,7 @@ namespace NjTui {
         /// their sextant pixels, box drawing and blocks their quadrant ones (sextants their sextant ones), edge to edge; any other character without a letter is its block character with round strokes. Each word is computed once and kept.
         /// </summary>
         public byte[] Coverage(string text, int row, int cellW, int cellH) {
+            text = Units(text);
             if (_lines || !(text.Length == 1 && !LineFont.Has(text[0]) && !Renders(text[0]))) {
                 return LineCoverage(text, row, cellW, cellH);
             }
@@ -797,7 +848,7 @@ namespace NjTui {
                     (string, int, int) drawn = (c.ToString() + "\0", cellW, cellH);
                     if (!_coverage.TryGetValue(drawn, out all)) {
                         // cells too small for the style: the line face
-                        all = SixelBox(c, cellW, cellH) ?? (LineFont.Has(c) ? LineBox(c, wide, Rows * cellH) : LineBox('?', wide, Rows * cellH));
+                        all = SixelBox(c, cellW, cellH) ?? LineBox(LineFont.Has(c) ? c : Glyph0, wide, Rows * cellH);
                         _coverage[drawn] = all;
                     }
                     for (int y = 0; y < cellH; y++) {
@@ -816,7 +867,7 @@ namespace NjTui {
                 }
                 (string, int, int) key = (c.ToString() + "\0", cellW, cellH);
                 if (!_coverage.TryGetValue(key, out all)) {
-                    all = LineFont.Has(c) || !Has(c) ? LineBox(Has(c) ? c : '?', wide, Rows * cellH) : Enlarged(c, wide, cellW, cellH);
+                    all = LineFont.Has(c) || !Has(c) ? LineBox(Has(c) ? c : Glyph0, wide, Rows * cellH) : Enlarged(c, wide, cellW, cellH);
                     _coverage[key] = all;
                 }
                 for (int y = 0; y < cellH; y++) {
@@ -890,7 +941,7 @@ namespace NjTui {
                     }
                 }
             } else {
-                char c = Has(word[0]) ? word[0] : '?';
+                char c = Has(word[0]) ? word[0] : Glyph0;
                 all = new byte[w * h];
                 for (int py = 0; py < h; py++) {
                     double y = 2 * (py + 0.5) / cellH - 0.5;                    // two font pixels per cell row
@@ -915,6 +966,7 @@ namespace NjTui {
 
         /// <summary>One screen row of a text as half blocks; row runs from 0 to Rows - 1.</summary>
         public string Row(string text, int row) {
+            text = Units(text);
             StringBuilder line = new StringBuilder();
             for (int i = 0; i < text.Length; i++) {
                 line.Append(Cells(text[i], false)[row]);
@@ -924,6 +976,7 @@ namespace NjTui {
 
         /// <summary>Columns a text takes on one line.</summary>
         public int Measure(string text) {
+            text = Units(text);
             int width = 0;
             for (int i = 0; i < text.Length; i++) {
                 width += WidthOf(text[i]);
@@ -935,6 +988,7 @@ namespace NjTui {
         public List<int> Wrap(string text, int width) {
             List<int> starts = new List<int>();
             starts.Add(0);
+            text = Units(text);
             int used = 0;
             int blank = -1;                             // the last blank of the line being filled
             for (int i = 0; i < text.Length; i++) {

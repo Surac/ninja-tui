@@ -272,10 +272,16 @@ namespace NjTui {
             int column = 0;
             for (int i = 0; i < text.Length; i++) {
                 int width = font.WidthOf(text[i]);
-                bool drawn = text[i] >= '\u2500';
-                string blocks = drawn ? font.QuadrantRow(text[i].ToString(), row) : null;
+                int letter = text[i];
+                string glyph = text[i].ToString();
+                if (i > 0 && char.IsSurrogatePair(text[i - 1], text[i])) {
+                    letter = char.ConvertToUtf32(text[i - 1], text[i]);
+                    glyph = text.Substring(i - 1, 2);
+                }
+                bool drawn = letter >= 0x2500 && letter < 0x25A0 || letter >= 0x1FB00 && letter < 0x1FB3C;
+                string blocks = drawn ? font.QuadrantRow(glyph, row) : null;
                 for (int k = 0; k < width; k++) {
-                    int code = drawn ? blocks[k] : row == font.Rows - 1 && k == 0 ? text[i] : ' ';
+                    int code = drawn ? blocks[k] : row == font.Rows - 1 && k == 0 ? letter : ' ';
                     Put(x + column + k, y, code, a);
                     if (code != ' ' && !drawn && font.Rows > 3) {
                         SetStyle(x + column + k, y, (font.Bold ? StyleBold : 0) | (font.Italic ? StyleItalic : 0));
@@ -466,8 +472,10 @@ namespace NjTui {
                     return 0;
                 }
             }
+            string typed = text;                        // the terminal's own letters show every code point
+            text = BigFont.Units(text);
             if (!font.Spaced && IsSpaced(font, raster)) {
-                return SpacedRow(x, y, text, font, row, a, color);
+                return SpacedRow(x, y, typed, font, row, a, color);
             }
             if (pixels == PixelRaster.Sixel && font.Spaced && !ShapedRows2) {
                 pixels = PixelRaster.Quadrant;      // spaced letters are the terminal's, never a picture

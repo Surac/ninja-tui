@@ -59,7 +59,7 @@ namespace NjTui {
                 return p;
             }
             PixelFont font = PixelFont.Get(14);
-            if (mark != ' ' && font.Has(mark)) {
+            if (mark != ' ') {
                 int[] px = new int[font.Width * font.Height];
                 for (int y = 0; y < font.Height; y++) {
                     for (int x = 0; x < font.Width; x++) {

@@ -1197,7 +1197,9 @@ namespace NjTui {
                     s.Put(x + i, y + row, ' ', a);
                 }
                 if (ch != '\t') {
-                    s.BigRow(x, y + row, ch.ToString(), font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
+                    // the low half of a surrogate pair is drawn with its high half: one code point, one glyph
+                    string one = c > 0 && char.IsSurrogatePair(p.Text[c - 1], ch) ? p.Text.ToString(c - 1, 2) : ch.ToString();
+                    s.BigRow(x, y + row, one, font, row, a, p.Smooth && !inSel && bg < 0, fg, p.Pixels);
                 }
                 for (int i = 0; i < advance; i++) {
                     s.SetStyle(x + i, y + row, line);

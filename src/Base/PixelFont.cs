@@ -71,14 +71,15 @@ namespace NjTui {
             return _index.ContainsKey(c);
         }
 
-        /// <summary>True when the pixel of the character is set; a character the font lacks shows as '?'.</summary>
+        /// <summary>True when the pixel of the character is set; a character the font lacks shows as glyph 0, an outlined box.</summary>
         public bool Pixel(char c, int x, int y) {
             if (x < 0 || y < 0 || x >= Width || y >= Height) {
                 return false;
             }
             int g;
             if (!_index.TryGetValue(c, out g)) {
-                g = '?' - 0x20;
+                int right = Width - 2, bottom = Height - 3;
+                return x >= 0 && x <= right && y >= 1 && y <= bottom && (x == 0 || x == right || y == 1 || y == bottom);
             }
             int stride = (Width + 7) / 8;
             return (_rows[(g * Height + y) * stride + x / 8] & (0x80 >> (x % 8))) != 0;
@@ -90,8 +91,12 @@ namespace NjTui {
         /// </summary>
         public void Draw(int[] px, int w, int h, int x, int y, string text, int color, int back = -1, int scale = 1) {
             scale = Math.Max(1, scale);
+            int column = 0;                             // one a code point
             for (int i = 0; i < text.Length; i++) {
-                long left = x + (long)i * Width * scale;
+                if (char.IsHighSurrogate(text[i])) {
+                    continue;                           // the low half stands for the code point
+                }
+                long left = x + (long)column++ * Width * scale;
                 if (left >= w) {
                     break;
                 }
@@ -113,7 +118,10 @@ namespace NjTui {
 
         /// <summary>A picture of one line of text (for PictureBox or PixelArt); back below 0: transparent (-1).</summary>
         public int[] Render(string text, int color, int back, out int w, out int h) {
-            w = text.Length * Width;
+            w = 0;
+            for (int i = 0; i < text.Length; i++) {
+                w += char.IsHighSurrogate(text[i]) ? 0 : Width;
+            }
             h = Height;
             int[] px = new int[w * h];
             Array.Fill(px, back < 0 ? -1 : back);

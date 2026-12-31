@@ -154,7 +154,7 @@ namespace NjTui {
                                     } else if (c >= 0x2580 && c <= 0x259F) {
                                         set = true;
                                     } else {
-                                        set = c != ' ' && (c <= 0xFFFF && font.Has((char)c) ? font.Pixel((char)c, gx, gy) : gy == font.Height / 2);
+                                        set = c != ' ' && font.Pixel(c <= 0xFFFF ? (char)c : BigFont.Glyph0, gx, gy);
                                     }
                                     if (set) {
                                         color = sheet.InkRgb(column, row);

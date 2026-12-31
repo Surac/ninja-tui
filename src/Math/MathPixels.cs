@@ -72,11 +72,11 @@ namespace NjTui {
         };
         static readonly Dictionary<char, double[][][]> Parsed = new Dictionary<char, double[][][]>();
 
-        /// <summary>The strokes of a character in grid units; an unknown one is a question mark.</summary>
+        /// <summary>The strokes of a character in grid units; an unknown one is glyph 0.</summary>
         static IList<double[][]> Glyph(char c) {
             string shape;
             if (!Signs.TryGetValue(c, out shape)) {
-                return LineFont.Strokes(LineFont.Has(c) ? c : '?');
+                return LineFont.Strokes(LineFont.Has(c) ? c : BigFont.Glyph0);
             }
             double[][][] all;
             if (!Parsed.TryGetValue(c, out all)) {
@@ -94,6 +94,9 @@ namespace NjTui {
         static PixelBox Text(string s) {
             PixelBox b = new PixelBox { Up = 0.75, Down = 0.2 };
             for (int i = 0; i < s.Length; i++) {
+                if (char.IsHighSurrogate(s[i])) {
+                    continue;                           // the low half stands for the code point
+                }
                 if (s[i] != ' ') {
                     IList<double[][]> strokes = Glyph(s[i]);
                     for (int k = 0; k < strokes.Count; k++) {
