@@ -9,3 +9,16 @@ expect [ Close ]
 keys \en
 wait 300
 expect A new document.
+keys \e[20~
+wait 300
+expect Recent Files
+keys \x0e
+wait 300
+absent Recent Files
+expect A new document.
+keys \e[20~
+wait 300
+keys \x0f
+wait 500
+expect All Files
+keys \e

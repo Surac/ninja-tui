@@ -307,6 +307,21 @@ namespace NjTui {
                 d.Add(b);
                 x += b.Bounds.W + 1;
             }
+            d.KeyHook = delegate(KeyEvent e) {                  // the keys of the File menu work here too
+                if (e.Code != KeyCode.Char || !e.Ctrl || e.Alt) {
+                    return false;
+                }
+                char c = char.ToUpperInvariant(e.Ch);
+                if (c == 'O') {
+                    command = "file.open";
+                } else if (c == 'N' && NewDocument != null) {
+                    command = "file.new";
+                } else {
+                    return false;
+                }
+                d.Close(DialogResult.Ok);
+                return true;
+            };
             _app.Exec(d);
             if (chosen.Length > 0) {
                 Open(chosen);
