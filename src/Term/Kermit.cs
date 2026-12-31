@@ -122,12 +122,15 @@ namespace NjTui {
             KermitTransfer t = new KermitTransfer(send, folder, nowMs, true, sevenBit);
             t.State = Stage.ReceiveWaitInit;
             t.Deadline = nowMs + Wait;
+            t.Send(t.Build('N', 0, new byte[0], 1));         // a sender that already waits answers at once
             return t;
         }
 
         /// <summary>GET: asks a Kermit server for a file (or a pattern) and receives it into a folder.</summary>
         public static KermitTransfer Getting(string name, string folder, bool sevenBit, Action<byte[]> send, long nowMs) {
-            KermitTransfer t = Receiving(folder, sevenBit, send, nowMs);
+            KermitTransfer t = new KermitTransfer(send, folder, nowMs, true, sevenBit);
+            t.State = Stage.ReceiveWaitInit;
+            t.Deadline = nowMs + Wait;
             List<byte> data = new List<byte>();
             byte[] text = Encoding.UTF8.GetBytes(name);
             for (int i = 0; i < text.Length; i++) {

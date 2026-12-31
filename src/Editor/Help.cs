@@ -137,7 +137,7 @@ namespace NjTui {
             }
             if (first != null && subs.Count > 0) {
                 first.Source.Add("");
-                first.Source.Add("**Abschnitte**");
+                first.Source.Add("**Sections**");
                 first.Source.Add("");
                 for (int i = 0; i < subs.Count; i++) {
                     first.Source.Add("- [" + subs[i].Title + "](" + subs[i].Id + ")");
