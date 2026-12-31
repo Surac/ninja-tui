@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "pageview:FILE" the page view of a text, "overview:FILE" the source editor with its reduced view, "calendar:month" (week, year) a calendar, "checks:" a tree with check boxes, "cells:" a sheet that copies Markdown tables, "typed:FILE" a rich text that corrects "teh" as typed, "hyphen:FILE" a rich text with divided words, "refs:FILE" a rich text with captions, cross references and an index, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "pageview:FILE" the page view of a text, "overview:FILE" the source editor with its reduced view, "calendar:month" (week, year) a calendar, "checks:" a tree with check boxes, "cells:" a sheet that copies Markdown tables, "frame:" the commands of a program's frame, "typed:FILE" a rich text that corrects "teh" as typed, "hyphen:FILE" a rich text with divided words, "refs:FILE" a rich text with captions, cross references and an index, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -227,6 +227,16 @@ namespace TuiDemo {
                 pane.Add(days);
                 app.AddWindow(pane);
                 app.DockWindow(pane, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "frame:") {                    // the frame of a program: its commands and the command list
+                app.AppName = "tui-demo";
+                AppFrame frame = new AppFrame(app, "ninja-office", "0.1", "The demo as a program of a family.");
+                frame.OpenFile = delegate(string file) { return true; };
+                Menu extra = new Menu("F~r~ame");
+                extra.Add("Save ~A~s...", "", "file.saveas", "save the document under a new name");
+                extra.Add("~I~nsert File...", "", "file.insert", "put an exchange text in");
+                app.Menus.Add(extra);
                 return;
             }
             if (what == "cells:") {                    // a sheet whose copies are Markdown tables

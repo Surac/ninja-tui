@@ -446,6 +446,33 @@ namespace NjTui {
 
         bool _open;                     // between Open and Close
 
+        /// <summary>Gives the terminal to another program, waits for it to end and takes the screen back. Returns its exit
+        /// code (-1: it could not be started).</summary>
+        public int RunOutside(System.Diagnostics.ProcessStartInfo start) {
+            bool open = _open;
+            if (open) {
+                Close();
+            }
+            try {
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(start)) {
+                    p.WaitForExit();
+                    return p.ExitCode;
+                }
+            } catch (System.ComponentModel.Win32Exception) {
+                return -1;
+            } finally {
+                if (open) {
+                    _open = true;
+                    Term.Enter();
+                    if (_enhanced) {
+                        Term.Write(Terminal.KeysOn);
+                    }
+                    Term.UpdateSize();
+                    Screen.Invalidate();
+                }
+            }
+        }
+
         /// <summary>Closes the UI (for a using statement).</summary>
         public void Dispose() {
             Close();

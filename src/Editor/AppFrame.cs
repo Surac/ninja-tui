@@ -1,0 +1,425 @@
+// The frame of a program that works on documents: settings and clipboard of a family of programs, the File and Edit
+// commands, the command list, help, the command line, and the hand-over to another program of the family.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+namespace NjTui {
+
+    /// <summary>A window with a document of the program's own kind: the frame's File and Edit commands go to the active
+    /// one. A DocumentWindow implements it; an EditorWindow needs not (the frame knows it).</summary>
+    public interface IAppDocument {
+        /// <summary>The file of the document (null: none yet).</summary>
+        string FileName { get; }
+        /// <summary>The document has changes that are not saved.</summary>
+        bool Modified { get; }
+        /// <summary>Saves to the file, asking for a name when there is none; false: cancelled or failed.</summary>
+        bool Save();
+        /// <summary>Asks for a name and saves; false: cancelled or failed.</summary>
+        bool SaveAs();
+        /// <summary>Takes the last step back.</summary>
+        void Undo();
+        /// <summary>Does the step again.</summary>
+        void Redo();
+        /// <summary>Copies the selection and removes it.</summary>
+        void Cut();
+        /// <summary>Copies the selection.</summary>
+        void Copy();
+        /// <summary>Puts an exchange text in.</summary>
+        void Paste(string text);
+        /// <summary>Puts a text in as it is, without reading marks.</summary>
+        void PastePlain(string text);
+        /// <summary>Selects everything.</summary>
+        void SelectAll();
+        /// <summary>The selection as an exchange text (null: nothing is selected).</summary>
+        string Selection();
+    }
+
+    /// <summary>The frame of a program. Make it after setting UiApp.AppName, set its delegates, add the program's own
+    /// commands and menus, then call Run.</summary>
+    public sealed class AppFrame {
+        readonly UiApp _app;
+        readonly HelpSystem _help = new HelpSystem();
+        readonly List<string> _helpFolders = new List<string>();
+        HelpWindow _helpWindow;
+
+        /// <summary>Settings, theme, recent files, recovery, keys and About.</summary>
+        public AppKit Kit { get; }
+
+        /// <summary>The folder the programs of the family share: the clipboard file, and a folder of settings for each.</summary>
+        public string ConfigFolder { get; }
+
+        /// <summary>Makes a new document (null: no File &gt; New).</summary>
+        public Action NewDocument { get; set; }
+
+        /// <summary>Opens a file into a window; false when it could not (the program has told the user). Required.</summary>
+        public Func<string, bool> OpenFile { get; set; }
+
+        /// <summary>The file types of File &gt; Open, the first one chosen; "All Files" is added.</summary>
+        public readonly List<FileType> FileTypes = new List<FileType>();
+
+        /// <summary>The frame of a program of a family, as "ninja-office". The family's folder lies in the user's
+        /// application data; the environment variable FAMILY_CONFIG (as NINJA_OFFICE_CONFIG) names another one.</summary>
+        public AppFrame(UiApp app, string family, string version, string about) {
+            _app = app;
+            string folder = Environment.GetEnvironmentVariable(family.ToUpperInvariant().Replace('-', '_') + "_CONFIG");
+            ConfigFolder = !string.IsNullOrEmpty(folder) ? Path.GetFullPath(folder)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), family);
+            Kit = new AppKit(app);
+            Kit.SettingsFile = Path.Combine(ConfigFolder, app.AppName, "settings.ini");
+            Kit.Version = version;
+            Kit.AboutText = about;
+            Kit.OpenRecent = delegate(string path) { Open(path); };
+            Kit.CanQuit = MayCloseEditors;
+            TextClipboard.FilePath = Path.Combine(ConfigFolder, "clipboard.md");
+
+            app.Command("file.new", delegate() { NewDocument?.Invoke(); });
+            app.Command("file.open", AskOpen);
+            app.Command("file.save", delegate() { Save(false); });
+            app.Command("file.saveas", delegate() { Save(true); });
+            app.Command("file.saveall", SaveAll);
+            app.Command("file.insert", InsertFile);
+            app.Command("file.saveselection", SaveSelection);
+            app.Command("file.exit", Kit.Exit);
+            app.Command("edit.undo", delegate() { Document?.Undo(); EditorBox?.Undo(); });
+            app.Command("edit.redo", delegate() { Document?.Redo(); EditorBox?.Redo(); });
+            app.Command("edit.cut", delegate() { Document?.Cut(); EditorBox?.Cut(); });
+            app.Command("edit.copy", delegate() { Document?.Copy(); EditorBox?.Copy(); });
+            app.Command("edit.paste", delegate() { Document?.Paste(TextClipboard.Get()); EditorBox?.Paste(TextClipboard.Get()); });
+            app.Command("edit.pasteplain", delegate() { Document?.PastePlain(TextClipboard.Get()); EditorBox?.Paste(TextClipboard.Get()); });
+            app.Command("edit.selectall", delegate() { Document?.SelectAll(); EditorBox?.SelectAll(); });
+            app.Command("window.closeall", CloseAll);
+            app.Command("view.palette", Palette);
+            app.Command("help.contents", delegate() { OpenHelp("contents"); });
+            app.Command("help.context", delegate() { OpenHelp(_app.ActiveWindow != null ? _app.ActiveWindow.HelpContext : ""); });
+            Kit.BindKeys();
+            app.Bind("Ctrl+N", "file.new");
+            app.Bind("Ctrl+O", "file.open");
+            app.Bind("Ctrl+S", "file.save");
+            app.Bind("Ctrl+P", "view.palette");
+        }
+
+        /// <summary>The active window's document of the program's own kind (null: another window is active).</summary>
+        IAppDocument Document {
+            get { return _app.ActiveWindow as IAppDocument; }
+        }
+
+        /// <summary>The text of the active editor window (null: another window is active).</summary>
+        EditorBox EditorBox {
+            get {
+                EditorWindow e = _app.ActiveWindow as EditorWindow;
+                return e != null ? e.Current : null;
+            }
+        }
+
+        // ---- files ----
+
+        /// <summary>Opens a file through OpenFile and remembers it.</summary>
+        public void Open(string path) {
+            if (OpenFile != null && OpenFile(Path.GetFullPath(path))) {
+                Kit.AddRecent(path);
+            }
+        }
+
+        /// <summary>File &gt; Open.</summary>
+        void AskOpen() {
+            FileDialogOptions options = new FileDialogOptions();
+            for (int i = 0; i < FileTypes.Count; i++) {
+                options.Types.Add(FileTypes[i]);
+            }
+            options.Types.Add(new FileType("All Files", "*"));
+            string path = FileDialog.Ask(_app, "Open", options);
+            if (path != null) {
+                Open(path);
+            }
+        }
+
+        /// <summary>Saves the active document, with a new name when ask.</summary>
+        void Save(bool ask) {
+            IAppDocument d = Document;
+            EditorWindow e = _app.ActiveWindow as EditorWindow;
+            if (d != null) {
+                bool saved = ask ? d.SaveAs() : d.Save();
+                if (saved && d.FileName != null) {
+                    Kit.AddRecent(d.FileName);
+                }
+            } else if (e != null) {
+                SaveEditor(e, ask);
+            }
+        }
+
+        /// <summary>Saves the text of an editor window, asking for a name when it has none or ask.</summary>
+        void SaveEditor(EditorWindow e, bool ask) {
+            string before = e.Current.FileName;
+            if (ask || before == null) {
+                string path = FileDialog.Ask(_app, "Save As", new FileDialogOptions { Save = true, Preset = before ?? e.Title });
+                if (path == null) {
+                    return;
+                }
+                e.Current.FileName = Path.GetFullPath(path);
+            }
+            if (e.Current.Save()) {
+                e.Title = Path.GetFileName(e.Current.FileName);
+                Kit.AddRecent(e.Current.FileName);
+                _app.Message = "Saved " + e.Title + ".";
+            } else {
+                e.Current.FileName = before;
+            }
+        }
+
+        /// <summary>Saves every changed document.</summary>
+        void SaveAll() {
+            List<Window> open = new List<Window>(_app.Windows);
+            for (int i = 0; i < open.Count; i++) {
+                if (open[i] is IAppDocument d && d.Modified) {
+                    _app.Activate(open[i]);
+                    d.Save();
+                } else if (open[i] is EditorWindow e && e.Modified) {
+                    _app.Activate(e);
+                    SaveEditor(e, false);
+                }
+            }
+        }
+
+        /// <summary>File &gt; Insert File: reads an exchange text and pastes it.</summary>
+        void InsertFile() {
+            IAppDocument d = Document;
+            EditorBox box = EditorBox;
+            if (d == null && box == null) {
+                return;
+            }
+            FileDialogOptions options = new FileDialogOptions();
+            options.Types.Add(new FileType("Exchange Files", "*.md;*.txt;*.vcf;*.ics;*.csv"));
+            options.Types.Add(new FileType("All Files", "*"));
+            string path = FileDialog.Ask(_app, "Insert File", options);
+            if (path == null) {
+                return;
+            }
+            try {
+                string text = File.ReadAllText(path);
+                d?.Paste(text);
+                box?.Paste(text);
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                _app.MessageBox("Insert File", e.Message, "O~K~");
+            }
+        }
+
+        /// <summary>File &gt; Save Selection: writes the selection as an exchange text.</summary>
+        void SaveSelection() {
+            IAppDocument d = Document;
+            EditorBox box = EditorBox;
+            string text = d != null ? d.Selection() : box != null && box.HasSelection ? box.SelectedText() : null;
+            if (text == null) {
+                _app.Message = "Nothing is selected.";
+                return;
+            }
+            string path = FileDialog.Ask(_app, "Save Selection", new FileDialogOptions { Save = true, Preset = "selection.md" });
+            if (path == null) {
+                return;
+            }
+            try {
+                FileGuard.Check(path);
+                File.WriteAllText(path, text);
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                _app.MessageBox("Save Selection", e.Message, "O~K~");
+            }
+        }
+
+        /// <summary>Asks every changed editor before the program ends (DocumentWindows are asked by AppKit).</summary>
+        bool MayCloseEditors() {
+            List<Window> open = new List<Window>(_app.Windows);
+            for (int i = 0; i < open.Count; i++) {
+                if (open[i] is EditorWindow e && e.Modified) {
+                    _app.Activate(e);
+                    if (!e.CanClose()) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Closes every document window that may be closed.</summary>
+        void CloseAll() {
+            List<Window> open = new List<Window>(_app.Windows);
+            for (int i = 0; i < open.Count; i++) {
+                if (open[i] is IAppDocument || open[i] is EditorWindow) {
+                    _app.Activate(open[i]);
+                    if (!open[i].CanClose()) {
+                        return;
+                    }
+                    _app.CloseWindow(open[i]);
+                }
+            }
+        }
+
+        // ---- command list and help ----
+
+        /// <summary>True when all characters of the pattern appear in the text in this order (case ignored).</summary>
+        static bool Scattered(string text, string pattern) {
+            int p = 0;
+            for (int i = 0; i < text.Length && p < pattern.Length; i++) {
+                if (char.ToLowerInvariant(text[i]) == char.ToLowerInvariant(pattern[p])) {
+                    p++;
+                }
+            }
+            return p == pattern.Length;
+        }
+
+        /// <summary>View &gt; Command List: every offered menu command by a part of its menu and name.</summary>
+        void Palette() {
+            List<string> names = new List<string>();
+            List<string> commands = new List<string>();
+            for (int m = 0; m < _app.Menus.Count; m++) {
+                Menu menu = _app.Menus[m];
+                if (menu.Visible != null && !menu.Visible()) {
+                    continue;
+                }
+                for (int k = 0; k < menu.All.Count; k++) {
+                    MenuItem item = menu.All[k];
+                    if (string.IsNullOrEmpty(item.Command) || item.Command.StartsWith("menu.", StringComparison.Ordinal) || commands.Contains(item.Command)
+                        || item.Visible != null && !item.Visible() && !item.PaletteOnly) {
+                        continue;
+                    }
+                    string name = Hot.Plain(menu.Title) + " › " + Hot.Plain(item.Text);
+                    string key = !string.IsNullOrEmpty(item.KeyText) ? item.KeyText : _app.KeyOf(item.Command);
+                    names.Add(key.Length > 0 ? name.PadRight(48) + " " + key : name);
+                    commands.Add(item.Command);
+                }
+            }
+            int w = Math.Min(70, _app.Screen.Width - 4);
+            int h = Math.Min(18, _app.Screen.Height - 4);
+            Dialog d = new Dialog("Commands", 0, 0);
+            d.Center(w, h, _app);
+            InputLine input = new InputLine(2, 1, w - 5, "");
+            input.Placeholder = "Part of a Command";
+            ListBox list = new ListBox(2, 3, w - 5, h - 5);
+            List<string> targets = new List<string>();
+            Action refill = delegate() {
+                list.Items.Clear();
+                targets.Clear();
+                string q = input.Text.Trim();
+                for (int pass = 0; pass < 2; pass++) {          // names with this part, then scattered ones
+                    for (int i = 0; i < names.Count; i++) {
+                        int rank = names[i].Contains(q, StringComparison.OrdinalIgnoreCase) ? 0 : Scattered(names[i], q) ? 1 : 2;
+                        if (rank == pass) {
+                            list.Items.Add(names[i]);
+                            targets.Add(commands[i]);
+                        }
+                    }
+                }
+                list.SelectedIndex = 0;
+                list.TopIndex = 0;
+            };
+            input.TextChanged += delegate(object sender, System.EventArgs args) { refill(); };
+            list.ItemActivate += delegate(object sender, System.EventArgs args) { d.Close(DialogResult.Ok); };
+            input.Steers = list;
+            d.KeyHook = delegate(KeyEvent e) {
+                if (e.Code == KeyCode.Enter) {
+                    d.Close(DialogResult.Ok);
+                    return true;
+                }
+                return false;
+            };
+            d.Add(input);
+            d.Add(list);
+            d.FocusOn(input);
+            refill();
+            _app.Exec(d);
+            if (d.Result == DialogResult.Ok && list.SelectedIndex >= 0 && list.SelectedIndex < targets.Count) {
+                _app.Execute(targets[list.SelectedIndex]);
+            }
+        }
+
+        /// <summary>Adds a folder of manual pages (one topic folder of a program's data/doc); before the help is first shown.</summary>
+        public void AddHelp(string folder) {
+            _helpFolders.Add(folder);
+        }
+
+        /// <summary>Shows a help topic, or the contents when there is none of that name.</summary>
+        public void OpenHelp(string topic) {
+            if (_help.Topics.Count == 0) {
+                _help.LoadManuals(_helpFolders);
+                StringBuilder contents = new StringBuilder("# " + _app.AppName + "\n\n");
+                for (int i = 0; i < _help.Manuals.Count; i++) {
+                    HelpTopic t = _help.Topics[_help.Manuals[i]];
+                    contents.Append("- [").Append(t.Title).Append("](").Append(t.Id).Append(")\n");
+                }
+                _help.AddText("contents", "Contents", contents.ToString());
+                _help.SortIndex();
+            }
+            if (_helpWindow == null || !_app.Windows.Contains(_helpWindow)) {
+                _helpWindow = new HelpWindow(_app, _help);
+                Rect desk = _app.DesktopArea;
+                _helpWindow.Bounds = new Rect(desk.X + Math.Max(0, desk.W / 2 - 38), desk.Y + 1, Math.Min(desk.W, 76), Math.Max(8, desk.H - 4));
+                _helpWindow.View.External = delegate(string url) { _app.Message = url; };
+                _app.AddWindow(_helpWindow);
+            } else {
+                _app.Activate(_helpWindow);
+            }
+            _helpWindow.Show(topic != null && _help.Topics.ContainsKey(topic) ? topic : "contents");
+        }
+
+        // ---- the command line and the hand-over ----
+
+        /// <summary>Runs the program: --help, --version, --edit FILE (opens the file that another program handed over) and
+        /// files to open; attach (null: none) gets the program on its terminal before the loop. Returns the exit code.</summary>
+        public int Run(string[] args, ITerminal terminal, Action attach) {
+            List<string> files = new List<string>();
+            for (int i = 0; i < args.Length; i++) {
+                if (args[i] == "--version") {
+                    Stdio.Out.WriteLine(_app.AppName + " " + Kit.Version);
+                    return 0;
+                }
+                if (args[i] == "-h" || args[i] == "--help") {
+                    Stdio.Out.WriteLine("usage: " + _app.AppName + " [--edit] [FILE...]");
+                    return 0;
+                }
+                if (args[i] != "--edit") {          // the file of --edit is opened like any other
+                    files.Add(args[i]);
+                }
+            }
+            _app.CrashLog = Path.Combine(Path.GetTempPath(), _app.AppName + "-crash.log");
+            Kit.Load();
+            _app.Open(terminal);
+            try {
+                for (int i = 0; i < files.Count; i++) {
+                    Open(files[i]);
+                }
+                attach?.Invoke();
+                Kit.OfferRecovery();
+                _app.Run();
+                Kit.Save();
+            } finally {
+                _app.Close();
+            }
+            return 0;
+        }
+
+        /// <summary>Lets another program of the family edit an exchange text: it is written to a file, the program runs on
+        /// this terminal with "--edit FILE", and what it saved comes back. Null: the program could not be run.</summary>
+        public string EditOutside(string program, string text) {
+            string file = Path.Combine(Path.GetTempPath(), _app.AppName + "-" + Environment.ProcessId + "-edit.md");
+            try {
+                FileGuard.Check(file);
+                File.WriteAllText(file, text);
+                string self = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? program + ".exe" : program);
+                ProcessStartInfo start = new ProcessStartInfo(self);
+                start.ArgumentList.Add("--edit");
+                start.ArgumentList.Add(file);
+                if (_app.RunOutside(start) != 0) {
+                    _app.Message = program + " could not be run.";
+                    return null;
+                }
+                string result = File.ReadAllText(file);
+                File.Delete(file);
+                return result;
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                _app.Message = e.Message;
+                return null;
+            }
+        }
+    }
+}

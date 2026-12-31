@@ -1,0 +1,10 @@
+# the frame of a program: Ctrl+P lists the menu commands, a part of a name finds one
+resize 80 25
+wait 800
+keys \x10
+expect Part of a Command
+keys insert
+expect Insert File
+keys \e
+wait 300
+expect File
