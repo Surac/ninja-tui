@@ -193,6 +193,9 @@ namespace NjTui {
                 return null;
             }
             byte[,] box = raster.Render(c);
+            if (kind == FontRaster.Half && Rows >= 3 && Rows <= 5 && "aàáâãäå".IndexOf(c) >= 0) {
+                SingleStoryA(box);
+            }
             byte[][] pixels = new byte[box.GetLength(0)][];
             for (int y = 0; y < pixels.Length; y++) {
                 pixels[y] = new byte[box.GetLength(1)];
@@ -201,6 +204,24 @@ namespace NjTui {
                 }
             }
             return pixels;
+        }
+
+        /// <summary>The body of the letter a in half blocks of 3 to 5 rows, one column a cell, from the top of the x-height;
+        /// the vector forms can hardly be told from the letter o there.</summary>
+        static readonly string[] HalfA3 = { "##.", ".##", "#.#", ".##" };
+        static readonly string[] HalfA4 = { "###.", ".###", "#..#", ".###" };
+        static readonly string[] HalfA5 = { ".###.", "....#", ".####", "#...#", "#...#", ".####" };
+        static readonly string[] HalfA5Italic = { "..###", "....#", ".###.", ".#.#.", "#..#.", ".###." };
+
+        /// <summary>Replaces the rows below the accent of a half block a by the form that differs from o.</summary>
+        void SingleStoryA(byte[,] box) {
+            string[] form = Rows == 3 ? HalfA3 : Rows == 4 ? HalfA4 : Italic ? HalfA5Italic : HalfA5;
+            for (int y = 2; y < box.GetLength(0); y++) {
+                for (int x = 0; x < box.GetLength(1); x++) {
+                    int cell = x * Rows / box.GetLength(1);
+                    box[y, x] = y - 2 < form.Length && form[y - 2][cell] == '#' ? (byte)1 : (byte)0;
+                }
+            }
         }
 
         /// <summary>A rendered character as half block pixels of one column a cell (Pixels, Level). Size 2 has no half

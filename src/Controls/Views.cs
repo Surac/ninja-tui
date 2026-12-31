@@ -888,6 +888,9 @@ namespace NjTui {
             return OnMouse(e);
         }
 
+        /// <summary>A floating window draws its frame on the background of the title bar, as dialogs do.</summary>
+        public bool BarFrame { get; set; }
+
         /// <summary>True when this window is the active one.</summary>
         public bool Active {
             get { return App != null && App.ActiveWindow == this; }
@@ -935,8 +938,8 @@ namespace NjTui {
             byte fa = Active ? FrameAttr : FrameIdleAttr;
             byte bar = Active ? t.WinBar : t.WinBarIdle;
             s.Fill(Bounds, ' ', BodyAttr);
-            if (ColorRole == "dialog") {
-                fa = bar;                   // a dialog's frame lies on the background of its title bar
+            if (ColorRole == "dialog" || BarFrame) {
+                fa = bar;                   // the frame lies on the background of the title bar
             }
             s.Frame(Bounds, fa, false);
             if (!s.Ascii) {

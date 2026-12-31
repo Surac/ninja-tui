@@ -8,3 +8,43 @@ expect Insert File
 keys \e
 wait 300
 expect File
+# the settings dialog of every program: the program's tab, General, Big Text
+keys \x10
+wait 300
+keys settings\r
+wait 500
+expect Settings
+expect A Setting of the Program
+expect General
+expect [ OK ]
+press \e[6;5~
+wait 300
+expect Color Theme
+expect Block Graphics
+press \e[6;5~
+wait 300
+expect Grey Steps
+expect Bold and Italic of Five Rows
+dump
+keys \e
+wait 300
+absent Grey Steps
+# the menus every program of a family has
+resize 80 25
+wait 300
+keys \ef
+wait 300
+expect Save Selection
+expect Insert File
+dump
+keys \e
+# the manual has buttons above the page
+resize 80 25
+keys \e
+wait 300
+keys \x10
+wait 300
+keys contents\r
+wait 500
+expect [ Back ] [ Contents ] [ Dock Right ]
+dump

@@ -233,10 +233,17 @@ namespace TuiDemo {
                 app.AppName = "tui-demo";
                 AppFrame frame = new AppFrame(app, "ninja-office", "0.1", "The demo as a program of a family.");
                 frame.OpenFile = delegate(string file) { return true; };
-                Menu extra = new Menu("F~r~ame");
-                extra.Add("Save ~A~s...", "", "file.saveas", "save the document under a new name");
-                extra.Add("~I~nsert File...", "", "file.insert", "put an exchange text in");
-                app.Menus.Add(extra);
+                SettingsPage own = new SettingsPage { Title = "~D~emo" };
+                own.Build = delegate(int x, int y, int w, List<Control> controls) {
+                    controls.Add(new CheckGroup(x, y, w, new string[] { "A Setting of the ~P~rogram" }, false));
+                    return null;
+                };
+                frame.Kit.SettingsPages.Add(own);
+                app.Menus.Clear();
+                app.Menus.Add(frame.FileMenu());
+                app.Menus.Add(frame.EditMenu());
+                app.Menus.Add(frame.ViewMenu());
+                app.Menus.Add(frame.HelpMenu());
                 return;
             }
             if (what == "cells:") {                    // a sheet whose copies are Markdown tables

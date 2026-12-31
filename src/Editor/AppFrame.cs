@@ -62,15 +62,20 @@ namespace NjTui {
         /// <summary>The file types of File &gt; Open, the first one chosen; "All Files" is added.</summary>
         public readonly List<FileType> FileTypes = new List<FileType>();
 
-        /// <summary>The frame of a program of a family, as "ninja-office". The family's folder lies in the user's
-        /// application data; the environment variable FAMILY_CONFIG (as NINJA_OFFICE_CONFIG) names another one.</summary>
+        /// <summary>The frame of a program of a family, as "ninja-office". Each program has its own settings file
+        /// ~/.ninja/PROGRAM.conf (app.AppName; the variable PROGRAM_CONFIG, as NINJA_CALC_CONFIG, names another file). The
+        /// family shares the folder ~/.ninja with the clipboard file; FAMILY_CONFIG (as NINJA_OFFICE_CONFIG) names another
+        /// folder for both.</summary>
         public AppFrame(UiApp app, string family, string version, string about) {
             _app = app;
-            string folder = Environment.GetEnvironmentVariable(family.ToUpperInvariant().Replace('-', '_') + "_CONFIG");
+            string own = Environment.GetEnvironmentVariable(ConfigVariable(app.AppName));
+            string folder = ConfigVariable(family) == ConfigVariable(app.AppName) ? null
+                : Environment.GetEnvironmentVariable(ConfigVariable(family));
             ConfigFolder = !string.IsNullOrEmpty(folder) ? Path.GetFullPath(folder)
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), family);
+                : !string.IsNullOrEmpty(own) ? Path.GetDirectoryName(Path.GetFullPath(own))
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja");
             Kit = new AppKit(app);
-            Kit.SettingsFile = Path.Combine(ConfigFolder, app.AppName, "settings.ini");
+            Kit.SettingsFile = !string.IsNullOrEmpty(own) ? Path.GetFullPath(own) : Path.Combine(ConfigFolder, app.AppName + ".conf");
             Kit.Version = version;
             Kit.AboutText = about;
             Kit.OpenRecent = delegate(string path) { Open(path); };
@@ -101,6 +106,65 @@ namespace NjTui {
             app.Bind("Ctrl+O", "file.open");
             app.Bind("Ctrl+S", "file.save");
             app.Bind("Ctrl+P", "view.palette");
+        }
+
+        /// <summary>The environment variable that names the settings of a program or family: its name in capitals with
+        /// underscores, and _CONFIG.</summary>
+        static string ConfigVariable(string name) {
+            return name.ToUpperInvariant().Replace('-', '_') + "_CONFIG";
+        }
+
+        // ---- the menus every program of a family has; a program adds its own entries and menus ----
+
+        /// <summary>The File menu: new, open, save, the exchange of text and exit.</summary>
+        public Menu FileMenu() {
+            Menu m = new Menu("~F~ile");
+            if (NewDocument != null) {
+                m.Add("~N~ew", "", "file.new", "An empty document");
+            }
+            m.Add("~O~pen...", "", "file.open", "Open a file")
+                .Add("~S~ave", "", "file.save", "Save the document")
+                .Add("Save ~A~s...", "", "file.saveas", "Save the document under a new name")
+                .Add("Save A~l~l", "", "file.saveall", "Save every changed document");
+            m.Separator();
+            m.Add("~I~nsert File...", "", "file.insert", "Put a file in at the cursor")
+                .Add("Save Selectio~n~...", "", "file.saveselection", "Save the selected part as a file");
+            m.Separator();
+            m.Add("E~x~it", "", "file.exit", "Leave the program");
+            return m;
+        }
+
+        /// <summary>The Edit menu: undo, redo and the clipboard.</summary>
+        public Menu EditMenu() {
+            Menu m = new Menu("~E~dit");
+            m.Add("~U~ndo", "", "edit.undo", "Take back the last change")
+                .Add("~R~edo", "", "edit.redo", "Do it again");
+            m.Separator();
+            m.Add("Cu~t~", "", "edit.cut", "Move the selection to the clipboard")
+                .Add("~C~opy", "", "edit.copy", "Copy the selection to the clipboard")
+                .Add("~P~aste", "", "edit.paste", "Put the clipboard in at the cursor")
+                .Add("Paste Pl~a~in Text", "", "edit.pasteplain", "Put the clipboard in without its form");
+            m.Separator();
+            m.Add("Select A~l~l", "", "edit.selectall", "Select everything");
+            return m;
+        }
+
+        /// <summary>The View menu: the command list, themes and settings.</summary>
+        public Menu ViewMenu() {
+            Menu m = new Menu("~V~iew");
+            m.Add("Command ~P~alette...", "", "view.palette", "Find a command by a part of its name");
+            m.Separator();
+            Kit.SettingsItems(m);
+            return m;
+        }
+
+        /// <summary>The Help menu: the manual, keys and About.</summary>
+        public Menu HelpMenu() {
+            Menu m = new Menu("~H~elp");
+            m.Add("~C~ontents", "", "help.contents", "The manual")
+                .Add("~K~eys", "", "help.keys", "Every key and what it does")
+                .Add("~A~bout", "", "help.about", "What this program is");
+            return m;
         }
 
         /// <summary>The active window's document of the program's own kind (null: another window is active).</summary>
@@ -358,6 +422,13 @@ namespace NjTui {
                 _helpWindow.Bounds = new Rect(desk.X + Math.Max(0, desk.W / 2 - 38), desk.Y + 1, Math.Min(desk.W, 76), Math.Max(8, desk.H - 4));
                 _helpWindow.View.External = delegate(string url) { _app.Message = url; };
                 _app.AddWindow(_helpWindow);
+                _helpWindow.DockChanged += delegate(bool docked) {
+                    Kit.Set("help.dock", docked ? "right" : "float");
+                };
+                if (Kit.Get("help.dock", "float") == "right") {
+                    _app.DockWindow(_helpWindow, DockSite.Right, 0);
+                    _app.Activate(_helpWindow);
+                }
             } else {
                 _app.Activate(_helpWindow);
             }

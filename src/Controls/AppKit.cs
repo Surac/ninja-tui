@@ -10,13 +10,22 @@ using System.Text;
 
 namespace NjTui {
 
+    /// <summary>A tab a program adds to the settings dialog (AppKit.SettingsPages).</summary>
+    public sealed class SettingsPage {
+        /// <summary>The tab's title ("~" marks the hot letter).</summary>
+        public string Title { get; set; }
+        /// <summary>Adds the tab's controls to the list, from column x and row y in a width, at most 13 rows, and returns
+        /// what OK does (null: nothing). What is to be kept goes through the kit's Set or WriteSettings.</summary>
+        public Func<int, int, int, List<Control>, Action> Build { get; set; }
+    }
+
     /// <summary>The parts every program needs: settings file, theme, keys, About, recent files, Exit.</summary>
     public sealed class AppKit {
         readonly UiApp _app;
         readonly List<string> _order = new List<string>();
         readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        /// <summary>The settings file (default: the user's application data folder, PROGRAM/settings.ini).</summary>
+        /// <summary>The settings file (default: ~/.ninja/PROGRAM.conf; the variable PROGRAM_CONFIG names another file).</summary>
         public string SettingsFile { get; set; }
         /// <summary>Called for every key=value of the settings file when Load reads it (other kits take theirs here).</summary>
         public Action<string, string> OnSetting { get; set; }
@@ -187,10 +196,13 @@ namespace NjTui {
         public AppKit(UiApp app) {
             _app = app;
             string name = app.AppName.Length > 0 ? app.AppName : "nj-tui";
-            SettingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), name, "settings.ini");
+            string own = Environment.GetEnvironmentVariable(name.ToUpperInvariant().Replace('-', '_') + "_CONFIG");
+            SettingsFile = !string.IsNullOrEmpty(own) ? Path.GetFullPath(own)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja", name + ".conf");
             app.Command("exit", Exit);
             app.Command("view.theme", NextTheme);
             app.Command("view.themes", AskTheme);
+            app.Command("view.settings", AskSettings);
             app.Command("help.keys", ShowKeys);
             app.Command("help.about", About);
             app.Command("file.recent", AskRecent);
@@ -250,6 +262,12 @@ namespace NjTui {
             }
             _widthDefaults = _app.TextWidths.ToString();    // what the program set before loading
             _app.TextWidths.Read(Get("text.widths", null));
+            _app.SmoothHeadings = Get("grey", null) == "on" || (_app.SmoothHeadings && Get("grey", null) == null);
+            PixelRaster kind;
+            string chosenRaster = Get("raster", null);
+            if (chosenRaster != null) {
+                _app.Raster = Enum.TryParse(chosenRaster, true, out kind) && Enum.IsDefined(kind) ? kind : null;
+            }
             _app.ShapedRows2 = Get("size2", null) == "formed" || (_app.ShapedRows2 && Get("size2", null) == null);
             _app.StyleSeals = Get("seals", null) == "off" ? false : Get("seals", null) == "on" || _app.StyleSeals;
             _app.ShapedHalf3 = Get("half3", null) == "formed" || (_app.ShapedHalf3 && Get("half3", null) == null);
@@ -296,8 +314,11 @@ namespace NjTui {
             if (_app.ShapedRows2 || _values.ContainsKey("size2")) {
                 Set("size2", _app.ShapedRows2 ? "formed" : "spaced");
             }
-            if (_app.ShapedHalf3 || _values.ContainsKey("half3")) {
+            if (!_app.ShapedHalf3 || _values.ContainsKey("half3")) {
                 Set("half3", _app.ShapedHalf3 ? "formed" : "spaced");
+            }
+            if (!_app.SmoothHeadings || _values.ContainsKey("grey")) {
+                Set("grey", _app.SmoothHeadings ? "on" : "off");
             }
             if (_app.SpacedRows != 0 || _values.ContainsKey("spaced")) {
                 string sizes = "";
@@ -315,6 +336,9 @@ namespace NjTui {
             string chosen = (_app.StyleLookOf(2) + "," + _app.StyleLookOf(3) + "," + _app.StyleLookOf(4) + "," + _app.StyleLookOf(5)).ToLowerInvariant();
             if (chosen != "default,default,default,default" || _values.ContainsKey("looks")) {
                 Set("looks", chosen);
+            }
+            if (_app.Raster != null || _values.ContainsKey("raster")) {
+                Set("raster", _app.Raster == null ? "auto" : _app.Raster.ToString().ToLowerInvariant());
             }
             if (_values.ContainsKey("text.widths") || _app.TextWidths.ToString() != _widthDefaults) {
                 Set("text.widths", _app.TextWidths.ToString());
@@ -418,6 +442,112 @@ namespace NjTui {
         public void ThemeItems(Menu m) {
             m.Add("Color ~T~heme...", "", "view.themes", "Choose a color scheme with a preview")
                 .Add("Next Theme", "", "view.theme", "Switch to the next color scheme");
+        }
+
+        /// <summary>Menu entries for the themes and the general settings.</summary>
+        public void SettingsItems(Menu m) {
+            ThemeItems(m);
+            m.Add("~S~ettings...", "", "view.settings", "Theme, graphics, big text and the settings of this program");
+        }
+
+        /// <summary>The tabs of the settings dialog that the program adds in front of the common ones.</summary>
+        public readonly List<SettingsPage> SettingsPages = new List<SettingsPage>();
+
+        /// <summary>The settings dialog of every program: the program's own tabs, then General and Big Text. OK applies and
+        /// saves them.</summary>
+        public void AskSettings() {
+            int width = Math.Min(70, _app.Screen.Width - 6);
+            Dialog d = new Dialog("Settings", 0, 0);
+            d.Center(width + 4, 20, _app);
+            TabControl tabs = new TabControl(1, 1, width, 15);
+            List<Action> apply = new List<Action>();
+            for (int i = 0; i < SettingsPages.Count; i++) {
+                List<Control> own = new List<Control>();
+                apply.Add(SettingsPages[i].Build(3, 3, width - 4, own));
+                tabs.AddPage(SettingsPages[i].Title, own.ToArray());
+            }
+
+            // General: theme and block graphics (only what this terminal shows)
+            List<string> names = ThemeNames();
+            ComboBox theme = new ComboBox(20, 3, 26);
+            for (int i = 0; i < names.Count; i++) {
+                theme.Items.Add(Theme.TitleOf(names[i]));
+            }
+            theme.SelectedIndex = Math.Max(0, names.IndexOf(_app.Theme.Name));
+            List<PixelRaster?> rasters = new List<PixelRaster?> { null, PixelRaster.Half, PixelRaster.Quadrant };
+            if (_app.HasSextants) {
+                rasters.Add(PixelRaster.Sextant);
+            }
+            if (_app.HasSixel) {
+                rasters.Add(PixelRaster.Sixel);
+            }
+            ComboBox raster = new ComboBox(20, 5, 26);
+            for (int i = 0; i < rasters.Count; i++) {
+                raster.Items.Add(rasters[i] == null ? "Automatic" : rasters[i] == PixelRaster.Half ? "Half Blocks"
+                    : rasters[i] == PixelRaster.Quadrant ? "Quadrants" : rasters[i] == PixelRaster.Sextant ? "Sextants" : "Sixel");
+            }
+            raster.SelectedIndex = Math.Max(0, rasters.IndexOf(_app.Raster));
+            tabs.AddPage("~G~eneral", new Label(3, 3, "Color ~T~heme", theme), theme,
+                new Label(3, 5, "~B~lock Graphics", raster), raster);
+
+            // Big Text: how the letters of big headings and cells look
+            CheckGroup g = new CheckGroup(3, 2, width - 4, new string[] {
+                "Gre~y~ Steps (else black and white)", "~F~ormed Letters in Text of Two Rows",
+                "~S~eals for Bold and Italic", "Spaced Letters in Text of ~3~ Rows", "Spaced Letters in Text of ~4~ Rows",
+                "Spaced Letters in Text of ~5~ Rows", "Formed Letters in ~H~alf Blocks of Three Rows",
+                "Thi~n~ Italic as Upright Letters with a Seal" }, false);
+            g.Checked[0] = _app.SmoothHeadings;
+            g.Checked[1] = _app.ShapedRows2;
+            g.Checked[2] = _app.StyleSeals;
+            for (int rows = 3; rows <= 5; rows++) {
+                g.Checked[rows] = (_app.SpacedRows & 1 << rows) != 0;
+            }
+            g.Checked[6] = _app.ShapedHalf3;
+            g.Checked[7] = _app.ItalicSeal;
+            List<Control> big = new List<Control> { g };
+            // per size: the bold and italic letters, a seal, or both
+            string[] sizes = new string[] { "Bold and Italic of T~w~o Rows", "Bold and Italic of Th~r~ee Rows",
+                "Bold and Italic of Fo~u~r Rows", "Bold and Italic of F~i~ve Rows" };
+            string[] choices = new string[] { "Default", "Letters", "Seal", "Letters and Seal" };
+            ComboBox[] looks = new ComboBox[4];
+            for (int i = 0; i < looks.Length; i++) {
+                looks[i] = new ComboBox(36, 11 + i, 20);
+                for (int k = 0; k < choices.Length; k++) {
+                    looks[i].Items.Add(choices[k]);
+                }
+                looks[i].SelectedIndex = (int)_app.StyleLookOf(i + 2);
+                big.Add(new Label(3, 11 + i, sizes[i], looks[i]));
+                big.Add(looks[i]);
+            }
+            tabs.AddPage("Bi~g~ Text", big.ToArray());
+
+            tabs.AddTo(d);
+            Button ok = new Button(width - 22, 17, "O~K~", DialogResult.Ok);
+            ok.Default = true;
+            d.Add(ok);
+            d.Add(new Button(width - 12, 17, "Cancel", DialogResult.Cancelled));
+            d.FocusOn(tabs);
+            _app.Exec(d);
+            if (d.Result != DialogResult.Ok) {
+                return;
+            }
+            for (int i = 0; i < apply.Count; i++) {
+                apply[i]?.Invoke();
+            }
+            if (theme.SelectedIndex >= 0 && names[theme.SelectedIndex] != _app.Theme.Name) {
+                _app.SetTheme(ThemeOf(names[theme.SelectedIndex]));
+            }
+            _app.Raster = rasters[raster.SelectedIndex];
+            _app.SmoothHeadings = g.Checked[0];
+            _app.ShapedRows2 = g.Checked[1];
+            _app.StyleSeals = g.Checked[2];
+            _app.SpacedRows = (g.Checked[3] ? 1 << 3 : 0) | (g.Checked[4] ? 1 << 4 : 0) | (g.Checked[5] ? 1 << 5 : 0);
+            _app.ShapedHalf3 = g.Checked[6];
+            _app.ItalicSeal = g.Checked[7];
+            for (int i = 0; i < looks.Length; i++) {
+                _app.SetStyleLook(i + 2, (StyleLook)looks[i].SelectedIndex);
+            }
+            Save();
         }
 
         // ---- keys and about ----

@@ -345,6 +345,7 @@ namespace NjTui {
         public HelpWindow(UiApp app, HelpSystem help) : base(app) {
             View.Help = help;
             View.HelpPage = true;
+            BarFrame = true;
             Title = "Help";
             TitlePrefix = "Help - ";
         }
@@ -352,6 +353,66 @@ namespace NjTui {
         /// <summary>Current topic id.</summary>
         public string TopicId {
             get { return Current.Topic != null ? Current.Topic.Id : ""; }
+        }
+
+        /// <summary>The topic of the Contents button.</summary>
+        public string HomeTopic { get; set; } = "contents";
+
+        /// <summary>The user docked the window at the right or let it float again (true: docked).</summary>
+        public event Action<bool> DockChanged;
+
+        /// <summary>The top row holds the buttons.</summary>
+        public override int InnerTop {
+            get { return 1; }
+        }
+
+        /// <summary>The buttons of the top row, one column between them.</summary>
+        string[] Buttons() {
+            return new string[] { "[ Back ]", "[ Contents ]", Dock == DockSite.Float ? "[ Dock Right ]" : "[ Float ]" };
+        }
+
+        /// <summary>The buttons Back, Contents and Dock Right or Float above the page.</summary>
+        public override void DrawFrameExtras(Screen s) {
+            base.DrawFrameExtras(s);
+            Rect inner = Inner;
+            int y = inner.Y - 1, x = inner.X;
+            s.Fill(new Rect(inner.X, y, inner.W, 1), ' ', BodyAttr);
+            string[] texts = Buttons();
+            for (int i = 0; i < texts.Length && x + texts[i].Length <= inner.X + inner.W; i++) {
+                s.Text(x, y, texts[i], BodyAttr);
+                x += texts[i].Length + 1;
+            }
+        }
+
+        /// <summary>A click on a button of the top row; else as in every Markdown window.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Rect inner = Inner;
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && e.Y == inner.Y - 1 && e.X >= inner.X && e.X < inner.X + inner.W) {
+                int x = inner.X;
+                string[] texts = Buttons();
+                for (int i = 0; i < texts.Length; i++) {
+                    if (e.X >= x && e.X < x + texts[i].Length) {
+                        Press(i);
+                        return true;
+                    }
+                    x += texts[i].Length + 1;
+                }
+            }
+            return base.OnMouse(e);
+        }
+
+        /// <summary>Does what a button of the top row says.</summary>
+        void Press(int button) {
+            if (button == 0) {
+                Current.Back();
+            } else if (button == 1) {
+                Show(HomeTopic);
+            } else {
+                bool dock = Dock == DockSite.Float;
+                App.DockWindow(this, dock ? DockSite.Right : DockSite.Float, 0);
+                App.Activate(this);
+                DockChanged?.Invoke(dock);
+            }
         }
 
         /// <summary>Shows a topic of the help system; false when it does not exist.</summary>

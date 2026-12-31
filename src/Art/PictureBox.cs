@@ -73,8 +73,9 @@ namespace NjTui {
             return 0x1FB00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0);
         }
 
-        /// <summary>A menu with one checked entry per raster, and Automatic (null).</summary>
-        public static Menu KindMenu(string title, Func<PixelRaster?> get, Action<PixelRaster?> set) {
+        /// <summary>A menu with one checked entry per raster, and Automatic (null); with the app, what the terminal cannot
+        /// show is grey.</summary>
+        public static Menu KindMenu(string title, Func<PixelRaster?> get, Action<PixelRaster?> set, UiApp app = null) {
             Menu m = new Menu(title);
             for (int i = 0; i < Texts.Length; i++) {
                 PixelRaster? raster = i == 0 ? null : (PixelRaster)(i - 1);
@@ -82,6 +83,13 @@ namespace NjTui {
                 MenuItem it = m.All[m.All.Count - 1];
                 it.Run = delegate() { set(raster); };
                 it.Checked = delegate() { return get() == raster; };
+                if (app != null && raster == PixelRaster.Sextant) {
+                    it.Enabled = delegate() { return app.HasSextants; };
+                    it.WhyNot = "The terminal shows no sextant characters";
+                } else if (app != null && raster == PixelRaster.Sixel) {
+                    it.Enabled = delegate() { return app.HasSixel; };
+                    it.WhyNot = "The terminal shows no Sixel pictures";
+                }
             }
             return m;
         }
@@ -162,6 +170,8 @@ namespace NjTui {
         public bool Stretch { get; set; }
         /// <summary>The colour around the picture</summary>
         public int Background { get; set; } = 0x000000;
+        /// <summary>Transparent pixels of SetImage show a checkerboard instead of Background (set it before SetImage).</summary>
+        public bool Checkerboard { get; set; }
         /// <summary>Every picture pixel becomes a block of whole size (screen pixels in Sixel, half cells in half
         /// blocks); a picture too big for that is fitted as usual.</summary>
         public bool WholeScale { get; set; }
@@ -235,13 +245,15 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Sets a decoded picture file (any thread); transparent pixels take Background.</summary>
+        /// <summary>Sets a decoded picture file (any thread); transparent pixels take Background or show the checkerboard.</summary>
         public void SetImage(ImageData image) {
             int[] px = new int[image.W * image.H];
+            int square = Math.Max(1, Math.Max(image.W, image.H) / 24);     // about two dozen squares on the longer side
             for (int i = 0; i < px.Length; i++) {
                 int c = image.Argb[i], a = (c >> 24) & 255, mixed = 0;
+                int back = !Checkerboard ? Background : (i % image.W / square + i / image.W / square) % 2 == 0 ? 0x666666 : 0x999999;
                 for (int sh = 0; sh <= 16; sh += 8) {
-                    mixed |= ((((c >> sh) & 255) * a + ((Background >> sh) & 255) * (255 - a)) / 255) << sh;
+                    mixed |= ((((c >> sh) & 255) * a + ((back >> sh) & 255) * (255 - a)) / 255) << sh;
                 }
                 px[i] = mixed;
             }
@@ -292,7 +304,7 @@ namespace NjTui {
                 return null;
             }
             Menu m = new Menu("Picture");
-            foreach (MenuItem kind in BlockCells.KindMenu("Picture", delegate() { return Raster; }, delegate(PixelRaster? r) { Raster = r; }).All) {
+            foreach (MenuItem kind in BlockCells.KindMenu("Picture", delegate() { return Raster; }, delegate(PixelRaster? r) { Raster = r; }, App).All) {
                 m.Add(kind);
             }
             m.Separator();
