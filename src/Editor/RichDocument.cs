@@ -1426,11 +1426,16 @@ namespace NjTui {
                 Split(row, 0);
                 row++;
             }
+            InsertBreak(row);
+            row++;
+            col = 0;
+        }
+
+        /// <summary>Puts a page break paragraph in front of paragraph row.</summary>
+        internal void InsertBreak(int row) {
             RichPar page = New();
             page.Kind = (int)RichKind.Page;
             Pars.Insert(row, page);
-            row++;
-            col = 0;
         }
 
         /// <summary>Puts a table of contents of the heading levels 1 to depth in before the caret's paragraph, or behind it

@@ -525,6 +525,12 @@ namespace TuiDemo {
                         layout.Memo.SetFrame(i, f);
                     }
                 };
+                Menu sheets = new Menu("Sh~e~ets");
+                sheets.Add("~I~nsert Sheet Before", "", null, "An empty sheet before the first one").Do(delegate() {
+                    layout.Memo.InsertSheet(0);
+                    layout.Title = "Layout (" + layout.Memo.PageCount + " Sheets)";
+                });
+                app.Menus.Add(sheets);
                 app.AddWindow(layout);
                 app.DockWindow(layout, DockSite.Editor, 0);
                 return;

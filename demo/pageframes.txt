@@ -3,6 +3,15 @@ expect Picture
 expect Master
 expect Titles
 expect Paragraph 1 has enough
+# an empty sheet in front moves the text and its frames one down, in one step of Undo
+keys \ee
+wait 300
+keys i
+wait 500
+expect (4 Sheets)
+press \x1a
+wait 500
+expect Picture
 click Picture
 wait 700
 press \e[B

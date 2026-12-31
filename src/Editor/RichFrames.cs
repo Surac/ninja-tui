@@ -338,6 +338,82 @@ namespace NjTui {
             Changed();
         }
 
+        /// <summary>Puts an empty sheet in before sheet page (from 0; PageCount: behind the last one) as one step of Undo: the text
+        /// from there on, the frames and the page kinds move one sheet down. Needs PageSetup and the Breaks feature.</summary>
+        public bool InsertSheet(int page, string kind = "") {
+            if (PageSetup == null || !Has(RichFeatures.Breaks)) {
+                return false;
+            }
+            Rewrap();
+            int count = _layout.PageCount;
+            if (page < 0 || page > count) {
+                return false;
+            }
+            int row = _pars.Count - 1;
+            int col = _pars[row].Text.Length;
+            if (page < count) {
+                for (int k = 0; k < _layout.Lines.Count; k++) {
+                    if (_layout.Lines[k].Page == page) {
+                        row = _layout.Lines[k].Par;
+                        col = _layout.Lines[k].At;
+                        break;
+                    }
+                }
+            }
+            if (_pars[row].Table && row > 0 && _pars[row - 1].Table) {
+                return false;                       // a table is not cut in two
+            }
+            _doc.Break();
+            _doc.Begin(_row, _col, "");
+
+            RichPageFrame[] frames = (RichPageFrame[])_doc.PageFrames.Clone();
+            for (int i = 0; i < frames.Length; i++) {
+                if (!frames[i].Master && frames[i].Page >= page) {
+                    frames[i] = frames[i].Clone();
+                    frames[i].Page++;
+                }
+            }
+            _doc.PageFrames = frames;
+            List<string> kinds = new List<string>(_doc.PageKinds);
+            if (page < kinds.Count || !string.IsNullOrEmpty(kind)) {
+                while (kinds.Count < page) {
+                    kinds.Add("");
+                }
+                kinds.Insert(page, kind ?? "");
+                _doc.PageKinds = kinds.ToArray();
+            }
+
+            // one break is enough unless the sheet before has room left for it
+            if (page < count) {
+                if (col > 0) {
+                    _doc.InsertPage(ref row, ref col);
+                } else {
+                    _doc.InsertBreak(row);
+                    row++;
+                }
+                _doc.Touched();
+                Rewrap();
+                if (_layout.PageOf(row) < page + 2) {
+                    _doc.InsertBreak(row);
+                    row++;
+                }
+            } else {
+                _doc.InsertPage(ref row, ref col);
+                _doc.Touched();
+                Rewrap();
+                if (_layout.PageCount < count + 1) {
+                    _doc.InsertPage(ref row, ref col);
+                }
+            }
+            _row = row;
+            _col = col;
+            _ar = -1;
+            _doc.End(_row, _col);
+            SelectedFrame = -1;
+            Changed();
+            return true;
+        }
+
         /// <summary>Puts a frame on top of the others (Features.Frames) and returns its number (-1: not possible).</summary>
         public int AddFrame(RichPageFrame frame) {
             if (!Has(RichFeatures.Frames) || frame == null) {
