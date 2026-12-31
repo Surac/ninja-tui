@@ -11,6 +11,9 @@ namespace NjTui {
             get { return (MarkdownView)Splitter.First; }
         }
         readonly MarkdownView _first = new MarkdownView(0, 0, 1, 1);
+        /// <summary>The window title whatever page is shown (null: TitlePrefix and the page title).</summary>
+        public string FixedTitle { get; set; }
+
         /// <summary>The window title is this and the page title</summary>
         public string TitlePrefix { get; set; } = "";
 
@@ -25,7 +28,7 @@ namespace NjTui {
             HelpContext = "help:using";
             _first.App = app;
             _first.Host = this;
-            _first.TopicShown += delegate(HelpTopic topic) { Title = TitlePrefix + topic.Title; };
+            _first.TopicShown += delegate(HelpTopic topic) { Title = FixedTitle ?? TitlePrefix + topic.Title; };
         }
 
         /// <summary>The box that holds the view or views, laid into the window as it is now.</summary>

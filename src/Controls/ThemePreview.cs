@@ -1,4 +1,4 @@
-// A control that shows a sample of the current theme: menu bar, code, a dialog with a button and the 16 colour slots.
+// A control that shows a sample of the current theme: menu bar, code, a dialog with a button and the 16 color slots.
 using System;
 
 namespace NjTui {
@@ -50,7 +50,7 @@ namespace NjTui {
                 for (int i = 0; i < 16 && 2 + i * 3 + 3 <= Width; i++) {
                     s.Fill(new Rect(x + 2 + i * 3, y + Height - 2, 3, 1), ' ', Color.Attr(i, i));
                 }
-                s.Text(x + 2, y + Height - 1, "the 16 colour slots of the theme", t.EditComment);
+                s.Text(x + 2, y + Height - 1, "the 16 color slots of the theme", t.EditComment);
             }
             s.CursorX = -1;
         }

@@ -48,3 +48,25 @@ keys contents\r
 wait 500
 expect [ Back ] [ Contents ] [ Float ]
 dump
+# F1 is the manual, the Edit menu names its keys
+resize 80 25
+wait 300
+keys \e
+wait 300
+keys \eOP
+wait 500
+expect Help - tui-demo
+expect [ Back ] [ Contents ]
+keys \e
+wait 300
+keys \ee
+wait 300
+expect Ctrl+A
+expect Ctrl+V
+keys \e
+wait 300
+keys \es
+wait 300
+expect Find Next
+expect Ctrl+R
+keys \e

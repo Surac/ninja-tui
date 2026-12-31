@@ -255,8 +255,8 @@ namespace NjTui {
                 .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
                 .Add("Side Panels ~S~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
                 .Separator()
-                .Add("Split ~V~ertically", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
-                .Add("Split ~H~orizontally", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
+                .Add("~S~plit Side by Side", "Ctrl+\\", "view.split", "A second view of the text in a new group to the right").When(HasEditor, "No file is open")
+                .Add("Split Top and Botto~m~", "Ctrl+]", "view.splitdown", "A second view of the text in a new group below").When(HasEditor, "No file is open")
                 .Separator();
             ViewModeItems(m);
             m.Separator()

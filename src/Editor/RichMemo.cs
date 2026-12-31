@@ -4,7 +4,7 @@
 // presets Text, Links, Lists, Tables and All); ToMarkdown and SetMarkdown convert to and from Markdown at that level. It wraps at words, edits like a memo (caret, selection
 // with Shift, Ctrl+Left/Right by word, Home, End, typing, paste, cut, copy, Enter, Backspace, Del), takes the style
 // keys Ctrl+Z and Ctrl+Y (undo and redo), Ctrl+B or Alt+B, Alt+I (Ctrl+I is Tab in a terminal), Ctrl+U or Alt+U,
-// Ctrl+K (link), Alt+R (colour), Ctrl+L, Ctrl+E, Ctrl+R (align, with RichFeatures.Layout; else Ctrl+L is the bullet
+// Ctrl+K (link), Alt+R (colour), Ctrl+L, Ctrl+E (align, with RichFeatures.Layout; else Ctrl+L is the bullet
 // list, as Alt+N always), Tab and Shift+Tab (list depth), Ctrl+Up/Down (paragraphs), Ctrl+Backspace/Del (words), and
 // gives its content as runs: stretches
 // of equal attributes, so a program stores or draws the text its own way. With the Layout feature each paragraph has a
@@ -991,7 +991,7 @@ namespace NjTui {
             if (!Modified) {
                 return true;
             }
-            int r = App.MessageBox("Rich Text", title + " has changes that are not saved.", "~S~ave", "~D~iscard", "Cancel");
+            int r = App.MessageBox("Unsaved Changes", "Save the changes to " + title + "?", "~S~ave", "~D~on't Save", "Cancel");
             if (r == 0) {
                 return SaveOrAsk(false);
             }
@@ -2398,12 +2398,11 @@ namespace NjTui {
                     case 'V':
                         Paste(TextClipboard.Get());
                         return true;
-                    case 'E':
-                    case 'R':
+                    case 'E':                   // Ctrl+R stays free: it is Replace in the programs
                         if (!Has(RichFeatures.Layout)) {
                             break;
                         }
-                        SetAlign(c == 'E' ? RichAlign.Center : RichAlign.Right);
+                        SetAlign(RichAlign.Center);
                         return true;
                     case 'B':
                         ToggleBold();
@@ -2762,6 +2761,21 @@ namespace NjTui {
             }
             _find = x;
             FindNext(false);
+        }
+
+        /// <summary>Asks for a text and its replacement and replaces every place, as one step for Undo.</summary>
+        public void AskReplace() {
+            string x = App.InputBox("Replace", "~T~ext", _find);
+            if (x == null || x.Length == 0) {
+                return;
+            }
+            string with = App.InputBox("Replace", "~W~ith", "");
+            if (with == null) {
+                return;
+            }
+            _find = x;
+            int n = ReplaceAll(new SearchOptions { Find = x, Replace = with });
+            App.Message = n == 0 ? "Not found: " + x : "Replaced " + n + (n == 1 ? " place" : " places") + ".";
         }
 
         /// <summary>Selects the next (or previous) place of the text asked for; without one it asks.</summary>

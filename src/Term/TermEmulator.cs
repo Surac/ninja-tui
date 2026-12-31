@@ -84,7 +84,7 @@ namespace NjTui {
         /// <summary>The emulations: tty, vt52, vt100, ansi, xterm.</summary>
         public static readonly string[] Emulations = { "tty", "vt52", "vt100", "ansi", "xterm" };
         /// <summary>The names of the emulations for menus.</summary>
-        public static readonly string[] EmulationNames = { "TTY (teletype)", "VT52", "VT100 / VT102", "ANSI (BBS, 16 colours)", "xterm (256 and RGB colours)" };
+        public static readonly string[] EmulationNames = { "TTY (teletype)", "VT52", "VT100 / VT102", "ANSI (BBS, 16 colors)", "xterm (256 and RGB colours)" };
 
         /// <summary>DEC Special Graphics for 0x5F-0x7E (VT220 Programmer Reference Manual, table 2-4).</summary>
         const string Graphics = " \u25C6\u2592\u2409\u240C\u240D\u240A\u00B0\u00B1\u2424\u240B\u2518\u2510\u250C\u2514\u253C" +

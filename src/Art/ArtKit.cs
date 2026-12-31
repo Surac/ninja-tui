@@ -309,7 +309,7 @@ namespace NjTui {
              .Separator()
              .Add("~N~avigator", "F8", "art.navigator", "The whole picture with the visible part framed")
              .Add("~L~ayers", "F7", "art.layers", "The layers list").When(delegate() { return LayerModel != null; }, "The program has no layers")
-             .Add("~C~olors", "", "art.colors", "Foreground and background colour, palette, colour models")
+             .Add("~C~olors", "", "art.colors", "Foreground and background color, palette, color models")
              .Add("~T~ools", "", "art.tools", "The tool box")
              .Add("Tool ~O~ptions", "", "art.options", "The options of the active tool")
              .Add("Pre~v~iew", "F9", "art.preview", "The picture at full resolution");

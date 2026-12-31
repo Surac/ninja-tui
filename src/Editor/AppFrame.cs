@@ -39,6 +39,23 @@ namespace NjTui {
         string Selection();
     }
 
+    /// <summary>A window with its own search: the frame's Search commands go to the active one. An EditorWindow of an
+    /// EditorKit and a RichMemo with the focus need not implement it.</summary>
+    public interface IAppSearch {
+        /// <summary>Asks for a text and goes to its next place.</summary>
+        void Find();
+        /// <summary>Goes to the next place of the text asked for last.</summary>
+        void FindNext();
+        /// <summary>Asks for a text and its replacement and replaces.</summary>
+        void Replace();
+    }
+
+    /// <summary>A window that can remove its selection: Edit &gt; Delete goes to the active one.</summary>
+    public interface IAppDelete {
+        /// <summary>Removes the selection; the clipboard stays as it is.</summary>
+        void Delete();
+    }
+
     /// <summary>The frame of a program. Make it after setting UiApp.AppName, set its delegates, add the program's own
     /// commands and menus, then call Run.</summary>
     public sealed class AppFrame {
@@ -52,6 +69,17 @@ namespace NjTui {
 
         /// <summary>The folder the programs of the family share: the clipboard file, and a folder of settings for each.</summary>
         public string ConfigFolder { get; }
+
+        string _homeTopic = "contents";      // where the help starts
+
+        /// <summary>The text of File &gt; New: "~N~ew...", when New asks for the kind of document.</summary>
+        public string NewText { get; set; } = "~N~ew";
+
+        /// <summary>Edit has Paste Plain Text (a program whose documents have no form sets false).</summary>
+        public bool PlainPaste { get; set; } = true;
+
+        /// <summary>Run shows the start window when no file was given and none was recovered.</summary>
+        public bool StartWindow { get; set; }
 
         /// <summary>Makes a new document (null: no File &gt; New).</summary>
         public Action NewDocument { get; set; }
@@ -96,12 +124,17 @@ namespace NjTui {
             app.Command("edit.copy", delegate() { Document?.Copy(); EditorBox?.Copy(); });
             app.Command("edit.paste", delegate() { Document?.Paste(TextClipboard.Get()); EditorBox?.Paste(TextClipboard.Get()); });
             app.Command("edit.pasteplain", delegate() { Document?.PastePlain(TextClipboard.Get()); EditorBox?.Paste(TextClipboard.Get()); });
+            app.Command("edit.delete", delegate() { (_app.ActiveWindow as IAppDelete)?.Delete(); EditorBox?.DeleteSelection(); });
+            app.Command("search.find", Find);
+            app.Command("search.next", FindNext);
+            app.Command("search.replace", Replace);
             app.Command("edit.selectall", delegate() { Document?.SelectAll(); EditorBox?.SelectAll(); });
             app.Command("window.closeall", CloseAll);
             app.Command("view.palette", Palette);
-            app.Command("help.contents", delegate() { OpenHelp("contents"); });
+            app.Command("help.contents", delegate() { OpenHelp(_app.ActiveWindow != null ? _app.ActiveWindow.HelpContext : ""); });
             app.Command("help.context", delegate() { OpenHelp(_app.ActiveWindow != null ? _app.ActiveWindow.HelpContext : ""); });
             Kit.BindKeys();
+            app.Bind("F1", "help.contents");                  // F1 is the manual in every program of a family
             app.Bind("Ctrl+N", "file.new");
             app.Bind("Ctrl+O", "file.open");
             app.Bind("Ctrl+S", "file.save");
@@ -120,7 +153,7 @@ namespace NjTui {
         public Menu FileMenu() {
             Menu m = new Menu("~F~ile");
             if (NewDocument != null) {
-                m.Add("~N~ew", "", "file.new", "An empty document");
+                m.Add(NewText, "Ctrl+N", "file.new", "A new document");
             }
             m.Add("~O~pen...", "", "file.open", "Open a file")
                 .Add("~S~ave", "", "file.save", "Save the document")
@@ -134,18 +167,35 @@ namespace NjTui {
             return m;
         }
 
-        /// <summary>The Edit menu: undo, redo and the clipboard.</summary>
+        /// <summary>The Edit menu: undo, redo, the clipboard, Delete and Select All.</summary>
         public Menu EditMenu() {
             Menu m = new Menu("~E~dit");
-            m.Add("~U~ndo", "", "edit.undo", "Take back the last change")
-                .Add("~R~edo", "", "edit.redo", "Do it again");
+            m.Add("~U~ndo", "Ctrl+Z", "edit.undo", "Take back the last change")
+                .Add("~R~edo", "Ctrl+Y", "edit.redo", "Do it again");
             m.Separator();
-            m.Add("Cu~t~", "", "edit.cut", "Move the selection to the clipboard")
-                .Add("~C~opy", "", "edit.copy", "Copy the selection to the clipboard")
-                .Add("~P~aste", "", "edit.paste", "Put the clipboard in at the cursor")
-                .Add("Paste Pl~a~in Text", "", "edit.pasteplain", "Put the clipboard in without its form");
+            m.Add("Cu~t~", "Ctrl+X", "edit.cut", "Move the selection to the clipboard")
+                .Add("~C~opy", "Ctrl+C", "edit.copy", "Copy the selection to the clipboard")
+                .Add("~P~aste", "Ctrl+V", "edit.paste", "Put the clipboard in at the cursor");
+            if (PlainPaste) {
+                m.Add("Paste Pl~a~in Text", "", "edit.pasteplain", "Put the clipboard in without its form");
+            }
+            m.Add("~D~elete", "", "edit.delete", "Remove the selection")
+                .When(delegate() { return _app.ActiveWindow is IAppDelete || EditorBox != null; }, "Nothing to delete from");
             m.Separator();
-            m.Add("Select A~l~l", "", "edit.selectall", "Select everything");
+            m.Add("Select A~l~l", "Ctrl+A", "edit.selectall", "Select everything");
+            return m;
+        }
+
+        /// <summary>The Search menu: find, find next and replace with their keys. A program with an EditorKit takes the
+        /// kit's SearchMenu, which starts the same way.</summary>
+        public Menu SearchMenu() {
+            _app.Bind("Ctrl+F", "search.find");
+            _app.Bind("F3", "search.next");
+            _app.Bind("Ctrl+R", "search.replace");
+            Menu m = new Menu("~S~earch");
+            m.Add("~F~ind...", "Ctrl+F", "search.find", "Find a text")
+                .Add("Find ~N~ext", "F3", "search.next", "Find the next match")
+                .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text");
             return m;
         }
 
@@ -161,7 +211,7 @@ namespace NjTui {
         /// <summary>The Help menu: the manual, keys and About.</summary>
         public Menu HelpMenu() {
             Menu m = new Menu("~H~elp");
-            m.Add("~C~ontents", "", "help.contents", "The manual")
+            m.Add("~C~ontents", "F1", "help.contents", "The manual")
                 .Add("~K~eys", "", "help.keys", "Every key and what it does")
                 .Add("~A~bout", "", "help.about", "What this program is");
             return m;
@@ -177,6 +227,91 @@ namespace NjTui {
             get {
                 EditorWindow e = _app.ActiveWindow as EditorWindow;
                 return e != null ? e.Current : null;
+            }
+        }
+
+        // ---- search ----
+
+        /// <summary>The rich text with the focus in the active window (null: none).</summary>
+        RichMemo Memo {
+            get { return (_app.ActiveWindow as ControlSurface)?.Focus as RichMemo; }
+        }
+
+        /// <summary>Search &gt; Find.</summary>
+        void Find() {
+            if (_app.ActiveWindow is IAppSearch s) {
+                s.Find();
+            } else {
+                Memo?.AskFind();
+            }
+        }
+
+        /// <summary>Search &gt; Find Next.</summary>
+        void FindNext() {
+            if (_app.ActiveWindow is IAppSearch s) {
+                s.FindNext();
+            } else {
+                Memo?.FindNext(false);
+            }
+        }
+
+        /// <summary>Search &gt; Replace.</summary>
+        void Replace() {
+            if (_app.ActiveWindow is IAppSearch s) {
+                s.Replace();
+            } else {
+                Memo?.AskReplace();
+            }
+        }
+
+        // ---- the start window ----
+
+        /// <summary>The window of a start without a file: New, Open, the recent files and Help.</summary>
+        public void ShowStartWindow() {
+            Dialog d = new Dialog(_app.AppName, 0, 0);
+            int w = Math.Min(70, _app.Screen.Width);
+            int rows = Math.Max(1, Math.Min(Kit.Recent.Count, Dialog.MaxHeight(_app.Screen) - 8));
+            int h = rows + 8;
+            d.Center(w, h, _app);
+            ListBox list = new ListBox(2, 2, w - 4, rows);
+            d.Add(new Label(2, 1, "Recent Files", list));
+            for (int i = 0; i < Kit.Recent.Count; i++) {
+                list.Items.Add(Kit.Recent[i]);
+            }
+            if (Kit.Recent.Count == 0) {
+                list.Items.Add("(none yet)");
+            }
+            list.SelectedIndex = 0;
+            d.Add(list);
+            string chosen = "";
+            list.ItemActivate += delegate(object sender, System.EventArgs args) {
+                if (list.SelectedIndex >= 0 && list.SelectedIndex < Kit.Recent.Count) {
+                    chosen = Kit.Recent[list.SelectedIndex];
+                    d.Close(DialogResult.Ok);
+                }
+            };
+            int x = 2, y = h - 3;
+            string[] texts = new string[] { NewDocument != null ? NewText : null, "~O~pen...", "~H~elp", "~C~lose" };
+            string[] commands = new string[] { "file.new", "file.open", "help.contents", "" };
+            string command = "";
+            for (int i = 0; i < texts.Length; i++) {
+                if (texts[i] == null) {
+                    continue;
+                }
+                Button b = new Button(x, y, texts[i], 0);
+                string run = commands[i];
+                b.Click += delegate(object sender, System.EventArgs args) {
+                    command = run;
+                    d.Close(DialogResult.Ok);
+                };
+                d.Add(b);
+                x += b.Bounds.W + 1;
+            }
+            _app.Exec(d);
+            if (chosen.Length > 0) {
+                Open(chosen);
+            } else if (command.Length > 0) {
+                _app.Execute(command);
             }
         }
 
@@ -284,6 +419,9 @@ namespace NjTui {
             string path = FileDialog.Ask(_app, "Save Selection", new FileDialogOptions { Save = true, Preset = "selection.md", Mask = "*.md" });
             if (path == null) {
                 return;
+            }
+            if (!Path.HasExtension(path)) {
+                path += ".md";                  // Insert File looks for exchange files by their ending
             }
             try {
                 FileGuard.Check(path);
@@ -414,6 +552,9 @@ namespace NjTui {
                     contents.Append("- [").Append(t.Title).Append("](").Append(t.Id).Append(")\n");
                 }
                 _help.AddText("contents", "Contents", contents.ToString());
+                if (_help.Manuals.Count == 1) {         // a contents page with one link says nothing: the manual is the start
+                    _homeTopic = _help.Topics[_help.Manuals[0]].Id;
+                }
                 _help.SortIndex();
             }
             if (_helpWindow == null || !_app.Windows.Contains(_helpWindow)) {
@@ -421,6 +562,8 @@ namespace NjTui {
                     Kit.Set("help.dock", _helpWindow.Dock == DockSite.Float ? "float" : "right");
                 }
                 _helpWindow = new HelpWindow(_app, _help);
+                _helpWindow.HomeTopic = _homeTopic;
+                _helpWindow.FixedTitle = "Help - " + _app.AppName;
                 Rect desk = _app.DesktopArea;
                 _helpWindow.Bounds = new Rect(desk.X + Math.Max(0, desk.W / 2 - 38), desk.Y + 1, Math.Min(desk.W, 76), Math.Max(8, desk.H - 4));
                 _helpWindow.View.External = delegate(string url) { _app.Message = url; };
@@ -435,7 +578,7 @@ namespace NjTui {
             } else {
                 _app.Activate(_helpWindow);
             }
-            _helpWindow.Show(topic != null && _help.Topics.ContainsKey(topic) ? topic : "contents");
+            _helpWindow.Show(!string.IsNullOrEmpty(topic) && topic != "contents" && _help.Topics.ContainsKey(topic) ? topic : _homeTopic);
         }
 
         // ---- the command line and the hand-over ----
@@ -479,6 +622,9 @@ namespace NjTui {
                     Open(files[i]);
                 }
                 Kit.OfferRecovery();
+                if (StartWindow && files.Count == 0 && _app.ActiveWindow == null) {
+                    ShowStartWindow();
+                }
                 _app.Run();
                 Kit.Save();
             } finally {

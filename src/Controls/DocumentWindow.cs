@@ -1,5 +1,5 @@
 // The base of a window that holds a document of the program's own kind: a mark in its tab while it has changes, and
-// Save / Discard / Cancel before it closes or the program ends (AppKit.Exit).
+// Save / Don't Save / Cancel before it closes or the program ends (AppKit.Exit).
 using System;
 
 namespace NjTui {
@@ -64,12 +64,12 @@ namespace NjTui {
             TabTitle = _modified ? (App != null && App.Screen.Ascii ? "* " : "● ") + _name : _name;
         }
 
-        /// <summary>Asks to save a changed document: Save, Discard or Cancel.</summary>
+        /// <summary>Asks to save a changed document: Save, Don't Save or Cancel.</summary>
         public override bool CanClose() {
             if (!_modified) {
                 return true;
             }
-            int r = App.MessageBox("Close", _name + " has changes that are not saved.", "~S~ave", "~D~iscard", "Cancel");
+            int r = App.MessageBox("Unsaved Changes", "Save the changes to " + _name + "?", "~S~ave", "~D~on't Save", "Cancel");
             if (r == 0) {
                 if (!Save()) {
                     return false;

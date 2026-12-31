@@ -1,0 +1,11 @@
+# the start window of a program: New, Open, the recent files and Help
+keys \e[20~
+wait 300
+expect Recent Files
+expect [ New ]
+expect [ Open... ]
+expect [ Help ]
+expect [ Close ]
+keys \en
+wait 300
+expect A new document.

@@ -237,7 +237,7 @@ namespace TuiDemo {
                 app.DockWindow(pane, DockSite.Editor, 0);
                 return;
             }
-            if (what == "frame:") {                    // the frame of a program: its commands and the command list
+            if (what == "frame:" || what == "frame:start") {   // the frame of a program: its commands and the command list
                 app.AppName = "tui-demo";
                 AppFrame frame = new AppFrame(app, "ninja-office", "0.1", "The demo as a program of a family.");
                 frame.OpenFile = delegate(string file) { return true; };
@@ -250,8 +250,14 @@ namespace TuiDemo {
                 app.Menus.Clear();
                 app.Menus.Add(frame.FileMenu());
                 app.Menus.Add(frame.EditMenu());
+                app.Menus.Add(frame.SearchMenu());
                 app.Menus.Add(frame.ViewMenu());
                 app.Menus.Add(frame.HelpMenu());
+                if (what == "frame:start") {                     // F9 shows the start window of a program without a file
+                    frame.NewDocument = delegate() { app.Message = "A new document."; };
+                    app.Command("demo.start", frame.ShowStartWindow);
+                    app.Bind("F9", "demo.start");
+                }
                 return;
             }
             if (what == "cells:") {                    // a sheet whose copies are Markdown tables
