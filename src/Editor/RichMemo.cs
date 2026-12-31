@@ -2454,6 +2454,7 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Tab && !e.Ctrl && !e.Alt && !e.Shift && Has(RichFeatures.TabStops) && p.ImagePath == null) {
                 InsertText("\t");
+                ReportTyped('\t', _row, _col - 1);
                 return true;
             }
             if (e.Alt) {
@@ -2483,6 +2484,7 @@ namespace NjTui {
             switch (e.Code) {
                 case KeyCode.Char:
                     InsertText(e.Ch.ToString());
+                    ReportTyped(e.Ch, _row, _col - 1);
                     return true;
                 case KeyCode.Paste:
                     Paste(e.Text);
@@ -2494,6 +2496,7 @@ namespace NjTui {
                     }
                     if (Has(RichFeatures.Breaks) && e.Shift) {
                         InsertLineBreak();
+                        ReportTyped('\n', _row, _col - 1);
                         return true;
                     }
                     if ((p.Bullet || p.Number) && p.Text.Length == 0) {       // Enter on an empty item ends the list
@@ -2509,6 +2512,7 @@ namespace NjTui {
                         return true;
                     }
                     InsertText("\n");
+                    ReportTyped('\n', _row - 1, _row > 0 ? _pars[_row - 1].Text.Length : -1);
                     return true;
                 case KeyCode.Backspace:
                     _wantX = -1;                        // any key but Up and Down forgets the column

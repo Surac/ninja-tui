@@ -235,6 +235,12 @@ thumb of a scroll bar; a long text moves through the overview as the view moves 
 character is one pixel wide and a line three pixels high, else a cell holds four lines and eight characters as quadrant
 blocks. Editors narrower than 40 columns keep the scroll bar.
 
+## Correcting as you type
+
+`RichMemo.Typed` reports every typed character (`RichTyped`: paragraph, column, character, and the word it ended with
+where that word begins). `RichMemo.Replace(paragraph, column, length, text)` changes that text in an undo step of its
+own, keeps its look and leaves the caret where it was, so Undo brings back exactly what was typed.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

@@ -1,0 +1,14 @@
+# a word is corrected when a blank, a mark or Enter ends it; Ctrl+Z brings back what was typed
+resize 80 25
+wait 500
+keys \e[F
+keys  teh cat
+expect Start the cat
+keys  'teh'.
+expect 'the'.
+keys \x1a
+expect 'teh'.
+keys  teh\r
+keys next
+expect the
+expect next
