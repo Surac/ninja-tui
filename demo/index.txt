@@ -1,0 +1,5 @@
+# the index lists the marked terms in order; typing keeps a mark, an index block follows
+resize 80 25
+wait 500
+expect The Zebra and the apple.
+expect Zebra

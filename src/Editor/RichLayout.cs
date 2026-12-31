@@ -26,7 +26,8 @@ namespace NjTui {
         }
         public int[] X;                                 // column of each character from the text's start, and of the end
         public bool Hyphen;                             // it ends inside a word: a hyphen follows its last character
-        public int Target = -1;                         // of a line of a table of contents: the heading it names
+        public int Target = -1;                         // of a line of a contents or index block: the first paragraph it names
+        public RichEntry Entry;                         // and what it shows
         public RichPar Own;                             // a line outside the text (a footnote): its paragraph
         public List<RichLine> Notes;                    // the footnotes drawn below this line, the rule above them first
         public int NoteAt;                              // the rows from the line's text to the rule
@@ -421,7 +422,7 @@ namespace NjTui {
                 RichPar p = _doc.Pars[i];
                 int n = p.Text.Length, at = 0;
                 bool image = p.ImagePath != null && p.ImageFloat != RichFloat.None;
-                bool flows = p.ImagePath == null && !p.Table && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Contents;
+                bool flows = p.ImagePath == null && !p.Table && !RichDocument.IsBreak(p);
                 if (floating) {
                     for (int f = text.Exclude.Count - 1; f >= 0; f--) {
                         if (text.Exclude[f].Y + text.Exclude[f].H <= row) {
@@ -433,7 +434,7 @@ namespace NjTui {
                     // one line after the other: find its rows and the stretches beside the images that are free there
                     int entry = 0;
                     bool more = true;
-                    List<int> headings = p.Kind == (int)RichKind.Contents ? _doc.ContentsOf(p.Depth) : null;
+                    List<RichEntry> entries = RichDocument.IsDirectory(p) ? _doc.EntriesOf(p) : null;
                     while (more) {
                         int gap = 0, height = p.ImagePath != null ? p.ImageRows : p.Size;
                         if (!flows && !image) {
@@ -542,11 +543,12 @@ namespace NjTui {
                         for (int k = 0; k < (free == null ? 1 : free.Count); k++) {
                             int stretch = free == null ? width - 2 : free[k].W, indent = 0, w = stretch, end = 0;
                             RichLine l;
-                            if (headings != null) {
+                            if (entries != null) {
                                 l = MakeLine(i, 0, 0, stretch, 0);
-                                l.Target = entry < headings.Count ? headings[entry] : -1;
+                                l.Entry = entry < entries.Count ? entries[entry] : null;
+                                l.Target = l.Entry != null ? l.Entry.Paragraphs[0] : -1;
                                 entry++;
-                                more = entry < headings.Count;
+                                more = entry < entries.Count;
                             } else {
                                 if (p.ImagePath == null) {
                                     Margins(p, at, stretch, out indent, out w);
@@ -595,11 +597,12 @@ namespace NjTui {
                     }
                     continue;
                 }
-                if (p.Kind == (int)RichKind.Contents) {
-                    List<int> headings = _doc.ContentsOf(p.Depth);
-                    for (int h = 0; h < Math.Max(1, headings.Count); h++) {
+                if (RichDocument.IsDirectory(p)) {
+                    List<RichEntry> entries = _doc.EntriesOf(p);
+                    for (int h = 0; h < Math.Max(1, entries.Count); h++) {
                         RichLine entry = MakeLine(i, 0, 0, width - 2, 0);
-                        entry.Target = h < headings.Count ? headings[h] : -1;
+                        entry.Entry = h < entries.Count ? entries[h] : null;
+                        entry.Target = entry.Entry != null ? entry.Entry.Paragraphs[0] : -1;
                         Lines.Add(entry);
                     }
                     continue;
@@ -990,8 +993,16 @@ namespace NjTui {
                 s.PutSeal(sealX, y, seal);
                 return;
             }
-            if (p.Kind == (int)RichKind.Contents) {
-                DrawEntry(s, t, l, left + 1, y, Math.Max(1, width - 2), _setup != null && l.Target >= 0 ? PageOf(l.Target).ToString() : null);
+            if (RichDocument.IsDirectory(p)) {
+                string pages = null;
+                for (int i = 0, last = 0; _setup != null && l.Entry != null && i < l.Entry.Paragraphs.Count; i++) {
+                    int number = PageOf(l.Entry.Paragraphs[i]);
+                    if (number != last) {
+                        pages = pages == null ? number.ToString() : pages + ", " + number;
+                        last = number;
+                    }
+                }
+                DrawEntry(s, t, l, left + 1, y, Math.Max(1, width - 2), pages);
                 s.PutSeal(sealX, y, seal);
                 return;
             }
@@ -1044,14 +1055,13 @@ namespace NjTui {
         /// by its level; with a page number, dots lead to it at the right.</summary>
         internal void DrawEntry(Screen s, Theme t, RichLine l, int x, int y, int width, string page) {
             byte a = t.Input;
-            if (l.Target < 0) {
-                const string none = "(no headings)";
+            if (l.Entry == null) {
+                string none = _doc.Pars[l.Par].Kind == (int)RichKind.Index ? "(no entries)" : "(no headings)";
                 s.Text(x, y, none.Length > width ? Hot.Shorten(none, width) : none, a);
                 return;
             }
-            RichPar h = _doc.Pars[l.Target];
-            int indent = Math.Min(2 * (h.Kind - 1), width / 2);
-            string text = (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
+            int indent = Math.Min(l.Entry.Indent, width / 2);
+            string text = l.Entry.Text;
             int room = width - indent - (page == null ? 0 : page.Length + 3);
             if (room < 1) {
                 return;
@@ -1107,13 +1117,6 @@ namespace NjTui {
                 return t.HeadingRgb[Math.Max(1, Math.Min(6, kind)) - 1];
             }
             return kind == 1 ? 0xFFD75F : kind == 2 ? 0x87D7FF : 0xAFD787;
-        }
-
-        /// <summary>The text of a line of a table of contents: the number and the heading it names.</summary>
-        internal string EntryText(RichLine l, out int indent) {
-            RichPar h = _doc.Pars[l.Target];
-            indent = 2 * (h.Kind - 1);
-            return (h.Label != null ? h.Label + " " : "") + h.Text.ToString().Replace(RichDocument.NoteChar.ToString(), "").Replace('\n', ' ').Replace('\t', ' ');
         }
 
         /// <summary>The paragraph and character of the writing mark; the seal under it is hidden (-1: none).</summary>

@@ -126,7 +126,9 @@ namespace NjTui {
         /// <summary>Frames on the sheets that the text flows around (RichPageFrame, with PageSetup)</summary>
         Frames = 8388608,
         /// <summary>Jump marks, numbered captions and cross references that stay up to date</summary>
-        References = 16777216
+        References = 16777216,
+        /// <summary>Index marks and an index of the marked terms</summary>
+        Index = 33554432
     }
 
     /// <summary>How the lines of a paragraph of a RichMemo stand.</summary>
@@ -2140,7 +2142,7 @@ namespace NjTui {
 
         /// <summary>True for a paragraph whose words are checked: running text, not code, images or breaks.</summary>
         static bool Prose(RichPar p) {
-            return p.ImagePath == null && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Code && p.Kind != (int)RichKind.Contents;
+            return p.ImagePath == null && !RichDocument.IsBreak(p) && p.Kind != (int)RichKind.Code && !RichDocument.IsDirectory(p);
         }
 
         /// <summary>Marks the misspelled words of a line whose text's last row is screen row y.</summary>

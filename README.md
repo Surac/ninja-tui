@@ -258,6 +258,14 @@ Ctrl+click and `GoToAnchor` lead to the mark. `Targets()` lists the marked parag
 (`PageSetup`); a program that lays the text out itself calls `RichDocument.UpdateReferences` with its own page numbers.
 In the Markdown the paragraph's line `{anchor="name" caption="Figure"}` stands before it.
 
+## Index
+
+With `RichFeatures.Index`, `MarkIndex(term)` marks the selection or the word at the caret (null: the marked words are the
+term, "": the mark goes), `InsertIndex()` puts in the index block: every term in order (umlauts as their letters,
+DIN 5007-1) with the pages of its marks. A mark is the link `[word](index:term)` in the Markdown and looks like ordinary
+text; the block is the line `[INDEX]`. `IndexEntries()` lists the terms with their paragraphs for programs that build
+their own.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

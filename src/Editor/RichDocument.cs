@@ -34,7 +34,9 @@ namespace NjTui {
         /// <summary>A page break (a paragraph without text; needs RichFeatures.Breaks).</summary>
         Page,
         /// <summary>A table of contents (a paragraph without text; needs RichFeatures.Contents).</summary>
-        Contents
+        Contents,
+        /// <summary>An index of the marked terms (a paragraph without text; needs RichFeatures.Index).</summary>
+        Index
     }
 
     /// <summary>The scheme of the numbers before headings.</summary>
@@ -214,6 +216,9 @@ namespace NjTui {
                         if (!Has(RichFeatures.Link) && IsLink(st)) {
                             st &= (1 << LinkShift) - 1;
                         }
+                        if (!Has(RichFeatures.Index) && (st & IndexBit) != 0) {
+                            st &= (1 << LinkShift) - 1;
+                        }
                         q.Style[c] = st;
                         if (!Has(RichFeatures.Color)) {
                             q.Color[c] = -1;
@@ -233,7 +238,7 @@ namespace NjTui {
                         q.Smooth = true;
                         q.Pixels = null;
                     }
-                    if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : RichFeatures.Blocks)) {
+                    if (q.Kind > 0 && !Has(q.Kind == (int)RichKind.Page ? RichFeatures.Breaks : q.Kind == (int)RichKind.Contents ? RichFeatures.Contents : q.Kind == (int)RichKind.Index ? RichFeatures.Index : RichFeatures.Blocks)) {
                         q.Kind = 0;
                     }
                     if (!Has(RichFeatures.Indent)) {
@@ -294,7 +299,7 @@ namespace NjTui {
 
         /// <summary>The address of a style value (null: none).</summary>
         internal string LinkOf(int style) {
-            int id = style >> LinkShift;
+            int id = (style & ~IndexBit) >> LinkShift;
             return (style & Note) == 0 && id > 0 && id <= _links.Count ? _links[id - 1] : null;
         }
 
@@ -306,7 +311,7 @@ namespace NjTui {
 
         /// <summary>True when a style value is a link's.</summary>
         internal static bool IsLink(int style) {
-            return (style & Note) == 0 && style >> LinkShift > 0;
+            return (style & (Note | IndexBit)) == 0 && style >> LinkShift > 0;
         }
 
         /// <summary>The style of a footnote's character.</summary>
@@ -442,6 +447,10 @@ namespace NjTui {
                     sb.Append(PageMark);
                     continue;
                 }
+                if (q.Kind == (int)RichKind.Index && Has(RichFeatures.Index)) {
+                    sb.Append(IndexMark);
+                    continue;
+                }
                 if (q.Kind == (int)RichKind.Contents && Has(RichFeatures.Contents)) {
                     sb.Append(ContentsMark);
                     if (q.Depth != ContentsLevels) {
@@ -491,6 +500,7 @@ namespace NjTui {
 
         const string PageMark = "<!-- pagebreak -->";
         const string ContentsMark = "[TOC]";
+        const string IndexMark = "[INDEX]";
         const int ContentsLevels = 3;       // the heading levels a table of contents lists when nothing else is said
 
         /// <summary>Writes the line of indents and tab stops that stands before a paragraph.</summary>
@@ -774,7 +784,7 @@ namespace NjTui {
                 md = md.Insert(at + d, "\\");
             } else if (item && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal) || rest.StartsWith("|", StringComparison.Ordinal))
                 || atStart && (h >= 1 && h <= 6 && h < rest.Length && rest[h] == ' ' || rest.StartsWith("> ", StringComparison.Ordinal)
-                    || line == ContentsMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line.StartsWith("<!--", StringComparison.Ordinal)
+                    || line == ContentsMark || line == IndexMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line.StartsWith("<!--", StringComparison.Ordinal)
                     || line.StartsWith("![", StringComparison.Ordinal) || line.StartsWith("{", StringComparison.Ordinal) && line.EndsWith("}", StringComparison.Ordinal)
                     || line.Length >= 3 && (line.Replace("-", "").Length == 0 || line.Replace("*", "").Length == 0 || line.Replace("_", "").Length == 0))) {
                 md = md.Insert(at, "\\");
@@ -996,6 +1006,11 @@ namespace NjTui {
                     q.StyleName = tableStyle;           // the further rows of a styled table
                 } else if (!code) {
                     tableStyle = null;
+                }
+                if (!code && Has(RichFeatures.Index) && line.Trim() == IndexMark) {
+                    q.Kind = (int)RichKind.Index;
+                    Pars.Add(q);
+                    continue;
                 }
                 if (!code && Has(RichFeatures.Contents) && line.Trim().StartsWith(ContentsMark, StringComparison.Ordinal)) {
                     string rest = line.Trim().Substring(ContentsMark.Length);
@@ -1235,7 +1250,7 @@ namespace NjTui {
         /// <summary>Makes paragraph p running text, a heading, a quote or a code line (needs the Blocks feature); tables, images,
         /// rules, breaks and tables of contents keep what they are.</summary>
         public void SetKind(int p, RichKind kind) {
-            if (kind == RichKind.Rule || kind == RichKind.Page || kind == RichKind.Contents || IsBreak(Pars[p])) {
+            if (kind == RichKind.Rule || kind == RichKind.Page || kind == RichKind.Contents || kind == RichKind.Index || IsBreak(Pars[p])) {
                 return;
             }
             SetKindAt(p, kind);
@@ -1277,25 +1292,20 @@ namespace NjTui {
             q.Depth = depth;
         }
 
+        /// <summary>Puts an index block in as InsertContents puts in a table of contents.</summary>
+        internal void InsertIndex(ref int row, ref int col) {
+            InsertPage(ref row, ref col);
+            Own(row - 1).Kind = (int)RichKind.Index;
+        }
+
         /// <summary>The depth of the table of contents in paragraph p (0: the paragraph is none).</summary>
         public int ContentsDepthOf(int p) {
             return Pars[p].Kind == (int)RichKind.Contents ? Pars[p].Depth : 0;
         }
 
-        /// <summary>The headings a table of contents of a depth lists, as paragraph numbers.</summary>
-        internal List<int> ContentsOf(int depth) {
-            List<int> list = new List<int>();
-            for (int i = 0; i < Pars.Count; i++) {
-                if (Pars[i].Kind >= 1 && Pars[i].Kind <= depth) {
-                    list.Add(i);
-                }
-            }
-            return list;
-        }
-
         /// <summary>True for a paragraph that is a line of its own without text: a rule or a page break.</summary>
         internal static bool IsBreak(RichPar p) {
-            return p.Kind == (int)RichKind.Rule || p.Kind == (int)RichKind.Page || p.Kind == (int)RichKind.Contents;
+            return p.Kind == (int)RichKind.Rule || p.Kind == (int)RichKind.Page || IsDirectory(p);
         }
 
         /// <summary>True when s is not empty and only digits.</summary>
@@ -1619,7 +1629,7 @@ namespace NjTui {
         /// <summary>Adds one character with its attributes to a paragraph.</summary>
         void Put(RichPar q, char c, int style, string link, int color) {
             q.Text.Append(c);
-            q.Style.Add(style | (LinkId(link) << LinkShift));
+            q.Style.Add(style | LinkStyle(link));
             q.Color.Add(color);
         }
 
@@ -1751,7 +1761,7 @@ namespace NjTui {
                             q.Color.Add(-1);
                             continue;
                         }
-                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | (LinkId(r.Link) << LinkShift) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
+                        q.Style.Add((r.Bold ? Bold : 0) | (r.Italic ? Italic : 0) | (r.Underline ? Underline : 0) | (r.Strike ? Strike : 0) | LinkStyle(r.Link) | (r.Code ? CodeBg << BgShift : r.Back >= 0 ? (ColorModels.Nearest(r.Back) + 1) << BgShift : 0));
                         q.Color.Add(r.Color);
                     }
                 }
@@ -2308,9 +2318,9 @@ namespace NjTui {
                 for (int i = 0; i < clip.Count; i++) {
                     RichPar q = clip[i].Clone();
                     for (int c = 0; c < q.Style.Count; c++) {
-                        int id = (q.Style[c] & ~Note) >> LinkShift;
+                        int id = (q.Style[c] & ~(Note | IndexBit)) >> LinkShift;
                         if (id > 0) {
-                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note)) | LinkId(from._links[id - 1]) << LinkShift;
+                            q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit)) | LinkId(from._links[id - 1]) << LinkShift;
                             _notes = _notes || (q.Style[c] & Note) != 0;
                         }
                     }
@@ -2517,9 +2527,9 @@ namespace NjTui {
                 RichPar q = part.Pars[i];
                 q.Epoch = _epoch;
                 for (int c = 0; c < q.Style.Count; c++) {          // the addresses of links are numbered per document
-                    int id = (q.Style[c] & ~Note) >> LinkShift;
+                    int id = (q.Style[c] & ~(Note | IndexBit)) >> LinkShift;
                     if (id > 0) {
-                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note)) | LinkId(part._links[id - 1]) << LinkShift;
+                        q.Style[c] = (q.Style[c] & (((1 << LinkShift) - 1) | Note | IndexBit)) | LinkId(part._links[id - 1]) << LinkShift;
                         _notes = _notes || (q.Style[c] & Note) != 0;
                     }
                 }

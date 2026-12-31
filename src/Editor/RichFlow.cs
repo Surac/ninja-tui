@@ -176,19 +176,20 @@ namespace NjTui {
                         par++;
                         continue;
                     }
-                    if (p.ImagePath != null || p.Table || RichDocument.IsBreak(p) || p.Kind == (int)RichKind.Contents) {
+                    if (p.ImagePath != null || p.Table || RichDocument.IsBreak(p)) {
                         row = Math.Max(row, floor);                 // a block goes below the floating images
                     }
-                    if (p.Kind == (int)RichKind.Contents) {
+                    if (RichDocument.IsDirectory(p)) {
                         // the entries go on over frames; at counts those already placed
                         if (row >= f.Height - RichLayout.RowsOf(notes)) {
                             break;                  // the frame is full: the next one
                         }
-                        List<int> headings = doc.ContentsOf(p.Depth);
+                        List<RichEntry> entries = doc.EntriesOf(p);
                         foreach (Rect free in Free(room, row, 1)) {
                             Placed entry = new Placed();
                             entry.Line = _layout.MakeLine(par, 0, 0, free.W, 0);
-                            entry.Line.Target = at < headings.Count ? headings[at] : -1;
+                            entry.Line.Entry = at < entries.Count ? entries[at] : null;
+                            entry.Line.Target = at < entries.Count ? entries[at].Paragraphs[0] : -1;
                             entry.X = free.X;
                             entry.Y = row;
                             entry.Width = free.W;
@@ -196,7 +197,7 @@ namespace NjTui {
                             at++;
                             break;
                         }
-                        if (at >= headings.Count && at > 0) {
+                        if (at >= entries.Count && at > 0) {
                             par++;
                             at = 0;
                         }
@@ -366,13 +367,8 @@ namespace NjTui {
                 if (l.Y + l.Line.Height <= firstRow || l.Y >= firstRow + rows) {
                     continue;
                 }
-                if (l.Line.Own == null && doc.Pars[l.Line.Par].Kind == (int)RichKind.Contents) {
-                    string page = null;
-                    int hf, hc, hr;
-                    if (l.Line.Target >= 0 && CellOf(l.Line.Target, 0, out hf, out hc, out hr)) {
-                        page = PageNumber != null ? PageNumber(hf) : (hf + 1).ToString();
-                    }
-                    _layout.DrawEntry(s, t, l.Line, x + l.X, y + l.Y - firstRow, l.Width, page);
+                if (l.Line.Own == null && RichDocument.IsDirectory(doc.Pars[l.Line.Par])) {
+                    _layout.DrawEntry(s, t, l.Line, x + l.X, y + l.Y - firstRow, l.Width, PagesOf(l.Line));
                     continue;
                 }
                 // DrawLine keeps a column of margin on both sides of the width it is given
@@ -407,7 +403,7 @@ namespace NjTui {
                 if (p.ImagePath != null) {
                     o.ImagePath = p.ImagePath;
                     o.ImageAlt = p.ImageAlt;
-                } else if (p.Kind == (int)RichKind.Contents) {
+                } else if (RichDocument.IsDirectory(p)) {
                     Entry(o, l);
                 } else if (p.Kind != (int)RichKind.Rule && p.Kind != (int)RichKind.Page) {
                     Characters(o, l, p);
@@ -425,17 +421,12 @@ namespace NjTui {
 
         /// <summary>The characters of a line of a table of contents, as Draw shows them.</summary>
         void Entry(RichFlowLine o, Placed l) {
-            if (l.Line.Target < 0) {
-                Plain(o, "(no headings)", l.X, -1, false);
+            if (l.Line.Entry == null) {
+                Plain(o, o.Kind == RichKind.Index ? "(no entries)" : "(no headings)", l.X, -1, false);
                 return;
             }
-            int hf, hc, hr, indent;
-            string page = null;
-            if (CellOf(l.Line.Target, 0, out hf, out hc, out hr)) {
-                page = PageNumber != null ? PageNumber(hf) : (hf + 1).ToString();
-            }
-            string text = _layout.EntryText(l.Line, out indent);
-            indent = Math.Min(indent, l.Width / 2);
+            string page = PagesOf(l.Line), text = l.Line.Entry.Text;
+            int indent = Math.Min(l.Line.Entry.Indent, l.Width / 2);
             int room = l.Width - indent - (page == null ? 0 : page.Length + 3);
             if (room < 1) {
                 return;
@@ -447,6 +438,22 @@ namespace NjTui {
                 Plain(o, new string('.', Math.Max(0, dots)), l.X + indent + text.Length + 1, -1, false);
                 Plain(o, page, l.X + l.Width - page.Length, -1, false);
             }
+        }
+
+        /// <summary>The pages of the frames the paragraphs of an entry line stand in (null: none placed).</summary>
+        string PagesOf(RichLine line) {
+            string pages = null, last = null;
+            for (int i = 0; line.Entry != null && i < line.Entry.Paragraphs.Count; i++) {
+                int frame, column, row;
+                if (CellOf(line.Entry.Paragraphs[i], 0, out frame, out column, out row)) {
+                    string number = PageNumber != null ? PageNumber(frame) : (frame + 1).ToString();
+                    if (number != last) {
+                        pages = pages == null ? number : pages + ", " + number;
+                        last = number;
+                    }
+                }
+            }
+            return pages;
         }
 
         /// <summary>The mark before the text and the characters of a line.</summary>
