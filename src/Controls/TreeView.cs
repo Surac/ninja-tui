@@ -8,6 +8,18 @@ using System.Collections.Generic;
 
 namespace NjTui {
 
+    /// <summary>The check box of a tree node.</summary>
+    public enum TreeCheck {
+        /// <summary>No box.</summary>
+        None,
+        /// <summary>An empty box.</summary>
+        Unchecked,
+        /// <summary>A checked box.</summary>
+        Checked,
+        /// <summary>Some of what is below is checked.</summary>
+        Mixed
+    }
+
     /// <summary>One node of a tree.</summary>
     public sealed class TreeNode {
         /// <summary>The text of the node.</summary>
@@ -16,6 +28,12 @@ namespace NjTui {
         public char Icon { get; set; }
         /// <summary>A changed value: the row is marked with colour, 100 just now, falling to 0</summary>
         public int Heat { get; set; }
+        /// <summary>The check box before the node (TreeView.CheckToggled).</summary>
+        public TreeCheck Check { get; set; }
+        /// <summary>The box cannot be switched; the row shows gray.</summary>
+        public bool CheckDisabled { get; set; }
+        /// <summary>A short text at the right edge of the row, as a size (null: none); left out where the row is narrow.</summary>
+        public string Note { get; set; }
         /// <summary>The child nodes.</summary>
         public List<TreeNode> Children { get; } = new List<TreeNode>();
         /// <summary>The node is expanded.</summary>
@@ -87,6 +105,9 @@ namespace NjTui {
         public event EventHandler AfterSelect;
         /// <summary>A node opens: a chance to fill its children</summary>
         public Action<TreeNode> Expanding { get; set; }
+        /// <summary>The user switched the box of a node (Space or a click): the node already has its new state; the program
+        /// sets what follows from it, as the boxes above and below.</summary>
+        public Action<TreeNode> CheckToggled { get; set; }
         /// <summary>Enter on a branch activates it instead of opening it</summary>
         public bool ActivateBranches { get; set; }
         /// <summary>A branch is to open (true) or close: the program does it (and may build the tree again); null: the node's Open flips</summary>
@@ -239,6 +260,17 @@ namespace NjTui {
             Rebuild();
         }
 
+        /// <summary>Switches the box of a node as the user does: checked to empty, empty or mixed to checked. False when the
+        /// node has no box or it cannot be switched.</summary>
+        public bool Toggle(TreeNode n) {
+            if (n == null || n.Check == TreeCheck.None || n.CheckDisabled) {
+                return false;
+            }
+            n.Check = n.Check == TreeCheck.Checked ? TreeCheck.Unchecked : TreeCheck.Checked;
+            CheckToggled?.Invoke(n);
+            return true;
+        }
+
         /// <summary>Right/Left on a row: open (or go to the first child) / close (or go to the parent).</summary>
         void FoldRow(int k, bool open) {
             if (k < 0 || k >= _rows.Count) {
@@ -285,10 +317,11 @@ namespace NjTui {
             }
         }
 
-        /// <summary>The text of a row: indentation, the open/close mark, the icon, the text.</summary>
+        /// <summary>The text of a row: indentation, the open/close mark, the check box, the icon, the text.</summary>
         public static string RowText(TreeNode n, bool ascii) {
             string mark = n.Branch ? (n.Open ? (ascii ? "-" : "▾") : (ascii ? "+" : "▸")) : " ";
-            return new string(' ', n.Depth * 2) + mark + " " + (n.Icon != '\0' ? n.Icon + " " : "") + n.Text;
+            string box = n.Check == TreeCheck.None ? "" : n.Check == TreeCheck.Checked ? "[x] " : n.Check == TreeCheck.Mixed ? "[-] " : "[ ] ";
+            return new string(' ', n.Depth * 2) + mark + " " + box + (n.Icon != '\0' ? n.Icon + " " : "") + n.Text;
         }
 
         /// <summary>Draws the visible rows and the scroll lane.</summary>
@@ -304,18 +337,34 @@ namespace NjTui {
                 s.Fill(new Rect(Bounds.X, Bounds.Y + i, tw, 1), ' ', a);
                 if (k < _rows.Count) {
                     string text = RowText(_rows[k], s.Ascii);
-                    if (text.Length > tw - 1) {
-                        text = text.Substring(0, Math.Max(0, tw - 2)) + "…";
+                    string note = _rows[k].Note;
+                    int room = tw - 1;
+                    if (!string.IsNullOrEmpty(note) && room - note.Length - 2 >= 8) {
+                        room -= note.Length + 2;       // a blank before the note and one behind it
+                    } else {
+                        note = null;
                     }
-                    s.Text(Bounds.X + 1, Bounds.Y + i, text, a);
+                    if (text.Length > room) {
+                        text = text.Substring(0, Math.Max(0, room - 1)) + "…";
+                    }
+                    bool gray = _rows[k].Check != TreeCheck.None && _rows[k].CheckDisabled && k != Nav.Selected;
+                    byte ink = gray ? (byte)((a & 0xF0) | Color.DarkGray) : a;
+                    s.Text(Bounds.X + 1, Bounds.Y + i, text, ink);
+                    if (note != null) {
+                        s.Text(Bounds.X + tw - 1 - note.Length, Bounds.Y + i, note, ink);
+                    }
+                    for (int c = 0; gray && t.DisabledRgb >= 0 && c < tw - 1; c++) {
+                        s.SetFgRgb(Bounds.X + 1 + c, Bounds.Y + i, t.DisabledRgb);
+                    }
                     int mark = _rows[k].Depth * 2;
                     if (_rows[k].Branch && mark < text.Length && mark + 1 < tw) {
                         s.Picture(Bounds.X + 1 + mark, Bounds.Y + i, 1, IconPicture.Of(text[mark]));
                     }
-                    if (_rows[k].Icon != '\0' && mark + 2 < text.Length && mark + 3 < tw) {
-                        s.Picture(Bounds.X + 3 + mark, Bounds.Y + i, 1, IconPicture.Of(_rows[k].Icon));
+                    int icon = mark + 2 + (_rows[k].Check == TreeCheck.None ? 0 : 4);
+                    if (_rows[k].Icon != '\0' && icon < text.Length && icon + 1 < tw) {
+                        s.Picture(Bounds.X + 1 + icon, Bounds.Y + i, 1, IconPicture.Of(_rows[k].Icon));
                     }
-                    int rgb = RowRgb != null && !(k == Nav.Selected && Focused) ? RowRgb(k) : -1;
+                    int rgb = RowRgb != null && !gray && !(k == Nav.Selected && Focused) ? RowRgb(k) : -1;
                     for (int c = 0; rgb >= 0 && c < text.Length && c + 1 < tw; c++) {
                         s.SetFgRgb(Bounds.X + 1 + c, Bounds.Y + i, rgb);
                     }
@@ -343,7 +392,7 @@ namespace NjTui {
             }
         }
 
-        /// <summary>Tree keys: + - * besides the list keys.</summary>
+        /// <summary>Tree keys: + - * and Space (check box) besides the list keys.</summary>
         public override bool OnKey(KeyEvent e) {
             if (KeyHook != null && KeyHook(e)) {
                 return true;
@@ -358,6 +407,11 @@ namespace NjTui {
                         SetOpen(n, e.Ch == '+');
                     }
                     Nav.Fit(true);              // a key on the selected node shows it
+                    return true;
+                }
+                if (e.Ch == ' ' && n.Check != TreeCheck.None) {
+                    Toggle(n);
+                    Nav.Fit(true);
                     return true;
                 }
             }
@@ -396,6 +450,11 @@ namespace NjTui {
                 if (n.Branch && e.X == markX) {
                     Nav.Move(k);
                     SetOpen(n, !n.Open);
+                    return true;
+                }
+                if (e.Button == 0 && n.Check != TreeCheck.None && e.X >= markX + 2 && e.X <= markX + 4) {
+                    Nav.Move(k);
+                    Toggle(n);
                     return true;
                 }
             }

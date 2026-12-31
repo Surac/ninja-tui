@@ -350,6 +350,22 @@ namespace NjTui {
             return all.Length - 1;
         }
 
+        /// <summary>Puts several frames on top of the others in one step of Undo, as the columns of one text, and returns the
+        /// number of the first (-1: not possible).</summary>
+        public int AddFrames(IList<RichPageFrame> frames) {
+            if (!Has(RichFeatures.Frames) || frames == null || frames.Count == 0) {
+                return -1;
+            }
+            int first = _doc.PageFrames.Length;
+            RichPageFrame[] all = new RichPageFrame[first + frames.Count];
+            _doc.PageFrames.CopyTo(all, 0);
+            for (int i = 0; i < frames.Count; i++) {
+                all[first + i] = frames[i].Kept();
+            }
+            PutFrames(all, "");
+            return first;
+        }
+
         /// <summary>Gives frame i another place, size or content.</summary>
         public void SetFrame(int i, RichPageFrame frame) {
             if (i < 0 || i >= _doc.PageFrames.Length || frame == null) {

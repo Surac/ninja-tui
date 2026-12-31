@@ -1,0 +1,16 @@
+# check boxes of a tree: Space switches the selected node, a disabled one stays, sizes stand at the right
+resize 80 25
+wait 500
+expect [-] Kernel
+expect [x] Core
+expect [ ] Files
+expect 3.9K
+keys \e[B
+keys \x20
+expect [x] Core
+keys \e[B
+keys \x20
+expect [x] Files
+expect Files on
+click [x] Files
+expect [ ] Files

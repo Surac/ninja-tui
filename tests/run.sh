@@ -49,6 +49,7 @@ script wave wave:demo/wave.vcd
 script semantic demo/semantic.c
 script overview overview:demo/overview.c
 script calendar calendar:month
+script checks checks:
 script typed typed:demo/typed.md
 script hyphen hyphen:demo/hyphen.md
 script refs refs:demo/refs.md
