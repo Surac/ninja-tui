@@ -1,0 +1,16 @@
+# the reduced view at the right: a click at its lower end scrolls there, a drag goes back up
+resize 80 25
+expect alpha1(
+absent omega_end
+keys \e[<0;74;19M
+wait 200
+keys \e[<0;74;19m
+wait 700
+absent alpha1(
+keys \e[<0;74;19M
+wait 200
+keys \e[<32;74;3M
+wait 200
+keys \e[<0;74;3m
+wait 700
+expect alpha1(

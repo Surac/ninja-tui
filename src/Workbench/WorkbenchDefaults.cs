@@ -34,6 +34,7 @@ namespace NjTui {
             Command("view.whitespace", delegate() { ToggleEditorOption(2); });
             Command("view.ruler", delegate() { ToggleEditorOption(3); });
             Command("view.wrapguide", WrapGuideDialog);
+            Command("view.overview", delegate() { ToggleEditorOption(4); });
             Command("view.split", delegate() { SplitEditorView(false); });
             Command("view.splitdown", delegate() { SplitEditorView(true); });
             Command("view.panes.columns", delegate() { SplitViews(ViewSplit.Columns); });
@@ -96,8 +97,10 @@ namespace NjTui {
                 o.WordWrap = !o.WordWrap;
             } else if (which == 2) {
                 o.ShowWhitespace = !o.ShowWhitespace;
-            } else {
+            } else if (which == 3) {
                 o.Ruler = !o.Ruler;
+            } else {
+                o.Overview = !o.Overview;
             }
             for (int i = 0; i < Windows.Count; i++) {
                 EditorWindow v = Windows[i] as EditorWindow;
@@ -401,6 +404,7 @@ namespace NjTui {
                 Entry(m, "Word Wrap", "view.wordwrap", "long lines continue on the next rows", delegate() { return o.WordWrap; });
                 Entry(m, "Visible Spaces and Tabs", "view.whitespace", "spaces as ·, tabs as →", delegate() { return o.ShowWhitespace; });
                 Entry(m, "Ruler", "view.ruler", "a column ruler above the text", delegate() { return o.Ruler; });
+                Entry(m, "Source Overview", "view.overview", "the whole text reduced, in place of the scroll bar", delegate() { return o.Overview; });
                 Entry(m, "Wrap Guide...", "view.wrapguide", "a line at the column where lines should end", delegate() { return o.WrapGuide > 0; });
                 m.Separator();
             }

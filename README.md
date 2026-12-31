@@ -226,6 +226,15 @@ and [ZMODEM](https://gallium.inria.fr/~doligez/zmodem/zmodem.txt); Frank da Cruz
 [Kermit Protocol Manual](https://www.kermitproject.org/protocol/kproto.pdf). `tests/transfer.sh` runs them against
 lrzsz, G-Kermit and C-Kermit (part of `tests/run.sh`; a missing program skips its cases).
 
+## Source overview
+
+`EditorOptions.Overview` (settings key `overview`, View > Source Overview, off by default) puts a reduced view of the
+whole text in place of the vertical scroll bar of the source editor: 12 columns at the right, the lines in the colors of
+the highlighting, the part in view shaded. A click brings the line to the middle of the view, a drag scrolls like the
+thumb of a scroll bar; a long text moves through the overview as the view moves through the text. With Sixel pictures a
+character is one pixel wide and a line three pixels high, else a cell holds four lines and eight characters as quadrant
+blocks. Editors narrower than 40 columns keep the scroll bar.
+
 ## Sheets
 
 `SheetBox` shows an `ISheetModel`; `SheetWindow.Tabs` is a row of sheet names under it (click, a menu per tab,

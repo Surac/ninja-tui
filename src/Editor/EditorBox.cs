@@ -20,6 +20,16 @@ namespace NjTui {
         public Action<int> BreakClick;
     }
 
+    /// <summary>What the mouse does while its button is down in the editor.</summary>
+    enum EditorDrag {
+        /// <summary>Nothing</summary>
+        None,
+        /// <summary>It selects text</summary>
+        Select,
+        /// <summary>It scrolls by the overview</summary>
+        Overview
+    }
+
     /// <summary>The text editor as a control: for a dialog, or in an EditorWindow.</summary>
     public sealed partial class EditorBox : Control, ISplittable {
         TextMarks _marks = new TextMarks();
@@ -109,7 +119,7 @@ namespace NjTui {
         int _lastL;
         int _lastC;
         int _wantCol = -1;              // column kept by up/down moves
-        bool _mouseSel;
+        EditorDrag _drag;
         /// <summary>Empty editor.</summary>
         public EditorBox(UiApp app, EditorOptions options) {
             App = app;
@@ -242,6 +252,12 @@ namespace NjTui {
 
         /// <summary>Vertical scroll bar: lines of the file.</summary>
         public void VScroll(out int total, out int top, out int visible) {
+            if (OverviewWidth > 0) {
+                total = 0;              // the overview takes the scroll bar's place
+                top = 0;
+                visible = 0;
+                return;
+            }
             total = Lines.Count;
             top = TopL;
             visible = TextArea.H;
@@ -975,7 +991,7 @@ namespace NjTui {
             get {
                 Rect r = Inner;
                 int g = GutterWidth;
-                return new Rect(r.X + g, r.Y, r.W - g, r.H);
+                return new Rect(r.X + g, r.Y, r.W - g - OverviewWidth, r.H);
             }
         }
 
@@ -3554,6 +3570,7 @@ namespace NjTui {
                     line++;
                 }
             }
+            DrawOverview(s, t);
             DrawGuide(s, r, t);
             DrawRuler(s, r, gw, t);
             if (EmptyHint != null && Lines.Count == 1 && Lines[0].Length == 0 && !ReadOnly) {
@@ -3646,8 +3663,23 @@ namespace NjTui {
                 TopSub = 0;
                 return true;
             }
-            if (!r.Contains(e.X, e.Y) && !_mouseSel) {
+            if (_drag == EditorDrag.Overview) {
+                if (e.Mouse == MouseKind.Release) {
+                    _drag = EditorDrag.None;
+                    App.Capture = null;
+                } else {
+                    OverviewDrag(e.Y - r.Y);
+                }
+                return true;
+            }
+            if (!r.Contains(e.X, e.Y) && _drag != EditorDrag.Select) {
                 return false;
+            }
+            if (e.Mouse == MouseKind.Press && e.Button == 0 && OverviewWidth > 0 && e.X >= TextArea.X + TextArea.W) {
+                _drag = EditorDrag.Overview;
+                App.Capture = this;
+                OverviewPress(e.Y - r.Y);
+                return true;
             }
             int l, from, to;
             bool onText = RowAt(e.Y - r.Y, out l, out from, out to);
@@ -3672,11 +3704,11 @@ namespace NjTui {
                     AnchorL = CurL;             // Shift+click keeps the anchor MoveTo set: the selection grows to the click
                     AnchorC = CurC;
                 }
-                _mouseSel = true;
+                _drag = EditorDrag.Select;
                 App.Capture = this;
                 return true;
             }
-            if (e.Mouse == MouseKind.Drag && _mouseSel) {
+            if (e.Mouse == MouseKind.Drag && _drag == EditorDrag.Select) {
                 if (e.Y < r.Y || e.Y >= r.Y + r.H) {
                     // dragged above or below the window: the selection grows one line past the shown ones (not to the end)
                     int edge, ef, et;
@@ -3689,8 +3721,8 @@ namespace NjTui {
                 ScrollToCursor();
                 return true;
             }
-            if (e.Mouse == MouseKind.Release && _mouseSel) {
-                _mouseSel = false;
+            if (e.Mouse == MouseKind.Release && _drag == EditorDrag.Select) {
+                _drag = EditorDrag.None;
                 App.Capture = null;
                 return true;
             }

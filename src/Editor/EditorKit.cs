@@ -264,6 +264,7 @@ namespace NjTui {
                 .Add("~W~ord Wrap", "", "view.wordwrap", "Continue long lines on the next rows").Check(delegate() { return Options.WordWrap; })
                 .Add("White~s~pace", "", "view.whitespace", "Show spaces and tabs").Check(delegate() { return Options.ShowWhitespace; })
                 .Add("R~u~ler", "", "view.ruler", "A column ruler above the text").Check(delegate() { return Options.Ruler; })
+                .Add("Source ~O~verview", "", "view.overview", "The whole text reduced, in place of the scroll bar").Check(delegate() { return Options.Overview; })
                 .Add("Indent ~G~uides", "", "view.indentguides", "A thin line on every indent level").Check(delegate() { return Options.IndentGuides; })
                 .Separator()
                 .Add("Wrap Guide ~O~ff", "", "view.guide0", "No line where lines should end").Check(delegate() { return Options.WrapGuide == 0; })
@@ -671,7 +672,7 @@ namespace NjTui {
             guide.Value = own ? 3 : o.WrapGuide == 132 ? 2 : o.WrapGuide == 80 ? 1 : 0;
             page.Add(new GroupBox("Wrap Guide", guide));
             page.Add(guide);
-            CheckGroup view = new CheckGroup(33, 5, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes" }, false);
+            CheckGroup view = new CheckGroup(33, 5, 22, new string[] { "~L~ine Numbers", "~W~ord Wrap", "W~h~itespace", "~R~uler", "Indent ~G~uides", "~A~uto Indent", "Auto ~P~airs", "Tab ~C~ompletes", "Sourc~e~ Overview" }, false);
             view.Checked[0] = o.LineNumbers;
             view.Checked[1] = o.WordWrap;
             view.Checked[2] = o.ShowWhitespace;
@@ -680,6 +681,7 @@ namespace NjTui {
             view.Checked[5] = o.AutoIndent;
             view.Checked[6] = o.AutoPairs;
             view.Checked[7] = o.TabComplete;
+            view.Checked[8] = o.Overview;
             page.Add(new GroupBox("View", view));
             page.Add(view);
             tabs.AddPage("Ge~n~eral", page.ToArray());
@@ -712,6 +714,7 @@ namespace NjTui {
             o.AutoIndent = view.Checked[5];
             o.AutoPairs = view.Checked[6];
             o.TabComplete = view.Checked[7];
+            o.Overview = view.Checked[8];
             widths();
             return d.Result;
         }

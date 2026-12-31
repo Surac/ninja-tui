@@ -74,6 +74,8 @@ namespace NjTui {
         public bool WordWrap { get; set; } = false;
         /// <summary>Spaces as a middle dot, tabs as an arrow, line ends as ↵ (also inside a selection)</summary>
         public bool ShowWhitespace { get; set; } = false;
+        /// <summary>A reduced view of the whole text at the right, in place of the vertical scroll bar</summary>
+        public bool Overview { get; set; } = false;
         /// <summary>Typing ( [ { " ' adds the closing character; the matching bracket is marked</summary>
         public bool AutoPairs { get; set; } = true;
         /// <summary>A column ruler above the text</summary>
@@ -89,7 +91,7 @@ namespace NjTui {
 
         /// <summary>
         /// The options a user sets, as key=value lines for a settings file: tab_size, indent_size, use_tabs, wrap_guide,
-        /// line_numbers, word_wrap, whitespace, ruler, indent_guides, auto_indent, auto_pairs, tab_complete.
+        /// line_numbers, word_wrap, whitespace, overview, ruler, indent_guides, auto_indent, auto_pairs, tab_complete.
         /// </summary>
         public void ToSettings(List<string> into) {
             into.Add("tab_size=" + TabSize.ToString(CultureInfo.InvariantCulture));
@@ -99,6 +101,7 @@ namespace NjTui {
             into.Add("line_numbers=" + (LineNumbers ? "true" : "false"));
             into.Add("word_wrap=" + (WordWrap ? "true" : "false"));
             into.Add("whitespace=" + (ShowWhitespace ? "true" : "false"));
+            into.Add("overview=" + (Overview ? "true" : "false"));
             into.Add("ruler=" + (Ruler ? "true" : "false"));
             into.Add("indent_guides=" + (IndentGuides ? "true" : "false"));
             into.Add("auto_indent=" + (AutoIndent ? "true" : "false"));
@@ -119,6 +122,7 @@ namespace NjTui {
                 case "line_numbers": LineNumbers = on; return true;
                 case "word_wrap": WordWrap = on; return true;
                 case "whitespace": ShowWhitespace = on; return true;
+                case "overview": Overview = on; return true;
                 case "ruler": Ruler = on; return true;
                 case "indent_guides": IndentGuides = on; return true;
                 case "auto_indent": AutoIndent = on; return true;
