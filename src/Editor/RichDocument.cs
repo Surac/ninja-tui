@@ -432,11 +432,10 @@ namespace NjTui {
                 }
                 if (q.ImagePath != null) {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
-                    bool angle = q.ImagePath.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
                     if (IsFormula(q)) {
                         sb.Append("$$").Append(q.ImageAlt).Append("$$");
                     } else {
-                        sb.Append("![").Append(q.ImageAlt).Append("](").Append(angle ? "<" + q.ImagePath + ">" : q.ImagePath).Append(q.ImageTitle).Append(')');
+                        sb.Append("![").Append(q.ImageAlt).Append("](").Append(Destined(q.ImagePath)).Append(q.ImageTitle).Append(')');
                     }
                     int natural = 4, columns;
                     if (IsFormula(q)) {
@@ -926,11 +925,10 @@ namespace NjTui {
                 string open = null, close = null;
                 if (level == 0 && r.Link != null && Has(RichFeatures.Link)) {
                     // a destination with blanks or brackets stands in angle brackets (CommonMark, link destination)
-                    bool angle = r.Link.IndexOfAny(new char[] { ' ', '(', ')' }) >= 0;
                     open = "[";
                     string title;
                     _titles.TryGetValue(r.Link, out title);
-                    close = "](" + (angle ? "<" + r.Link + ">" : r.Link) + title + ")";
+                    close = "](" + Destined(r.Link) + title + ")";
                 } else if (level == 1 && r.Underline && Has(RichFeatures.Underline)) {
                     open = "<u>";
                     close = "</u>";
@@ -1024,12 +1022,18 @@ namespace NjTui {
             if (angle) {
                 from++;
             }
-            int end = s.IndexOf(angle ? '>' : ')', from);
+            int end = angle ? from : s.IndexOf(')', from);
+            if (angle) {                                        // the first ">" without a backslash closes
+                while (end < s.Length && s[end] != '>') {
+                    end += s[end] == '\\' && end + 1 < s.Length ? 2 : 1;
+                }
+                end = end < s.Length ? end : -1;
+            }
             int blank = angle ? (end >= 0 && end + 1 < s.Length && s[end + 1] == ' ' ? end + 1 : -1) : s.IndexOf(' ', from);
             if (blank >= 0 && blank + 1 < s.Length && (angle || end < 0 || blank < end) && (s[blank + 1] == '"' || s[blank + 1] == '\'')) {
                 int quote = s.IndexOf(s[blank + 1] + ")", blank + 2, StringComparison.Ordinal);
                 if (quote >= 0) {
-                    address = s.Substring(from, (angle ? end : blank) - from);
+                    address = angle ? Unbracketed(s.Substring(from, end - from)) : s.Substring(from, blank - from);
                     title = s.Substring(blank, quote + 1 - blank);
                     after = quote + 2;
                     return true;
@@ -1038,9 +1042,38 @@ namespace NjTui {
             if (end < 0 || angle && (end + 1 >= s.Length || s[end + 1] != ')')) {
                 return false;
             }
-            address = s.Substring(from, end - from);
+            address = angle ? Unbracketed(s.Substring(from, end - from)) : s.Substring(from, end - from);
             after = end + (angle ? 2 : 1);
             return true;
+        }
+
+        /// <summary>A destination as it is written: with blanks or brackets in angle brackets, where "&lt;", "&gt;" and a
+        /// backslash before one of them get a backslash (CommonMark, link destination).</summary>
+        static string Destined(string address) {
+            if (address.IndexOfAny(new char[] { ' ', '(', ')' }) < 0 && !address.StartsWith("<", StringComparison.Ordinal)) {
+                return address;
+            }
+            StringBuilder sb = new StringBuilder("<");
+            for (int i = 0; i < address.Length; i++) {
+                char c = address[i];
+                if (c == '<' || c == '>' || c == '\\' && (i + 1 >= address.Length || "<>\\".IndexOf(address[i + 1]) >= 0)) {
+                    sb.Append('\\');
+                }
+                sb.Append(c);
+            }
+            return sb.Append('>').ToString();
+        }
+
+        /// <summary>The address of what stood between angle brackets.</summary>
+        static string Unbracketed(string written) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < written.Length; i++) {
+                if (written[i] == '\\' && i + 1 < written.Length && "<>\\".IndexOf(written[i + 1]) >= 0) {
+                    i++;
+                }
+                sb.Append(written[i]);
+            }
+            return sb.ToString();
         }
 
         /// <summary>Where the next run of exactly n backticks starts at or after from (-1: none).</summary>

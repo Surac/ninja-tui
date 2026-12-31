@@ -449,6 +449,9 @@ namespace NjTui {
         /// <summary>Gives the terminal to another program, waits for it to end and takes the screen back. Returns its exit
         /// code (-1: it could not be started).</summary>
         public int RunOutside(System.Diagnostics.ProcessStartInfo start) {
+            if (CommandWindow.NoProcesses) {        // a fuzzer presses the keys: nothing is started
+                return -1;
+            }
             bool open = _open;
             if (open) {
                 Close();

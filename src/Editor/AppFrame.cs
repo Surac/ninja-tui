@@ -3,8 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
+using NjTui.Testing;
 
 namespace NjTui {
 
@@ -364,10 +366,12 @@ namespace NjTui {
 
         // ---- the command line and the hand-over ----
 
-        /// <summary>Runs the program: --help, --version, --edit FILE (opens the file that another program handed over) and
-        /// files to open; attach (null: none) gets the program on its terminal before the loop. Returns the exit code.</summary>
-        public int Run(string[] args, ITerminal terminal, Action attach) {
+        /// <summary>Runs the program: --help, --version, --edit FILE (opens the file that another program handed over, of
+        /// any kind OpenFile takes; a missing one is made) and files to open; attach (null: none) gets the UI before it
+        /// starts. Returns the exit code.</summary>
+        public int Run(string[] args, ITerminal terminal, Action<UiApp> attach) {
             List<string> files = new List<string>();
+            bool edit = false;
             for (int i = 0; i < args.Length; i++) {
                 if (args[i] == "--version") {
                     Stdio.Out.WriteLine(_app.AppName + " " + Kit.Version);
@@ -377,18 +381,29 @@ namespace NjTui {
                     Stdio.Out.WriteLine("usage: " + _app.AppName + " [--edit] [FILE...]");
                     return 0;
                 }
-                if (args[i] != "--edit") {          // the file of --edit is opened like any other
+                if (args[i] == "--edit") {          // the file of --edit is opened like any other
+                    edit = true;
+                } else {
                     files.Add(args[i]);
                 }
             }
             _app.CrashLog = Path.Combine(Path.GetTempPath(), _app.AppName + "-crash.log");
             Kit.Load();
+            if (edit && files.Count > 0 && !File.Exists(files[0])) {
+                try {
+                    FileGuard.Check(files[0]);
+                    File.WriteAllText(files[0], "");
+                } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                    Stdio.Error.WriteLine(_app.AppName + ": " + e.Message);
+                    return 1;
+                }
+            }
+            attach?.Invoke(_app);
             _app.Open(terminal);
             try {
                 for (int i = 0; i < files.Count; i++) {
                     Open(files[i]);
                 }
-                attach?.Invoke();
                 Kit.OfferRecovery();
                 _app.Run();
                 Kit.Save();
@@ -398,28 +413,111 @@ namespace NjTui {
             return 0;
         }
 
-        /// <summary>Lets another program of the family edit an exchange text: it is written to a file, the program runs on
-        /// this terminal with "--edit FILE", and what it saved comes back. Null: the program could not be run.</summary>
+        /// <summary>Lets another program of the family edit an exchange text: it is written to a file in ConfigFolder, the
+        /// program from this program's folder runs on this terminal with "--edit FILE", and what it saved comes back. Null:
+        /// it could not be run (Message says why).</summary>
         public string EditOutside(string program, string text) {
-            string file = Path.Combine(Path.GetTempPath(), _app.AppName + "-" + Environment.ProcessId + "-edit.md");
+            string self = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? program + ".exe" : program);
+            if (!File.Exists(self)) {
+                _app.Message = program + " is not installed beside this program (" + self + ").";
+                return null;
+            }
+            string file = Path.Combine(ConfigFolder, _app.AppName, "edit-" + Environment.ProcessId + ".md");
             try {
                 FileGuard.Check(file);
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
                 File.WriteAllText(file, text);
-                string self = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? program + ".exe" : program);
                 ProcessStartInfo start = new ProcessStartInfo(self);
                 start.ArgumentList.Add("--edit");
                 start.ArgumentList.Add(file);
-                if (_app.RunOutside(start) != 0) {
-                    _app.Message = program + " could not be run.";
-                    return null;
-                }
-                string result = File.ReadAllText(file);
+                int code = _app.RunOutside(start);
+                string result = code == 0 ? File.ReadAllText(file) : null;
                 File.Delete(file);
+                if (code != 0) {
+                    _app.Message = code < 0 ? program + " could not be started." : program + " ended with error " + code + ".";
+                }
                 return result;
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
                 _app.Message = e.Message;
                 return null;
             }
+        }
+
+        // ---- the command word --fuzz-ui ----
+
+        /// <summary>A program as a fuzz target: each session in a fresh folder with copies of the files.</summary>
+        sealed class Target : IFuzzTarget {
+            public string Work, ConfigVariable;
+            public List<string> Files = new List<string>();
+            public Func<string[], ITerminal, Action<UiApp>, int> Program;
+            int _sessions;
+
+            /// <inheritdoc/>
+            public void Run(VirtualTerminal term, string[] args, Action<UiApp> attach) {
+                string dir = Path.Combine(Work, "s" + _sessions++);
+                FileGuard.Check(dir);
+                if (Directory.Exists(dir)) {
+                    Directory.Delete(dir, true);
+                }
+                Directory.CreateDirectory(dir);
+                for (int i = 0; i < Files.Count; i++) {
+                    File.Copy(Files[i], Path.Combine(dir, Path.GetFileName(Files[i])));
+                }
+                Directory.SetCurrentDirectory(dir);
+                Environment.SetEnvironmentVariable("HOME", dir);
+                Environment.SetEnvironmentVariable(ConfigVariable, Path.Combine(dir, "config"));
+                Program(args, term, delegate(UiApp app) {
+                    app.CrashLog = Path.Combine(dir, app.AppName + "-crash.log");
+                    attach(app);
+                });
+            }
+        }
+
+        /// <summary>The command word --fuzz-ui of a program: random input on a virtual terminal, writes kept in the output
+        /// folder, no other programs started. args begin with "--fuzz-ui"; program makes a new program and runs it (args,
+        /// terminal, attach, as Run takes them); menuLetters are the Alt letters of its menus. 0 without findings, 1 with,
+        /// 2 for a wrong call.</summary>
+        public static int Fuzz(string[] args, string family, string menuLetters, Func<string[], ITerminal, Action<UiApp>, int> program) {
+            FuzzOptions o = new FuzzOptions();
+            Target t = new Target { Program = program, ConfigVariable = family.ToUpperInvariant().Replace('-', '_') + "_CONFIG" };
+            for (int i = 1; i < args.Length; i++) {
+                string a = args[i];
+                bool value = i + 1 < args.Length;
+                if (a == "--seconds" && value) {
+                    o.Seconds = double.Parse(args[++i], CultureInfo.InvariantCulture);
+                } else if (a == "--seed" && value) {
+                    o.Seed = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                } else if (a == "--out" && value) {
+                    o.OutDir = args[++i];
+                } else if (a == "--size" && value) {
+                    string[] wh = args[++i].Split('x');
+                    o.Width = int.Parse(wh[0], CultureInfo.InvariantCulture);
+                    o.Height = int.Parse(wh[1], CultureInfo.InvariantCulture);
+                } else if (a == "--events" && value) {
+                    o.SessionEvents = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                } else if (a == "--replay" && value) {
+                    o.Replay = Path.GetFullPath(args[++i]);
+                } else if (a.StartsWith("-", StringComparison.Ordinal)) {
+                    Stdio.Error.WriteLine("--fuzz-ui: unknown option " + a);
+                    return 2;
+                } else {
+                    t.Files.Add(Path.GetFullPath(a));
+                }
+            }
+            o.OutDir = Path.GetFullPath(o.OutDir);
+            t.Work = Path.Combine(o.OutDir, "work");
+            List<string> names = new List<string>();
+            for (int i = 0; i < t.Files.Count; i++) {
+                names.Add(Path.GetFileName(t.Files[i]));
+            }
+            o.Args = names.ToArray();
+            o.MenuLetters = menuLetters;
+            CommandWindow.NoProcesses = true;
+            Environment.SetEnvironmentVariable("NJTUI_CLIPBOARD", "off");
+            FileGuard.Root = o.OutDir;
+            FuzzResult r = new UiFuzzer(t, o).Run();
+            Stdio.Out.WriteLine("events " + r.Events + ", sessions " + r.Sessions + ", quits " + r.Quits + ", findings " + r.Findings + (r.Hang ? " (stopped at a hang)" : ""));
+            return r.Findings > 0 ? 1 : 0;
         }
     }
 }
