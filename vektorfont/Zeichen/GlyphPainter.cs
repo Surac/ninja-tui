@@ -11,21 +11,12 @@ namespace FontMischer {
         Sixel
     }
 
-    // Font that is tried first; the others fill the gaps
-    internal enum Typeface {
-        HandForm,
-        Helvetica,
-        Unifont
-    }
-
     // Where the form of a character comes from
     internal enum FormOrigin {
         HandForm,
         Vector,
         Geometry,
         Symbol,
-        Helvetica,
-        Unifont,
         Nothing
     }
 
@@ -58,15 +49,13 @@ namespace FontMischer {
         private readonly SixelRaster sixel;
         // The same size in the regular style, for signs
         private GlyphPainter upright;
-        private readonly Typeface face;
         private readonly BlockFont.FontStyle style;
         private readonly CellSpec cell = new CellSpec();
         private readonly Dictionary<int, byte[,]> cache = new Dictionary<int, byte[,]>();
 
         // Prepares a size: cells for block graphics, pixels for Sixel; throws an ArgumentException if the box is too small
-        internal GlyphPainter(ViewKind kind, int width, int height, BlockFont.FontStyle style, Typeface face) {
+        internal GlyphPainter(ViewKind kind, int width, int height, BlockFont.FontStyle style) {
             Kind = kind;
-            this.face = face;
             this.style = style;
             if (kind == ViewKind.Sixel) {
                 // The renderer needs at least two cells, so half of the box is one cell
@@ -151,10 +140,7 @@ namespace FontMischer {
             if (SignForms.Render(codePoint, probe) != null) {
                 return FormOrigin.Symbol;
             }
-            if (HerosForms.Render(codePoint, BlockFont.FontStyle.Regular, probe) != null) {
-                return FormOrigin.Helvetica;
-            }
-            return UnifontForms.Render(codePoint, probe) != null ? FormOrigin.Unifont : FormOrigin.Nothing;
+            return FormOrigin.Nothing;
         }
 
         // Returns the character whose form is used
@@ -168,7 +154,7 @@ namespace FontMischer {
             byte[,] box;
             if (!cache.TryGetValue(codePoint, out box)) {
                 box = null;
-                if (face == Typeface.HandForm && Kind != ViewKind.Sixel) {
+                if (Kind != ViewKind.Sixel) {
                     // Signs look the same in every style
                     box = HandSymbols.Find(Kind, CellsWide, CellsHigh, codePoint, Rows, Columns);
                     box = box ?? DistinctForms.Find(Kind, CellsWide, CellsHigh, codePoint >= 0x2000 ? 0 : (int)style, codePoint, Rows, Columns);
@@ -197,10 +183,10 @@ namespace FontMischer {
 
         // Tries the sources one after the other; the order depends on the chosen font
         private byte[,] Draw(int codePoint) {
-            if (style != BlockFont.FontStyle.Regular && face == Typeface.HandForm && codePoint < 0x10000 && (BlockRenderer.IsSign(FindModel(codePoint)) || codePoint == 0x2211 || codePoint == 0x220f)) {
+            if (style != BlockFont.FontStyle.Regular && codePoint < 0x10000 && (BlockRenderer.IsSign(FindModel(codePoint)) || codePoint == 0x2211 || codePoint == 0x220f)) {
                 // Signs look the same in every style, also the sum and the product, which share the form of a Greek letter
                 if (upright == null) {
-                    upright = new GlyphPainter(Kind, Kind == ViewKind.Sixel ? Columns : CellsWide, Kind == ViewKind.Sixel ? Rows : CellsHigh, BlockFont.FontStyle.Regular, face);
+                    upright = new GlyphPainter(Kind, Kind == ViewKind.Sixel ? Columns : CellsWide, Kind == ViewKind.Sixel ? Rows : CellsHigh, BlockFont.FontStyle.Regular);
                 }
                 return upright.Render(codePoint);
             }
@@ -211,43 +197,20 @@ namespace FontMischer {
             if (codePoint == MixModel.UnprintableCode || codePoint == MixModel.SubstituteCode) {
                 return Spread(codePoint == MixModel.SubstituteCode ? SymbolForms.RenderSubstitute(cell) : SymbolForms.Render((char)codePoint, cell), 1);
             }
-            byte[,] box = null;
-            if (face != Typeface.Unifont) {
-                char model = FindModel(codePoint);
-                bool drawn = codePoint < 0x10000 && BlockRenderer.HasCharacter(model);
-                if (face == Typeface.HandForm && drawn) {
-                    return RenderHandForm(model);
-                }
-                box = RenderGeometry(codePoint);
-                if (box == null && face == Typeface.HandForm) {
-                    box = ConvertInk(SignForms.Render(codePoint, cell));
-                }
-                if (box == null && face == Typeface.Helvetica) {
-                    box = ConvertInk(HerosForms.Render(codePoint, style, cell));
-                }
-                if (box == null && drawn) {
-                    box = RenderHandForm(model);
-                }
-                if (box == null && codePoint < 0x10000) {
-                    bool[,] symbol = SymbolForms.Render((char)codePoint, cell);
-                    box = symbol == null ? null : Spread(symbol, 1);
-                }
-                // In block graphics the bitmap font is easier to read than a scaled outline
-                if (box == null && Kind == ViewKind.Sixel) {
-                    box = ConvertInk(HerosForms.Render(codePoint, style, cell));
-                }
+            char model = FindModel(codePoint);
+            if (codePoint < 0x10000 && BlockRenderer.HasCharacter(model)) {
+                return RenderHandForm(model);
             }
-            if (box == null && face == Typeface.Unifont && Kind != ViewKind.Sixel) {
-                // The thin lines of the bitmap get lost in small boxes
-                box = RenderGeometry(codePoint);
-            }
+            byte[,] box = RenderGeometry(codePoint);
             if (box == null) {
-                box = ConvertInk(UnifontForms.Render(codePoint, cell));
+                box = ConvertInk(SignForms.Render(codePoint, cell));
             }
-            if (box == null) {
-                box = RenderGeometry(codePoint);
+            if (box == null && codePoint < 0x10000) {
+                bool[,] symbol = SymbolForms.Render((char)codePoint, cell);
+                box = symbol == null ? null : Spread(symbol, 1);
             }
-            return box == null ? new byte[Rows, Columns] : box;
+            // a character without a form of its own shows the replacement character
+            return box ?? Spread(SymbolForms.RenderSubstitute(cell), 1);
         }
 
         // Converts shares of ink to the levels of the box

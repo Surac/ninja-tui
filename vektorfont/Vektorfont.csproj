@@ -5,8 +5,4 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="daten/unifont.hex.gz" LogicalName="unifont.hex.gz" />
-    <EmbeddedResource Include="daten/heros.txt.gz" LogicalName="heros.txt.gz" />
-  </ItemGroup>
 </Project>

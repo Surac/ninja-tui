@@ -18,7 +18,7 @@ namespace Vektorfont {
         // Width and height count terminal cells, with Sixel they count pixels; throws an ArgumentException if the size has no room for the style
         public VectorFont(FontRaster raster, int width, int height, bool bold, bool italic) {
             BlockFont.FontStyle style = (bold ? BlockFont.FontStyle.Bold : BlockFont.FontStyle.Regular) | (italic ? BlockFont.FontStyle.Italic : BlockFont.FontStyle.Regular);
-            painter = new GlyphPainter((ViewKind)(int)raster, width, height, style, Typeface.HandForm);
+            painter = new GlyphPainter((ViewKind)(int)raster, width, height, style);
         }
 
         // Pixels of a character box
