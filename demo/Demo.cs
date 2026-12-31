@@ -54,6 +54,14 @@ namespace TuiDemo {
             if (c.Text.StartsWith("=", StringComparison.Ordinal)) {     // no formulas here: flag them
                 c.Seal = new Seal('!', Color.Attr(Color.White, Color.Red), true);
             }
+            if (c.Text.StartsWith("@", StringComparison.Ordinal)) {     // an object that draws itself
+                c.PaintRows = 3;
+                c.Paint = delegate(Screen s, Rect r, byte attr) {
+                    s.Text(r.X, r.Y, "/-----\\", attr);
+                    s.Text(r.X, r.Y + 1, "| box |", attr);
+                    s.Text(r.X, r.Y + 2, "\\-----/", attr);
+                };
+            }
             return c;
         }
 
@@ -253,11 +261,43 @@ namespace TuiDemo {
                 model.SetText(0, 1, "Euro");
                 model.SetText(1, 0, "Rent");
                 model.SetText(1, 1, "900");
+                model.SetText(9, 2, "@box");
                 cells.Box.Model = model;
                 cells.Box.ExchangeKind = "demo";
                 cells.Box.CopyFull = delegate(int row, int column, int lastRow, int lastColumn) { return "demo 1"; };
                 app.AddWindow(cells);
                 app.DockWindow(cells, DockSite.Editor, 0);
+                return;
+            }
+            if (what == "form:") {                     // a form as a control beside a list
+                DockingPane pane = new DockingPane(app, "Cards", 62, 10);
+                ListBox names = new ListBox(1, 1, 18, 8);
+                names.Items.Add("Anna");
+                names.Items.Add("Ben");
+                names.Anchor = Anchor.Left | Anchor.Top | Anchor.Bottom;
+                FormBox form = new FormBox(20, 1, 40, 8);
+                form.Anchor = Anchor.Left | Anchor.Top | Anchor.Right;
+                form.Changed += delegate(FormField changed) { app.Message = "Changed " + changed.Name + ": " + changed.Text + changed.Value; };
+                Action show = delegate() {
+                    List<FormField> fields = new List<FormField>();
+                    fields.Add(FormField.TextLine("name", "~N~ame", names.SelectedIndex == 0 ? "Anna" : "Ben"));
+                    fields.Add(FormField.Switch("member", "~M~ember", names.SelectedIndex == 0));
+                    fields.Add(FormField.Choice("kind", "~K~ind", 0, "Private", "Business"));
+                    fields.Add(FormField.TextBlock("note", "N~o~te of the Card with a Long Label", "", 4));
+                    for (int i = 1; i <= names.SelectedIndex * 8; i++) {
+                        fields.Add(FormField.TextLine("extra" + i, "Extra " + i, "value " + i));
+                    }
+                    form.Fields = fields;
+                };
+                names.SelectedIndexChanged += delegate(object sender, System.EventArgs args) {
+                    show();
+                };
+                names.SelectedIndex = 0;
+                show();
+                pane.Add(names);
+                pane.Add(form);
+                app.AddWindow(pane);
+                app.DockWindow(pane, DockSite.Editor, 0);
                 return;
             }
             if (what == "checks:") {                   // a tree with check boxes and sizes

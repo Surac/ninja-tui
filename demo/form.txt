@@ -1,0 +1,21 @@
+# a form as a control: beside a list, it follows the selection, scrolls itself and cuts long labels
+resize 80 25
+wait 500
+expect Name
+expect Anna
+expect Private
+expect …
+keys \t
+keys x
+expect Changed name
+dump
+keys \e[Z
+keys \e[B
+wait 300
+expect Extra 1
+absent Extra 8
+keys \t
+keys \t\t\t\t\t\t\t\t\t\t\t
+wait 300
+expect Extra 8
+dump

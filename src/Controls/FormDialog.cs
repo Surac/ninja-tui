@@ -237,7 +237,8 @@ namespace NjTui {
                     if (f.Kind == FormKind.File || (f.Kind == FormKind.Color && f.AllowNone)) {
                         hot = surface.Controls[surface.Controls.Count - 1];
                     }
-                    surface.Add(new Label(2, y, f.Label, hot));
+                    string label = Hot.Length(f.Label) > labelW ? Hot.Shorten(f.Label, Math.Max(3, labelW - 1)) : f.Label;
+                    surface.Add(new Label(2, y, label, hot));
                 }
                 surface.Add(c);
                 f.Parts.Clear();
@@ -509,6 +510,164 @@ namespace NjTui {
                 }
             }
             return false;
+        }
+    }
+
+    /// <summary>A form of labeled fields as a control: it lies in a window like any control, beside a list for example,
+    /// and scrolls itself; Tab walks its fields and leaves it after the last one.</summary>
+    public sealed class FormBox : Control {
+        /// <summary>The surface that holds the field controls; its frame would lie just outside the box.</summary>
+        sealed class Surface : ControlSurface {
+            /// <summary>The box the surface belongs to.</summary>
+            public FormBox Box;
+
+            /// <inheritdoc/>
+            public override bool FocusShown {
+                get { return Box.Parent != null && Box.Parent.Focus == Box && Box.Parent.FocusShown; }
+            }
+
+            /// <summary>Draws the fields, the focused one last, and keeps it in sight.</summary>
+            public void DrawFields(Screen s) {
+                ScrollToFocus();
+                SyncFocus();
+                for (int i = 0; i < Controls.Count; i++) {
+                    Controls[i].Layout();
+                    if (Controls[i] != Focus) {
+                        Controls[i].DrawState(s);
+                    }
+                }
+                if (Focus != null) {
+                    Focus.DrawState(s);
+                }
+            }
+
+            /// <summary>The rows all fields take.</summary>
+            public int Rows {
+                get { return ContentRows(); }
+            }
+
+            /// <summary>A mouse event inside the box.</summary>
+            public bool Mouse(KeyEvent e) {
+                return RouteMouse(e);
+            }
+        }
+
+        readonly Surface _surface = new Surface();
+        List<FormField> _fields = new List<FormField>();
+        bool _readOnly;
+        int _width = -1;                    // the width the controls were made for (-1: make them)
+
+        /// <summary>Runs on every change of a field by the user.</summary>
+        public event Action<FormField> Changed;
+
+        /// <summary>The text shown while there are no fields.</summary>
+        public string EmptyText { get; set; } = "";
+
+        /// <summary>A form box at a position with a size in cells.</summary>
+        public FormBox(int x, int y, int w, int h) {
+            Left = x;
+            Top = y;
+            Width = w;
+            Height = h;
+            Focusable = true;
+            _surface.Box = this;
+        }
+
+        /// <summary>The fields shown; setting them (any number and kinds) makes the controls again, from the top. To show new
+        /// values of the same fields, change them and set the list again.</summary>
+        public List<FormField> Fields {
+            get { return _fields; }
+            set {
+                _fields = value ?? new List<FormField>();
+                _surface.ScrollY = 0;
+                _width = -1;
+            }
+        }
+
+        /// <summary>The fields show their values and take no changes; the arrow and page keys scroll.</summary>
+        public bool ReadOnly {
+            get { return _readOnly; }
+            set {
+                _readOnly = value;
+                _width = -1;
+            }
+        }
+
+        /// <summary>Makes the controls for the box as it is now, when the fields or its width changed.</summary>
+        void Arrange() {
+            _surface.App = App;
+            _surface.Bounds = new Rect(Bounds.X - 1, Bounds.Y - 1, Bounds.W + 1, Bounds.H + 2);
+            if (_width == Bounds.W) {
+                return;
+            }
+            _width = Bounds.W;
+            int at = _surface.Focus == null ? -1 : _surface.ControlList.IndexOf(_surface.Focus);
+            _surface.ControlList.Clear();
+            _surface.Focus = null;
+            FormRows.Build(_surface, App, _fields, Math.Max(24, Bounds.W - 1), 1, delegate(FormField f) {
+                Changed?.Invoke(f);
+            });
+            if (at >= 0 && at < _surface.Controls.Count && _surface.Controls[at].Focusable) {
+                _surface.Focus = _surface.Controls[at];
+            }
+            if (_readOnly) {
+                for (int i = 0; i < _surface.Controls.Count; i++) {
+                    _surface.Controls[i].Enabled = false;
+                }
+                _surface.Focus = null;
+            }
+        }
+
+        /// <summary>Draws the fields, or the empty text.</summary>
+        public override void Draw(Screen s) {
+            Arrange();
+            byte body = Parent.BodyAttr;
+            s.Fill(Bounds, ' ', body);
+            Rect clip = s.Clip;
+            int x = Math.Max(clip.X, Bounds.X), y = Math.Max(clip.Y, Bounds.Y);
+            int right = Math.Min(clip.X + clip.W, Bounds.X + Bounds.W), bottom = Math.Min(clip.Y + clip.H, Bounds.Y + Bounds.H);
+            s.Clip = new Rect(x, y, Math.Max(0, right - x), Math.Max(0, bottom - y));
+            if (_fields.Count == 0) {
+                s.Text(Bounds.X + 1, Bounds.Y, Hot.Shorten(EmptyText, Math.Max(0, Bounds.W - 2)), body);
+            }
+            _surface.DrawFields(s);
+            int total = _surface.Rows;
+            if (total > Bounds.H) {
+                ScrollLane.DrawV(s, App.Theme, Bounds.X + Bounds.W - 1, Bounds.Y, Bounds.H, body >> 4, total, _surface.ScrollY, Bounds.H);
+            }
+            s.Clip = clip;
+        }
+
+        /// <summary>Keys go to the focused field; Tab past the last one, Esc and Enter go on to the window.</summary>
+        public override bool OnKey(KeyEvent e) {
+            Arrange();
+            if (_readOnly) {
+                int step = e.Code == KeyCode.Up ? -1 : e.Code == KeyCode.Down ? 1
+                    : e.Code == KeyCode.PgUp ? -Bounds.H : e.Code == KeyCode.PgDn ? Bounds.H : 0;
+                _surface.ScrollY = Math.Max(0, Math.Min(_surface.ScrollY + step, _surface.Rows - Bounds.H));
+                return step != 0;
+            }
+            if (e.Code == KeyCode.Tab) {
+                Control before = _surface.Focus;
+                int from = _surface.ControlList.IndexOf(before);
+                _surface.MoveFocus(e.Shift ? -1 : 1);
+                int to = _surface.ControlList.IndexOf(_surface.Focus);
+                if (e.Shift ? to >= from : to <= from) {
+                    _surface.Focus = before;       // at an end: the window's next control
+                    return false;
+                }
+                return true;
+            }
+            return _surface.OnKey(e);
+        }
+
+        /// <summary>Mouse events go to the fields; the wheel scrolls.</summary>
+        public override bool OnMouse(KeyEvent e) {
+            Arrange();
+            if (e.Mouse == MouseKind.Press && Parent != null) {
+                Parent.FocusOn(this);
+            }
+            return _surface.Mouse(e);
         }
     }
 

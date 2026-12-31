@@ -56,6 +56,12 @@ namespace NjTui {
 
     /// <summary>What a cell shows; the default value is an empty cell.</summary>
     public struct SheetCell {
+        /// <summary>Draws an object in place of the text (a formula, a picture): the screen, the cell's whole rectangle (the
+        /// screen is clipped to what shows of it) and the cell's attribute, whose background shows the selection. The text
+        /// stays for copying, searching and the column width.</summary>
+        public Action<Screen, Rect, byte> Paint;
+        /// <summary>The screen rows the object of Paint needs; the row grows to them unless the user set its height.</summary>
+        public int PaintRows;
         /// <summary>The shown text (null: empty).</summary>
         public string Text;
         /// <summary>Where the text stands.</summary>
@@ -1185,6 +1191,10 @@ namespace NjTui {
                 SheetCell cell = Model.Cell(row, c);
                 string text = cell.Text;
                 int w = Wide(c) - (cell.Seal.Mark == '\0' ? 1 : 2);     // a seal keeps its column free
+                if (cell.Paint != null && !Model.HiddenColumn(c)) {
+                    height = Math.Max(height, cell.PaintRows);
+                    continue;
+                }
                 if (string.IsNullOrEmpty(text) || Model.HiddenColumn(c)) {
                     continue;
                 }
@@ -1494,7 +1504,11 @@ namespace NjTui {
                 }
             }
             for (int i = 0; i < shownCells.Count; i++) {
-                DrawText(s, shownCells, i, top, lines);
+                if (shownCells[i].Cell.Paint != null) {
+                    PaintCell(s, shownCells[i], row, top, lines);
+                } else {
+                    DrawText(s, shownCells, i, top, lines);
+                }
             }
             for (int i = 0; i < shownCells.Count; i++) {
                 ShownCell v = shownCells[i];
@@ -1504,7 +1518,7 @@ namespace NjTui {
                     if (v.Own && v.Cell.Background != null) {
                         s.SetBgRgb(cx, cy, v.Cell.Background.Value);
                     }
-                    if (v.Own && v.Cell.Foreground != null) {
+                    if (v.Own && v.Cell.Foreground != null && v.Cell.Paint == null) {
                         s.SetFgRgb(cx, cy, v.Cell.Foreground.Value);
                     }
                 }
@@ -1524,6 +1538,21 @@ namespace NjTui {
                 }
             }
             DrawLines(s, row, shownCells, sy, high, over, under);
+        }
+
+        /// <summary>Lets the object of a cell draw itself, clipped to what shows of the cell.</summary>
+        void PaintCell(Screen s, ShownCell v, int row, int top, int lines) {
+            Rect r = Rectangle;
+            int right = Math.Min(v.X + v.Width - 1, r.X + r.W);
+            Rect clip = s.Clip;
+            int x = Math.Max(clip.X, v.X), y = Math.Max(clip.Y, top);
+            int w = Math.Min(clip.X + clip.W, right) - x, h = Math.Min(clip.Y + clip.H, top + lines) - y;
+            if (w > 0 && h > 0) {
+                s.Clip = new Rect(x, y, w, h);
+                int whole = Math.Max(lines, RowHeight(row));
+                v.Cell.Paint(s, new Rect(v.X, top, v.Width - 1, whole), v.Attr);
+                s.Clip = clip;
+            }
         }
 
         /// <summary>Draws the text of one cell of a row; a text across cells reaches over the empty ones after it.</summary>

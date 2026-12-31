@@ -9,3 +9,6 @@ keys \e[B\e[B\e[B
 keys \x16
 wait 300
 row 8 Rent
+# an object in a cell draws itself, its row grows
+expect | box |
+dump

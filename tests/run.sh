@@ -50,6 +50,7 @@ script semantic demo/semantic.c
 script overview overview:demo/overview.c
 script calendar calendar:month
 script checks checks:
+script form form:
 script cells cells:
 script frame frame:
 script art rich:demo/art.md
