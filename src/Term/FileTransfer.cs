@@ -235,7 +235,7 @@ namespace NjTui {
         }
 
         /// <summary>The CRC-32 of ZMODEM (the one of Ethernet and ZIP), one byte on; start with all ones, invert at the end.</summary>
-        protected static uint Crc32(uint crc, byte b) {
+        protected internal static uint Crc32(uint crc, byte b) {
             crc ^= b;
             for (int k = 0; k < 8; k++) {
                 crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;

@@ -505,6 +505,10 @@ namespace NjTui {
                     return after;
                 }
             }
+            int full = _fence ? -1 : ArtText.End(src, i);
+            if (full >= 0) {
+                return full + 1;                // an object's full part is not part of the page
+            }
             if (l.StartsWith("```", StringComparison.Ordinal)) {
                 _fence = !_fence;
                 if (_fence) {
@@ -619,14 +623,22 @@ namespace NjTui {
             }
             i++;
             StringBuilder joined = new StringBuilder(text);    // a paragraph of thousands of lines joins in one pass
-            while (i < src.Count && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
+            while (i < src.Count && !HardBreak(src[i - 1]) && ArtText.End(src, i) < 0 && src[i].Trim().Length > 0 && !src[i].StartsWith("#", StringComparison.Ordinal) && !src[i].StartsWith("|", StringComparison.Ordinal)
                    && !src[i].TrimStart().StartsWith("- ", StringComparison.Ordinal) && !src[i].TrimStart().StartsWith("* ", StringComparison.Ordinal)
                    && !src[i].StartsWith("```", StringComparison.Ordinal) && !FormulaLine(src[i]) && !src[i].StartsWith(">", StringComparison.Ordinal) && !(src[i].Length > 2 && char.IsDigit(src[i].TrimStart()[0]) && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) > 0 && src[i].TrimStart().IndexOf(". ", StringComparison.Ordinal) < 4)) {
                 joined.Append(' ').Append(src[i].Trim());
                 i++;
             }
+            if (HardBreak(src[i - 1]) && joined.Length > 0) {
+                joined.Length--;                // the backslash that ends the line is its mark, not text
+            }
             Paragraph(bullet, indent, joined.ToString(), width);
             return i;
+        }
+
+        /// <summary>True for a line that ends in an odd number of backslashes: a hard line break.</summary>
+        static bool HardBreak(string l) {
+            return (l.Length - l.TrimEnd('\\').Length) % 2 == 1;
         }
 
         /// <summary>True for a line that is a formula and nothing else, $$source$$ (an attribute block may follow).</summary>

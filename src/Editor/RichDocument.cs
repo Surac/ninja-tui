@@ -116,6 +116,10 @@ namespace NjTui {
         public int LabelRoom;                           // derived by Renumber: the widest label of the item's list
         public int Size = 1;                            // screen rows of a line: 1 the terminal's font, 2 and more the big font
         public RichAlign Align;
+        public string CodeInfo;                         // of a code line: what stood behind the opening fence (null: nothing)
+        public bool HardBreak;                          // the Markdown line ended in a backslash
+        public string Art;                              // comments "<!-- art ... -->" below the line, kept as written, not shown
+        public bool ArtOnly;                            // an empty line made to hold Art that had nothing above it
         public bool Smooth = true;                      // grey steps in the big font
         public PixelRaster? Pixels;                     // the raster of the big font (null: the program's)
         public string ImagePath, ImageAlt;              // an image block: no text of its own (null: none)
@@ -409,7 +413,17 @@ namespace NjTui {
             for (int i = 0; i < Pars.Count; i++) {
                 RichPar q = Pars[i];
                 if (i > 0) {
-                    sb.Append('\n');
+                    bool made = Pars[i - 1].ArtOnly && Pars[i - 1].Text.Length == 0;
+                    if (Pars[i - 1].HardBreak && q.Text.Length > 0) {
+                        sb.Append('\\');
+                    }
+                    if (Pars[i - 1].Art != null) {
+                        sb.Append(made ? "" : "\n").Append(Pars[i - 1].Art);
+                        made = false;
+                    }
+                    if (!made) {
+                        sb.Append('\n');
+                    }
                 }
                 // what returns before the layout line gets its style line here, a table or code block once at its start
                 bool code = q.Kind == 9 && Has(RichFeatures.Blocks), table = q.Table && Has(RichFeatures.Table);
@@ -448,12 +462,12 @@ namespace NjTui {
                     continue;
                 }
                 if (q.Kind == 9 && Has(RichFeatures.Blocks)) {
-                    if (i == 0 || Pars[i - 1].Kind != 9) {
+                    if (i == 0 || Pars[i - 1].Kind != 9 || Pars[i - 1].CodeInfo != q.CodeInfo) {
                         fence = Fence(i);
-                        sb.Append(fence).Append('\n');
+                        sb.Append(fence).Append(q.CodeInfo).Append('\n');
                     }
                     sb.Append(q.Text.ToString());
-                    if (i + 1 >= Pars.Count || Pars[i + 1].Kind != 9) {
+                    if (i + 1 >= Pars.Count || Pars[i + 1].Kind != 9 || Pars[i + 1].CodeInfo != q.CodeInfo) {
                         sb.Append('\n').Append(fence);
                     }
                     continue;
@@ -511,6 +525,9 @@ namespace NjTui {
                         sb.Append(' ');                             // a backslash of the text itself is no break
                     }
                 }
+            }
+            if (Pars[Pars.Count - 1].Art != null) {
+                sb.Append(Pars[Pars.Count - 1].ArtOnly && Pars[Pars.Count - 1].Text.Length == 0 ? "" : "\n").Append(Pars[Pars.Count - 1].Art);
             }
             for (int n = 1; n <= _written; n++) {
                 sb.Append("\n[^").Append(n).Append("]: ").Append(_defs[n.ToString()]);
@@ -810,7 +827,7 @@ namespace NjTui {
                 md = md.Insert(at + d, "\\");
             } else if (item && (rest.StartsWith("- ", StringComparison.Ordinal) || rest.StartsWith("* ", StringComparison.Ordinal) || rest.StartsWith("|", StringComparison.Ordinal))
                 || atStart && (h >= 1 && h <= 6 && h < rest.Length && rest[h] == ' ' || rest.StartsWith("> ", StringComparison.Ordinal)
-                    || line == ContentsMark || line == IndexMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line == PageMark && Has(RichFeatures.Breaks)     // other HTML comments stay comments
+                    || line == ContentsMark || line == IndexMark || line.StartsWith(ContentsMark + "{depth=", StringComparison.Ordinal) || line == PageMark && Has(RichFeatures.Breaks) || line.StartsWith(ArtText.Start, StringComparison.Ordinal)     // other HTML comments stay comments
                     || line.StartsWith("![", StringComparison.Ordinal) || line.StartsWith("{", StringComparison.Ordinal) && line.EndsWith("}", StringComparison.Ordinal)
                     || line.Length >= 3 && (line.Replace("-", "").Length == 0 || line.Replace("*", "").Length == 0 || line.Replace("_", "").Length == 0))) {
                 md = md.Insert(at, "\\");
@@ -1055,7 +1072,7 @@ namespace NjTui {
             char list = '\0';
             int start = 0;
             bool goOn = false;
-            string named = null, codeStyle = null, tableStyle = null, nextAnchor = null, nextCaption = null;
+            string named = null, codeStyle = null, codeInfo = null, tableStyle = null, nextAnchor = null, nextCaption = null;
             int nextSpace = 0;
             _scheme = RichHeadingScheme.None;
             int from = 0;
@@ -1069,6 +1086,22 @@ namespace NjTui {
             for (int i = from; i < lines.Length; i++) {
                 string line = lines[i];
                 RichPar q = new RichPar();
+                int end = code ? -1 : ArtText.End(lines, i);
+                if (end >= 0) {                                 // an object's full part: kept with the line above it
+                    if (Pars.Count == 0) {
+                        Pars.Add(new RichPar { ArtOnly = true });
+                    }
+                    RichPar above = Pars[Pars.Count - 1];
+                    string art = string.Join("\n", lines, i, end - i + 1);
+                    above.Art = above.Art == null ? art : above.Art + "\n" + art;
+                    i = end;
+                    continue;
+                }
+                if (!code && !Has(RichFeatures.Breaks) && i + 1 < lines.Length && lines[i + 1].Length > 0 && !line.TrimStart().StartsWith("|", StringComparison.Ordinal)
+                    && !line.TrimStart().StartsWith("```", StringComparison.Ordinal) && (line.Length - line.TrimEnd('\\').Length) % 2 == 1) {
+                    q.HardBreak = true;
+                    line = line.Substring(0, line.Length - 1);
+                }
                 if (!code && named != null && !(line.Length > 1 && line[0] == '{' && line[line.Length - 1] == '}')) {
                     if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) {
                         codeStyle = named;
@@ -1152,6 +1185,7 @@ namespace NjTui {
                         if (!code) {
                             code = true;
                             ticks = n;
+                            codeInfo = n < mark.Length ? mark.Substring(n) : null;
                             continue;
                         }
                         if (n >= ticks && n == mark.Length) {
@@ -1163,6 +1197,7 @@ namespace NjTui {
                     if (code) {
                         q.Kind = 9;
                         q.StyleName = codeStyle;
+                        q.CodeInfo = codeInfo;
                         AppendPlain(q, line);
                         Pars.Add(q);
                         continue;
@@ -1266,6 +1301,14 @@ namespace NjTui {
             string fence = null;                    // the backticks of the open code block
             for (int i = 0; i < lines.Length; i++) {
                 string t = lines[i].Trim();
+                int end = fence == null ? ArtText.End(lines, i) : -1;
+                if (end >= 0) {
+                    for (; i < end; i++) {
+                        rest.Add(lines[i]);
+                    }
+                    rest.Add(lines[i]);
+                    continue;
+                }
                 if (t.StartsWith("```", StringComparison.Ordinal)) {
                     int n = 0;
                     while (n < t.Length && t[n] == '`') {
@@ -2328,6 +2371,11 @@ namespace NjTui {
             q.Bullet = p.Bullet;
             q.Number = p.Number;
             q.Table = p.Table;
+            q.CodeInfo = p.CodeInfo;
+            q.HardBreak = p.HardBreak;                          // what stands behind the line goes with its end
+            q.Art = p.Art;
+            p.HardBreak = false;
+            p.Art = null;
             if (p.Bullet || p.Number) {
                 q.Depth = p.Depth;                              // the new item stands on the same level
                 if (p.Task > 0) {

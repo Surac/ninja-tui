@@ -1,0 +1,7 @@
+# the full part of an exchange object is kept by the rich text but not shown; a backslash at a line end is no text
+resize 80 25
+wait 800
+expect Erika Muster
+expect erika@example.org
+absent SECRET
+absent Muster\
