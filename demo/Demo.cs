@@ -1,6 +1,6 @@
 // tui-demo [FILE...]: shows what ninja-tui can do. Without arguments it opens a welcome page; the menu Show opens a window
 // of every kind. An argument opens a file in the editor; "controls:", "chart:" and "hex:" open those, "sheet:" opens a SheetWindow,
-// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
+// "md:FILE" opens the file with a live preview beside it, "list:FILE" as a line list with seals, "rich:FILE" as rich text with a seal on TODO lines, "wave:FILE" opens a VCD dump in the logic analyser, "notes:FILE" rich text with wiki links and tags, "wikiview:FILE" the same as a rendered page, "term:" a terminal on a loopback link, "icons:" a few text icons, "dots:" a dot bitmap (Sixel where the terminal has it), "frames:" a page with frames to arrange, "paper:FILE" rich text on small sheets with header and footer, "pageframes:FILE" the same with frames on the sheets, "chain:FILE" with two linked frames as columns, "write:FILE" with sizes and alignment per paragraph, "mount:DIR" a folder with a box file that a mount of the demo shows as a folder,
 // "big:" opens a sample of the big fonts, "big:gray" the same with grey steps). tui-demo --script SCRIPT [FILE...] runs a test script, --fuzz feeds it random input
 // against it on a virtual terminal (the line forms are those of NjTui.Testing.UiDriver.RunScript), --transfer runs a
 // file transfer against another program (Transfer.cs).
@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using NjTui;
 using NjTui.Testing;
 
@@ -365,6 +366,40 @@ namespace TuiDemo {
                 };
                 app.AddWindow(layout);
                 app.DockWindow(layout, DockSite.Editor, 0);
+                return;
+            }
+            if (what.StartsWith("chain:", StringComparison.Ordinal)) {
+                RichTextWindow news = new RichTextWindow(app, "Columns", RichFeatures.Lists | RichFeatures.Blocks | RichFeatures.Breaks | RichFeatures.Frames);
+                news.Memo.Load(what.Substring(6));
+                RichPageSetup page = new RichPageSetup();
+                page.Columns = 60;
+                page.Rows = 24;
+                page.Left = 5;
+                page.Right = 5;
+                news.Memo.PageSetup = page;
+                news.Memo.LoadFrames(new List<RichPageFrame> {
+                    new RichPageFrame { Column = 5, Row = 8, Width = 23, Height = 6, Story = "news" },
+                    new RichPageFrame { Column = 32, Row = 8, Width = 23, Height = 6, Story = "news" }
+                });
+                RichMemo story = new RichMemo(0, 0, 1, 1);
+                story.Features = RichFeatures.Lists;
+                StringBuilder words = new StringBuilder("First ");
+                for (int i = 1; i <= 40; i++) {
+                    words.Append("word").Append(i).Append(' ');
+                }
+                story.SetMarkdown(words.ToString().TrimEnd() + " last");
+                news.Memo.FrameEditor = delegate(int i) {
+                    return story;
+                };
+                news.Memo.DrawFrame = delegate(Screen screen, RichPageFrame frame, Rect at) {
+                    RichFlow flow = new RichFlow(story.Document);
+                    flow.Fill(delegate(int i) {
+                        return i < 2 ? new RichFrame(23, 6) : null;
+                    });
+                    flow.Draw(screen, app.Theme, frame.Column < 30 ? 0 : 1, at.X, at.Y, 0, at.H);
+                };
+                app.AddWindow(news);
+                app.DockWindow(news, DockSite.Editor, 0);
                 return;
             }
             if (what.StartsWith("write:", StringComparison.Ordinal)) {

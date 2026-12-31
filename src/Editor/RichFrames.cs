@@ -24,6 +24,9 @@ namespace NjTui {
         public bool Master { get; set; }
         /// <summary>A master frame's kind of sheet: it stands only on sheets of that kind; empty: on every sheet.</summary>
         public string Kind { get; set; } = "";
+        /// <summary>Frames of one story name are linked: one text runs through them, sheet by sheet and on a sheet in their
+        /// order (columns are frames side by side). Empty: the frame stands alone; master frames are never linked.</summary>
+        public string Story { get; set; } = "";
         /// <summary>The text flows around it; else it lies over the text.</summary>
         public bool Wrap { get; set; } = true;
 
@@ -42,6 +45,7 @@ namespace NjTui {
             f.Height = Math.Clamp(f.Height, 1, 1000);
             f.Data = f.Data ?? "";
             f.Kind = f.Kind ?? "";
+            f.Story = f.Story ?? "";
             return f;
         }
     }
@@ -148,7 +152,14 @@ namespace NjTui {
             };
             _editor = editor;
             _frameState = RichFrameState.Editing;
+            RichMemo memo = editor as RichMemo;
+            if (memo != null) {
+                memo.Chain = null;
+            }
             PlaceEditor();
+            if (memo != null && memo.Chain != null) {
+                memo.ChainEnter(StoryFrames(_doc.PageFrames[i].Story).IndexOf(i));
+            }
             return true;
         }
 
@@ -163,6 +174,23 @@ namespace NjTui {
             _editor = null;
             _frameState = RichFrameState.Selected;
             FrameEditEnded?.Invoke(_frame);
+        }
+
+        /// <summary>The frames of a story in the order its text runs through them.</summary>
+        List<int> StoryFrames(string story) {
+            List<int> linked = new List<int>();
+            for (int i = 0; i < _doc.PageFrames.Length; i++) {
+                RichPageFrame f = _doc.PageFrames[i];
+                if (f.Master || f.Story != story) {
+                    continue;
+                }
+                int at = linked.Count;
+                while (at > 0 && _doc.PageFrames[linked[at - 1]].Page > f.Page) {
+                    at--;
+                }
+                linked.Insert(at, i);
+            }
+            return linked;
         }
 
         /// <summary>The sheet the keys mean with frame i: its own one; for a master frame the sheet it was touched on, else
@@ -189,6 +217,19 @@ namespace NjTui {
             RichPageFrame f = _doc.PageFrames[_frame];
             int page = Math.Max(0, PageOfFrame(_frame));
             Rect at = new Rect(PageX + f.Column, TextOrigin() + _layout.SheetTop(page) + f.Row, f.Width, f.Height);
+            RichMemo memo = _editor as RichMemo;
+            if (memo != null && !f.Master && f.Story.Length > 0) {
+                // a linked frame: the editor lies over the text area and has a box in every frame of the story
+                List<int> linked = StoryFrames(f.Story);
+                Rect[] boxes = new Rect[linked.Count];
+                at = new Rect(Bounds.X, TextY, Width, Rows);
+                for (int k = 0; k < boxes.Length; k++) {
+                    RichPageFrame g = _doc.PageFrames[linked[k]];
+                    int sheet = Math.Min(g.Page, _layout.PageCount - 1);
+                    boxes[k] = new Rect(PageX + g.Column - at.X, TextOrigin() + _layout.SheetTop(sheet) + g.Row - at.Y, g.Width, g.Height);
+                }
+                memo.Chain = boxes;
+            }
             _editor.Width = at.W;
             _editor.Height = at.H;
             _editor.Bounds = at;
@@ -398,7 +439,9 @@ namespace NjTui {
         bool FrameMouse(KeyEvent e) {
             if (_frameState == RichFrameState.Editing) {
                 Rect b = _editor.Bounds;
-                bool inside = e.X >= b.X && e.X < b.X + b.W && e.Y >= b.Y && e.Y < b.Y + b.H && e.Y >= TextY && e.Y < TextY + Rows;
+                RichMemo memo = _editor as RichMemo;
+                bool inside = e.X >= b.X && e.X < b.X + b.W && e.Y >= b.Y && e.Y < b.Y + b.H && e.Y >= TextY && e.Y < TextY + Rows
+                    && (memo == null || memo.Chain == null || memo.ChainBoxAt(e.X, e.Y) >= 0);
                 if (inside || App.Capture == _editor) {
                     _editor.OnMouse(e);
                     return true;
@@ -428,7 +471,9 @@ namespace NjTui {
                     _doc.Break();
                     if (_editClick) {
                         _editClick = false;
-                        BeginFrameEdit(_frame);
+                        if (BeginFrameEdit(_frame)) {
+                            ClickEditor(e.X, e.Y);
+                        }
                     }
                 }
                 return true;
@@ -452,7 +497,9 @@ namespace NjTui {
                 return false;                       // the program's context menu
             }
             if (e.Clicks >= 2) {
-                if (!BeginFrameEdit(i)) {
+                if (BeginFrameEdit(i)) {
+                    ClickEditor(e.X, e.Y);
+                } else {
                     FrameActivated?.Invoke(i);
                 }
                 return true;
@@ -473,6 +520,7 @@ namespace NjTui {
         bool FrameKey(KeyEvent e) {
             if (_frameState == RichFrameState.Editing) {
                 if (_editor.OnKey(e)) {
+                    ShowEditorCaret();
                     return true;
                 }
                 if (e.Code == KeyCode.Esc) {
@@ -528,6 +576,56 @@ namespace NjTui {
             }
         }
 
+        /// <summary>Puts the caret of a linked story where the mouse was.</summary>
+        void ClickEditor(int x, int y) {
+            RichMemo memo = _editor as RichMemo;
+            if (memo == null || memo.Chain == null) {
+                return;
+            }
+            int box = memo.ChainBoxAt(x, y);
+            if (box < 0) {
+                return;
+            }
+            int line = memo.Flow().LineNear(box, x - memo.Bounds.X - memo.Chain[box].X, y - memo.Bounds.Y - memo.Chain[box].Y);
+            if (line >= 0) {
+                int par, col;
+                memo.Flow().PositionIn(box, line, x - memo.Bounds.X - memo.Chain[box].X, out par, out col);
+                memo.Go(par, col, false, false);
+            }
+        }
+
+        /// <summary>Scrolls so that the caret of a linked story stays in view.</summary>
+        void ShowEditorCaret() {
+            RichMemo memo = _editor as RichMemo;
+            if (memo == null || _frameState != RichFrameState.Editing || memo.Chain == null) {
+                return;
+            }
+            Rewrap();
+            PlaceEditor();
+            int x, y;
+            if (!memo.ChainCaret(out x, out y)) {
+                return;
+            }
+            y += memo.Bounds.Y - TextY;                 // the row in the view
+            int seen = TextY - TextOrigin();
+            if (y < 0) {
+                ScrollRows(seen + y);
+            } else if (y >= Rows) {
+                ScrollRows(seen + y - Rows + 1);
+            }
+        }
+
+        /// <summary>Puts so many rows of the text above the view.</summary>
+        void ScrollRows(int rows) {
+            rows = Math.Max(0, rows);
+            _top = 0;
+            while (_top + 1 < _lines.Count && rows >= _lines[_top].Rows) {
+                rows -= _lines[_top].Rows;
+                _top++;
+            }
+            _over = Math.Max(0, Math.Min(rows, _lines[_top].Rows - Rows));
+        }
+
         /// <summary>Scrolls so that the selected frame's top is in view.</summary>
         void ShowFrame() {
             Rewrap();
@@ -540,13 +638,7 @@ namespace NjTui {
             if (want >= seen && want + Math.Min(f.Height, Rows) <= seen + Rows) {
                 return;
             }
-            int rows = Math.Max(0, want - Math.Max(0, (Rows - f.Height) / 2));
-            _top = 0;
-            while (_top + 1 < _lines.Count && rows >= _lines[_top].Rows) {
-                rows -= _lines[_top].Rows;
-                _top++;
-            }
-            _over = Math.Max(0, Math.Min(rows, _lines[_top].Rows - Rows));
+            ScrollRows(want - Math.Max(0, (Rows - f.Height) / 2));
         }
     }
 }

@@ -1,0 +1,32 @@
+# one story runs through two frames side by side; writing in them follows the text from column to column
+expect Two columns
+expect First word1
+click word1
+wait 700
+click word1
+wait 700
+# the caret goes down the first column and on into the second one
+press \e[H
+keys AB 
+wait 300
+expect AB First
+press \e[6~
+keys CD 
+wait 300
+expect CD
+press \e[5~
+keys EF 
+wait 300
+expect EF AB
+# Shift+Down selects over lines, typing replaces; Ctrl+Z is the story's own Undo
+press \e[H
+press \e[1;2B
+keys XY
+wait 300
+expect XY
+press \x1a
+press \x1a
+wait 300
+keys \e
+wait 700
+expect word20

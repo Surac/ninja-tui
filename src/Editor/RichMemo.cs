@@ -2137,6 +2137,10 @@ namespace NjTui {
 
         /// <summary>Draws the text with its attributes, the selection and the caret.</summary>
         public override void Draw(Screen s) {
+            if (_chain != null) {
+                DrawChain(s);
+                return;
+            }
             Theme t = App.Theme;
             Rewrap();
             Follow();
@@ -2289,6 +2293,10 @@ namespace NjTui {
             }
             if (e.Code == KeyCode.Enter && !e.Ctrl && !e.Alt && !e.Shift && _ar < 0 && FormulaClicked != null && FormulaOf(_row) != null) {
                 FormulaClicked(_row);
+                return true;
+            }
+            if (_chain != null && ChainKey(e)) {
+                _offers = null;
                 return true;
             }
             bool typing = (e.Code == KeyCode.Char && !e.Ctrl && !e.Alt) || (_offers != null && e.Code == KeyCode.Backspace);
@@ -2699,6 +2707,31 @@ namespace NjTui {
             }
         }
 
+        /// <summary>What a click at a character selects: the caret, with two clicks the word, with three the paragraph.</summary>
+        void Pick(int par, int col, int clicks, bool shift) {
+            if (clicks >= 3) {
+                _ar = par;
+                _ac = 0;
+                _row = par;
+                _col = _pars[par].Text.Length;
+            } else if (clicks == 2) {
+                RichPar p = _pars[par];
+                int a = col, b = col;
+                while (a > 0 && !IsBlank(p.Text[a - 1])) {
+                    a--;
+                }
+                while (b < p.Text.Length && !IsBlank(p.Text[b])) {
+                    b++;
+                }
+                _ar = par;
+                _ac = a;
+                _row = par;
+                _col = b;
+            } else {
+                Go(par, col, shift, false);
+            }
+        }
+
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
         /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
@@ -2736,6 +2769,9 @@ namespace NjTui {
                     _over = down ? 0 : Math.Max(0, _lines[_top].Rows - Rows);
                 }
                 return true;
+            }
+            if (_chain != null) {
+                return ChainMouse(e);
             }
             if (PageSetup != null && FrameMouse(e)) {
                 return true;
@@ -2807,29 +2843,7 @@ namespace NjTui {
             }
             if (press) {
                 App.Capture = this;
-                if (e.Clicks >= 3) {                            // the paragraph
-                    _ar = l.Par;
-                    _ac = 0;
-                    _row = l.Par;
-                    _col = _pars[l.Par].Text.Length;
-                    return true;
-                }
-                if (e.Clicks >= 2) {
-                    RichPar p = _pars[l.Par];
-                    int a = col, b = col;
-                    while (a > 0 && !IsBlank(p.Text[a - 1])) {
-                        a--;
-                    }
-                    while (b < p.Text.Length && !IsBlank(p.Text[b])) {
-                        b++;
-                    }
-                    _ar = l.Par;
-                    _ac = a;
-                    _row = l.Par;
-                    _col = b;
-                    return true;
-                }
-                Go(l.Par, col, e.Shift, false);
+                Pick(l.Par, col, e.Clicks, e.Shift);
                 return true;
             }
             Go(l.Par, col, true, false);

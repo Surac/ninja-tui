@@ -191,7 +191,14 @@ goes back to the text. Master frames stay locked to the text's clicks unless `Ma
 `FrameEditor` gives a control for a frame (a `RichMemo` of its text, a sheet, any control): a second click on the
 selected frame, a double click or Enter then writes in it right on the page, and Esc or a click elsewhere ends it with
 `FrameEditEnded`, where the program takes the content over (`SetFrame`, one step of Undo; while writing, Ctrl+Z is the
-editor's own). `FrameState` says where the keys go. Try
+editor's own). `FrameState` says where the keys go.
+
+Frames with the same `Story` name are linked: one text runs through them, sheet by sheet and on a sheet in their order,
+so columns are frames side by side. When `FrameEditor` gives a `RichMemo` for such a frame, it gets a box in every frame
+of the story (`RichMemo.Chain`) and the caret, the selection, the keys and the mouse follow the text from box to box;
+the program draws the frames meanwhile with a `RichFlow` of the same sizes. `Chain` also works on its own, for any
+`RichMemo` whose text is to run through rectangles; `ChainOverflow` says that the text does not fit. Try
+`tui-demo chain:demo/chain.md`. Try
 `tui-demo pageframes:demo/pageframes.md`.
 
 ## File transfer in the terminal

@@ -829,7 +829,10 @@ namespace NjTui {
                     return end;                 // a line break ends the line
                 }
             }
-            if (end < n && p.Text[end] != ' ' && p.Text[end] != '\t') {
+            while (end < n && end > at && p.Text[end] == ' ') {
+                end++;                          // the blanks after the last word stay on its line
+            }
+            if (end < n && p.Text[end - 1] != ' ' && p.Text[end] != '\t') {
                 for (int k = end; k > at; k--) {
                     if (p.Text[k - 1] == ' ' || p.Text[k - 1] == '\t') {
                         return k;

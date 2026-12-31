@@ -71,7 +71,7 @@ namespace NjTui {
 
     /// <summary>A RichDocument wrapped into frames one after the other. A line uses every free stretch of its rows, from
     /// left to right, that is MinStretch columns or wider.</summary>
-    public sealed class RichFlow {
+    public sealed partial class RichFlow {
         /// <summary>Free stretches narrower than this stay empty.</summary>
         public const int MinStretch = 4;
         const int EmptyFrames = 16;             // that many frames in a row without room for text end the layout
@@ -341,6 +341,11 @@ namespace NjTui {
         /// of text are drawn: the background and what stands in the free parts are the caller's.
         /// </summary>
         public void Draw(Screen s, Theme t, int frame, int x, int y, int firstRow, int rows) {
+            Draw(s, t, frame, x, y, firstRow, rows, false, 0, 0, 0, 0);
+        }
+
+        /// <summary>Draws a frame with a selection marked, from character c0 of paragraph r0 to c1 of r1.</summary>
+        internal void Draw(Screen s, Theme t, int frame, int x, int y, int firstRow, int rows, bool sel, int r0, int c0, int r1, int c1) {
             if (frame < 0 || frame >= _frames.Count) {
                 return;
             }
@@ -365,7 +370,7 @@ namespace NjTui {
                     continue;
                 }
                 // DrawLine keeps a column of margin on both sides of the width it is given
-                _layout.DrawLine(s, t, l.Line, x + l.X - 1, l.Width + 2, y + l.Y - firstRow, x, new Seal(), false, 0, 0, 0, 0);
+                _layout.DrawLine(s, t, l.Line, x + l.X - 1, l.Width + 2, y + l.Y - firstRow, x, new Seal(), sel && l.Line.Own == null, r0, c0, r1, c1);
             }
             s.Clip = clip;
         }
