@@ -192,13 +192,41 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The folder the programs of the family share (settings, clipboard and their own files), or the subfolder sub of it:
+        /// NINJA_HOME if set, else the folder "ninja" beside the program if it is there and can be written, else ~/.ninja.
+        /// Nothing is created.</summary>
+        public static string HomeFolder(string sub = "") {
+            string home = Environment.GetEnvironmentVariable("NINJA_HOME");
+            if (!string.IsNullOrEmpty(home)) {
+                home = Path.GetFullPath(home);
+            } else {
+                home = Path.Combine(AppContext.BaseDirectory, "ninja");
+                bool writable = false;
+                if (Directory.Exists(home)) {
+                    try {
+                        string probe = Path.Combine(home, ".probe" + Environment.ProcessId);
+                        FileGuard.Check(probe);
+                        using (File.Create(probe, 1, FileOptions.DeleteOnClose)) {
+                            writable = true;
+                        }
+                    } catch (Exception) {
+                        writable = false;               // read only, or outside the folder the guard allows
+                    }
+                }
+                if (!writable) {
+                    home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja");
+                }
+            }
+            return string.IsNullOrEmpty(sub) ? home : Path.Combine(home, sub);
+        }
+
         /// <summary>The kit for an application; registers its commands (exit, view.theme, view.themes, help.keys, help.about, file.recent).</summary>
         public AppKit(UiApp app) {
             _app = app;
             string name = app.AppName.Length > 0 ? app.AppName : "nj-tui";
             string own = Environment.GetEnvironmentVariable(name.ToUpperInvariant().Replace('-', '_') + "_CONFIG");
             SettingsFile = !string.IsNullOrEmpty(own) ? Path.GetFullPath(own)
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja", name + ".conf");
+                : Path.Combine(HomeFolder(), name + ".conf");
             app.Command("exit", Exit);
             app.Command("view.theme", NextTheme);
             app.Command("view.themes", AskTheme);

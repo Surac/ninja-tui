@@ -52,6 +52,7 @@ script calendar calendar:month
 script checks checks:
 script form form:
 script cells cells:
+script canvas canvas:
 script frame frame:
 script art rich:demo/art.md
 script typed typed:demo/typed.md

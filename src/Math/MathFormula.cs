@@ -41,7 +41,7 @@ namespace NjTui {
             if (ink.Length == 0) {
                 return ink;
             }
-            PixelBox box = MathPixels.Set(MathParser.Parse(source));
+            MathPixelBox box = MathPixels.Set(MathParser.Parse(source));
             double scale = Math.Min(em, Math.Min(width / Math.Max(0.1, box.Width + 0.2), height / Math.Max(0.1, box.Up + box.Down + 0.1)));
             double left = (width - box.Width * scale) / 2, base1 = (height - (box.Up + box.Down) * scale) / 2 + box.Up * scale;
             for (int i = 0; i < box.Strokes.Count; i++) {

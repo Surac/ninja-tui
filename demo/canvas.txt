@@ -1,0 +1,26 @@
+# the pixel canvas with its kit: tool box, rulers, the windows and zooming
+expect Canvas
+expect Pen
+keys \eu
+wait 300
+expect Zoom In
+expect Navigator
+keys \e
+wait 300
+# the navigator, the preview and the colours open from the menu
+keys \eu
+wait 300
+keys n
+wait 500
+expect Navigator
+keys \eu
+wait 300
+keys v
+wait 500
+# (two tabs leave no room for their titles at 80 columns)
+keys \eu
+wait 300
+keys c
+wait 500
+expect Edit:
+dump

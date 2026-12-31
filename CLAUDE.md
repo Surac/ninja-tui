@@ -19,7 +19,7 @@ The text user interface library of the ninja IDE, usable on its own (README.md h
   have arrows; right-click menus where they fit.
 - Before stating facts about terminals or standards, check the source and name it.
 - The library holds only what any text-mode program needs. Things of one program live in that program and plug in
-  through `SourceKinds.Register` and `LanguageServices.Set`. Painting and picture files are not part of it (ninja-art).
+  through `SourceKinds.Register` and `LanguageServices.Set`. The controls and kits for pictures are part of it (`src/Art`); picture file formats and ASCII art are not (ninja-art).
 - Other parts (ninja, ninja-art) use the public API only: no `InternalsVisibleTo`.
 - Every new write calls `FileGuard.Check(path)` first.
 

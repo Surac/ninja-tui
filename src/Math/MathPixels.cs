@@ -12,12 +12,12 @@ namespace NjTui {
     }
 
     /// <summary>Strokes in a box: Width to the right of 0, Up above the baseline and Down under it.</summary>
-    sealed class PixelBox {
+    sealed class MathPixelBox {
         public double Width, Up, Down;
         public List<MathStroke> Strokes = new List<MathStroke>();
 
         /// <summary>Adds another box's strokes, moved and scaled.</summary>
-        public void Add(PixelBox b, double x, double y, double scale = 1) {
+        public void Add(MathPixelBox b, double x, double y, double scale = 1) {
             for (int i = 0; i < b.Strokes.Count; i++) {
                 double[][] from = b.Strokes[i].Points;
                 double[][] to = new double[from.Length][];
@@ -91,8 +91,8 @@ namespace NjTui {
         }
 
         /// <summary>A word in one size.</summary>
-        static PixelBox Text(string s) {
-            PixelBox b = new PixelBox { Up = 0.75, Down = 0.2 };
+        static MathPixelBox Text(string s) {
+            MathPixelBox b = new MathPixelBox { Up = 0.75, Down = 0.2 };
             for (int i = 0; i < s.Length; i++) {
                 if (char.IsHighSurrogate(s[i])) {
                     continue;                           // the low half stands for the code point
@@ -113,7 +113,7 @@ namespace NjTui {
         }
 
         /// <summary>The box of a node.</summary>
-        public static PixelBox Set(MathNode n) {
+        public static MathPixelBox Set(MathNode n) {
             switch (n.Kind) {
                 case MathKind.Row:
                     return Row(n);
@@ -137,11 +137,11 @@ namespace NjTui {
         }
 
         /// <summary>Items side by side on one baseline.</summary>
-        static PixelBox Row(MathNode n) {
-            PixelBox all = new PixelBox { Up = 0.75, Down = 0.2 };
+        static MathPixelBox Row(MathNode n) {
+            MathPixelBox all = new MathPixelBox { Up = 0.75, Down = 0.2 };
             for (int i = 0; i < n.Items.Count; i++) {
                 MathNode item = n.Items[i];
-                PixelBox b = Set(item);
+                MathPixelBox b = Set(item);
                 bool binary = item.Spaced && i > 0 && !n.Items[i - 1].Spaced && i + 1 < n.Items.Count;
                 if (binary) {
                     all.Width += 0.22;
@@ -160,8 +160,8 @@ namespace NjTui {
         }
 
         /// <summary>The numerator over a bar over the denominator.</summary>
-        static PixelBox Fraction(PixelBox top, PixelBox under) {
-            PixelBox b = new PixelBox { Width = Math.Max(top.Width, under.Width) + 0.3 };
+        static MathPixelBox Fraction(MathPixelBox top, MathPixelBox under) {
+            MathPixelBox b = new MathPixelBox { Width = Math.Max(top.Width, under.Width) + 0.3 };
             double up = Axis - 0.14 - top.Down, down = Axis + 0.14 + under.Up;
             b.Add(top, (b.Width - top.Width) / 2, up);
             b.Line(0.06, Axis, b.Width - 0.06, Axis);
@@ -172,12 +172,12 @@ namespace NjTui {
         }
 
         /// <summary>A root sign with a line over what is under it.</summary>
-        static PixelBox Root(MathNode n) {
-            PixelBox inner = Set(n.Items[0]);
-            PixelBox index = n.Index != null ? Set(n.Index) : null;
+        static MathPixelBox Root(MathNode n) {
+            MathPixelBox inner = Set(n.Items[0]);
+            MathPixelBox index = n.Index != null ? Set(n.Index) : null;
             double lead = index != null ? Math.Max(0, index.Width * Small - 0.2) : 0;
             double top = -inner.Up - 0.14, bottom = inner.Down;
-            PixelBox b = new PixelBox { Width = lead + 0.55 + inner.Width + 0.1, Up = -top + 0.05, Down = bottom };
+            MathPixelBox b = new MathPixelBox { Width = lead + 0.55 + inner.Width + 0.1, Up = -top + 0.05, Down = bottom };
             b.Add(inner, lead + 0.55, 0);
             b.Line(lead + 0.02, Axis + 0.05, lead + 0.12, Axis, lead + 0.27, bottom, lead + 0.46, top, b.Width - 0.02, top);
             if (index != null) {
@@ -189,13 +189,13 @@ namespace NjTui {
         }
 
         /// <summary>A base with a smaller superscript and subscript behind it.</summary>
-        static PixelBox Scripts(MathNode n) {
-            PixelBox of = Set(n.Items[0]);
-            PixelBox b = new PixelBox { Width = of.Width, Up = of.Up, Down = of.Down };
+        static MathPixelBox Scripts(MathNode n) {
+            MathPixelBox of = Set(n.Items[0]);
+            MathPixelBox b = new MathPixelBox { Width = of.Width, Up = of.Up, Down = of.Down };
             b.Add(of, 0, 0);
             double wide = 0;
             if (n.High != null) {
-                PixelBox high = Set(n.High);
+                MathPixelBox high = Set(n.High);
                 double y = -Math.Max(0.42, of.Up - 0.35);
                 if (n.Low != null) {
                     y = Math.Min(y, -0.42);
@@ -205,7 +205,7 @@ namespace NjTui {
                 b.Up = Math.Max(b.Up, high.Up * Small - y);
             }
             if (n.Low != null) {
-                PixelBox low = Set(n.Low);
+                MathPixelBox low = Set(n.Low);
                 double y = Math.Max(0.22, of.Down);
                 b.Add(low, of.Width, y, Small);
                 wide = Math.Max(wide, low.Width * Small);
@@ -216,15 +216,15 @@ namespace NjTui {
         }
 
         /// <summary>A large sign with smaller limits under and over it.</summary>
-        static PixelBox Operator(MathNode n) {
+        static MathPixelBox Operator(MathNode n) {
             bool large = n.Value.Length == 1;
-            PixelBox sign = Text(n.Value);
+            MathPixelBox sign = Text(n.Value);
             double scale = large ? 1.6 : 1;
             double shift = large ? Axis - scale * -0.35 : 0;            // a large sign centres on the axis
             double width = sign.Width * scale, up = sign.Up * scale - shift, down = large ? shift + 0.15 : sign.Down;
-            PixelBox high = n.High != null ? Set(n.High) : null;
-            PixelBox low = n.Low != null ? Set(n.Low) : null;
-            PixelBox b = new PixelBox();
+            MathPixelBox high = n.High != null ? Set(n.High) : null;
+            MathPixelBox low = n.Low != null ? Set(n.Low) : null;
+            MathPixelBox b = new MathPixelBox();
             b.Width = Math.Max(width, Math.Max(high != null ? high.Width * Small : 0, low != null ? low.Width * Small : 0));
             b.Add(sign, (b.Width - width) / 2, shift, scale);
             b.Up = up;
@@ -243,10 +243,10 @@ namespace NjTui {
         }
 
         /// <summary>Brackets as tall as what they hold.</summary>
-        static PixelBox Fence(PixelBox inner, char open, char close) {
+        static MathPixelBox Fence(MathPixelBox inner, char open, char close) {
             double top = -inner.Up - 0.05, bottom = inner.Down + 0.02, middle = (top + bottom) / 2;
             double side = Math.Min(0.6, 0.3 + (bottom - top - 1) * 0.06);
-            PixelBox b = new PixelBox { Width = inner.Width + 2 * side, Up = -top, Down = bottom };
+            MathPixelBox b = new MathPixelBox { Width = inner.Width + 2 * side, Up = -top, Down = bottom };
             b.Add(inner, side, 0);
             double l = 0.06, r = b.Width - 0.06, in1 = side - 0.08;
             if (open == '(') {
@@ -260,13 +260,13 @@ namespace NjTui {
         }
 
         /// <summary>Cells in columns between tall brackets.</summary>
-        static PixelBox Matrix(MathNode n) {
-            List<List<PixelBox>> cells = new List<List<PixelBox>>();
+        static MathPixelBox Matrix(MathNode n) {
+            List<List<MathPixelBox>> cells = new List<List<MathPixelBox>>();
             List<double> widths = new List<double>();
             for (int r = 0; r < n.Cells.Count; r++) {
-                cells.Add(new List<PixelBox>());
+                cells.Add(new List<MathPixelBox>());
                 for (int c = 0; c < n.Cells[r].Count; c++) {
-                    PixelBox box = Set(n.Cells[r][c]);
+                    MathPixelBox box = Set(n.Cells[r][c]);
                     cells[r].Add(box);
                     if (c >= widths.Count) {
                         widths.Add(box.Width);
@@ -274,7 +274,7 @@ namespace NjTui {
                     widths[c] = Math.Max(widths[c], box.Width);
                 }
             }
-            PixelBox all = new PixelBox();
+            MathPixelBox all = new MathPixelBox();
             double y = 0;
             for (int r = 0; r < cells.Count; r++) {
                 double up = 0, down = 0, x = 0;
@@ -290,16 +290,16 @@ namespace NjTui {
                 y += down;
                 all.Width = Math.Max(all.Width, x - 0.5);
             }
-            PixelBox centred = new PixelBox { Width = all.Width, Up = y / 2 - Axis, Down = y / 2 + Axis };
+            MathPixelBox centred = new MathPixelBox { Width = all.Width, Up = y / 2 - Axis, Down = y / 2 + Axis };
             centred.Add(all, 0, -centred.Up);
             return Fence(centred, '[', ']');
         }
 
         /// <summary>A bar, arrow or hat over an item.</summary>
-        static PixelBox Accent(MathNode n) {
-            PixelBox inner = Set(n.Items[0]);
+        static MathPixelBox Accent(MathNode n) {
+            MathPixelBox inner = Set(n.Items[0]);
             double y = -inner.Up - 0.08, w = inner.Width;
-            PixelBox b = new PixelBox { Width = w, Up = inner.Up + 0.28, Down = inner.Down };
+            MathPixelBox b = new MathPixelBox { Width = w, Up = inner.Up + 0.28, Down = inner.Down };
             b.Add(inner, 0, 0);
             if (n.Value == "bar") {
                 b.Line(0.05, y, w - 0.05, y);

@@ -63,8 +63,8 @@ namespace NjTui {
         public readonly List<FileType> FileTypes = new List<FileType>();
 
         /// <summary>The frame of a program of a family, as "ninja-office". Each program has its own settings file
-        /// ~/.ninja/PROGRAM.conf (app.AppName; the variable PROGRAM_CONFIG, as NINJA_CALC_CONFIG, names another file). The
-        /// family shares the folder ~/.ninja with the clipboard file; FAMILY_CONFIG (as NINJA_OFFICE_CONFIG) names another
+        /// PROGRAM.conf in AppKit.HomeFolder (app.AppName; the variable PROGRAM_CONFIG, as NINJA_CALC_CONFIG, names another file). The
+        /// family shares that folder with the clipboard file; FAMILY_CONFIG (as NINJA_OFFICE_CONFIG) names another
         /// folder for both.</summary>
         public AppFrame(UiApp app, string family, string version, string about) {
             _app = app;
@@ -73,7 +73,7 @@ namespace NjTui {
                 : Environment.GetEnvironmentVariable(ConfigVariable(family));
             ConfigFolder = !string.IsNullOrEmpty(folder) ? Path.GetFullPath(folder)
                 : !string.IsNullOrEmpty(own) ? Path.GetDirectoryName(Path.GetFullPath(own))
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja");
+                : AppKit.HomeFolder();
             Kit = new AppKit(app);
             Kit.SettingsFile = !string.IsNullOrEmpty(own) ? Path.GetFullPath(own) : Path.Combine(ConfigFolder, app.AppName + ".conf");
             Kit.Version = version;
