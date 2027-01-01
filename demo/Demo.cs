@@ -275,6 +275,19 @@ namespace TuiDemo {
                 app.DockWindow(cells, DockSite.Editor, 0);
                 return;
             }
+            if (what == "hexback:") {                  // an editor of an EditorKit with its hex view
+                EditorKit editors = new EditorKit(app, new EditorOptions());
+                editors.AddCommands();
+                app.Bind("F9", "view.hex");
+                EditorWindow edit = new EditorWindow(app, editors.Options);
+                edit.Current.SetText("abc\n");
+                edit.Title = "note";
+                app.AddWindow(edit);
+                app.DockWindow(edit, DockSite.Editor, 0);
+                app.Bind("F8", "demo.editor");
+                app.Command("demo.editor", delegate() { app.Activate(edit); });
+                return;
+            }
             if (what == "canvas:") {                   // the pixel canvas with its kit
                 DemoPicture picture = new DemoPicture();
                 ArtKit kit = new ArtKit(app, picture);

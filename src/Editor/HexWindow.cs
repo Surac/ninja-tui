@@ -67,16 +67,35 @@ namespace NjTui {
             Title = "Hex - " + (_first.FileName != null ? Path.GetFileName(_first.FileName) : Source != null ? Source.Title : "untitled");
         }
 
-        /// <summary>Asks to save changed bytes before closing (not when the view stands for an edit window: they go back to it).</summary>
+        /// <summary>Asks to save changed bytes before closing, also when the view stands for an edit window.</summary>
         public override bool CanClose() {
-            if (!_first.Modified || Source != null) {
+            if (!_first.Modified) {
                 return true;
             }
             int r = App.MessageBox("Unsaved Changes", "Save the changes to " + (_first.FileName != null ? System.IO.Path.GetFileName(_first.FileName) : Title) + "?", "~S~ave", "~D~on't Save", "Cancel");
-            if (r == 0) {
-                return _first.FileName != null && Current.Save();
+            if (r != 0) {
+                if (r == 1) {
+                    _first.Modified = false;        // a second question would follow when the window is removed
+                }
+                return r == 1;
             }
-            return r == 1;
+            bool open = Source != null && App.Windows.Contains(Source);
+            if (_first.FileName == null) {
+                if (open) {                         // a text without a file: the bytes go back to it, which asks for a name
+                    Source.Current.SetText(_first.BytesText());
+                    Source.Current.Modified = true;
+                    _first.Modified = false;
+                }
+                return open;
+            }
+            if (!Current.Save()) {
+                return false;
+            }
+            if (open && Source.Current.FileName == _first.FileName) {
+                Source.Current.SetText(_first.BytesText());
+                Source.Current.Modified = false;
+            }
+            return true;
         }
 
         /// <inheritdoc/>

@@ -143,6 +143,10 @@ namespace NjTui {
                 App.Message = "Hex view: activate an editor first";
                 return;
             }
+            if (!_hexWatched) {
+                _hexWatched = true;
+                App.Activated += HexGivesWay;
+            }
             HexWindow w = new HexWindow(App);
             w.LoadText(e);
             w.TabTitle = e.TabTitle ?? e.Title;
@@ -155,11 +159,30 @@ namespace NjTui {
             App.Activate(w);
         }
 
+        bool _hexWatched;               // HexGivesWay is listening
+
+        /// <summary>The editor behind a hex view was activated: the view goes, so the two never differ.</summary>
+        void HexGivesWay(Window front) {
+            if (front is not EditorWindow e) {
+                return;
+            }
+            for (int i = App.Windows.Count - 1; i >= 0; i--) {
+                if (i < App.Windows.Count && App.Windows[i] is HexWindow h && h.Source == e) {
+                    HexBack(h);
+                }
+            }
+        }
+
         /// <summary>From a hex view back to text: its editor again (with the changed bytes), or the file opened as text.</summary>
         void HexBack(HexWindow h) {
             EditorWindow e = h.Source;
             if (e != null && App.Windows.Contains(e)) {
                 if (h.Box.Modified) {
+                    if (h.Box.LosesBytes() && App.MessageBox("Hex View", "Some bytes are no " + h.Box.SourceEncoding
+                            + " text: saving the text would lose them.", "~S~how as Text", "Cancel") != 0) {
+                        App.Activate(h);
+                        return;
+                    }
                     e.Current.SetText(h.Current.BytesText());
                     e.Current.Modified = true;
                 }

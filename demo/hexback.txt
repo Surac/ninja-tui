@@ -1,0 +1,28 @@
+# a hex view of an edited text: changed bytes are asked for on close and go back when the editor is activated
+keys \e[20~
+wait 300
+expect 00000000
+keys 7
+keys a
+wait 200
+keys \e[1;3R
+wait 500
+expect Unsaved Changes
+keys \e
+wait 300
+expect 00000000
+keys \e[19~
+wait 500
+absent 00000000
+expect zbc
+# a byte that is no UTF-8 text: a warning, Cancel stays in the hex view
+keys \e[20~
+wait 300
+keys ff
+wait 200
+keys \e[19~
+wait 500
+expect Some bytes are no utf-8
+keys \e
+wait 300
+expect 00000000

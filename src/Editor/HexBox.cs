@@ -720,6 +720,14 @@ namespace NjTui {
             return TextEncoding.EncodeBody(s, SourceEncoding);
         }
 
+        /// <summary>True when the bytes are no whole text in SourceEncoding: saving that text would change them.</summary>
+        public bool LosesBytes() {
+            byte[] bytes = Data.ToArray();
+            string text = BytesText();
+            return !bytes.AsSpan().SequenceEqual(TextEncoding.Encode(text, SourceEncoding))
+                && !bytes.AsSpan().SequenceEqual(TextEncoding.EncodeBody(text, SourceEncoding));
+        }
+
         /// <summary>The bytes as text in SourceEncoding (for the edit window the view stands for).</summary>
         public string BytesText() {
             return TextEncoding.DecodeAs(Data.ToArray(), SourceEncoding);

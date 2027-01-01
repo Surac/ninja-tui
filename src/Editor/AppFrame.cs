@@ -468,6 +468,15 @@ namespace NjTui {
         /// <summary>Asks every changed editor before the program ends (DocumentWindows are asked by AppKit).</summary>
         bool MayCloseEditors() {
             List<Window> open = new List<Window>(_app.Windows);
+            for (int i = 0; i < open.Count; i++) {          // hex views first: their bytes may go into an editor
+                if (open[i] is HexWindow h && h.Box.Modified) {
+                    _app.Activate(h);
+                    if (!h.CanClose()) {
+                        return false;
+                    }
+                }
+            }
+            open = new List<Window>(_app.Windows);
             for (int i = 0; i < open.Count; i++) {
                 if (open[i] is EditorWindow e && e.Modified) {
                     _app.Activate(e);
@@ -483,12 +492,11 @@ namespace NjTui {
         void CloseAll() {
             List<Window> open = new List<Window>(_app.Windows);
             for (int i = 0; i < open.Count; i++) {
-                if (open[i] is IAppDocument || open[i] is EditorWindow) {
+                if ((open[i] is IAppDocument || open[i] is EditorWindow || open[i] is HexWindow) && _app.Windows.Contains(open[i])) {
                     _app.Activate(open[i]);
-                    if (!open[i].CanClose()) {
+                    if (_app.Windows.Contains(open[i]) && !_app.CloseWindow(open[i])) {
                         return;
                     }
-                    _app.CloseWindow(open[i]);
                 }
             }
         }
