@@ -42,6 +42,8 @@ namespace NjTui {
         public readonly List<string> HiddenNames = new List<string>();
         /// <summary>Show names that start with a dot.</summary>
         public bool ShowDotFiles { get; set; } = true;
+        /// <summary>The "Open Folder" row of a tree without a folder (null: no such row).</summary>
+        public Action AskOpenFolder { get; set; }
         /// <summary>Enter or a double click on a file.</summary>
         public Action<string> OpenFile { get; set; }
         /// <summary>Adds entries of the program to a line's right-click menu (the menu, the path, true for a folder).</summary>
@@ -130,6 +132,10 @@ namespace NjTui {
                 if (n == null) {
                     return;
                 }
+                if (n.Tag is Action run) {
+                    run();
+                    return;
+                }
                 FileInfo f = n.Tag as FileInfo;
                 if (f != null) {
                     if (OpenFile != null) {
@@ -146,6 +152,7 @@ namespace NjTui {
                     tree.Activate(k);
                 }
             };
+            tree.ClickActivates = delegate(int k) { return Node(k)?.Tag is Action; };
             tree.LineMenu = MenuOf;
             BindDrag(tree);
             tree.AreaMenu = delegate() { return EmptyMenu(true); };
@@ -168,12 +175,14 @@ namespace NjTui {
 
         /// <summary>Another root folder: the tree shows it with only the root open.</summary>
         public void SetRoot(string dir) {
-            Root = Path.GetFullPath(dir);
+            Root = dir == null ? null : Path.GetFullPath(dir);     // null: no folder is open
             if (!KeepOpen) {
                 _open.Clear();
                 _stateRead = null;                      // the remembered folders come back with the next build
             }
-            _open.Add(Root);
+            if (Root != null) {
+                _open.Add(Root);
+            }
             _stale = true;
             _tree.Nav.Selected = 0;
             Watch = Watch;
@@ -361,6 +370,9 @@ namespace NjTui {
 
         /// <summary>True when a full path is the root or below it.</summary>
         bool Inside(string full) {
+            if (Root == null) {
+                return false;
+            }
             StringComparison c = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             string r = Root.TrimEnd(Path.DirectorySeparatorChar);
             return string.Equals(full.TrimEnd(Path.DirectorySeparatorChar), r, c) || full.StartsWith(r + Path.DirectorySeparatorChar, c);
@@ -380,6 +392,18 @@ namespace NjTui {
                 }
             }
             if (!ShowRoot) {
+                return roots;
+            }
+            if (Root == null) {
+                TreeNode none = new TreeNode("No folder is open.");
+                AddHeader(none);
+                roots.Add(none);
+                if (AskOpenFolder != null) {
+                    TreeNode open = new TreeNode("[ Open Folder... ]");
+                    open.Tag = AskOpenFolder;
+                    AddHeader(open);
+                    roots.Add(open);
+                }
                 return roots;
             }
             TreeNode root = new TreeNode(Path.GetFileName(Root.TrimEnd(Path.DirectorySeparatorChar)));
@@ -609,7 +633,7 @@ namespace NjTui {
             if (MoreItems != null) {
                 MoreItems(m, null, true);
             }
-            if (withFiles) {
+            if (withFiles && Root != null) {
                 if (m.Items.Count > 0) {
                     m.Separator();
                 }
@@ -624,6 +648,9 @@ namespace NjTui {
 
         /// <summary>Asks for a name; a new empty file in a folder, then it shows in the tree and opens.</summary>
         public void NewFile(string dir) {
+            if (dir == null) {
+                return;
+            }
             string name = App.InputBox("New File", "~N~ame", "");
             string p = Target(dir, name);
             if (p == null) {
@@ -647,6 +674,9 @@ namespace NjTui {
 
         /// <summary>Asks for a name; a new folder in a folder, shown in the tree.</summary>
         public void NewFolder(string dir) {
+            if (dir == null) {
+                return;
+            }
             string name = App.InputBox("New Folder", "~N~ame", "");
             string p = Target(dir, name);
             if (p == null) {
@@ -766,10 +796,19 @@ namespace NjTui {
         /// <summary>Called after the root changed (e.g. a terminal starts there).</summary>
         public event Action<string> RootChanged;
 
-        /// <summary>The kit for an application and a root folder; registers its commands (file.folder, view.tree, view.refresh, files.*).</summary>
+        /// <summary>The kit for an application: the tree is empty, or shows the folder that was open at the last exit and then
+        /// comes up by itself. The folder dialog starts at the folder given. Registers its commands (file.folder, view.tree, view.refresh, files.*).</summary>
         public FileKit(UiApp app, string root) {
             _app = app;
-            Tree = new FileTreeWindow(app, root);
+            _startFolder = root;
+            Tree = new FileTreeWindow(app, null);
+            Tree.Files.AskOpenFolder = AskFolder;
+            string last = LastFolder();
+            if (last != null) {
+                Tree.Files.SetRoot(last);
+                app.Post(Show);
+            }
+            app.Command("file.closefolder", CloseFolder);
             app.Command("file.folder", AskFolder);
             app.Command("view.tree", Toggle);
             app.Command("view.refresh", delegate() { Tree.Refresh(); });
@@ -780,6 +819,41 @@ namespace NjTui {
             app.Command("files.delete", delegate() { Tree.Files.Delete(Tree.Files.PathOf(Tree.Tree.Nav.Selected)); });
             app.Command("files.favorites", AskFavorite);
             app.Command("files.addfavorite", delegate() { AddFavorite(Tree.Files.Root); });
+        }
+
+        readonly string _startFolder;
+
+        /// <summary>The file that keeps the open folder between runs.</summary>
+        string FolderFile {
+            get { return Path.Combine(AppKit.HomeFolder(), _app.AppName + ".folder"); }
+        }
+
+        /// <summary>The folder open at the last exit (null: none, or it is gone).</summary>
+        string LastFolder() {
+            try {
+                string[] lines = SettingsStore.Current.ReadLines(FolderFile);
+                return lines != null && lines.Length > 0 && lines[0].Length > 0 && FileSystem.Of(lines[0]).FolderExists(lines[0]) ? lines[0] : null;
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                return null;
+            }
+        }
+
+        /// <summary>Notes the open folder ("": none).</summary>
+        void KeepFolder(string dir) {
+            try {
+                SettingsStore.Current.WriteLines(FolderFile, new List<string> { dir });
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                // the folder is a convenience: the tree works without it
+            }
+        }
+
+        /// <summary>File &gt; Close Folder: the tree is empty again.</summary>
+        public void CloseFolder() {
+            if (Tree.Files.Root == null) {
+                return;
+            }
+            Tree.Files.SetRoot(null);
+            KeepFolder("");
         }
 
         /// <summary>The root folder of the tree.</summary>
@@ -811,6 +885,7 @@ namespace NjTui {
                 return;
             }
             Tree.Files.SetRoot(dir);
+            KeepFolder(Tree.Files.Root);
             if (RootChanged != null) {
                 RootChanged(Tree.Files.Root);
             }
@@ -836,6 +911,9 @@ namespace NjTui {
 
         /// <summary>Adds a folder to the favorites (once).</summary>
         public void AddFavorite(string dir) {
+            if (dir == null) {
+                return;
+            }
             string full = Path.GetFullPath(dir);
             for (int i = 0; i < Favorites.Count; i++) {
                 if (string.Equals(Favorites[i], full, StringComparison.OrdinalIgnoreCase)) {
@@ -891,7 +969,9 @@ namespace NjTui {
 
         /// <summary>The kit's entries for a File menu: open folder, favorite folders.</summary>
         public void FileItems(Menu m) {
-            m.Add("Open Fol~d~er...", "", "file.folder", "Another folder for the file tree")
+            m.Add("Open Fol~d~er...", "", "file.folder", "A folder for the file tree")
+                .Add("Close Fold~e~r", "", "file.closefolder", "Empty the file tree")
+                .When(delegate() { return Tree.Files.Root != null; }, "No folder is open")
                 .Add("~F~avorite Folders...", "", "files.favorites", "Folders you go to often");
         }
 

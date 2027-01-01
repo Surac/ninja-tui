@@ -2331,7 +2331,7 @@ namespace NjTui {
             ListBox tree = new ListBox(3, 6, treeW, rows);
             ListBox list = new ListBox(3 + treeW + 1, 6, filesW, rows);
             tree.ClickActivates = true;
-            string shown = mask == "*" || mask == "*.*" ? "" : " (" + mask.Replace(";", " ") + ")";
+            string shown = mask == "" || mask == "*" || mask == "*.*" ? "" : " (" + mask.Replace(";", " ") + ")";
             if (shown.Length > filesW - 6) {
                 shown = shown.Substring(0, Math.Max(0, filesW - 7)) + "…)";
             }

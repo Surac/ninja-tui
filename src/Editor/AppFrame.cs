@@ -425,10 +425,11 @@ namespace NjTui {
             _startHits.Clear();
             _startRuns.Clear();
             Theme t = _app.Theme;
-            string[] texts = new string[] { NewDocument != null ? "New File" : null, "Open...", "Help" };
-            string[] commands = new string[] { "file.new", "file.open", "help.contents" };
-            string[] keys = new string[] { "Ctrl+N", "Ctrl+O", "F1" };
-            int buttons = NewDocument != null ? 3 : 2;
+            bool folders = _app.HasCommand("file.folder");
+            string[] texts = new string[] { NewDocument != null ? "New File" : null, "Open File...", folders ? "Open Folder..." : null, "Help" };
+            string[] commands = new string[] { "file.new", "file.open", "file.folder", "help.contents" };
+            string[] keys = new string[] { "Ctrl+N", "Ctrl+O", "", "F1" };
+            int buttons = 2 + (NewDocument != null ? 1 : 0) + (folders ? 1 : 0);
             int recent = Math.Min(Math.Min(Kit.Recent.Count, 9), Math.Max(0, r.H - buttons - 5));
             int tall = 2 + buttons + (recent > 0 ? recent + 2 : 0);
             int wide = Math.Min(Math.Max(0, r.W - 2), 60);
@@ -444,7 +445,7 @@ namespace NjTui {
                 if (texts[i] == null) {
                     continue;
                 }
-                Rect b = new Rect(x, y, 16, 1);
+                Rect b = new Rect(x, y, 20, 1);
                 s.Fill(b, ' ', t.Button);
                 s.Put(x, y, '[', t.Button);
                 s.Text(x + 2, y, texts[i], t.Button);

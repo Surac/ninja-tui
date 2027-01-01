@@ -3,7 +3,8 @@ wait 500
 expect ≡ a.txt
 expect ¶ b.md
 expect [ New File
-expect [ Open...
+expect [ Open File...
+expect [ Open Folder...
 # Ctrl+N, the key the surface names
 keys \x0e
 wait 300
@@ -54,3 +55,10 @@ expect mine
 keys \r
 wait 300
 absent Saved Layouts
+# File > Close Folder empties the tree, as in a start without a folder
+keys \ef
+wait 300
+keys e
+wait 500
+expect No folder is open.
+expect [ Open Folder... ]

@@ -15,11 +15,19 @@ namespace NjTui {
         public static string Root {
             get {
                 if (_root == null) {
+                    // the product's folder is ninja/, the repository's data/; the syntax files lie in the group "assets",
+                    // in older trees in the data folder itself
+                    string[] places = new string[] { "ninja/assets", "data/assets", "data" };
                     _root = Path.Combine(AppContext.BaseDirectory, "data");
-                    for (string dir = AppContext.BaseDirectory; dir != null; dir = Path.GetDirectoryName(dir)) {
-                        if (FileSystem.Of(dir).Exists(Path.Combine(dir, "data", "syntax", "languages.json"))) {
-                            _root = Path.Combine(dir, "data");
-                            break;
+                    bool found = false;
+                    for (string dir = AppContext.BaseDirectory; dir != null && !found; dir = Path.GetDirectoryName(dir)) {
+                        for (int i = 0; i < places.Length; i++) {
+                            string place = Path.Combine(dir, places[i].Replace('/', Path.DirectorySeparatorChar));
+                            if (FileSystem.Of(dir).Exists(Path.Combine(place, "syntax", "languages.json"))) {
+                                _root = place;
+                                found = true;
+                                break;
+                            }
                         }
                     }
                 }

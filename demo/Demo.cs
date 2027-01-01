@@ -273,12 +273,15 @@ namespace TuiDemo {
                 File.WriteAllText(Path.Combine(root, "a.txt"), "first");
                 File.WriteAllText(Path.Combine(root, "b.md"), "# second");
                 FileKit files = new FileKit(app, root);
+                files.SetRoot(root);
                 files.Tree.Files.OpenFile = delegate(string file) { app.Message = "Open " + Path.GetFileName(file); };
                 family.OpenFile = delegate(string file) { return true; };
                 family.NewDocument = delegate() { app.Message = "A new document."; };
                 family.StartWindow = true;
                 app.Menus.Clear();
-                app.Menus.Add(family.FileMenu());
+                Menu file = family.FileMenu();
+                files.FileItems(file);
+                app.Menus.Add(file);
                 app.Menus.Add(family.ViewMenu());
                 app.Menus.Add(family.HelpMenu());
                 app.LayoutFile = Path.Combine(root, "..", "layouts");

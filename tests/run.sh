@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 art=$(mktemp -d)
 trap 'rm -rf "$art"' EXIT
+export NINJA_HOME="$art/home"
 dotnet build ninja-tui.slnx -c Release -nologo -v quiet --artifacts-path "$art" || exit 1
 fail=0
 python3 tools/caps/check.py || fail=1        # UI text in Chicago title case

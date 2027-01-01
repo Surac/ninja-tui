@@ -225,6 +225,11 @@ namespace NjTui {
                     home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ninja");
                 }
             }
+            // the user's own files lie in the group "user" once the data folder has its groups
+            string user = Path.Combine(home, "user");
+            if (Directory.Exists(user)) {
+                home = user;
+            }
             return string.IsNullOrEmpty(sub) ? home : Path.Combine(home, sub);
         }
 
@@ -908,7 +913,6 @@ namespace NjTui {
         /// <summary>The kit's keys: F1 keys, F4 next theme, Alt+X exit.</summary>
         public void BindKeys() {
             _app.Bind("F1", "help.keys");
-            _app.Bind("F4", "view.theme");
             _app.Bind("Alt+X", "exit");
         }
     }

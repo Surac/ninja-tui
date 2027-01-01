@@ -7,7 +7,7 @@
     <OutputType>Library</OutputType>
     <RootNamespace>NjTui</RootNamespace>
     <AssemblyName>ninja-tui</AssemblyName>
-    <Version>0.99.1</Version>
+    <Version>0.100.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
