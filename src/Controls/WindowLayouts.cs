@@ -216,7 +216,7 @@ namespace NjTui {
         }
 
         /// <summary>Asks for a name and saves the window layout under it.</summary>
-        public void AskSaveLayout() {
+        public void AskSaveWindowLayout() {
             string name = InputBox("Save Layout", "~N~ame", "");
             if (name != null && SaveLayout(name)) {
                 Message = "Layout saved: " + name.Trim();
@@ -224,7 +224,7 @@ namespace NjTui {
         }
 
         /// <summary>The list of the saved layouts: Load or Delete one.</summary>
-        public void AskLoadLayout() {
+        public void AskLoadWindowLayout() {
             List<string> names = LayoutNames();
             if (names.Count == 0) {
                 MessageBox("Load Layout", "There is no saved layout yet.", "O~K~");

@@ -29,8 +29,8 @@ namespace NjTui {
             ContextMenuFor = StandardContextMenu;
             ChromeMenu = StandardChromeMenu;
             DrawEmptyEditor = DrawStandardWelcome;
-            Command("view.layout.save", AskSaveLayout);
-            Command("view.layout.load", AskLoadLayout);
+            Command("view.layout.save", AskSaveWindowLayout);
+            Command("view.layout.load", AskLoadWindowLayout);
             Command("view.linenumbers", delegate() { ToggleEditorOption(0); });
             Command("view.wordwrap", delegate() { ToggleEditorOption(1); });
             Command("view.whitespace", delegate() { ToggleEditorOption(2); });
