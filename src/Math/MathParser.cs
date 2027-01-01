@@ -73,6 +73,68 @@ namespace NjTui {
 
         /// <summary>The tree of a source; what cannot be read stands as it is.</summary>
         public static MathNode Parse(string source) {
+            List<List<string>> lines = Split(source ?? "");
+            if (lines.Count == 1 && lines[0].Count == 1) {
+                return ParseOne(lines[0][0]);
+            }
+            MathNode align = new MathNode(MathKind.Matrix);         // lines under each other, lined up at "&"
+            align.Value = "align";
+            align.Cells = new List<List<MathNode>>();
+            for (int r = 0; r < lines.Count; r++) {
+                List<MathNode> cells = new List<MathNode>();
+                for (int c = 0; c < lines[r].Count; c++) {
+                    MathNode cell = ParseOne(lines[r][c]);
+                    if (c % 2 == 1 && cell.Items.Count > 0 && cell.Items[0].Spaced) {
+                        cell.Items.Insert(0, Word(""));             // a relation behind "&" keeps its room on both sides
+                    }
+                    cells.Add(cell);
+                }
+                align.Cells.Add(cells);
+            }
+            return align;
+        }
+
+        /// <summary>The lines of a source (at "\\" or a line end) and their parts (at "&amp;"), outside brackets and quotes.</summary>
+        static List<List<string>> Split(string s) {
+            List<List<string>> lines = new List<List<string>>();
+            List<string> cells = new List<string>();
+            int depth = 0, from = 0;
+            bool quoted = false;
+            for (int i = 0; i < s.Length; i++) {
+                char c = s[i];
+                if (c == '"') {
+                    quoted = !quoted;
+                }
+                if (quoted) {
+                    continue;
+                }
+                if (c == '(' || c == '[' || c == '{') {
+                    depth++;
+                } else if (c == ')' || c == ']' || c == '}') {
+                    depth = Math.Max(0, depth - 1);
+                } else if (c == '\\' && i + 1 < s.Length && s[i + 1] != '\\') {
+                    i++;                                            // an escaped sign or a command
+                } else if (depth == 0 && (c == '&' || c == '\n' || c == '\\' && i + 1 < s.Length)) {
+                    cells.Add(s.Substring(from, i - from));
+                    if (c != '&') {
+                        lines.Add(cells);
+                        cells = new List<string>();
+                    }
+                    if (c == '\\') {
+                        i++;
+                    }
+                    from = i + 1;
+                }
+            }
+            cells.Add(s.Substring(from));
+            if (cells.Count > 1 || cells[0].Trim().Length > 0 || lines.Count == 0) {
+                lines.Add(cells);
+            }
+            return lines;
+        }
+
+        /// <summary>The tree of one line.</summary>
+        static MathNode ParseOne(string source) {
             MathParser p = new MathParser(source);
             MathNode row = p.Row("");
             while (p._i < p._s.Length) {                        // a closing bracket without its opening one
@@ -232,7 +294,7 @@ namespace NjTui {
         static bool Known(string name) {
             return Names.ContainsKey(name) && name != "in" && name != "to" && name != "le" && name != "ge" && name != "ne" && name != "pm"
                 || Array.IndexOf(Functions, name) >= 0 || Array.IndexOf(Limits, name) >= 0
-                || name == "sqrt" || name == "root" || name == "sum" || name == "prod" || name == "int" || name == "vec" || name == "bar" || name == "hat";
+                || name == "sqrt" || name == "root" || name == "sum" || name == "prod" || name == "int" || name == "vec" || name == "bar" || name == "hat" || name == "cases";
         }
 
         /// <summary>What a name (with or without a backslash) stands for.</summary>
@@ -247,6 +309,12 @@ namespace NjTui {
                 MathNode n = new MathNode(MathKind.Operator);
                 n.Value = name == "sum" ? "∑" : name == "prod" ? "∏" : name == "int" ? "∫" : name;
                 return n;
+            }
+            if (name == "cases") {
+                Blanks();
+                if (_i < _s.Length && _s[_i] == '(' && _depth < Deepest) {
+                    return Cases();
+                }
             }
             if (name == "frac") {
                 MathNode top = Bare(Item());
@@ -304,6 +372,38 @@ namespace NjTui {
                 _i++;
             }
             return row;
+        }
+
+        /// <summary>cases(value, condition; value, condition) behind a left brace.</summary>
+        MathNode Cases() {
+            MathNode m = new MathNode(MathKind.Matrix);
+            m.Value = "cases";
+            m.Cells = new List<List<MathNode>>();
+            List<MathNode> line = new List<MathNode>();
+            _i++;
+            _depth++;
+            while (true) {
+                line.Add(Row(",;"));
+                if (_i < _s.Length && _s[_i] == ',') {
+                    _i++;
+                    continue;
+                }
+                m.Cells.Add(line);
+                if (_i < _s.Length && _s[_i] == ';') {
+                    _i++;
+                    line = new List<MathNode>();
+                    continue;
+                }
+                break;
+            }
+            _depth--;
+            if (_i < _s.Length) {
+                _i++;
+            }
+            MathNode fence = new MathNode(MathKind.Fence, m);
+            fence.Open = '{';
+            fence.Close = '\0';
+            return fence;
         }
 
         /// <summary>[[a,b],[c,d]]</summary>

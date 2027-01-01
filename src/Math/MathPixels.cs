@@ -249,7 +249,9 @@ namespace NjTui {
             MathPixelBox b = new MathPixelBox { Width = inner.Width + 2 * side, Up = -top, Down = bottom };
             b.Add(inner, side, 0);
             double l = 0.06, r = b.Width - 0.06, in1 = side - 0.08;
-            if (open == '(') {
+            if (open == '{') {                                  // cases: a brace at the left only
+                b.Line(l + in1, top, l + in1 * 0.5, top + 0.15, l + in1 * 0.5, middle - 0.15, l, middle, l + in1 * 0.5, middle + 0.15, l + in1 * 0.5, bottom - 0.15, l + in1, bottom);
+            } else if (open == '(') {
                 b.Line(l + in1, top, l + in1 * 0.3, top + (middle - top) * 0.45, l, middle, l + in1 * 0.3, bottom - (bottom - middle) * 0.45, l + in1, bottom);
                 b.Line(r - in1, top, r - in1 * 0.3, top + (middle - top) * 0.45, r, middle, r - in1 * 0.3, bottom - (bottom - middle) * 0.45, r - in1, bottom);
             } else {
@@ -284,15 +286,17 @@ namespace NjTui {
                 }
                 y += up + (r > 0 ? 0.2 : 0);
                 for (int c = 0; c < cells[r].Count; c++) {
-                    all.Add(cells[r][c], x + (widths[c] - cells[r][c].Width) / 2, y);
-                    x += widths[c] + 0.5;
+                    double free = widths[c] - cells[r][c].Width;
+                    double shift = n.Value == "cases" ? 0 : n.Value == "align" ? (c % 2 == 0 && cells[r].Count > 1 ? free : 0) : free / 2;
+                    all.Add(cells[r][c], x + shift, y);
+                    x += widths[c] + (n.Value == "align" ? 0 : 0.5);
                 }
                 y += down;
-                all.Width = Math.Max(all.Width, x - 0.5);
+                all.Width = Math.Max(all.Width, x - (n.Value == "align" ? 0 : 0.5));
             }
             MathPixelBox centred = new MathPixelBox { Width = all.Width, Up = y / 2 - Axis, Down = y / 2 + Axis };
             centred.Add(all, 0, -centred.Up);
-            return Fence(centred, '[', ']');
+            return n.Value.Length > 0 ? centred : Fence(centred, '[', ']');
         }
 
         /// <summary>A bar, arrow or hat over an item.</summary>

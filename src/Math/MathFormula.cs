@@ -27,6 +27,127 @@ namespace NjTui {
             return lines;
         }
 
+        /// <summary>The formula in one line, for the middle of a sentence: as set where one row holds it, else with "/",
+        /// "^" and "_".</summary>
+        public static string Inline(string source) {
+            string[] lines = Lines(source);
+            return lines.Length == 1 ? lines[0].Trim() : Linear(MathParser.Parse(source));
+        }
+
+        /// <summary>The formula in LaTeX notation (without the $ signs).</summary>
+        public static string Latex(string source) {
+            return Latex(MathParser.Parse(source)).Trim();
+        }
+
+        /// <summary>A node written in one line.</summary>
+        static string Linear(MathNode n) {
+            switch (n.Kind) {
+                case MathKind.Row:
+                    string row = "";
+                    for (int i = 0; i < n.Items.Count; i++) {
+                        row += n.Items[i].Spaced && i > 0 && !n.Items[i - 1].Spaced ? " " + Linear(n.Items[i]) + " " : Linear(n.Items[i]);
+                    }
+                    return row;
+                case MathKind.Text:
+                    return n.Value;
+                case MathKind.Fraction:
+                    return Held(n.Items[0]) + "/" + Held(n.Items[1]);
+                case MathKind.Root:
+                    return (n.Index != null ? Linear(n.Index) : "") + "√(" + Linear(n.Items[0]) + ")";
+                case MathKind.Scripts:
+                    return Linear(n.Items[0]) + (n.Low != null ? "_" + Held(n.Low) : "") + (n.High != null ? "^" + Held(n.High) : "");
+                case MathKind.Operator:
+                    return n.Value + (n.Low != null ? "_" + Held(n.Low) : "") + (n.High != null ? "^" + Held(n.High) : "") + " ";
+                case MathKind.Fence:
+                    return n.Open + Linear(n.Items[0]) + (n.Close == '\0' ? "" : n.Close.ToString());
+                case MathKind.Matrix:
+                    string all = "";
+                    for (int r = 0; r < n.Cells.Count; r++) {
+                        all += r > 0 ? "; " : "";
+                        for (int c = 0; c < n.Cells[r].Count; c++) {
+                            all += (c > 0 ? (n.Value == "align" ? "" : ", ") : "") + Linear(n.Cells[r][c]);
+                        }
+                    }
+                    return n.Value.Length > 0 ? all : "[" + all + "]";
+                default:
+                    return n.Value + "(" + Linear(n.Items[0]) + ")";
+            }
+        }
+
+        /// <summary>A part in brackets where it is more than one sign or word.</summary>
+        static string Held(MathNode n) {
+            string s = Linear(n);
+            return n.Kind == MathKind.Text || n.Kind == MathKind.Fence || n.Kind == MathKind.Row && n.Items.Count <= 1 ? s : "(" + s + ")";
+        }
+
+        /// <summary>A node in LaTeX notation.</summary>
+        static string Latex(MathNode n) {
+            switch (n.Kind) {
+                case MathKind.Row:
+                    string row = "";
+                    for (int i = 0; i < n.Items.Count; i++) {
+                        row += Latex(n.Items[i]);
+                    }
+                    return row;
+                case MathKind.Text:
+                    return LatexText(n.Value);
+                case MathKind.Fraction:
+                    return "\\frac{" + Latex(n.Items[0]) + "}{" + Latex(n.Items[1]) + "}";
+                case MathKind.Root:
+                    return "\\sqrt" + (n.Index != null ? "[" + Latex(n.Index) + "]" : "") + "{" + Latex(n.Items[0]) + "}";
+                case MathKind.Scripts:
+                    return Latex(n.Items[0]) + (n.Low != null ? "_{" + Latex(n.Low) + "}" : "") + (n.High != null ? "^{" + Latex(n.High) + "}" : "");
+                case MathKind.Operator:
+                    string name = n.Value == "∑" ? "\\sum" : n.Value == "∏" ? "\\prod" : n.Value == "∫" ? "\\int" : "\\" + n.Value;
+                    return name + (n.Low != null ? "_{" + Latex(n.Low) + "}" : "") + (n.High != null ? "^{" + Latex(n.High) + "}" : "") + " ";
+                case MathKind.Fence:
+                    if (n.Open == '{') {
+                        return "\\begin{cases}" + LatexCells(n.Items[0]) + "\\end{cases}";
+                    }
+                    return "\\left" + n.Open + Latex(n.Items[0]) + "\\right" + n.Close;
+                case MathKind.Matrix:
+                    string kind = n.Value == "align" ? "aligned" : n.Value == "cases" ? "cases" : "bmatrix";
+                    return "\\begin{" + kind + "}" + LatexCells(n) + "\\end{" + kind + "}";
+                default:
+                    return "\\" + n.Value + "{" + Latex(n.Items[0]) + "}";
+            }
+        }
+
+        /// <summary>The cells of a matrix: "&amp;" between columns, "\\" between lines.</summary>
+        static string LatexCells(MathNode n) {
+            string all = "";
+            for (int r = 0; r < n.Cells.Count; r++) {
+                all += r > 0 ? " \\\\ " : "";
+                for (int c = 0; c < n.Cells[r].Count; c++) {
+                    all += (c > 0 ? " & " : "") + Latex(n.Cells[r][c]);
+                }
+            }
+            return all;
+        }
+
+        /// <summary>A sign or word as LaTeX writes it.</summary>
+        static string LatexText(string s) {
+            string[] signs = { "α", "alpha", "β", "beta", "γ", "gamma", "δ", "delta", "ε", "epsilon", "ζ", "zeta", "η", "eta", "θ", "theta", "ι", "iota",
+                "κ", "kappa", "λ", "lambda", "μ", "mu", "ν", "nu", "ξ", "xi", "π", "pi", "ρ", "rho", "σ", "sigma", "τ", "tau", "υ", "upsilon", "φ", "phi",
+                "χ", "chi", "ψ", "psi", "ω", "omega", "Γ", "Gamma", "Δ", "Delta", "Θ", "Theta", "Λ", "Lambda", "Ξ", "Xi", "Π", "Pi", "Σ", "Sigma",
+                "Φ", "Phi", "Ψ", "Psi", "Ω", "Omega", "∞", "infty", "∂", "partial", "∇", "nabla", "·", "cdot", "×", "times", "÷", "div", "±", "pm",
+                "≤", "le", "≥", "ge", "≠", "ne", "≈", "approx", "→", "to", "←", "leftarrow", "⇒", "Rightarrow", "∈", "in", "∀", "forall", "∃", "exists",
+                "∪", "cup", "∩", "cap", "⊂", "subset" };
+            for (int i = 0; i < signs.Length; i += 2) {
+                if (s == signs[i]) {
+                    return "\\" + signs[i + 1] + " ";
+                }
+            }
+            if (s == "−") {
+                return "-";
+            }
+            if (s == "sin" || s == "cos" || s == "tan" || s == "cot" || s == "sinh" || s == "cosh" || s == "tanh" || s == "arcsin" || s == "arccos"
+                    || s == "arctan" || s == "log" || s == "ln" || s == "exp" || s == "det" || s == "gcd") {
+                return "\\" + s + " ";
+            }
+            return s.Length > 1 && s.IndexOf(' ') >= 0 ? "\\text{" + s + "}" : s.Replace("{", "\\{").Replace("}", "\\}").Replace("%", "\\%").Replace("#", "\\#").Replace("&", "\\&");
+        }
+
         /// <summary>The columns and rows of the formula in character cells.</summary>
         public static void Measure(string source, out int columns, out int rows) {
             CellBox box = MathCells.Set(MathParser.Parse(source));

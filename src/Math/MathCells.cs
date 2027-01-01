@@ -217,6 +217,14 @@ namespace NjTui {
 
         /// <summary>Brackets as tall as what they hold.</summary>
         static CellBox Fence(CellBox inner, char open, char close) {
+            if (open == '{') {                                  // cases: a brace at the left only
+                CellBox brace = new CellBox(inner.Width + 2, inner.Height, inner.Middle);
+                brace.Draw(inner, 2, 0);
+                for (int y = 0; y < brace.Height; y++) {
+                    brace.Rows[y][0] = brace.Height == 1 ? '{' : y == 0 ? '⎧' : y == brace.Height - 1 ? '⎩' : y == brace.Height / 2 ? '⎨' : '⎪';
+                }
+                return brace;
+            }
             CellBox b = new CellBox(inner.Width + 2, inner.Height, inner.Middle);
             b.Draw(inner, 1, 0);
             string left = open == '(' ? "⎛⎜⎝" : "⎡⎢⎣";
@@ -244,9 +252,10 @@ namespace NjTui {
                     widths[c] = Math.Max(widths[c], box.Width);
                 }
             }
+            int gap = n.Value == "align" ? 0 : 2;
             int width = 0;
             for (int c = 0; c < widths.Count; c++) {
-                width += widths[c] + (c > 0 ? 2 : 0);
+                width += widths[c] + (c > 0 ? gap : 0);
             }
             List<CellBox> lines = new List<CellBox>();
             int height = 0;
@@ -254,8 +263,10 @@ namespace NjTui {
                 List<CellBox> line = new List<CellBox>();
                 for (int c = 0; c < cells[r].Count; c++) {
                     CellBox box = cells[r][c];
-                    CellBox padded = new CellBox(widths[c] + (c > 0 ? 2 : 0), box.Height, box.Middle);
-                    padded.Draw(box, (c > 0 ? 2 : 0) + (widths[c] - box.Width) / 2, 0);
+                    CellBox padded = new CellBox(widths[c] + (c > 0 ? gap : 0), box.Height, box.Middle);
+                    int free = widths[c] - box.Width;
+                    int shift = n.Value == "cases" ? 0 : n.Value == "align" ? (c % 2 == 0 && n.Cells[r].Count > 1 ? free : 0) : free / 2;
+                    padded.Draw(box, (c > 0 ? gap : 0) + shift, 0);
                     line.Add(padded);
                 }
                 lines.Add(CellBox.Beside(line));
@@ -267,7 +278,7 @@ namespace NjTui {
                 all.Draw(lines[r], 0, y);
                 y += lines[r].Height;
             }
-            return Fence(all, '[', ']');
+            return n.Value.Length > 0 ? all : Fence(all, '[', ']');
         }
 
         /// <summary>A line, arrow or hat in the row above.</summary>

@@ -782,6 +782,36 @@ namespace NjTui {
             return cells.ToArray();
         }
 
+        /// <summary>Sets each $source$ outside code spans as a one-line formula (in the look of code). The dollar signs hug the
+        /// source and no digit follows the closing one, so prices stay text.</summary>
+        static string InlineFormulas(string s) {
+            if (s.IndexOf('$') < 0) {
+                return s;
+            }
+            StringBuilder made = new StringBuilder();
+            bool code = false;
+            for (int i = 0; i < s.Length; i++) {
+                char c = s[i];
+                if (c == '`') {
+                    code = !code;
+                }
+                if (c == '\\' && i + 1 < s.Length) {
+                    made.Append(c).Append(s[++i]);
+                    continue;
+                }
+                if (c == '$' && !code && i + 1 < s.Length && s[i + 1] != ' ' && s[i + 1] != '$') {
+                    int end = s.IndexOf('$', i + 1);
+                    if (end > i + 1 && s[end - 1] != ' ' && (end + 1 >= s.Length || !char.IsDigit(s[end + 1]))) {
+                        made.Append('`').Append(MathFormula.Inline(s.Substring(i + 1, end - i - 1)).Replace('`', '\'')).Append('`');
+                        i = end;
+                        continue;
+                    }
+                }
+                made.Append(c);
+            }
+            return made.ToString();
+        }
+
         /// <summary>Appends plain text with one attribute.</summary>
         static void Append(PageLine hl, string s, byte a) {
             hl.Text.Append(s);
@@ -815,7 +845,7 @@ namespace NjTui {
             }
             RichDocument d = _inline;
             d.Pars[0] = new RichPar();
-            d.Inline(d.Pars[0], s, 0, null, -1, ' ', ' ');
+            d.Inline(d.Pars[0], InlineFormulas(s), 0, null, -1, ' ', ' ');
             Theme t = Th;
             List<RichRun> runs = d.Runs(0);
             for (int i = 0; i < runs.Count; i++) {
