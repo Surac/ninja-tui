@@ -1,4 +1,4 @@
-# Builds ninja-tui into output\: ninja-tui.dll and ninja-media.dll with their XML documentation, data\syntax, README.md,
+# Builds ninja-tui into output\: ninja-tui.dll, its XML documentation, data\syntax, README.md,
 # THIRD-PARTY-NOTICES.md, VERSION.txt and the demo (output\demo). The build outputs stay in ..\test\publish-tui (or $env:NINJA_TUI_BUILD_DIR).
 # Usage: .\build.ps1   (Windows PowerShell 5.1 or PowerShell 7; .NET 10 SDK)
 $ErrorActionPreference = 'Stop'
@@ -37,8 +37,6 @@ if (Test-Path $out) {
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.dll') $out
 Copy-Item (Join-Path $art 'bin\ninja-tui\release\ninja-tui.xml') $out
-Copy-Item (Join-Path $root 'lib\ninja-media\ninja-media.dll') $out      # shipped together
-Copy-Item (Join-Path $root 'lib\ninja-media\ninja-media.xml') $out
 Copy-Item -Recurse (Join-Path $root 'data') (Join-Path $out 'data')
 Copy-Item -Recurse (Join-Path $art 'bin\demo\release') (Join-Path $out 'demo')
 Copy-Item (Join-Path $root 'README.md') $out
