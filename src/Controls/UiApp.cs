@@ -822,6 +822,10 @@ namespace NjTui {
             if (Term != null) {
                 CheckResize();
             }
+            Terminal named = Term as Terminal;
+            if (named != null) {
+                named.Title = MenuTitle.Length > 0 ? MenuTitle : AppName;     // the program, not the path of its file
+            }
             Screen s = Screen;
             if (_menu < 0) {
                 SyncMenus();

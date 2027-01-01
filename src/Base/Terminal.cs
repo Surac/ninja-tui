@@ -239,6 +239,44 @@ namespace NjTui {
         /// <summary>Pops them again.</summary>
         public const string KeysOff = "\u001b[<u";
 
+        /// <summary>The title of the window or tab while the program has the terminal ("": the title stays as it is).</summary>
+        public string Title {
+            get { return _title; }
+            set {
+                if (value != _title) {
+                    _title = value ?? "";
+                    if (_entered) {
+                        ShowTitle();
+                    }
+                }
+            }
+        }
+        string _title = "";
+        bool _titled;                           // the title from before is saved
+        string _titleBefore;                    // Windows: that title
+
+        /// <summary>Writes Title, after saving the title from before.</summary>
+        void ShowTitle() {
+            if (_title.Length == 0) {
+                return;
+            }
+            // OSC 0 sets the title (xterm control sequences; Microsoft Learn, "Console virtual terminal sequences"). The
+            // terminal keeps the old one on its title stack (CSI 22;0t, xterm); the Windows console does not, so it is
+            // read here and written back.
+            if (!_titled) {
+                _titled = true;
+                if (OperatingSystem.IsWindows()) {
+                    try {
+                        _titleBefore = Console.Title;
+                    } catch (IOException) {
+                        _titleBefore = null;
+                    }
+                }
+                Write("\u001b[22;0t");
+            }
+            Write("\u001b]0;" + _title + "\u0007");
+        }
+
         /// <summary>Raw input, alternate screen, mouse and bracketed paste on.</summary>
         public void Enter() {
             _entered = true;
@@ -252,6 +290,7 @@ namespace NjTui {
                 s += KeysOn;
             }
             Write(s);
+            ShowTitle();
             UpdateSize();
         }
 
@@ -263,6 +302,10 @@ namespace NjTui {
             _entered = false;
             if (EnhancedKeys) {
                 Write(KeysOff);
+            }
+            if (_titled) {
+                _titled = false;
+                Write((_titleBefore != null ? "\u001b]0;" + _titleBefore + "\u0007" : "") + "\u001b[23;0t");
             }
             Write("\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?2004l\u001b[0m\u001b[?7h\u001b[?25h\u001b[?1049l");
             SetRaw(false);

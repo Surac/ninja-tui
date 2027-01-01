@@ -24,6 +24,9 @@ The library reaches files through three classes that a program may replace, each
 `SettingsStore.Current` (settings lines). The terminal gets its serial links from `SerialPorts.Current` and its network and program links from
 `TermTransports.Current`.
 
+While a program runs, the terminal window or tab is titled with the program's name (`UiApp.MenuTitle`, else `UiApp.AppName`); the title from before comes back
+when it ends.
+
 A program with one editor window:
 
 ```csharp
