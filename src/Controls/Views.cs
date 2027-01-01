@@ -238,6 +238,14 @@ namespace NjTui {
         public int DisabledRgb { get; set; } = -1;
         /// <summary>RGB color of thin frame lines (-1: the slot of Frame)</summary>
         public int FrameRgb { get; set; } = -1;
+        /// <summary>RGB background of input fields on the page and in panes (-1: the Input attribute)</summary>
+        public int FieldRgb { get; set; } = -1;
+        /// <summary>RGB background of input fields in dialogs (-1: the Input attribute)</summary>
+        public int DialogFieldRgb { get; set; } = -1;
+        /// <summary>RGB background of read-only fields (-1: the List attribute)</summary>
+        public int LockedFieldRgb { get; set; } = -1;
+        /// <summary>RGB color of the two edges of the focused field (-1: the White slot)</summary>
+        public int FieldEdgeRgb { get; set; } = -1;
         /// <summary>RGB background of the scroll bar lane (-1: the body color)</summary>
         public int ScrollLaneRgb { get; set; } = -1;
         /// <summary>RGB color of the thumb as a solid block in the lane (-1: a glyph)</summary>
@@ -368,6 +376,10 @@ namespace NjTui {
             t.FrameRgb = 0x767676;
             t.SplitterRgb = 0x303030;
             t.ScrollLaneRgb = 0x262626;
+            t.FieldRgb = 0x3A3A3A;
+            t.DialogFieldRgb = 0x121212;
+            t.LockedFieldRgb = 0x262626;
+            t.FieldEdgeRgb = 0x5FAFD7;
             t.ScrollThumbRgb = 0x585858;
         }
 
@@ -481,6 +493,10 @@ namespace NjTui {
             t.FrameRgb = 0x949494;
             t.SplitterRgb = 0xC6C6C6;
             t.ScrollLaneRgb = 0xE4E4E4;
+            t.FieldRgb = 0xD0D0D0;
+            t.DialogFieldRgb = 0xFFFFFF;
+            t.LockedFieldRgb = 0xE4E4E4;
+            t.FieldEdgeRgb = 0x005FAF;
             t.ScrollThumbRgb = 0xAFAFAF;
             return t;
         }
@@ -546,6 +562,10 @@ namespace NjTui {
                     Theme dark = Dark();
                     dark.SpellingRgb = 0xAF0000;
                     dark.HeadingRgb = new int[] { 0xFFFF5F, 0xFFAF5F, 0xFF8787, 0xFF87FF, 0x87D7FF, 0x5FFFAF };
+                    dark.FieldRgb = 0x303030;
+                    dark.DialogFieldRgb = 0x000000;
+                    dark.LockedFieldRgb = 0x1C1C1C;
+                    dark.FieldEdgeRgb = 0xFFFF87;
                     return Palette(dark, name, new int[] {
                         0x000000, 0x0000D7, 0x5FFF5F, 0x005F87, 0xAF0000, 0xAF00AF, 0xFF8787, 0xFFFFFF,
                         0x262626, 0x87AFFF, 0xAFFFAF, 0xAFD7FF, 0xFF875F, 0xFF87D7, 0xFFFF87, 0xFFFFFF },
@@ -553,6 +573,10 @@ namespace NjTui {
                 case "highcontrast.light":  // white page, pure dark colors (slot 0 is the text, 15 the page)
                     Theme light = Light();
                     light.HeadingRgb = new int[] { 0x870000, 0x87005F, 0x5F0087, 0x0000AF, 0x00005F, 0x005F5F };
+                    light.FieldRgb = 0xD0D0D0;
+                    light.DialogFieldRgb = 0xFFFFFF;
+                    light.LockedFieldRgb = 0xEEEEEE;
+                    light.FieldEdgeRgb = 0x0000AF;
                     return Palette(light, name, new int[] {
                         0x000000, 0x00005F, 0x005F00, 0x005F87, 0x870000, 0x5F005F, 0x5F5F00, 0xE4E4E4,
                         0x444444, 0x0000AF, 0x005F5F, 0x000087, 0x5F0000, 0x87005F, 0xFFD700, 0xFFFFFF },

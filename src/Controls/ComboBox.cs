@@ -68,7 +68,8 @@ namespace NjTui {
         public override void Draw(Screen s) {
             Theme t = App.Theme;
             byte a = Focused ? t.InputSel : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1), ' ', a);
+            Rect row = new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1);
+            FieldGround(s, row, t.Input, false);
             int room = Math.Max(0, Width - 4);
             string text = Text;
             if (text.Length > room) {
@@ -76,9 +77,14 @@ namespace NjTui {
             }
             s.Text(Bounds.X + 1, Bounds.Y, text, a);
             if (Width >= 3) {
-                s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', a);
+                s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', t.Input);
                 s.Picture(Bounds.X + Width - 2, Bounds.Y, 1, IconPicture.Of('▾'));
             }
+            int ground = Parent is Dialog ? t.DialogFieldRgb : t.FieldRgb;
+            TintField(s, new Rect(Bounds.X, Bounds.Y, 1, 1), ground);
+            int used = 1 + (Focused ? text.Length : 0);
+            TintField(s, new Rect(Bounds.X + used, Bounds.Y, Math.Max(0, Width - used), 1), ground);
+            FieldEdges(s, row);
             if (Focused) {
                 s.CursorX = -1;
             }

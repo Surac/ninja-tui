@@ -27,6 +27,41 @@ namespace NjTui {
 
     /// <summary>A control inside a dialog; positions are relative to the dialog's top-left corner.</summary>
     public partial class Control : View {
+        /// <summary>Fills an input field with the field color of the theme (the dialog one inside a dialog).</summary>
+        internal void FieldGround(Screen s, Rect r, byte attr, bool locked) {
+            Theme t = App.Theme;
+            s.Fill(r, ' ', attr);
+            int rgb = locked ? t.LockedFieldRgb : Parent is Dialog ? t.DialogFieldRgb : t.FieldRgb;
+            TintField(s, r, rgb);
+        }
+
+        /// <summary>Gives the cells of a field its background color again, after text was written into it.</summary>
+        internal static void TintField(Screen s, Rect r, int rgb) {
+            for (int y = r.Y; y < r.Y + r.H && rgb >= 0; y++) {
+                for (int x = r.X; x < r.X + r.W; x++) {
+                    s.SetBgRgb(x, y, rgb);
+                }
+            }
+        }
+
+        /// <summary>Draws the two edges of the focused field into its padding columns, where they are blank.</summary>
+        internal void FieldEdges(Screen s, Rect r) {
+            if (!Focused || r.W < 2) {
+                return;
+            }
+            Theme t = App.Theme;
+            for (int y = r.Y; y < r.Y + r.H; y++) {
+                for (int side = 0; side < 2; side++) {
+                    int x = side == 0 ? r.X : r.X + r.W - 1;
+                    if (s.CharAt(x, y) == ' ') {
+                        s.Put(x, y, s.Ascii ? '|' : side == 0 ? '\u258C' : '\u2590', Color.Attr(Color.White, (t.Input >> 4) & 15));
+                        s.SetBgRgb(x, y, Parent is Dialog ? t.DialogFieldRgb : t.FieldRgb);
+                        s.SetFgRgb(x, y, t.FieldEdgeRgb);
+                    }
+                }
+            }
+        }
+
         /// <summary>Column relative to the dialog's top-left corner.</summary>
         public int Left { get; set; }
         /// <summary>Row relative to the dialog's top-left corner.</summary>
@@ -415,13 +450,14 @@ namespace NjTui {
         internal Action Rearrange;      // places the controls anew when the terminal has another size
         int _arrangedW, _arrangedH;     // the screen size Rearrange ran for
         int _wantW;                     // the width Center was asked for
+        int _centerW, _centerH;         // the screen size it was centered on
 
         /// <summary>Runs Rearrange when the screen has another size than the last time.</summary>
         internal void ArrangeForScreen() {
-            if (Rearrange == null && _wantW > 0 && (App.Screen.Width != _arrangedW || App.Screen.Height != _arrangedH)) {
+            if (Rearrange == null && _wantW > 0 && (App.Screen.Width != _centerW || App.Screen.Height != _centerH)) {
                 // an open dialog on another screen size: within the new width, in the middle again (the height follows in Flow)
-                _arrangedW = App.Screen.Width;
-                _arrangedH = App.Screen.Height;
+                _centerW = App.Screen.Width;
+                _centerH = App.Screen.Height;
                 int w = Math.Min(_wantW, MaxWidth(App.Screen));
                 Bounds = new Rect(Math.Max(0, (App.Screen.Width - w) / 2), Math.Max(1, (App.Screen.Height - Bounds.H) / 2), w, Bounds.H);
                 return;
@@ -476,8 +512,8 @@ namespace NjTui {
             ColorRole = "dialog";
             UseTheme(t);
             _wantW = w;
-            _arrangedW = app.Screen.Width;
-            _arrangedH = app.Screen.Height;
+            _centerW = app.Screen.Width;
+            _centerH = app.Screen.Height;
             Bounds = new Rect(Math.Max(0, (app.Screen.Width - w) / 2), Math.Max(1, (app.Screen.Height - h) / 2), w, h);   // too wide: the left part stays visible
         }
 
@@ -1028,7 +1064,9 @@ namespace NjTui {
                 _scroll = Pos - vw;
             }
             byte field = ReadOnly ? t.List : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1), ' ', field);
+            Rect row = new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), 1);
+            FieldGround(s, row, field, ReadOnly);
+            int ground = ReadOnly ? t.LockedFieldRgb : Parent is Dialog ? t.DialogFieldRgb : t.FieldRgb;
             string vis = _scroll < Text.Length ? Text.Substring(_scroll, Math.Min(vw, Text.Length - _scroll)) : "";
             if (Password) {
                 vis = new string(s.Ascii ? '*' : '•', vis.Length);
@@ -1050,6 +1088,13 @@ namespace NjTui {
             if (Choices != null && Width >= 4) {
                 s.Put(Bounds.X + Width - 2, Bounds.Y, s.Ascii ? 'v' : '▾', t.Input);
             }
+            if (!(Focused && _selectAll && Text.Length > 0)) {
+                TintField(s, row, ground);
+            } else {
+                TintField(s, new Rect(Bounds.X, Bounds.Y, 1, 1), ground);
+                TintField(s, new Rect(Bounds.X + 1 + vis.Length, Bounds.Y, Math.Max(0, Width - 1 - vis.Length), 1), ground);
+            }
+            FieldEdges(s, row);
             if (Focused) {
                 s.CursorX = Bounds.X + 1 + Pos - _scroll;
                 s.CursorY = Bounds.Y;
@@ -1354,7 +1399,8 @@ namespace NjTui {
                 _left = Col - vw;
             }
             byte field = ReadOnly ? t.List : t.Input;
-            s.Fill(new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height)), ' ', field);
+            Rect box = new Rect(Bounds.X, Bounds.Y, Math.Max(0, Width), Math.Max(0, Height));
+            FieldGround(s, box, field, ReadOnly);
             for (int i = 0; i < Height; i++) {
                 int k = _top + i;
                 if (k >= Lines.Count) {
@@ -1364,6 +1410,8 @@ namespace NjTui {
                 string vis = _left < l.Length ? l.Substring(_left, Math.Min(vw, l.Length - _left)) : "";
                 s.Text(Bounds.X + 1, Bounds.Y + i, vis, field);
             }
+            TintField(s, box, ReadOnly ? App.Theme.LockedFieldRgb : Parent is Dialog ? App.Theme.DialogFieldRgb : App.Theme.FieldRgb);
+            FieldEdges(s, box);
             if (Focused) {
                 s.CursorX = Bounds.X + 1 + Col - _left;
                 s.CursorY = Bounds.Y + Row - _top;

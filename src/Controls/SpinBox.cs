@@ -55,8 +55,11 @@ namespace NjTui {
             if (text.Length > fw - 1) {
                 text = text.Substring(text.Length - (fw - 1));
             }
-            s.Fill(new Rect(Bounds.X, Bounds.Y, fw, 1), ' ', t.Input);
+            Rect row = new Rect(Bounds.X, Bounds.Y, fw, 1);
+            FieldGround(s, row, t.Input, false);
             s.Text(Bounds.X + fw - 1 - text.Length, Bounds.Y, text, t.Input);
+            TintField(s, row, Parent is Dialog ? t.DialogFieldRgb : t.FieldRgb);
+            FieldEdges(s, row);
             byte arrow = Focused ? t.ListFocusSel : Color.Attr(t.ScrollThumb & 15, (t.List >> 4) & 15);
             s.Put(Bounds.X + fw, Bounds.Y, s.Ascii ? '^' : '▴', arrow);
             s.Put(Bounds.X + fw + 1, Bounds.Y, s.Ascii ? 'v' : '▾', arrow);
