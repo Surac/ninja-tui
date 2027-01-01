@@ -71,18 +71,18 @@ namespace NjTui {
         public void LoadManuals(List<string> folders) {
             Dictionary<string, string> byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < folders.Count; i++) {
-                if (!Directory.Exists(folders[i])) {
+                if (!FileSystem.Of(folders[i]).FolderExists(folders[i])) {
                     continue;
                 }
-                string[] files = Directory.GetFiles(folders[i], "*.md");
-                for (int k = 0; k < files.Length; k++) {
+                List<string> files = FileSystem.Of(folders[i]).Files(folders[i], "*.md");
+                for (int k = 0; k < files.Count; k++) {
                     byName[Path.GetFileName(files[k])] = files[k];
                 }
             }
             List<string> names = new List<string>(byName.Keys);
             names.Sort(StringComparer.Ordinal);
             for (int i = 0; i < names.Count; i++) {
-                AddManual(names[i], File.ReadAllText(byName[names[i]]));
+                AddManual(names[i], TextStore.Current.ReadText(byName[names[i]]));
             }
         }
 

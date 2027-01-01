@@ -484,7 +484,7 @@ namespace NjTui {
                 }
             }
             try {
-                FileSave.Replace(FileName, FileBytes());
+                FileSystem.Of(FileName).WriteAll(FileName, FileBytes());
             } catch (IOException ex) {
                 App.MessageBox("Error", "Cannot write " + FileName + ":\n" + ex.Message, "O~K~");
                 return false;

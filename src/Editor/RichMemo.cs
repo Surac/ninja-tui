@@ -950,7 +950,7 @@ namespace NjTui {
 
         /// <summary>Loads a Markdown file (UTF-8).</summary>
         public void Load(string path) {
-            SetMarkdown(File.ReadAllText(path, Encoding.UTF8));
+            SetMarkdown(TextStore.Current.ReadText(path));
             FileName = Path.GetFullPath(path);
             Modified = false;
         }
@@ -958,7 +958,7 @@ namespace NjTui {
         /// <summary>Saves the text as a Markdown file (UTF-8, line feeds); false when the write failed (the user has been told).</summary>
         public bool Save(string path) {
             try {
-                FileSave.ReplaceText(path, ToMarkdown() + "\n");
+                TextStore.Current.WriteText(path, ToMarkdown() + "\n");
             } catch (IOException ex) {
                 App.MessageBox("Save", "Cannot write " + path + ":\n" + ex.Message, "O~K~");
                 return false;

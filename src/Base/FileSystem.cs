@@ -40,6 +40,9 @@ namespace NjTui {
         /// <summary>The plain disk.</summary>
         public static readonly FileSystem Disk = new DiskFileSystem();
 
+        /// <summary>What answers for a path that no mount owns: the plain disk until a program puts its own in its place.</summary>
+        public static FileSystem Default { get; set; } = Disk;
+
         /// <summary>Adds a mount; the one registered last is asked first.</summary>
         public static void Register(FileSystem mount) {
             _mounts.Insert(0, mount);
@@ -50,14 +53,14 @@ namespace NjTui {
             _mounts.Remove(mount);
         }
 
-        /// <summary>The mount that owns a path, else the disk.</summary>
+        /// <summary>The mount that owns a path, else Default.</summary>
         public static FileSystem Of(string path) {
             for (int i = 0; path != null && i < _mounts.Count; i++) {
                 if (_mounts[i].Owns(path)) {
                     return _mounts[i];
                 }
             }
-            return Disk;
+            return Default;
         }
 
         /// <summary>True for a container itself and every path inside it.</summary>
@@ -100,6 +103,43 @@ namespace NjTui {
                 s.CopyTo(all);
                 return all.ToArray();
             }
+        }
+
+        /// <summary>A stream that writes a file: append adds to what is there, else the file is new and none may be
+        /// there yet.</summary>
+        public virtual Stream OpenWrite(string path, bool append) {
+            throw new IOException("A file cannot be written piece by piece here: " + path);
+        }
+
+        /// <summary>Copies one file of this file system; an existing file is never overwritten.</summary>
+        public virtual void Copy(string from, string to) {
+            if (Exists(to)) {
+                throw new IOException("There is already a file " + to);
+            }
+            WriteAll(to, ReadAll(from));
+        }
+
+        /// <summary>The size of a file in bytes, -1 when there is none.</summary>
+        public virtual long Length(string path) {
+            if (!Exists(path)) {
+                return -1;
+            }
+            using (Stream s = OpenRead(path)) {
+                return s.Length;
+            }
+        }
+
+        /// <summary>The full paths of the files of a folder whose name matches a mask such as *.md.</summary>
+        public List<string> Files(string folder, string mask) {
+            List<string> found = new List<string>();
+            string expression = System.IO.Enumeration.FileSystemName.TranslateWin32Expression(mask);
+            List<FileSystemEntry> all = List(folder);
+            for (int i = 0; i < all.Count; i++) {
+                if (!all[i].Folder && System.IO.Enumeration.FileSystemName.MatchesWin32Expression(expression, all[i].Name, OperatingSystem.IsWindows())) {
+                    found.Add(Path.Combine(folder, all[i].Name));
+                }
+            }
+            return found;
         }
 
         /// <summary>The disk.</summary>
@@ -166,13 +206,32 @@ namespace NjTui {
             }
 
             /// <inheritdoc/>
+            public override Stream OpenWrite(string path, bool append) {
+                FileGuard.Check(path);
+                return new FileStream(path, append ? FileMode.Append : FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            }
+
+            /// <inheritdoc/>
+            public override void Copy(string from, string to) {
+                FileGuard.Check(to);
+                File.Copy(from, to);
+            }
+
+            /// <inheritdoc/>
+            public override long Length(string path) {
+                FileInfo file = new FileInfo(path);
+                return file.Exists ? file.Length : -1;
+            }
+
+            /// <inheritdoc/>
             public override byte[] ReadAll(string path) {
                 return File.ReadAllBytes(path);
             }
 
             /// <inheritdoc/>
             public override void WriteAll(string path, byte[] data) {
-                FileSave.Replace(path, data);
+                FileGuard.Check(path);
+                FileSave.ReplaceOnDisk(Path.GetFullPath(path), data);
             }
 
             /// <inheritdoc/>

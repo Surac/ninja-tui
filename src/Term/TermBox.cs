@@ -157,7 +157,7 @@ namespace NjTui {
         readonly StringBuilder _upper = new StringBuilder(), _lower = new StringBuilder();
         volatile bool _woken;           // a redraw is asked for and not yet run
         const int MostPending = 1 << 20;    // characters kept until the next paint
-        FileStream _capture;
+        Stream _capture;
         string _capturePath;
         readonly List<string> _history = new List<string>();
 
@@ -1087,7 +1087,7 @@ namespace NjTui {
                 return;
             }
             try {
-                Send(File.ReadAllBytes(p));
+                Send(FileSystem.Of(p).ReadAll(p));
             } catch (Exception ex) {
                 App.MessageBox("Send File", ex.Message, "O~K~");
             }
@@ -1479,8 +1479,7 @@ namespace NjTui {
         public void StartCapture(string path) {
             StopCapture();
             try {
-                FileGuard.Check(path);
-                _capture = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+                _capture = FileSystem.Of(path).OpenWrite(path, true);
                 _capturePath = path;
             } catch (Exception ex) {
                 App.MessageBox("Capture to File", ex.Message, "O~K~");

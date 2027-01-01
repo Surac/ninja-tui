@@ -165,7 +165,7 @@ namespace NjTui {
                 return false;
             }
             try {
-                FileSave.Replace(FileName, Data.ToArray());
+                FileSystem.Of(FileName).WriteAll(FileName, Data.ToArray());
                 Modified = false;
                 App.OnFileSaved(FileName);
                 return true;

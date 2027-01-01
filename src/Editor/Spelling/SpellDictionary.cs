@@ -58,13 +58,13 @@ namespace NjTui {
             }
             try {
                 _rules = AffixRules.Read(_dictionary + ".aff");
-                string[] lines = _rules.Encoding.GetString(File.ReadAllBytes(_dictionary + ".dic")).TrimStart('\uFEFF').Split('\n');
+                string[] lines = _rules.Encoding.GetString(FileSystem.Of(_dictionary + ".dic").ReadAll(_dictionary + ".dic")).TrimStart('\uFEFF').Split('\n');
                 int first = lines.Length > 0 && int.TryParse(lines[0].Trim(), out _) ? 1 : 0;   // the number of words
                 for (int i = first; i < lines.Length; i++) {
                     ReadEntry(lines[i]);
                 }
-                if (_added != null && File.Exists(_added)) {
-                    string[] own = File.ReadAllLines(_added);
+                if (_added != null && FileSystem.Of(_added).Exists(_added)) {
+                    string[] own = TextStore.Current.ReadLines(_added);
                     for (int i = 0; i < own.Length; i++) {
                         Put(own[i].Trim(), Array.Empty<int>());
                     }
@@ -153,8 +153,11 @@ namespace NjTui {
             try {
                 FileGuard.Check(_added);
                 string folder = Path.GetDirectoryName(Path.GetFullPath(_added));
-                Directory.CreateDirectory(folder);
-                File.AppendAllLines(_added, new string[] { w });
+                FileSystem.Of(folder).MakeFolder(folder);
+                byte[] line = TextEncoding.Encode(w + Environment.NewLine, "utf-8");
+                using (Stream s = FileSystem.Of(_added).OpenWrite(_added, true)) {
+                    s.Write(line, 0, line.Length);
+                }
             } catch (IOException) {
                 // the word counts until the program ends
             } catch (UnauthorizedAccessException) {

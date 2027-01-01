@@ -186,22 +186,29 @@ namespace NjTui {
             while (folders.Count > 0 && found.Count < MaxFound) {
                 string at = folders.Pop();
                 try {
-                    string[] below = Directory.GetDirectories(at);
-                    Array.Sort(below, StringComparer.Ordinal);
-                    for (int i = below.Length - 1; i >= 0; i--) {
+                    FileSystem system = FileSystem.Of(at);
+                    List<string> below = new List<string>();
+                    List<FileSystemEntry> entries = system.List(at);
+                    for (int i = 0; i < entries.Count; i++) {
+                        if (entries[i].Folder) {
+                            below.Add(Path.Combine(at, entries[i].Name));
+                        }
+                    }
+                    below.Sort(StringComparer.Ordinal);
+                    for (int i = below.Count - 1; i >= 0; i--) {
                         if (!Path.GetFileName(below[i]).StartsWith(".", StringComparison.Ordinal)) {
                             folders.Push(below[i]);
                         }
                     }
                     SortedSet<string> files = new SortedSet<string>(StringComparer.Ordinal);
                     for (int m = 0; m < masks.Length; m++) {
-                        files.UnionWith(Directory.GetFiles(at, masks[m]));
+                        files.UnionWith(system.Files(at, masks[m]));
                     }
                     foreach (string f in files) {
                         if (found.Count >= MaxFound) {
                             break;
                         }
-                        if (new FileInfo(f).Length > MaxSearchFileBytes || HasZeros(f)) {
+                        if (system.Length(f) > MaxSearchFileBytes || HasZeros(f)) {
                             continue;
                         }
                         box.Load(f);
@@ -217,7 +224,7 @@ namespace NjTui {
         /// <summary>True when the first bytes of a file hold a zero: not a text.</summary>
         static bool HasZeros(string file) {
             byte[] head = new byte[4096];
-            using (FileStream s = File.OpenRead(file)) {
+            using (Stream s = FileSystem.Of(file).OpenRead(file)) {
                 int n = s.ReadAtLeast(head, head.Length, false);
                 if (n >= 2 && (head[0] == 0xFF && head[1] == 0xFE || head[0] == 0xFE && head[1] == 0xFF)) {
                     return false;                       // UTF-16 with a mark
@@ -256,7 +263,7 @@ namespace NjTui {
                 string start = file != null ? Path.GetDirectoryName(Path.GetFullPath(file)) : Directory.GetCurrentDirectory();
                 string where = App.InputBox("Find in Files", "~F~older", start);
                 string mask = where == null ? null : App.InputBox("Find in Files", "~M~asks (such as *.c;*.h)", file != null && Path.HasExtension(file) ? "*" + Path.GetExtension(file) : "*");
-                if (mask != null && !Directory.Exists(where)) {
+                if (mask != null && !FileSystem.Of(where).FolderExists(where)) {
                     App.Message = "No folder " + where;
                 } else if (mask != null) {
                     found = FindInFolder(where, mask, Search);

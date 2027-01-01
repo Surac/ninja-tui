@@ -44,11 +44,7 @@ namespace NjTui {
                 return;
             }
             try {
-                string part = FilePath + "." + Environment.ProcessId + ".tmp";
-                FileGuard.Check(part);
-                FileGuard.Check(FilePath);
-                File.WriteAllText(part, text);
-                File.Move(part, FilePath, true);
+                TextStore.Current.WriteText(FilePath, text);
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
             }
         }
@@ -69,8 +65,8 @@ namespace NjTui {
                 return host;
             }
             try {
-                if (FilePath != null && File.Exists(FilePath)) {
-                    Text = File.ReadAllText(FilePath);
+                if (FilePath != null && FileSystem.Of(FilePath).Exists(FilePath)) {
+                    Text = TextStore.Current.ReadText(FilePath);
                 }
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
             }

@@ -17,7 +17,7 @@ namespace NjTui {
                 if (_root == null) {
                     _root = Path.Combine(AppContext.BaseDirectory, "data");
                     for (string dir = AppContext.BaseDirectory; dir != null; dir = Path.GetDirectoryName(dir)) {
-                        if (File.Exists(Path.Combine(dir, "data", "syntax", "languages.json"))) {
+                        if (FileSystem.Of(dir).Exists(Path.Combine(dir, "data", "syntax", "languages.json"))) {
                             _root = Path.Combine(dir, "data");
                             break;
                         }
@@ -42,14 +42,14 @@ namespace NjTui {
         /// like its folder: "syntax/grammars/c.tmLanguage.json" in syntax/grammars.zip.</summary>
         public static string Text(string file) {
             string path = PathOf(file);
-            if (File.Exists(path)) {
-                return File.ReadAllText(path);
+            if (FileSystem.Of(path).Exists(path)) {
+                return TextStore.Current.ReadText(path);
             }
             string zip = Path.GetDirectoryName(path) + ".zip";
-            if (!File.Exists(zip)) {
+            if (!FileSystem.Of(zip).Exists(zip)) {
                 return null;
             }
-            using (ZipArchive archive = ZipFile.OpenRead(zip)) {
+            using (ZipArchive archive = new ZipArchive(FileSystem.Of(zip).OpenRead(zip), ZipArchiveMode.Read)) {
                 ZipArchiveEntry entry = archive.GetEntry(Path.GetFileName(path));
                 if (entry == null) {
                     return null;
@@ -64,8 +64,8 @@ namespace NjTui {
         public static string[] Words(string file) {
             List<string> res = new List<string>();
             string path = PathOf(file);
-            if (File.Exists(path)) {
-                foreach (string line in File.ReadLines(path)) {
+            if (FileSystem.Of(path).Exists(path)) {
+                foreach (string line in TextStore.Current.ReadLines(path)) {
                     if (!line.StartsWith("# ", StringComparison.Ordinal)) {
                         res.AddRange(line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
                     }

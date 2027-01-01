@@ -80,7 +80,7 @@ namespace NjTui {
         /// <summary>Reads an affix file; the encoding is the one its SET line names.</summary>
         public static AffixRules Read(string path) {
             AffixRules rules = new AffixRules();
-            byte[] raw = File.ReadAllBytes(path);
+            byte[] raw = FileSystem.Of(path).ReadAll(path);
             string[] head = Encoding.Latin1.GetString(raw).Split('\n');
             for (int i = 0; i < head.Length; i++) {
                 string[] p = head[i].Split((char[])null, StringSplitOptions.RemoveEmptyEntries);

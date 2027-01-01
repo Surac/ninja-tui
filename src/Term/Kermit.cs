@@ -511,8 +511,7 @@ namespace NjTui {
                 if (data.Length > 0 && data[0] == 'D') {
                     string half = Half;
                     CloseFile();
-                    FileGuard.Check(half);
-                    System.IO.File.Delete(half);    // the sender took the file back
+                    FileSystem.Of(half).Delete(half);    // the sender took the file back
                 } else {
                     Finished.Add(Name);
                     CloseFile();
@@ -680,7 +679,7 @@ namespace NjTui {
         byte[] Describe() {
             List<byte> o = new List<byte>();
             Attribute(o, '"', "B8");
-            Attribute(o, '#', System.IO.File.GetLastWriteTime(Files[_index]).ToString("yyyyMMdd HH:mm:ss", CultureInfo.InvariantCulture));
+            Attribute(o, '#', FileSystem.Of(Files[_index]).LastWriteTime(Files[_index]).ToLocalTime().ToString("yyyyMMdd HH:mm:ss", CultureInfo.InvariantCulture));
             Attribute(o, '1', Size.ToString(CultureInfo.InvariantCulture));
             return o.ToArray();
         }

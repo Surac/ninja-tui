@@ -17,7 +17,7 @@ namespace NjTui {
             string dir = Path.GetDirectoryName(Path.GetFullPath(path));
             while (dir != null) {
                 string cfg = Path.Combine(dir, ".editorconfig");
-                if (File.Exists(cfg)) {
+                if (FileSystem.Of(cfg).Exists(cfg)) {
                     files.Add(cfg);
                     if (IsRoot(cfg)) {
                         break;
@@ -35,7 +35,7 @@ namespace NjTui {
         static bool IsRoot(string cfg) {
             string[] lines;
             try {
-                lines = File.ReadAllLines(cfg);
+                lines = TextStore.Current.ReadLines(cfg);
             } catch (IOException) {
                 return false;
             }
@@ -55,7 +55,7 @@ namespace NjTui {
         static void Apply(string cfg, string path, Dictionary<string, string> props) {
             string[] lines;
             try {
-                lines = File.ReadAllLines(cfg);
+                lines = TextStore.Current.ReadLines(cfg);
             } catch (IOException) {
                 return;
             }

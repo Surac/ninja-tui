@@ -356,10 +356,10 @@ namespace NjTui {
 
         /// <summary>Reads the user's settings: rulers, grid, grid size and zoom (a missing file leaves the defaults).</summary>
         public void LoadSettings(string file) {
-            if (file == null || !File.Exists(file)) {
+            string[] lines = file == null ? null : SettingsStore.Current.ReadLines(file);
+            if (lines == null) {
                 return;
             }
-            string[] lines = File.ReadAllLines(file);
             for (int i = 0; i < lines.Length; i++) {
                 int eq = lines[i].IndexOf('=');
                 if (eq <= 0) {
@@ -398,12 +398,7 @@ namespace NjTui {
             sb.Append("gridstep=").Append(Canvas.GridStep).Append('\n');
             sb.Append("zoom=").Append(Canvas.Zoom).Append('\n');
             try {
-                FileGuard.Check(file);
-                string dir = Path.GetDirectoryName(file);
-                if (!string.IsNullOrEmpty(dir)) {
-                    Directory.CreateDirectory(dir);
-                }
-                File.WriteAllText(file, sb.ToString());
+                SettingsStore.Current.WriteLines(file, sb.ToString().TrimEnd('\n').Split('\n'));
             } catch (Exception ex) {
                 App.Message = "Cannot save the settings: " + ex.Message;
             }

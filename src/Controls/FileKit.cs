@@ -406,7 +406,7 @@ namespace NjTui {
         string[] StateLines() {
             try {
                 string file = StateFile;
-                return File.Exists(file) ? File.ReadAllLines(file) : new string[0];
+                return SettingsStore.Current.ReadLines(file) ?? new string[0];
             } catch (IOException) {
                 return new string[0];
             } catch (UnauthorizedAccessException) {
@@ -448,9 +448,7 @@ namespace NjTui {
             }
             try {
                 string file = StateFile;
-                FileGuard.Check(file);
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
-                File.WriteAllLines(file, kept);
+                SettingsStore.Current.WriteLines(file, kept);
             } catch (IOException) {                     // the state is a convenience: the tree works without it
             } catch (UnauthorizedAccessException) {
             }

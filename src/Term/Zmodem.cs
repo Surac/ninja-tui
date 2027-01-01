@@ -517,10 +517,10 @@ namespace NjTui {
             }
             _offeredSize = digits > 0 ? length : -1;
             string path = Path.Combine(Folder, _offered);
-            FileInfo there = new FileInfo(path);
-            if (there.Exists && there.Length > 0 && there.Length < _offeredSize) {
+            long there = FileSystem.Of(path).Length(path);
+            if (there > 0 && there < _offeredSize) {
                 State = Stage.ReceiveWaitCrc;
-                SendHex(ZCRC, (uint)there.Length);
+                SendHex(ZCRC, (uint)there);
                 return;
             }
             Fresh();
@@ -537,7 +537,7 @@ namespace NjTui {
             string path = Path.Combine(Folder, _offered);
             uint c = 0xFFFFFFFFu;
             long length = 0;
-            using (FileStream f = System.IO.File.OpenRead(path)) {
+            using (Stream f = FileSystem.Of(path).OpenRead(path)) {
                 byte[] buffer = new byte[65536];
                 int n;
                 while ((n = f.Read(buffer, 0, buffer.Length)) > 0) {
@@ -551,8 +551,7 @@ namespace NjTui {
                 Fresh();
                 return;
             }
-            FileGuard.Check(path);
-            File = new FileStream(path, FileMode.Append, FileAccess.Write);
+            File = FileSystem.Of(path).OpenWrite(path, true);
             Half = path;
             Name = _offered;
             Size = _offeredSize;
@@ -671,7 +670,7 @@ namespace NjTui {
 
         /// <summary>ZFILE with the name, the length and the time of the file.</summary>
         void SendFileHeader() {
-            long time = new DateTimeOffset(System.IO.File.GetLastWriteTimeUtc(Files[_index]), TimeSpan.Zero).ToUnixTimeSeconds();
+            long time = new DateTimeOffset(DateTime.SpecifyKind(FileSystem.Of(Files[_index]).LastWriteTime(Files[_index]), DateTimeKind.Utc), TimeSpan.Zero).ToUnixTimeSeconds();
             string info = Name + "\0" + Size + " " + Convert.ToString(Math.Max(0, time), 8) + " 100644 0 " + (Files.Count - _index) + " " + Size + "\0";
             byte[] text = Encoding.UTF8.GetBytes(info);
             MemoryStream o = new MemoryStream();

@@ -24,6 +24,11 @@ namespace NjTui {
                 mount.WriteAll(full, data);
                 return;
             }
+            ReplaceOnDisk(full, data);
+        }
+
+        /// <summary>Replace on the plain disk, whatever answers for the path otherwise.</summary>
+        internal static void ReplaceOnDisk(string full, byte[] data) {
             bool exists = File.Exists(full);
             if (exists) {
                 FileSystemInfo target = new FileInfo(full).ResolveLinkTarget(true);

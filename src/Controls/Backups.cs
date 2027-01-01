@@ -27,8 +27,10 @@ namespace NjTui {
         public void Delete() {
             try {
                 FileGuard.Check(File);
-                System.IO.File.Delete(File);
-                System.IO.File.Delete(File + ".info");
+                FileSystem.Of(File).Delete(File);
+                if (FileSystem.Of(File + ".info").Exists(File + ".info")) {
+                    FileSystem.Of(File + ".info").Delete(File + ".info");
+                }
             } catch (Exception) {
                 // a backup that stays is offered once more at the next start
             }

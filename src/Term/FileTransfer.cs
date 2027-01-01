@@ -23,7 +23,7 @@ namespace NjTui {
         /// <summary>The folder received files go into (null: sending).</summary>
         protected readonly string Folder;
         /// <summary>The open file (null: none).</summary>
-        protected FileStream File;
+        protected Stream File;
         /// <summary>The path of the file being received (null: none open).</summary>
         protected string Half;
         /// <summary>The name of the file of the transfer.</summary>
@@ -160,8 +160,7 @@ namespace NjTui {
             CloseFile();
             if (half != null && !KeepHalf) {
                 try {
-                    FileGuard.Check(half);
-                    System.IO.File.Delete(half);
+                    FileSystem.Of(half).Delete(half);
                 } catch (IOException) {
                 } catch (UnauthorizedAccessException) {
                 } catch (InvalidOperationException) {
@@ -183,7 +182,7 @@ namespace NjTui {
 
         /// <summary>Opens a file to send and takes its name and size.</summary>
         protected void OpenSource(string path) {
-            File = System.IO.File.OpenRead(path);
+            File = FileSystem.Of(path).OpenRead(path);
             Name = Path.GetFileName(path);
             Size = File.Length;
             Count = 0;
@@ -214,7 +213,7 @@ namespace NjTui {
         /// <summary>A path in the folder that nothing uses yet: a name that exists gets a number.</summary>
         protected string FreePath(string name) {
             string path = Path.Combine(Folder, name);
-            for (int k = 1; System.IO.File.Exists(path) || Directory.Exists(path); k++) {
+            for (int k = 1; FileSystem.Of(path).Exists(path) || FileSystem.Of(path).FolderExists(path); k++) {
                 path = Path.Combine(Folder, Path.GetFileNameWithoutExtension(name) + " (" + k + ")" + Path.GetExtension(name));
             }
             return path;
@@ -222,8 +221,7 @@ namespace NjTui {
 
         /// <summary>Opens a new file to receive into.</summary>
         protected void CreateTarget(string path, long size) {
-            FileGuard.Check(path);
-            File = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            File = FileSystem.Of(path).OpenWrite(path, false);
             Half = path;
             Name = Path.GetFileName(path);
             Size = size;

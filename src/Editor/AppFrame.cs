@@ -433,7 +433,7 @@ namespace NjTui {
                 return;
             }
             try {
-                string text = File.ReadAllText(path);
+                string text = TextStore.Current.ReadText(path);
                 d?.Paste(text);
                 box?.Paste(text);
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
@@ -458,8 +458,7 @@ namespace NjTui {
                 path += ".md";                  // Insert File looks for exchange files by their ending
             }
             try {
-                FileGuard.Check(path);
-                File.WriteAllText(path, text);
+                TextStore.Current.WriteText(path, text);
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
                 _app.MessageBox("Save Selection", e.Message, "O~K~");
             }
@@ -648,10 +647,9 @@ namespace NjTui {
             }
             _app.CrashLog = Path.Combine(Path.GetTempPath(), _app.AppName + "-crash.log");
             Kit.Load();
-            if (edit && files.Count > 0 && !File.Exists(files[0])) {
+            if (edit && files.Count > 0 && !FileSystem.Of(files[0]).Exists(files[0])) {
                 try {
-                    FileGuard.Check(files[0]);
-                    File.WriteAllText(files[0], "");
+                    TextStore.Current.WriteText(files[0], "");
                 } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
                     Stdio.Error.WriteLine(_app.AppName + ": " + e.Message);
                     return 1;
@@ -686,15 +684,14 @@ namespace NjTui {
             }
             string file = Path.Combine(ConfigFolder, _app.AppName, "edit-" + Environment.ProcessId + ".md");
             try {
-                FileGuard.Check(file);
-                Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllText(file, text);
+                FileSystem.Of(file).MakeFolder(Path.GetDirectoryName(file));
+                TextStore.Current.WriteText(file, text);
                 ProcessStartInfo start = new ProcessStartInfo(self);
                 start.ArgumentList.Add("--edit");
                 start.ArgumentList.Add(file);
                 int code = _app.RunOutside(start);
-                string result = code == 0 ? File.ReadAllText(file) : null;
-                File.Delete(file);
+                string result = code == 0 ? TextStore.Current.ReadText(file) : null;
+                FileSystem.Of(file).Delete(file);
                 if (code != 0) {
                     _app.Message = code < 0 ? program + " could not be started." : program + " ended with error " + code + ".";
                 }

@@ -115,11 +115,10 @@ namespace NjTui {
                     string folder = BackupsAt();
                     string file = written ? copy.File : Path.Combine(folder, Environment.ProcessId + "-" + (++_backups) + "-" + DateTime.UtcNow.Ticks + ".bak");
                     FileGuard.Check(file);
-                    Directory.CreateDirectory(folder);
-                    // first beside it, then in its place: a crash leaves the old copy or the new one
-                    File.WriteAllBytes(file + ".new", data);
-                    File.Move(file + ".new", file, true);
-                    File.WriteAllLines(file + ".info", new string[] { Environment.ProcessId.ToString(), d.DocumentName, d.DocumentPath ?? "" });
+                    FileSystem.Of(folder).MakeFolder(folder);
+                    // WriteAll replaces: a crash leaves the old copy or the new one
+                    FileSystem.Of(file).WriteAll(file, data);
+                    TextStore.Current.WriteLines(file + ".info", new string[] { Environment.ProcessId.ToString(), d.DocumentName, d.DocumentPath ?? "" });
                     BackupCopy done = new BackupCopy();
                     done.File = file;
                     done.Revision = d.Revision;
@@ -149,30 +148,30 @@ namespace NjTui {
         /// </summary>
         public void OfferRecovery() {
             string folder = BackupsAt();
-            if (Recover == null || !Directory.Exists(folder)) {
+            if (Recover == null || !FileSystem.Of(folder).FolderExists(folder)) {
                 return;
             }
-            string[] infos = Directory.GetFiles(folder, "*.bak.info");
+            string[] infos = FileSystem.Of(folder).Files(folder, "*.bak.info").ToArray();
             Array.Sort(infos, StringComparer.Ordinal);
             for (int i = 0; i < infos.Length; i++) {
                 string file = infos[i].Substring(0, infos[i].Length - ".info".Length);
                 try {
-                    string[] info = File.ReadAllLines(infos[i]);
+                    string[] info = TextStore.Current.ReadLines(infos[i]);
                     int owner;
-                    if (info.Length < 3 || !File.Exists(file) || int.TryParse(info[0], out owner) && owner != Environment.ProcessId && Running(owner) || Holds(file)) {
+                    if (info.Length < 3 || !FileSystem.Of(file).Exists(file) || int.TryParse(info[0], out owner) && owner != Environment.ProcessId && Running(owner) || Holds(file)) {
                         continue;               // another run of the program or an open window still holds it
                     }
                     string path = info[2].Length > 0 ? info[2] : null;
-                    int r = _app.MessageBox("Recover", "Changes of " + (path ?? info[1]) + " were not saved.\nOpen the backup of " + File.GetLastWriteTime(file).ToString("g") + "?", "~O~pen", "~D~iscard", "~L~ater");
-                    if (r == 0 && !Recover(info[1], path, File.ReadAllBytes(file)) || r != 0 && r != 1) {
+                    int r = _app.MessageBox("Recover", "Changes of " + (path ?? info[1]) + " were not saved.\nOpen the backup of " + FileSystem.Of(file).LastWriteTime(file).ToLocalTime().ToString("g") + "?", "~O~pen", "~D~iscard", "~L~ater");
+                    if (r == 0 && !Recover(info[1], path, FileSystem.Of(file).ReadAll(file)) || r != 0 && r != 1) {
                         continue;
                     }
                     if (r == 0) {
                         BackUp();               // the recovered document has its new copy before the old one goes
                     }
                     FileGuard.Check(file);
-                    File.Delete(file);
-                    File.Delete(infos[i]);
+                    FileSystem.Of(file).Delete(file);
+                    FileSystem.Of(infos[i]).Delete(infos[i]);
                 } catch (Exception ex) {
                     _app.Message = "Cannot recover " + Path.GetFileName(file) + ": " + ex.Message;
                 }
@@ -283,10 +282,10 @@ namespace NjTui {
         public void Load() {
             string[] lines;
             try {
-                if (!File.Exists(SettingsFile)) {
+                lines = SettingsStore.Current.ReadLines(SettingsFile);
+                if (lines == null) {
                     return;
                 }
-                lines = File.ReadAllLines(SettingsFile);
             } catch (Exception) {
                 return;
             }
@@ -403,12 +402,7 @@ namespace NjTui {
                 sb.Append(_order[i]).Append('=').Append(_values[_order[i]]).Append('\n');
             }
             try {
-                FileGuard.Check(SettingsFile);
-                string dir = Path.GetDirectoryName(SettingsFile);
-                if (!string.IsNullOrEmpty(dir)) {
-                    Directory.CreateDirectory(dir);
-                }
-                File.WriteAllText(SettingsFile, sb.ToString());
+                SettingsStore.Current.WriteLines(SettingsFile, sb.ToString().TrimEnd('\r', '\n').ReplaceLineEndings("\n").Split('\n'));
                 return true;
             } catch (Exception ex) {
                 _app.Message = "Cannot save the settings: " + ex.Message;

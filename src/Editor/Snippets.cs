@@ -47,15 +47,15 @@ namespace NjTui {
         /// <summary>Loads every *.snippets file of a folder; the file name (without extension) is the name of the language module.</summary>
         public static int LoadFolder(string dir) {
             int n = 0;
-            if (!Directory.Exists(dir)) {
+            if (!FileSystem.Of(dir).FolderExists(dir)) {
                 return 0;
             }
-            string[] files = Directory.GetFiles(dir, "*.snippets");
+            string[] files = FileSystem.Of(dir).Files(dir, "*.snippets").ToArray();
             Array.Sort(files, StringComparer.Ordinal);
             for (int i = 0; i < files.Length; i++) {
                 string[] lines;
                 try {
-                    lines = File.ReadAllLines(files[i]);
+                    lines = TextStore.Current.ReadLines(files[i]);
                 } catch (Exception) {
                     continue;
                 }
@@ -148,8 +148,8 @@ namespace NjTui {
         /// <summary>The languages that have snippets, sorted.</summary>
         public static List<string> Languages() {
             string dir = UiData.PathOf("syntax/snippets");
-            if (Directory.Exists(dir)) {
-                string[] files = Directory.GetFiles(dir, "*.snippets");
+            if (FileSystem.Of(dir).FolderExists(dir)) {
+                string[] files = FileSystem.Of(dir).Files(dir, "*.snippets").ToArray();
                 for (int i = 0; i < files.Length; i++) {
                     Need(Path.GetFileNameWithoutExtension(files[i]));
                 }

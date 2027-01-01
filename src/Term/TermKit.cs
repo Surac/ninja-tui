@@ -116,8 +116,8 @@ namespace NjTui {
                 ListBox list = saved;
                 Action reload = delegate() {
                     list.Items.Clear();
-                    if (Directory.Exists(sessions)) {
-                        string[] f = Directory.GetFiles(sessions, "*.term");
+                    if (FileSystem.Of(sessions).FolderExists(sessions)) {
+                        string[] f = FileSystem.Of(sessions).Files(sessions, "*.term").ToArray();
                         Array.Sort(f, StringComparer.OrdinalIgnoreCase);
                         for (int i = 0; i < f.Length; i++) {
                             list.Items.Add(Path.GetFileNameWithoutExtension(f[i]));
@@ -150,8 +150,7 @@ namespace NjTui {
                     p.Name = n;
                     name.Text = n;
                     try {
-                        FileGuard.Check(sessions);
-                        Directory.CreateDirectory(sessions);
+                        FileSystem.Of(sessions).MakeFolder(sessions);
                         p.Save(Path.Combine(sessions, n + ".term"));
                         reload();
                         list.SelectedIndex = list.Items.IndexOf(n);
@@ -169,8 +168,8 @@ namespace NjTui {
                         return;
                     }
                     try {
-                        FileGuard.Check(Path.Combine(sessions, n + ".term"));
-                        File.Delete(Path.Combine(sessions, n + ".term"));
+                        string session = Path.Combine(sessions, n + ".term");
+                        FileSystem.Of(session).Delete(session);
                         reload();
                     } catch (Exception ex) {
                         app.MessageBox("Delete Session", ex.Message, "O~K~");
@@ -403,8 +402,8 @@ namespace NjTui {
                 return;
             }
             List<string> names = new List<string>();
-            if (Directory.Exists(SessionFolder)) {
-                string[] f = Directory.GetFiles(SessionFolder, "*.term");
+            if (FileSystem.Of(SessionFolder).FolderExists(SessionFolder)) {
+                string[] f = FileSystem.Of(SessionFolder).Files(SessionFolder, "*.term").ToArray();
                 Array.Sort(f, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < f.Length; i++) {
                     names.Add(Path.GetFileNameWithoutExtension(f[i]));
@@ -451,8 +450,7 @@ namespace NjTui {
             }
             p.Name = FileName(name.Trim());
             try {
-                FileGuard.Check(SessionFolder);
-                Directory.CreateDirectory(SessionFolder);
+                FileSystem.Of(SessionFolder).MakeFolder(SessionFolder);
                 p.Save(Path.Combine(SessionFolder, p.Name + ".term"));
                 t.Box.KeepLink(p);
                 _app.Message = "Saved session " + p.Name;

@@ -419,14 +419,14 @@ namespace NjTui {
             } catch (Exception) {
                 return false;
             }
-            if (!System.IO.File.Exists(full)) {
+            if (!FileSystem.Of(full).Exists(full)) {
                 App.Message = "File not found: " + path;
                 return true;
             }
             if (full.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) {
                 string text;
                 try {
-                    text = System.IO.File.ReadAllText(full);
+                    text = TextStore.Current.ReadText(full);
                 } catch (Exception ex) {
                     App.Message = ex.Message;
                     return true;

@@ -167,13 +167,12 @@ namespace NjTui {
 
         /// <summary>Writes the profile to a file.</summary>
         public void Save(string path) {
-            FileGuard.Check(path);
-            File.WriteAllText(path, ToText(), TextEncoding.Utf8);
+            TextStore.Current.WriteText(path, ToText());
         }
 
         /// <summary>Reads a profile from a file.</summary>
         public static TermProfile Load(string path) {
-            return FromText(File.ReadAllText(path, TextEncoding.Utf8));
+            return FromText(TextStore.Current.ReadText(path));
         }
 
         /// <summary>The TERM name of an emulation ("xterm", "vt100", "ansi", "vt52", "dumb").</summary>

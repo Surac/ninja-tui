@@ -220,14 +220,14 @@ namespace NjTui {
         /// <summary>Loads every *.tmLanguage.json of a folder and registers each as a source kind; returns how many were loaded.</summary>
         public static int LoadFolder(string dir) {
             int n = 0;
-            if (!Directory.Exists(dir)) {
+            if (!FileSystem.Of(dir).FolderExists(dir)) {
                 return 0;
             }
-            string[] files = Directory.GetFiles(dir, "*.tmLanguage.json");
+            string[] files = FileSystem.Of(dir).Files(dir, "*.tmLanguage.json").ToArray();
             Array.Sort(files, StringComparer.Ordinal);
             for (int i = 0; i < files.Length; i++) {
                 try {
-                    TmGrammar g = Parse(File.ReadAllText(files[i]));
+                    TmGrammar g = Parse(TextStore.Current.ReadText(files[i]));
                     Register(g);
                     string stem = Path.GetFileName(files[i]);
                     stem = stem.Substring(0, stem.Length - ".tmLanguage.json".Length);

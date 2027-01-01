@@ -19,6 +19,10 @@ tests/run.sh        # builds and drives demo/ on a virtual terminal, at 80x25 an
 ## Use
 
 Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
+The library reaches files through three classes that a program may replace, each with the plain disk built in:
+`FileSystem.Default` (files and folders), `TextStore.Current` (texts with encoding and line end) and
+`SettingsStore.Current` (settings lines).
+
 A program with one editor window:
 
 ```csharp
