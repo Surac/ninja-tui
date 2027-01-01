@@ -29,6 +29,16 @@ namespace NjTui {
         public string Story { get; set; } = "";
         /// <summary>The text flows around it; else it lies over the text.</summary>
         public bool Wrap { get; set; } = true;
+        /// <summary>It can be selected but not moved or sized.</summary>
+        public bool Locked { get; set; }
+        /// <summary>It is not drawn and the text does not flow around it.</summary>
+        public bool Hidden { get; set; }
+        /// <summary>What lies in front: a higher number is drawn later; equal numbers keep the order of Frames.</summary>
+        public int Z { get; set; }
+        /// <summary>A master frame's name, given when a sheet first overrides it (for saving).</summary>
+        public string Key { get; set; } = "";
+        /// <summary>The Key of the master frame this one takes the place of on its sheet (empty: none).</summary>
+        public string Overrides { get; set; } = "";
 
         /// <summary>A copy of its own.</summary>
         public RichPageFrame Clone() {
@@ -46,6 +56,8 @@ namespace NjTui {
             f.Data = f.Data ?? "";
             f.Kind = f.Kind ?? "";
             f.Story = f.Story ?? "";
+            f.Key = f.Key ?? "";
+            f.Overrides = f.Overrides ?? "";
             return f;
         }
     }
@@ -65,7 +77,37 @@ namespace NjTui {
 
         /// <summary>True when a frame stands on a sheet: its own one, or for a master frame one of its kind.</summary>
         internal bool StandsOn(RichPageFrame f, int page) {
-            return f.Master ? f.Kind.Length == 0 || f.Kind == KindOfPage(page) : f.Page == page;
+            if (f.Hidden) {
+                return false;
+            }
+            if (!f.Master) {
+                return f.Page == page;
+            }
+            return (f.Kind.Length == 0 || f.Kind == KindOfPage(page)) && (f.Key.Length == 0 || OverrideOf(f.Key, page) < 0);
+        }
+
+        /// <summary>The frame that takes the place of the master frame named key on a sheet (-1: none).</summary>
+        internal int OverrideOf(string key, int page) {
+            for (int i = 0; i < PageFrames.Length; i++) {
+                if (!PageFrames[i].Master && PageFrames[i].Page == page && PageFrames[i].Overrides == key) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The numbers of the frames from the back to the front.</summary>
+        internal int[] FrameOrder() {
+            int[] order = new int[PageFrames.Length];
+            for (int i = 0; i < order.Length; i++) {
+                int at = i;
+                while (at > 0 && PageFrames[order[at - 1]].Z > PageFrames[i].Z) {
+                    order[at] = order[at - 1];
+                    at--;
+                }
+                order[at] = i;
+            }
+            return order;
         }
 
         /// <summary>True when a frame makes the text flow around it.</summary>
@@ -181,7 +223,7 @@ namespace NjTui {
             List<int> linked = new List<int>();
             for (int i = 0; i < _doc.PageFrames.Length; i++) {
                 RichPageFrame f = _doc.PageFrames[i];
-                if (f.Master || f.Story != story) {
+                if (f.Master || f.Hidden || f.Story != story) {
                     continue;
                 }
                 int at = linked.Count;
@@ -463,6 +505,80 @@ namespace NjTui {
             PutFrames(all.ToArray(), "");
         }
 
+        /// <summary>Brings frame i one step to the front or the back, as one step of Undo. The numbers of the frames and with
+        /// them the order of linked text stay as they are; only Z changes. False when it is there already.</summary>
+        public bool MoveFrame(int i, bool front) {
+            if (i < 0 || i >= _doc.PageFrames.Length) {
+                return false;
+            }
+            int[] order = _doc.FrameOrder();
+            int at = Array.IndexOf(order, i);
+            int to = front ? at + 1 : at - 1;
+            if (to < 0 || to >= order.Length) {
+                return false;
+            }
+            order[at] = order[to];
+            order[to] = i;
+            RichPageFrame[] all = (RichPageFrame[])_doc.PageFrames.Clone();
+            for (int k = 0; k < order.Length; k++) {
+                if (all[order[k]].Z != k) {
+                    all[order[k]] = all[order[k]].Clone();
+                    all[order[k]].Z = k;
+                }
+            }
+            PutFrames(all, "");
+            return true;
+        }
+
+        /// <summary>Gives sheet page its own copy of master frame i, behind the sheet's frames, as one step of Undo; the
+        /// master is not shown on that sheet then. Returns the number of the copy, which is selected (-1: not possible).
+        /// Removing the copy (Del, ReturnToMaster) shows the master again.</summary>
+        public int OverrideMaster(int i, int page) {
+            if (i < 0 || i >= _doc.PageFrames.Length || !_doc.PageFrames[i].Master || !_doc.StandsOn(_doc.PageFrames[i], page)) {
+                return -1;
+            }
+            RichPageFrame[] all = new RichPageFrame[_doc.PageFrames.Length + 1];
+            _doc.PageFrames.CopyTo(all, 0);
+            RichPageFrame master = all[i].Clone();
+            if (master.Key.Length == 0) {
+                int n = 1;
+                for (int k = 0; k < _doc.PageFrames.Length; k++) {
+                    if (_doc.PageFrames[k].Key == "m" + n) {
+                        n++;
+                        k = -1;
+                    }
+                }
+                master.Key = "m" + n;
+                all[i] = master;
+            }
+            RichPageFrame copy = master.Clone();
+            copy.Master = false;
+            copy.Kind = "";
+            copy.Page = page;
+            copy.Overrides = master.Key;
+            copy.Key = "";
+            int[] order = _doc.FrameOrder();
+            copy.Z = _doc.PageFrames[order[0]].Z - 1;
+            all[all.Length - 1] = copy;
+            PutFrames(all, "");
+            SelectedFrame = all.Length - 1;
+            return all.Length - 1;
+        }
+
+        /// <summary>Removes the copy i of a master frame, so that the master shows again; false when it is no such copy.</summary>
+        public bool ReturnToMaster(int i) {
+            if (i < 0 || i >= _doc.PageFrames.Length || _doc.PageFrames[i].Overrides.Length == 0) {
+                return false;
+            }
+            RemoveFrame(i);
+            return true;
+        }
+
+        /// <summary>The sheet the selected frame is meant on (a master frame: the one it was touched on; -1: none).</summary>
+        public int SelectedFramePage {
+            get { return SelectedFrame < 0 ? -1 : PageOfFrame(_frame); }
+        }
+
         /// <summary>A change of the frames as a step of Undo; changes of one kind in a row are one step.</summary>
         void PutFrames(RichPageFrame[] all, string kind) {
             if (kind.Length == 0) {
@@ -477,6 +593,9 @@ namespace NjTui {
         /// <summary>Moves or sizes the selected frame.</summary>
         void PlaceFrame(int column, int row, int width, int height) {
             RichPageFrame old = _doc.PageFrames[_frame];
+            if (old.Locked) {
+                return;
+            }
             RichPageFrame f = old.Clone();
             f.Column = Math.Clamp(column, 0, Math.Max(0, PageSetup.Columns - 1));
             f.Row = Math.Clamp(row, 0, Math.Max(0, PageSetup.Rows - 1));
@@ -507,7 +626,9 @@ namespace NjTui {
                 return -1;
             }
             int origin = TextOrigin();
-            for (int i = _doc.PageFrames.Length - 1; i >= 0; i--) {
+            int[] order = _doc.FrameOrder();
+            for (int n = order.Length - 1; n >= 0; n--) {
+                int i = order[n];
                 RichPageFrame f = _doc.PageFrames[i];
                 if (f.Master && MastersLocked) {
                     continue;
@@ -660,6 +781,9 @@ namespace NjTui {
                     }
                     return true;
                 case KeyCode.Char:
+                    if (!e.Ctrl && (e.Ch == '+' || e.Ch == '-')) {
+                        MoveFrame(_frame, e.Ch == '+');
+                    }
                     return !e.Ctrl;                 // Ctrl+Z and the like stay
                 case KeyCode.Paste:
                     return true;

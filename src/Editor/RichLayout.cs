@@ -168,7 +168,9 @@ namespace NjTui {
                 return;
             }
             Rect clip = s.Clip;
-            for (int i = 0; i < _doc.PageFrames.Length; i++) {
+            int[] order = _doc.FrameOrder();
+            for (int n = 0; n < order.Length; n++) {
+                int i = order[n];
                 RichPageFrame f = _doc.PageFrames[i];
                 for (int page = f.Master ? 0 : f.Page; page < _pageCount && (f.Master || page == f.Page); page++) {
                     if (!_doc.StandsOn(f, page)) {
