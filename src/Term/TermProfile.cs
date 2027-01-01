@@ -212,18 +212,19 @@ namespace NjTui {
                     throw new IOException("write the address as host:port");
                 }
                 if (Kind == "telnet") {
-                    return new TelnetLink(host, port, 5000);
+                    return TermTransports.Current.Telnet(host, port, 5000);
                 }
-                return new TcpLink(host, port, 5000, Serial.Flow == "xonxoff" ? Serial.Baud : 0);
+                ITermLink tcp = TermTransports.Current.Tcp(host, port, 5000);
+                return Serial.Flow == "xonxoff" ? new XonXoffLink(tcp, Serial.Baud) : tcp;
             }
             if (Kind == "wsl") {
-                return new PtyLink(PtyLink.LinuxShell(Address.Trim()), folder, cols, rows, TermType(Emulation));
+                return TermTransports.Current.Terminal(PtyLink.LinuxShell(Address.Trim()), folder, cols, rows, TermType(Emulation));
             }
             string cmd = Address.Trim().Length > 0 ? Address.Trim() : PtyLink.DefaultShell();
             if (Kind == "pty") {
-                return new PtyLink(cmd, folder, cols, rows, TermType(Emulation));
+                return TermTransports.Current.Terminal(cmd, folder, cols, rows, TermType(Emulation));
             }
-            return new ProcessLink(cmd, folder);
+            return TermTransports.Current.Program(cmd, folder);
         }
     }
 
