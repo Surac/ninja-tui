@@ -55,6 +55,7 @@ script form form:
 script cells cells:
 script canvas canvas:
 script hexback hexback:
+script tree tree:
 script frame frame:
 script start frame:start
 script art rich:demo/art.md

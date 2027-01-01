@@ -26,7 +26,16 @@ namespace NjTui {
         readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>The settings file (default: ~/.ninja/PROGRAM.conf; the variable PROGRAM_CONFIG names another file).</summary>
-        public string SettingsFile { get; set; }
+        public string SettingsFile {
+            get { return _settingsFile; }
+            set {
+                _settingsFile = value;
+                if (value != null) {                    // file trees keep their state beside the settings
+                    _app.TreeStateFile = Path.ChangeExtension(value, ".trees");
+                }
+            }
+        }
+        string _settingsFile;
         /// <summary>Called for every key=value of the settings file when Load reads it (other kits take theirs here).</summary>
         public Action<string, string> OnSetting { get; set; }
         /// <summary>Called by Save before it writes: add key=value lines of other kits (EditorKit.ToSettings).</summary>

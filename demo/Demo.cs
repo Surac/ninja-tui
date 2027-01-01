@@ -288,6 +288,25 @@ namespace TuiDemo {
                 app.Command("demo.editor", delegate() { app.Activate(edit); });
                 return;
             }
+            if (what == "tree:") {                     // a file tree that keeps its open folders; F9 starts it anew
+                string folder = Path.Combine(Path.GetTempPath(), "tui-demo-tree-" + Environment.ProcessId);
+                Directory.CreateDirectory(Path.Combine(folder, "letters"));
+                File.WriteAllText(Path.Combine(folder, "letters", "inner.txt"), "");
+                app.TreeStateFile = Path.Combine(folder, "state.trees");
+                FileTreeWindow shown = null;
+                app.Command("demo.tree", delegate() {
+                    if (shown != null) {
+                        app.Windows.Remove(shown);
+                        shown.Files.Watch = false;
+                    }
+                    shown = new FileTreeWindow(app, folder);
+                    app.AddWindow(shown);
+                    app.DockWindow(shown, DockSite.Editor, 0);
+                });
+                app.Bind("F9", "demo.tree");
+                app.Execute("demo.tree");
+                return;
+            }
             if (what == "canvas:") {                   // the pixel canvas with its kit
                 DemoPicture picture = new DemoPicture();
                 ArtKit kit = new ArtKit(app, picture);

@@ -1184,6 +1184,9 @@ namespace NjTui {
         /// <summary>After a window came to the front (the IDE shows its file in the trees)</summary>
         public event Action<Window> Activated;
 
+        /// <summary>The file in which file trees keep what is open (null: AppName.trees in AppKit.HomeFolder).</summary>
+        public string TreeStateFile { get; set; }
+
         /// <summary>Brings a window to the front.</summary>
         public void Activate(Window w) {
             if (HiddenBySolo(w)) {

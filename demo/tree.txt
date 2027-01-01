@@ -1,0 +1,17 @@
+# a file tree: folders start closed, what was opened is open again in a new tree
+expect letters
+absent inner.txt
+keys \e[B
+keys \r
+wait 300
+expect inner.txt
+keys \e[20~
+wait 300
+expect inner.txt
+keys \e[B
+keys \r
+wait 300
+absent inner.txt
+keys \e[20~
+wait 300
+absent inner.txt

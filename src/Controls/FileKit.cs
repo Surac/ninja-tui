@@ -30,7 +30,7 @@ namespace NjTui {
         Dictionary<string, long> _times;    // the last reading of Poll
         bool _dirty;                    // a change on disk waits for its refresh
         bool _stale;                    // the disk changed since the last build (or there is no watcher)
-        readonly HashSet<string> _seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        string _stateRead;              // the state file that was read (null: none yet)
         readonly HashSet<TreeNode> _header = new HashSet<TreeNode>();
         readonly Dictionary<TreeNode, int> _rgb = new Dictionary<TreeNode, int>();
         readonly Dictionary<string, bool> _headerOpen = new Dictionary<string, bool>();  // header rows the user opened or closed
@@ -71,9 +71,9 @@ namespace NjTui {
         public Action<string, bool, FileLook> Decorate { get; set; }
         /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
         public Func<string, bool, bool> Filter { get; set; }
-        /// <summary>Called once for every folder the tree sees for the first time: true opens it (a folder with a project file below it).</summary>
+        /// <summary>Not used: a folder without a remembered state is closed.</summary>
         public Func<string, bool> OpenByDefault { get; set; }
-        /// <summary>SetRoot keeps which folders are open (and which ones OpenByDefault decided on) instead of closing all.</summary>
+        /// <summary>SetRoot keeps the folders opened so far beside the remembered ones.</summary>
         public bool KeepOpen { get; set; }
         /// <summary>Asked before a rename asks for the new name: false refuses (the program may tell why).</summary>
         public Func<string, bool> AllowRename { get; set; }
@@ -97,6 +97,7 @@ namespace NjTui {
             tree.Fold = delegate(TreeNode n, bool open) {
                 if (_header.Contains(n)) {
                     _headerOpen[HeaderKey(n)] = open;
+                    Remember(HeaderLine(HeaderKey(n)), open ? "1" : "0");
                     n.Open = open;
                 } else {
                     string dir = n.Tag as string;
@@ -107,6 +108,9 @@ namespace NjTui {
                         _open.Add(dir);
                     } else {
                         _open.Remove(dir);
+                    }
+                    if (dir != Root) {                      // the root starts open in any case
+                        Remember("D\t" + dir, open ? "" : null);
                     }
                 }
                 int k = tree.Nav.Selected;
@@ -163,10 +167,9 @@ namespace NjTui {
             Root = Path.GetFullPath(dir);
             if (!KeepOpen) {
                 _open.Clear();
-                _seen.Clear();
+                _stateRead = null;                      // the remembered folders come back with the next build
             }
             _open.Add(Root);
-            _seen.Add(Root);
             _stale = true;
             _tree.Nav.Selected = 0;
             Watch = Watch;
@@ -330,7 +333,9 @@ namespace NjTui {
             }
             string d = Path.GetDirectoryName(full);
             while (d != null && Inside(d)) {
-                _open.Add(d);
+                if (_open.Add(d)) {
+                    Remember("D\t" + d, "");
+                }
                 d = Path.GetDirectoryName(d);
             }
             Refresh();
@@ -359,6 +364,7 @@ namespace NjTui {
 
         /// <summary>The root node; below every open folder its folders and files (folders first, by name).</summary>
         List<TreeNode> BuildTree() {
+            Recall();
             List<TreeNode> roots = new List<TreeNode>();
             _header.Clear();
             _rgb.Clear();
@@ -383,6 +389,73 @@ namespace NjTui {
             return roots;
         }
 
+        // ---- what is open, kept over runs: UiApp.TreeStateFile has a line "D tab folder" for every open folder and
+        // "H tab root tab rows tab 0|1" for a header row the user opened or closed ----
+
+        /// <summary>The state file of the program.</summary>
+        string StateFile {
+            get { return App.TreeStateFile ?? Path.Combine(AppKit.HomeFolder(), App.AppName + ".trees"); }
+        }
+
+        /// <summary>The start of the state line of a header row.</summary>
+        string HeaderLine(string key) {
+            return "H\t" + Root + "\t" + key.Replace('\n', '\u001f');
+        }
+
+        /// <summary>The lines of the state file (none when there is no readable file).</summary>
+        string[] StateLines() {
+            try {
+                string file = StateFile;
+                return File.Exists(file) ? File.ReadAllLines(file) : new string[0];
+            } catch (IOException) {
+                return new string[0];
+            } catch (UnauthorizedAccessException) {
+                return new string[0];
+            }
+        }
+
+        /// <summary>Takes over what the state file says, once for each file.</summary>
+        void Recall() {
+            string file = StateFile;
+            if (_stateRead == file) {
+                return;
+            }
+            _stateRead = file;
+            string[] lines = StateLines();
+            string header = "H\t" + Root + "\t";
+            for (int i = 0; i < lines.Length; i++) {
+                if (lines[i].StartsWith("D\t", StringComparison.Ordinal)) {
+                    _open.Add(lines[i].Substring(2));
+                } else if (lines[i].StartsWith(header, StringComparison.Ordinal) && lines[i].Length > header.Length + 2) {
+                    string key = lines[i].Substring(header.Length, lines[i].Length - header.Length - 2);
+                    _headerOpen[key.Replace('\u001f', '\n')] = lines[i][lines[i].Length - 1] == '1';
+                }
+            }
+        }
+
+        /// <summary>Writes one entry of the state file: its start and value ("": the start alone; null: the entry goes).
+        /// The file is read again first, so that other programs' entries stay.</summary>
+        void Remember(string start, string value) {
+            string[] lines = StateLines();
+            List<string> kept = new List<string>(lines.Length + 1);
+            for (int i = 0; i < lines.Length; i++) {
+                if (lines[i] != start && !lines[i].StartsWith(start + "\t", StringComparison.Ordinal)) {
+                    kept.Add(lines[i]);
+                }
+            }
+            if (value != null) {
+                kept.Add(value.Length > 0 ? start + "\t" + value : start);
+            }
+            try {
+                string file = StateFile;
+                FileGuard.Check(file);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
+                File.WriteAllLines(file, kept);
+            } catch (IOException) {                     // the state is a convenience: the tree works without it
+            } catch (UnauthorizedAccessException) {
+            }
+        }
+
         /// <summary>Notes a header row and the rows below it, with the open state the user chose before.</summary>
         void AddHeader(TreeNode n) {
             _header.Add(n);
@@ -402,9 +475,6 @@ namespace NjTui {
 
         /// <summary>A folder node's open state and, when open, its children (an unreadable folder stays empty).</summary>
         void FillFolder(TreeNode node, string dir) {
-            if (_seen.Add(dir) && OpenByDefault != null && OpenByDefault(dir)) {
-                _open.Add(dir);
-            }
             node.Open = _open.Contains(dir);
             node.HasLazyChildren = true;
             if (!node.Open) {
