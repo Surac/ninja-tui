@@ -2,7 +2,7 @@
 
 A text user interface library for .NET 10 (assembly `ninja-tui.dll`, namespace `NjTui`): screen and input for VT/xterm
 terminals, windows, dialogs and controls, a docked workbench, a text editor with TextMate syntax colouring, hex and
-Markdown views, debugger windows, a terminal emulator and picture display. It needs only .NET and the files of
+Markdown views, debugger windows, a terminal emulator and picture display. It needs .NET, `ninja-media.dll` (the file basics: `FileSystem`, `FileGuard`, `FileSave`, `TextEncoding`, `Stdio`, shipped beside it) and the files of
 `data/syntax/`. The ninja IDE (`surac/ninja`) is built on it.
 
 The version is in `src/ninja-tui.csproj` (semantic versioning, https://semver.org: below 1.0.0 the API may still
@@ -11,14 +11,14 @@ change); `output/VERSION.txt` names it with the commit.
 ## Build and test
 
 ```
-./build.sh          # Linux/macOS: output/ with ninja-tui.dll, XML documentation and data/
+./build.sh          # Linux/macOS: output/ with ninja-tui.dll and ninja-media.dll, XML documentation and data/
 .\build.ps1         # Windows
 tests/run.sh        # builds and drives demo/ on a virtual terminal, at 80x25 and at 160x45
 ```
 
 ## Use
 
-Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
+Reference `ninja-tui.dll` and `ninja-media.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
 A program with one editor window:
 
 ```csharp

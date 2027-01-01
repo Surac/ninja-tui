@@ -2,15 +2,17 @@
   <!-- ninja-tui: text user interface library (namespace NjTui). Base: screen, input, terminal I/O. Controls: main loop,
        windows, dialogs, controls, workbench docking. Editor: editor, syntax colouring, hex view, Markdown, help.
        Debug: debugger windows, waveforms. Term: terminal emulator, pty, serial links. Art: painting. Workbench: the
-       standard workbench and the input fuzzer. Needs only .NET and the files of data/syntax. -->
+       standard workbench and the input fuzzer. Builds on ninja-media.dll (the file basics, lib/ninja-media); needs .NET, that library and the files of data/syntax. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>NjTui</RootNamespace>
     <AssemblyName>ninja-tui</AssemblyName>
-    <Version>0.91.6</Version>
+    <Version>0.92.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- the layer below, from surac/ninja-media: tools/take-part.sh ninja-media -->
+    <Reference Include="ninja-media" HintPath="$(MSBuildThisFileDirectory)../lib/ninja-media/ninja-media.dll" />
     <EmbeddedResource Include="Base/Resources/*" LogicalName="NjTui.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

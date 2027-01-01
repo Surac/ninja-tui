@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/ninja-tui.csproj" />
+    <Reference Include="ninja-media" HintPath="$(MSBuildThisFileDirectory)../lib/ninja-media/ninja-media.dll" />
     <Content Include="../data/**" Link="data/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="notes.md;other.md;layers.md;page.md;write.md;wave.vcd" Link="samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

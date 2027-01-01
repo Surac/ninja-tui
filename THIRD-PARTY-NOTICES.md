@@ -3727,3 +3727,8 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
+
+## ninja-media.dll
+
+Shipped beside ninja-tui.dll, built from the repository surac/ninja-media, whose THIRD-PARTY-NOTICES.md names the
+third-party sources compiled into it.
