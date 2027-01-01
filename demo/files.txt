@@ -1,0 +1,40 @@
+# a file tree with type signs, the start surface beside it, drag and drop and the clipboard
+wait 500
+expect ≡ a.txt
+expect ¶ b.md
+expect [ New File
+expect [ Open...
+# Ctrl+N, the key the surface names
+keys \x0e
+wait 300
+expect A new document.
+# drag a.txt onto sub: it moves
+keys \e[<0;10;5M
+keys \e[<32;10;4M
+wait 300
+expect Move a.txt to sub
+keys \e[<0;10;4m
+wait 500
+dump
+# Ctrl+drag b.md onto sub: it is copied
+keys \e[<0;10;6M
+keys \e[<48;10;4M
+wait 300
+expect Copy b.md to sub
+keys \e[<16;10;4m
+wait 500
+dump
+# the menu of a file, then copy and paste with the keys
+keys \e[<2;10;5M\e[<2;10;5m
+wait 300
+expect Duplicate
+expect Paste
+keys \e
+wait 300
+keys \x03
+wait 200
+keys \e[<0;10;3M\e[<0;10;3m
+wait 800
+keys \x16
+wait 500
+dump

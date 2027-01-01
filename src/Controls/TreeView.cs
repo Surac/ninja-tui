@@ -126,6 +126,113 @@ namespace NjTui {
         public Func<KeyEvent, bool> KeyHook { get; set; }
         /// <summary>True when one click on line k activates it at once (a command line, a link); null: a double click does.</summary>
         public Func<int, bool> ClickActivates { get; set; }
+        /// <summary>What dragging line k carries (null: the line cannot be dragged); null: no dragging in this tree.</summary>
+        public Func<int, object> DragPayload { get; set; }
+        /// <summary>A drag is over line k (-1: below the last line, -2: outside the tree) with or without Ctrl: the line to mark (-1: none).</summary>
+        public Func<object, int, bool, int> DragOver { get; set; }
+        /// <summary>The payload was let go over line k (as for DragOver) with or without Ctrl.</summary>
+        public Action<object, int, bool> Drop { get; set; }
+
+        /// <summary>What the left button is doing on a line.</summary>
+        enum DragState { None, Pressed, Dragging }
+
+        DragState _dragState = DragState.None;
+        object _payload;
+        int _pressX, _pressY, _dropRow = -1, _hoverRow = -1;
+        UiTimer _hover;                 // opens a closed folder that the drag rests on
+
+        /// <summary>Starts watching a left press on a line that can be dragged.</summary>
+        void DragPress(KeyEvent e, int k) {
+            if (DragPayload == null || e.Button != 0 || e.Clicks > 1 || k < 0 || k >= _rows.Count) {
+                return;
+            }
+            _payload = DragPayload(k);
+            if (_payload == null) {
+                return;
+            }
+            _dragState = DragState.Pressed;
+            _pressX = e.X;
+            _pressY = e.Y;
+            App.Capture = this;
+        }
+
+        /// <summary>Follows the mouse after a press: a move to another cell starts the drag, the release drops.</summary>
+        bool DragMouse(KeyEvent e) {
+            Rebuild();
+            bool inside = e.X >= Bounds.X && e.X < Bounds.X + Width && e.Y >= Bounds.Y && e.Y < Bounds.Y + Height;
+            int k = Nav.Top + e.Y - Bounds.Y;
+            int at = !inside ? -2 : k < _rows.Count ? k : -1;
+            if (e.Mouse == MouseKind.Release) {
+                DragState was = _dragState;
+                object payload = _payload;
+                EndDrag();
+                if (was == DragState.Dragging && Drop != null) {
+                    Drop(payload, at, e.Ctrl);
+                }
+                return true;
+            }
+            if (e.Mouse != MouseKind.Drag) {
+                if (e.Mouse == MouseKind.Press) {
+                    EndDrag();              // the release got lost
+                }
+                return true;
+            }
+            switch (_dragState) {
+                case DragState.Pressed:
+                    if (e.X == _pressX && e.Y == _pressY) {
+                        return true;
+                    }
+                    _dragState = DragState.Dragging;
+                    break;
+                case DragState.Dragging:
+                    break;
+                default:
+                    return true;
+            }
+            if (e.Y <= Bounds.Y && Nav.Top > 0) {                           // at an edge the tree scrolls
+                Nav.Top--;
+                Nav.Fit(false);
+            } else if (e.Y >= Bounds.Y + Height - 1 && Nav.Top + Height < _rows.Count) {
+                Nav.Top++;
+                Nav.Fit(false);
+            }
+            _dropRow = DragOver != null ? DragOver(_payload, at, e.Ctrl) : at;
+            if (at != _hoverRow) {
+                _hoverRow = at;
+                StopHover();
+                if (_dropRow >= 0 && at >= 0 && _rows[at].Branch && !_rows[at].Open) {
+                    _hover = App.Every(700, delegate() {
+                        StopHover();
+                        if (_dragState == DragState.Dragging && _hoverRow >= 0 && _hoverRow < _rows.Count && !_rows[_hoverRow].Open) {
+                            SetOpen(_rows[_hoverRow], true);
+                        }
+                    });
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Stops the timer of a resting drag.</summary>
+        void StopHover() {
+            if (_hover != null) {
+                _hover.Stop();
+                _hover = null;
+            }
+        }
+
+        /// <summary>Forgets a press or drag.</summary>
+        void EndDrag() {
+            _dragState = DragState.None;
+            _payload = null;
+            _dropRow = -1;
+            _hoverRow = -1;
+            StopHover();
+            App.Message = "";
+            if (App.Capture == this) {
+                App.Capture = null;
+            }
+        }
+
         /// <summary>Sees a mouse event after the tree handled it.</summary>
         public Action<KeyEvent> AfterMouse { get; set; }
         List<TreeNode> _rows = new List<TreeNode>();
@@ -348,6 +455,10 @@ namespace NjTui {
                         text = text.Substring(0, Math.Max(0, room - 1)) + "…";
                     }
                     bool gray = _rows[k].Check != TreeCheck.None && _rows[k].CheckDisabled && k != Nav.Selected;
+                    if (k == _dropRow) {
+                        a = t.ButtonFocus;              // where a drag would drop
+                        s.Fill(new Rect(Bounds.X, Bounds.Y + i, tw, 1), ' ', a);
+                    }
                     byte ink = gray ? (byte)((a & 0xF0) | Color.DarkGray) : a;
                     s.Text(Bounds.X + 1, Bounds.Y + i, text, ink);
                     if (note != null) {
@@ -394,6 +505,10 @@ namespace NjTui {
 
         /// <summary>Tree keys: + - * and Space (check box) besides the list keys.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (_dragState != DragState.None && e.Code == KeyCode.Esc) {
+                EndDrag();
+                return true;
+            }
             if (KeyHook != null && KeyHook(e)) {
                 return true;
             }
@@ -420,6 +535,9 @@ namespace NjTui {
 
         /// <summary>A click on ▸/▾ opens or closes the node; other clicks go to the list behaviour.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (_dragState != DragState.None) {
+                return DragMouse(e);
+            }
             bool taken = Point(e);
             if (AfterMouse != null) {
                 AfterMouse(e);
@@ -459,6 +577,9 @@ namespace NjTui {
                 }
             }
             Nav.Mouse(e, row);
+            if (e.Mouse == MouseKind.Press && row >= 0 && row < Height) {
+                DragPress(e, k);
+            }
             return true;
         }
     }

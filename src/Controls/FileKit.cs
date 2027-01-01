@@ -1,6 +1,7 @@
 // What a program needs around the files of a folder, as a kit like EditorKit and TermKit: a file tree pane
 // (FileTree in any TreeView, FileTreeWindow as its pane: folders first, open folders kept, hidden names left out, watched for changes on disk) with file
-// operations (new file, new folder, rename, delete, copy path), and FileKit with the commands, menus, keys, favorite
+// operations (new file, new folder, rename, delete, copy path; cut, copy, paste, duplicate and drag and drop in
+// FileTransfer.cs; type signs in FileIcons.cs), and FileKit with the commands, menus, keys, favorite
 // folders and settings around it. Every write goes through FileGuard.
 using System;
 using System.Collections.Generic;
@@ -21,7 +22,7 @@ namespace NjTui {
     }
 
     /// <summary>The files of a folder in a tree view (a window's or a dialog's): folders first, open folders kept, hidden names out, watched for changes on disk, with file operations and menus. Set Watch = false when it is not used any more.</summary>
-    public sealed class FileTree {
+    public sealed partial class FileTree {
         readonly UiApp App;
         TreeView _tree;
         readonly HashSet<string> _open = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -69,6 +70,8 @@ namespace NjTui {
         public Action<TreeNode> HeaderDelete { get; set; }
         /// <summary>Colour, suffix and marker of a line: called with the full path and true for a folder (the root too); fill the FileLook.</summary>
         public Action<string, bool, FileLook> Decorate { get; set; }
+        /// <summary>Put a character for the file's type before every name (default true); Decorate's Marker wins.</summary>
+        public bool TypeIcons { get; set; } = true;
         /// <summary>Leaves out paths: called with the full path and true for a folder; false hides it (next to HiddenNames and ShowDotFiles).</summary>
         public Func<string, bool, bool> Filter { get; set; }
         /// <summary>Not used: a folder without a remembered state is closed.</summary>
@@ -144,6 +147,7 @@ namespace NjTui {
                 }
             };
             tree.LineMenu = MenuOf;
+            BindDrag(tree);
             tree.AreaMenu = delegate() { return EmptyMenu(true); };
             tree.Nav.Delete = delegate(int k) {
                 TreeNode n = Node(k);
@@ -513,6 +517,14 @@ namespace NjTui {
 
         /// <summary>Asks Decorate how the line of a path looks and applies it to the node.</summary>
         void Look(TreeNode n, string path, bool folder) {
+            if (TypeIcons) {
+                // an archive or disk image that opens like a folder keeps its own sign
+                if (!folder) {
+                    n.Icon = FileIcons.Of(path);
+                } else if (path != Root && FileSystem.Of(path).Exists(path)) {
+                    n.Icon = FileIcons.Container;
+                }
+            }
             if (Decorate == null) {
                 return;
             }
@@ -571,13 +583,18 @@ namespace NjTui {
             if (m.Items.Count > 0) {
                 m.Separator();
             }
+            m.Add("Cu~t~", "Ctrl+X", null, "Move the file or folder with the next Paste").Do(delegate() { CutToClipboard(p); })
+                .Add("~C~opy", "Ctrl+C", null, "Copy the file or folder with the next Paste").Do(delegate() { CopyToClipboard(p); })
+                .Add("~P~aste", "Ctrl+V", null, "Put the cut or copied file into this folder").When(delegate() { return HasClipboard; }, "Nothing was cut or copied").Do(delegate() { Paste(FolderOf(k)); })
+                .Add("D~u~plicate", "", null, "A copy beside it").Do(delegate() { Duplicate(p); })
+                .Separator();
             m.Add("New ~F~ile...", "", null, "A new empty file in this folder").Do(delegate() { NewFile(FolderOf(k)); })
                 .Add("New Fol~d~er...", "", null, "A new folder in this folder").Do(delegate() { NewFolder(FolderOf(k)); })
                 .Separator()
                 .Add("Re~n~ame...", "", null, "Give the file or folder another name").Do(delegate() { Rename(p); })
                 .Add("De~l~ete...", "Del", null, "Delete the file or folder (asks first)").Do(delegate() { Delete(p); })
                 .Separator()
-                .Add("Copy ~P~ath", "", null, "The full path to the clipboard").Do(delegate() {
+                .Add("Copy Pat~h~", "", null, "The full path to the clipboard").Do(delegate() {
                     TextClipboard.Set(p);
                     App.Message = "Copied: " + p;
                 })
@@ -596,6 +613,7 @@ namespace NjTui {
                 if (m.Items.Count > 0) {
                     m.Separator();
                 }
+                m.Add("~P~aste", "Ctrl+V", null, "Put the cut or copied file into the root folder").When(delegate() { return HasClipboard; }, "Nothing was cut or copied").Do(delegate() { Paste(Root); });
                 m.Add("New ~F~ile...", "", null, "A new empty file in the root folder").Do(delegate() { NewFile(Root); })
                     .Add("New Fol~d~er...", "", null, "A new folder in the root folder").Do(delegate() { NewFolder(Root); })
                     .Separator()
@@ -724,6 +742,14 @@ namespace NjTui {
         /// <summary>Builds the tree again.</summary>
         public override void Refresh() {
             Files.Rebuild();
+        }
+
+        /// <summary>Ctrl+X, Ctrl+C and Ctrl+V work on the selected file, before the program's text commands.</summary>
+        public override bool OnKeyFirst(KeyEvent e) {
+            if (e.Code == KeyCode.Char && e.Ctrl && !e.Alt && !e.Shift && Files.ClipboardKey(char.ToUpperInvariant(e.Ch), Tree.Nav.Selected)) {
+                return true;
+            }
+            return base.OnKeyFirst(e);
         }
     }
 

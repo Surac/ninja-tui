@@ -126,6 +126,8 @@ namespace NjTui {
         public string StatusRightShort { get; set; } = "";
         /// <summary>Paints the editor area when no editor is open</summary>
         public Action<Screen, Rect> DrawEmptyEditor { get; set; }
+        /// <summary>A mouse press in the empty editor area; true when it was taken.</summary>
+        public Func<KeyEvent, bool> EmptyEditorMouse { get; set; }
         readonly List<Window> _tabOrder = new List<Window>();
         readonly List<TabHit> _tabHits = new List<TabHit>();
         readonly List<Action> _posted = new List<Action>();
@@ -1252,6 +1254,12 @@ namespace NjTui {
             }
             List<DockArea> areas = Areas();
             if (e.Mouse == MouseKind.Press) {
+                for (int i = 0; EmptyEditorMouse != null && i < areas.Count; i++) {
+                    if (areas[i].Site == DockSite.Editor && FrontOf(areas[i].Site, areas[i].Group) == null && areas[i].Content.Contains(e.X, e.Y)
+                        && EmptyEditorMouse(e)) {
+                        return true;
+                    }
+                }
                 int sp = SplitterAt(e.X, e.Y, areas);
                 if (sp != 0 && e.Button == 2) {
                     OpenChromeMenu("splitter:" + sp, e);

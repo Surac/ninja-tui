@@ -264,6 +264,25 @@ namespace TuiDemo {
                 }
                 return;
             }
+            if (what.StartsWith("files:", StringComparison.Ordinal)) {    // a file tree with the start surface beside it
+                app.AppName = "tui-demo";
+                AppFrame family = new AppFrame(app, "ninja-office", "0.1", "The demo as a program of a family.");
+                // a new folder for every run: the test moves files about
+                string root = Path.Combine(Path.GetFullPath(what.Substring(6)), Path.GetRandomFileName());
+                Directory.CreateDirectory(Path.Combine(root, "sub"));
+                File.WriteAllText(Path.Combine(root, "a.txt"), "first");
+                File.WriteAllText(Path.Combine(root, "b.md"), "# second");
+                FileKit files = new FileKit(app, root);
+                files.Tree.Files.OpenFile = delegate(string file) { app.Message = "Open " + Path.GetFileName(file); };
+                family.OpenFile = delegate(string file) { return true; };
+                family.NewDocument = delegate() { app.Message = "A new document."; };
+                family.StartWindow = true;
+                app.Menus.Clear();
+                app.Menus.Add(family.FileMenu());
+                app.Menus.Add(family.HelpMenu());
+                files.Show();
+                return;
+            }
             if (what == "cells:") {                    // a sheet whose copies are Markdown tables
                 SheetWindow cells = new SheetWindow(app, "Cells");
                 DemoSheet model = new DemoSheet();

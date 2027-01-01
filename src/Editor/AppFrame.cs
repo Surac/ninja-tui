@@ -96,8 +96,23 @@ namespace NjTui {
         /// <summary>Edit has Paste Plain Text (a program whose documents have no form sets false).</summary>
         public bool PlainPaste { get; set; } = true;
 
-        /// <summary>Run shows the start window when no file was given and none was recovered.</summary>
-        public bool StartWindow { get; set; }
+        /// <summary>The empty editor area is a start surface: the program's name, buttons for New, Open and Help with their keys, and the recent files.</summary>
+        public bool StartWindow {
+            get { return _startWindow; }
+            set {
+                if (value == _startWindow) {
+                    return;
+                }
+                _startWindow = value;
+                if (value) {
+                    _emptyBefore = _app.DrawEmptyEditor;
+                }
+                _app.DrawEmptyEditor = value ? DrawStartSurface : _emptyBefore;
+                _app.EmptyEditorMouse = value ? StartSurfaceClick : null;
+            }
+        }
+        bool _startWindow;
+        Action<Screen, Rect> _emptyBefore;
 
         /// <summary>Makes a new document (null: no File &gt; New).</summary>
         public Action NewDocument { get; set; }
@@ -383,6 +398,78 @@ namespace NjTui {
             } else if (command.Length > 0) {
                 _app.Execute(command);
             }
+        }
+
+        // ---- the start surface ----
+
+        readonly List<Rect> _startHits = new List<Rect>();          // what the last drawing made clickable
+        readonly List<string> _startRuns = new List<string>();      // the command or file of each ("file\t" + path for a file)
+
+        /// <summary>Draws the start surface into the empty editor area and notes what can be clicked.</summary>
+        public void DrawStartSurface(Screen s, Rect r) {
+            _startHits.Clear();
+            _startRuns.Clear();
+            Theme t = _app.Theme;
+            string[] texts = new string[] { NewDocument != null ? "New File" : null, "Open...", "Help" };
+            string[] commands = new string[] { "file.new", "file.open", "help.contents" };
+            string[] keys = new string[] { "Ctrl+N", "Ctrl+O", "F1" };
+            int buttons = NewDocument != null ? 3 : 2;
+            int recent = Math.Min(Math.Min(Kit.Recent.Count, 9), Math.Max(0, r.H - buttons - 5));
+            int tall = 2 + buttons + (recent > 0 ? recent + 2 : 0);
+            int wide = Math.Min(Math.Max(0, r.W - 2), 60);
+            int x = r.X + Math.Max(1, (r.W - wide) / 2);
+            int y = r.Y + Math.Max(0, (r.H - tall) / 2);
+            string name = "";
+            for (int i = 0; i < _app.AppName.Length; i++) {
+                name += (i > 0 ? " " : "") + _app.AppName[i];
+            }
+            s.Text(x, y, name, t.TabFront);
+            y += 2;
+            for (int i = 0; i < texts.Length; i++) {
+                if (texts[i] == null) {
+                    continue;
+                }
+                Rect b = new Rect(x, y, 16, 1);
+                s.Fill(b, ' ', t.Button);
+                s.Put(x, y, '[', t.Button);
+                s.Text(x + 2, y, texts[i], t.Button);
+                s.Put(x + b.W - 1, y, ']', t.Button);
+                s.Text(x + b.W + 2, y, _app.KeyFor(commands[i], keys[i]), t.Empty);
+                _startHits.Add(b);
+                _startRuns.Add(commands[i]);
+                y++;
+            }
+            if (recent <= 0) {
+                return;
+            }
+            y++;
+            s.Text(x, y++, "Recent Files", t.TabFront);
+            for (int i = 0; i < recent; i++) {
+                string path = Kit.Recent[i];
+                string shown = path.Length > wide ? "..." + path.Substring(path.Length - Math.Max(0, wide - 3)) : path;
+                s.Text(x, y, shown, t.Empty);
+                _startHits.Add(new Rect(x, y, shown.Length, 1));
+                _startRuns.Add("file\t" + path);
+                y++;
+            }
+        }
+
+        /// <summary>A left click on a button or a recent file of the start surface.</summary>
+        bool StartSurfaceClick(KeyEvent e) {
+            if (e.Button != 0) {
+                return false;
+            }
+            for (int i = 0; i < _startHits.Count; i++) {
+                if (_startHits[i].Contains(e.X, e.Y)) {
+                    if (_startRuns[i].StartsWith("file\t", StringComparison.Ordinal)) {
+                        Open(_startRuns[i].Substring(5));
+                    } else {
+                        _app.Execute(_startRuns[i]);
+                    }
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ---- files ----
@@ -712,9 +799,6 @@ namespace NjTui {
                     Open(files[i]);
                 }
                 Kit.OfferRecovery();
-                if (StartWindow && files.Count == 0 && _app.ActiveWindow == null) {
-                    ShowStartWindow();
-                }
                 _app.Run();
                 Kit.Save();
             } finally {
