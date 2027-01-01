@@ -37,7 +37,7 @@ namespace NjTui {
     }
 
     /// <summary>A serial port link: Send writes, a thread reads; DTR, RTS and break can be set while it is open.</summary>
-    public sealed class SerialLink : ITermLink, ITermBinary {
+    public sealed class SerialLink : ITermSerial, ITermBinary {
         /// <inheritdoc/>
         public void SetBinary(bool on) {
             if (_flow != null) {
@@ -468,6 +468,7 @@ namespace NjTui {
                 }
             }
             _s.Baud = baud;
+            _flow?.SetBaud(baud);
         }
 
         /// <summary>Sends a break (the line held at space for about a quarter second).</summary>

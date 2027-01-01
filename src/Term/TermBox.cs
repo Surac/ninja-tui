@@ -998,7 +998,7 @@ namespace NjTui {
             m.Separator();
             Opt(m, "Co~p~y", "the selection, or the screen without one (Ctrl+Ins, Ctrl+Shift+C; dragging copies too)", null, Copy);
             Opt(m, "Paste", "the clipboard to the host (Shift+Ins, Ctrl+Shift+V)", null, delegate() { Paste(TextClipboard.Get()); });
-            SerialLink serial = BaseLink as SerialLink;
+            ITermSerial serial = BaseLink as ITermSerial;
             if (serial != null) {
                 m.Separator();
                 Opt(m, "DTR", "the Data Terminal Ready line", delegate() { return serial.Settings.Dtr; }, delegate() { serial.SetDtr(!serial.Settings.Dtr); });
@@ -1160,7 +1160,7 @@ namespace NjTui {
 
         /// <summary>True when this serial line loses or changes the 8th bit, so Kermit has to prefix it.</summary>
         bool SevenBitLine() {
-            SerialLink s = BaseLink as SerialLink;
+            ITermSerial s = BaseLink as ITermSerial;
             return s != null && (s.Settings.DataBits < 8 || s.Settings.Parity != 'N');
         }
 

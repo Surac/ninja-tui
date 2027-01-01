@@ -166,7 +166,7 @@ namespace NjTui {
         const double Share = 0.85;
         const int Ahead = 64;                   // bytes that may be on their way (the smallest ring of a target is 128)
         readonly Action<byte[]> _write;
-        readonly double _bytesPerMs;            // the line's speed (10 bits per byte)
+        double _bytesPerMs;                     // the line's speed (10 bits per byte)
         readonly Stopwatch _clock = Stopwatch.StartNew();
         double _busyUntil;                      // the time (ms) the line needs for what has been written
         bool _stopped, _closed;
@@ -174,10 +174,15 @@ namespace NjTui {
         /// <summary>Starts the writing thread; baud is the line's bit rate.</summary>
         public FlowSender(Action<byte[]> write, int baud) {
             _write = write;
-            _bytesPerMs = Math.Max(1, baud) / 10000.0 * Share;
+            SetBaud(baud);
             Thread t = new Thread(Run);
             t.IsBackground = true;
             t.Start();
+        }
+
+        /// <summary>The line's bit rate.</summary>
+        public void SetBaud(int baud) {
+            _bytesPerMs = Math.Max(1, baud) / 10000.0 * Share;
         }
 
         /// <summary>Queues bytes to be sent.</summary>

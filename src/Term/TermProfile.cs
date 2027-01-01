@@ -195,7 +195,7 @@ namespace NjTui {
                 if (Serial.Port.Length == 0) {
                     throw new IOException("no serial port given");
                 }
-                return new SerialLink(Serial);
+                return SerialPorts.Current.Connect(Serial);
             }
             if (Kind == "tcp" || Kind == "telnet") {
                 string a = Address.Trim();
@@ -266,7 +266,7 @@ namespace NjTui {
             hint.Height = 2;
             d.Add(hint);
             InputLine port = new InputLine(9, 11, 18, p.Serial.Port);
-            port.Choices = SerialLink.Ports();
+            port.Choices = SerialPorts.Current.Ports();
             Label portName = new Label(2, 11, "P~o~rt", port);
             d.Add(portName);
             d.Add(port);
