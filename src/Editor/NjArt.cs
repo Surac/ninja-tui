@@ -57,7 +57,7 @@ namespace NjTui {
         }
 
         /// <summary>"NJA" 1, length, head section, Brotli body, CRC-32.</summary>
-        static NjArtPicture Read(byte[] f) {
+        internal static NjArtPicture Read(byte[] f) {
             if (f.Length < 13 || f[0] != 'N' || f[1] != 'J' || f[2] != 'A' || f[3] != 1) {
                 return null;
             }

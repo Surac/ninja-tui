@@ -59,6 +59,10 @@ namespace TuiDemo {
                 string ch = CharMapDialog.Ask(app);
                 app.Message = ch == null ? "Cancelled" : "Character " + ch;
             });
+            Add(menu, "Insert Clipar~t~...", delegate() {
+                string clip = ClipartDialog.Ask(app);
+                app.Message = clip == null ? "Cancelled" : "Clipart of " + clip.Split('\n').Length + " lines";
+            });
             Add(menu, "~W~ork with Progress", delegate() {
                 bool done = BusyDialog.Run(app, "Counting", delegate(BusyDialog job) {
                     for (int i = 0; i <= 50 && !job.CancelRequested; i++) {
