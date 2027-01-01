@@ -77,6 +77,7 @@ namespace NjTui {
         bool _duplex = true;
         long _at, _acked, _asked, _frame;   // position sent, confirmed, of the last ZCRCQ, of the frame's start
         bool _paused;                       // a ZCRCW is out: nothing until its ZACK
+        long _restarted = -1;               // the position a ZRPOS of this piece of input sent again
         bool _careful;                      // data was lost: one packet, then stream again after its ZACK
         byte _previous;                     // the last byte put out, for CR after "@"
         int _size = Block;                  // bytes per data packet: smaller on a bad line
@@ -132,6 +133,11 @@ namespace NjTui {
         /// <inheritdoc/>
         protected override void SendAbort(string why) {
             Send(new byte[] { ZDLE, ZDLE, ZDLE, ZDLE, ZDLE, ZDLE, ZDLE, ZDLE, 8, 8, 8, 8, 8, 8, 8, 8 });
+        }
+
+        /// <inheritdoc/>
+        protected override void NewInput() {
+            _restarted = -1;
         }
 
         /// <inheritdoc/>
@@ -628,6 +634,10 @@ namespace NjTui {
 
         /// <summary>The receiver lost data: goes on at its position, giving up after too many times at one place.</summary>
         void Back(long position) {
+            if (position == _restarted) {       // the same cry again, queued before the first was answered
+                return;
+            }
+            _restarted = position;
             if (position > _acked) {
                 _tries = 0;
             } else if (++_tries > Retries) {

@@ -80,6 +80,7 @@ namespace NjTui {
         /// <summary>Takes received bytes; returns how many belong to the transfer (the rest came after its end).</summary>
         public int Input(byte[] data, long nowMs) {
             Now = nowMs;
+            NewInput();
             int i = 0;
             try {
                 while (i < data.Length && !_over) {
@@ -113,6 +114,10 @@ namespace NjTui {
             } catch (InvalidOperationException ex) {
                 Abort(ex.Message);
             }
+        }
+
+        /// <summary>A new piece of received bytes starts.</summary>
+        protected virtual void NewInput() {
         }
 
         /// <summary>One received byte; false when it does not belong to the transfer any more.</summary>

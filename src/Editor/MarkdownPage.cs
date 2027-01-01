@@ -60,7 +60,8 @@ namespace NjTui {
         public bool Changed;            // Source has another text than the layout: only what differs is rendered
         List<PageBlock> _blocks = new List<PageBlock>();
         string[] _laid = new string[0];         // the source lines of the layout
-        bool _laidTasks, _laidBig;
+        internal bool ShortHeadings;    // a narrow help page: big headings of 2 rows at most, so that text stays in view
+        bool _laidTasks, _laidBig, _laidShort;
         bool _fence;                            // the state the next block starts in
         SourceKind _language = SourceKinds.Plain;
         int _state;
@@ -108,7 +109,7 @@ namespace NjTui {
         /// <summary>Lays the page out when the width, the theme or the text (Width -1) changed.</summary>
         public void Layout(Theme theme, int width) {
             width = Math.Max(1, width);
-            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings && _laidWiki == WikiLinks;
+            bool same = Width == width && Th == theme && _laidTasks == TaskLinks && _laidBig == BigHeadings && _laidShort == ShortHeadings && _laidWiki == WikiLinks;
             if (same && !Changed) {
                 return;
             }
@@ -117,6 +118,7 @@ namespace NjTui {
             _laidTasks = TaskLinks;
             _laidWiki = WikiLinks;
             _laidBig = BigHeadings;
+            _laidShort = ShortHeadings;
             Changed = false;
             HitLine = -1;
             Render(width, same);
@@ -878,7 +880,18 @@ namespace NjTui {
             byte[] colors = { Th.Heading1, Th.Heading2, Th.Heading3, Th.Heading4, Th.Heading5, Th.Heading6 };
             byte attr = colors[Math.Min(level, 6) - 1];
             int rgb = Th.HeadingRgb[Math.Min(level, 6) - 1];
-            BigFont font = BigFont.Fit(title, level <= 4 ? 6 - level : 1, false, width);
+            int size = level <= 4 ? 6 - level : 1;
+            BigFont font = BigFont.Fit(title, ShortHeadings ? Math.Min(2, size) : size, false, width);
+            if (font != null && ShortHeadings && font.Wrap(title, width).Count > 2) {     // long: wrapped normal text
+                int first = _lines.Count;
+                Paragraph("", "", title, width, attr);
+                for (int i = first; i < _lines.Count; i++) {
+                    _lines[i].HeadingRgb = rgb;
+                    _lines[i].HeadingAttr = attr;
+                }
+                _lines.Add(new PageLine());
+                return;
+            }
             if (font == null) {
                 PageLine hl = new PageLine();
                 Append(hl, title, attr, Screen.StyleBold | (level == 5 ? Screen.StyleUnderline : 0));

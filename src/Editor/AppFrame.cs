@@ -50,6 +50,12 @@ namespace NjTui {
         void Replace();
     }
 
+    /// <summary>A window with its own search that also goes backwards: Search &gt; Find Previous.</summary>
+    public interface IAppSearchBack : IAppSearch {
+        /// <summary>Goes to the previous place of the text asked for last.</summary>
+        void FindPrevious();
+    }
+
     /// <summary>A window that can remove its selection: Edit &gt; Delete goes to the active one.</summary>
     public interface IAppDelete {
         /// <summary>Removes the selection; the clipboard stays as it is.</summary>
@@ -128,6 +134,7 @@ namespace NjTui {
             app.Command("search.find", Find);
             app.Command("search.next", FindNext);
             app.Command("search.replace", Replace);
+            app.Command("search.prev", FindPrevious);
             app.Command("edit.selectall", delegate() { Document?.SelectAll(); EditorBox?.SelectAll(); });
             app.Command("window.closeall", CloseAll);
             app.Command("view.palette", Palette);
@@ -186,15 +193,18 @@ namespace NjTui {
             return m;
         }
 
-        /// <summary>The Search menu: find, find next and replace with their keys. A program with an EditorKit takes the
+        /// <summary>The Search menu: find, find next, find previous and replace with their keys. A program with an EditorKit takes the
         /// kit's SearchMenu, which starts the same way.</summary>
         public Menu SearchMenu() {
             _app.Bind("Ctrl+F", "search.find");
             _app.Bind("F3", "search.next");
+            _app.Bind("Shift+F3", "search.prev");             // a program that needs the key binds it after this
             _app.Bind("Ctrl+R", "search.replace");
             Menu m = new Menu("~S~earch");
             m.Add("~F~ind...", "Ctrl+F", "search.find", "Find a text")
                 .Add("Find ~N~ext", "F3", "search.next", "Find the next match")
+                .Add("Find ~P~revious", "Shift+F3", "search.prev", "Find the previous match")
+                    .When(delegate() { return _app.ActiveWindow is IAppSearchBack || Memo != null; }, "No search that goes back here")
                 .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text");
             return m;
         }
@@ -252,6 +262,15 @@ namespace NjTui {
                 s.FindNext();
             } else {
                 Memo?.FindNext(false);
+            }
+        }
+
+        /// <summary>Search &gt; Find Previous.</summary>
+        void FindPrevious() {
+            if (_app.ActiveWindow is IAppSearchBack s) {
+                s.FindPrevious();
+            } else if (_app.ActiveWindow is not IAppSearch) {
+                Memo?.FindNext(true);
             }
         }
 

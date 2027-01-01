@@ -154,6 +154,7 @@ namespace NjTui {
 
         /// <summary>The page laid out for the control as it is now.</summary>
         MarkdownPage Laid() {
+            _page.ShortHeadings = HelpPage && PageWidth < 60;
             _page.Layout(App.Theme, PageWidth);
             return _page;
         }
