@@ -2188,6 +2188,10 @@ namespace NjTui {
                 DrawChain(s);
                 return;
             }
+            if (Zoomed) {
+                DrawZoomed(s);
+                return;
+            }
             if (_pageView) {
                 DrawPageView(s);
                 return;
@@ -2325,6 +2329,9 @@ namespace NjTui {
 
         /// <summary>Typing and editing keys, the style and alignment keys, copy, cut and paste; Tab moves list items, else it and Esc go to the dialog.</summary>
         public override bool OnKey(KeyEvent e) {
+            if (Zoomed) {
+                return ZoomKey(e);
+            }
             if (_pageView) {
                 return PageViewKey(e);
             }
@@ -2815,6 +2822,9 @@ namespace NjTui {
         /// <summary>A click puts the caret there, a drag selects, a double click selects a word, a triple click the
         /// paragraph, the wheel scrolls.</summary>
         public override bool OnMouse(KeyEvent e) {
+            if (Zoomed) {
+                return ZoomMouse(e);
+            }
             if (_pageView) {
                 return PageViewMouse(e);
             }

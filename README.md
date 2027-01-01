@@ -213,6 +213,10 @@ the program draws the frames meanwhile with a `RichFlow` of the same sizes. `Cha
 `tui-demo chain:demo/chain.md`. Try
 `tui-demo pageframes:demo/pageframes.md`.
 
+`ZoomPercent` of a `RichMemo` with sheets shows one sheet at 25 to 800 percent or whole (`RichMemo.ZoomWholePage`) in
+block characters; its frames are selected, moved and sized there with the mouse and the keys, PgUp and PgDn change the
+sheet, Esc goes back to 100 percent and the text.
+
 With `PageView` on, a `RichMemo` shows its sheets whole and reduced, side by side: Sixel pictures where the screen shows
 pictures, block characters elsewhere. The arrows and PgUp/PgDn choose a sheet (`ViewedPage`), Enter or a double click
 goes to it, Esc back to where the caret was. Try `tui-demo pageview:demo/pageview.md`.
