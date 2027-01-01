@@ -249,6 +249,9 @@ namespace NjTui {
             Menu m = new Menu("~V~iew");
             m.Add("Command ~P~alette...", "", "view.palette", "Find a command by a part of its name");
             m.Separator();
+            m.Add("Save Layout ~A~s...", "", "view.layout.save", "Keep the arrangement of the windows under a name")
+                .Add("~L~oad Layout...", "", "view.layout.load", "Arrange the windows as a saved layout says");
+            m.Separator();
             Kit.SettingsItems(m);
             return m;
         }
@@ -280,7 +283,19 @@ namespace NjTui {
 
         /// <summary>The active window's document of the program's own kind (null: another window is active).</summary>
         IAppDocument Document {
-            get { return _app.ActiveWindow as IAppDocument; }
+            get { return DocumentWindow as IAppDocument; }
+        }
+
+        /// <summary>The window the file commands work on: the active one, or the front editor window while a side bar or
+        /// panel (the file tree) has the focus.</summary>
+        Window DocumentWindow {
+            get {
+                Window w = _app.ActiveWindow;
+                if (w != null && (w.Dock == DockSite.Left || w.Dock == DockSite.Right || w.Dock == DockSite.Bottom) && w is not IAppDocument) {
+                    return _app.FrontOf(DockSite.Editor, -1) ?? w;
+                }
+                return w;
+            }
         }
 
         /// <summary>The text of the active editor window (null: another window is active).</summary>
@@ -497,7 +512,7 @@ namespace NjTui {
         /// <summary>Saves the active document, with a new name when ask.</summary>
         void Save(bool ask) {
             IAppDocument d = Document;
-            EditorWindow e = _app.ActiveWindow as EditorWindow;
+            EditorWindow e = DocumentWindow as EditorWindow;
             if (d != null) {
                 bool saved = ask ? d.SaveAs() : d.Save();
                 if (saved && d.FileName != null) {
@@ -544,7 +559,7 @@ namespace NjTui {
         /// <summary>File &gt; Insert File: reads an exchange text and pastes it.</summary>
         void InsertFile() {
             IAppDocument d = Document;
-            EditorBox box = EditorBox;
+            EditorBox box = EditorBox ?? (DocumentWindow as EditorWindow)?.Current;
             if (d == null && box == null) {
                 return;
             }
@@ -567,7 +582,7 @@ namespace NjTui {
         /// <summary>File &gt; Save Selection: writes the selection as an exchange text.</summary>
         void SaveSelection() {
             IAppDocument d = Document;
-            EditorBox box = EditorBox;
+            EditorBox box = EditorBox ?? (DocumentWindow as EditorWindow)?.Current;
             string text = d != null ? d.Selection() : box != null && box.HasSelection ? box.SelectedText() : null;
             if (text == null) {
                 _app.Message = "Nothing is selected.";

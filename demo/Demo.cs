@@ -279,7 +279,9 @@ namespace TuiDemo {
                 family.StartWindow = true;
                 app.Menus.Clear();
                 app.Menus.Add(family.FileMenu());
+                app.Menus.Add(family.ViewMenu());
                 app.Menus.Add(family.HelpMenu());
+                app.LayoutFile = Path.Combine(root, "..", "layouts");
                 files.Show();
                 return;
             }

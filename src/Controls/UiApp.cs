@@ -143,12 +143,20 @@ namespace NjTui {
 
         /// <summary>The window that gets the keys (topmost on the desktop).</summary>
         public Window ActiveWindow {
-            get { return Windows.Count > 0 ? Windows[Windows.Count - 1] : null; }
+            get {
+                for (int i = Windows.Count - 1; i >= 0; i--) {
+                    DockSite site = Windows[i].Dock;        // a window in a hidden bar gets no keys
+                    if (!(site == DockSite.Left && LeftHidden) && !(site == DockSite.Right && RightHidden) && !(site == DockSite.Bottom && BottomHidden)) {
+                        return Windows[i];
+                    }
+                }
+                return null;
+            }
         }
 
         /// <summary>The area between menu bar and status line.</summary>
         public Rect DesktopArea {
-            get { return new Rect(0, 1, Screen.Width, Screen.Height - 2); }
+            get { return Screen == null ? new Rect(0, 1, 80, 22) : new Rect(0, 1, Screen.Width, Screen.Height - 2); }     // before Open: 80x24
         }
 
         /// <summary>Registers a command.</summary>

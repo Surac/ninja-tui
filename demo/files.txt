@@ -38,3 +38,19 @@ wait 800
 keys \x16
 wait 500
 dump
+# save the window layout under a name, narrow the tree, load it again
+keys \ev
+wait 300
+keys a
+wait 300
+keys mine\r
+wait 500
+keys \ev
+wait 300
+keys l
+wait 300
+expect Saved Layouts
+expect mine
+keys \r
+wait 300
+absent Saved Layouts
