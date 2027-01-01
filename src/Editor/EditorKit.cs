@@ -74,6 +74,7 @@ namespace NjTui {
                     }
                 });
             });
+            App.Command("edit.deleteline", delegate() { With(delegate(EditorWindow e) { e.Current.DeleteLine(); }); });
             App.Command("edit.comment", delegate() { With(delegate(EditorWindow e) { e.Current.ToggleComment(); }); });
             App.Command("edit.fold", delegate() { With(delegate(EditorWindow e) { e.Current.ToggleFold(); }); });
             App.Command("edit.foldall", delegate() { With(delegate(EditorWindow e) { e.Current.FoldAll(); }); });
@@ -160,31 +161,23 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Binds the usual keys: Ctrl+Y redo, Ctrl+F find, Ctrl+R replace, F3 / Shift+F3, Ctrl+G, F7 / Shift+F7 /
-        /// Ctrl+F7 folding, F8 outline, Ctrl+F8 bookmarks, Ctrl+F2 / F2 / Shift+F2 bookmarks, Ctrl+\ and Ctrl+] split.
+        /// Binds the usual keys: the keys of the scheme (UiApp.KeyScheme), F7 / Shift+F7 /
+        /// Ctrl+F7 folding, Ctrl+F8 and Ctrl+F2 / F2 / Shift+F2 bookmarks.
         /// Programs that use some of these keys otherwise bind their choice with UiApp.Bind instead.
         /// </summary>
         public void BindKeys() {
-            App.Bind("Ctrl+Y", "edit.redo");
-            App.Bind("Ctrl+F", "search.find");
-            App.Bind("Ctrl+R", "search.replace");
-            App.Bind("F3", "search.next");
-            App.Bind("Shift+F3", "search.prev");
-            App.Bind("Ctrl+G", "search.goto");
+            App.BindScheme("edit.redo", "search.find", "search.replace", "search.next", "search.prev", "search.goto", "search.definition",
+                "search.references", "search.findfiles", "view.split", "view.splitdown", "view.outline", "view.wordwrap", "edit.comment",
+                "edit.deleteline", "edit.linesup", "edit.linesdown");
             App.Bind("Alt+/", "edit.complete");
             App.Bind("Ctrl+Space", "edit.completelist");
-            App.Bind("F12", "search.definition");
-            App.Bind("Shift+F12", "search.references");
             App.Bind("F7", "edit.fold");
             App.Bind("Shift+F7", "edit.foldall");
             App.Bind("Ctrl+F7", "edit.unfoldall");
-            App.Bind("F8", "view.outline");
             App.Bind("Ctrl+F8", "view.bookmarks");
             App.Bind("Ctrl+F2", "search.bookmark");
             App.Bind("F2", "search.nextmark");
             App.Bind("Shift+F2", "search.prevmark");
-            App.Bind("Ctrl+\\", "view.split");
-            App.Bind("Ctrl+]", "view.splitdown");
         }
 
         /// <summary>The Edit menu: undo, redo, clipboard, select all, folding, indent, comment.</summary>
@@ -204,7 +197,7 @@ namespace NjTui {
                 .Separator()
                 .Add("~I~ndent Lines", "Tab", "edit.indent", "Move the selected lines one indent step right").When(HasEditor, "No file is open")
                 .Add("~O~utdent Lines", "Shift+Tab", "edit.outdent", "Move the selected lines one indent step left").When(HasEditor, "No file is open")
-                .Add("Toggle Co~m~ment", "", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
+                .Add("Toggle Co~m~ment", "Ctrl+/", "edit.comment", "Comment or uncomment the selected lines").When(HasEditor, "No file is open")
                 .Add("Mo~v~e and Sort Lines...", "", "edit.lines", "Duplicate, move, sort or remove lines; case and blanks").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("Complete ~W~ord", "Alt+/", "edit.complete", "Complete the word before the cursor with a word of the open texts; again for the next one").When(HasEditor, "No file is open")
@@ -231,7 +224,7 @@ namespace NjTui {
                 .Add("~F~ind...", "Ctrl+F", "search.find", "Find a text").When(HasEditor, "No file is open")
                 .Add("Find ~N~ext", "F3", "search.next", "Find the next match").When(HasEditor, "No file is open")
                 .Add("Find ~P~revious", "Shift+F3", "search.prev", "Find the previous match").When(HasEditor, "No file is open")
-                .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text").When(HasEditor, "No file is open")
+                .Add("~R~eplace...", "Ctrl+H", "search.replace", "Replace a text").When(HasEditor, "No file is open")
                 .Add("~I~ncremental Search...", "", "search.incremental", "Search while you type").When(HasEditor, "No file is open")
                 .Add("Coun~t~ Matches", "", "search.count", "How often the last search text stands in the text").When(HasEditor, "No file is open")
                 .Add("~M~ark All Matches", "", "search.markall", "Highlight every match until the text changes").When(HasEditor, "No file is open")
@@ -251,7 +244,7 @@ namespace NjTui {
 
         /// <summary>Adds the view entries to a menu: outline, bookmarks, stacked, split, hex view and inspector, Markdown preview, the view switches, wrap guides, Settings.</summary>
         public void ViewItems(Menu m) {
-            m.Add("Outli~n~e", "F8", "view.outline", "The structure of the text as a tree at the right").Check(delegate() { return App.PanelShown(Outline); })
+            m.Add("Outli~n~e", "Ctrl+Shift+O", "view.outline", "The structure of the text as a tree at the right").Check(delegate() { return App.PanelShown(Outline); })
                 .Add("~B~ookmarks", "Ctrl+F8", "view.bookmarks", "The bookmarks of all open files at the right").Check(delegate() { return App.PanelShown(Marks); })
                 .Add("Side Panels ~S~tacked", "", "view.stacked", "Outline and bookmarks one above the other, else as tabs").Check(delegate() { return Stacked; })
                 .Separator()

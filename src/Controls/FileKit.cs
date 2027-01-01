@@ -812,6 +812,8 @@ namespace NjTui {
             app.Command("file.closefolder", CloseFolder);
             app.Command("file.folder", AskFolder);
             app.Command("view.tree", Toggle);
+            app.Command("view.explorer", delegate() { Show(); app.Activate(Tree); });
+            app.Files = this;
             app.Command("view.refresh", delegate() { Tree.Refresh(); });
             app.Command("files.reveal", RevealActive);
             app.Command("files.newfile", delegate() { Tree.Files.NewFile(Tree.Files.FolderOf(Tree.Tree.Nav.Selected)); });
@@ -887,6 +889,7 @@ namespace NjTui {
             }
             Tree.Files.SetRoot(dir);
             KeepFolder(Tree.Files.Root);
+            Show();
             if (RootChanged != null) {
                 RootChanged(Tree.Files.Root);
             }
@@ -985,7 +988,7 @@ namespace NjTui {
 
         /// <summary>The kit's keys: Ctrl+B file tree, F5 refresh.</summary>
         public void BindKeys() {
-            _app.Bind("Ctrl+B", "view.tree");
+            _app.BindScheme("view.tree", "view.explorer");
             _app.Bind("F5", "view.refresh");
         }
 

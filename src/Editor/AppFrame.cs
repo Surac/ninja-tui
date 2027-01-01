@@ -178,15 +178,13 @@ namespace NjTui {
             app.Command("search.prev", FindPrevious);
             app.Command("edit.selectall", delegate() { Document?.SelectAll(); EditorBox?.SelectAll(); });
             app.Command("window.closeall", CloseAll);
-            app.Command("view.palette", Palette);
+            app.Command("view.palette", delegate() { Palette(">"); });
+            app.Command("view.quickopen", delegate() { Palette(""); });
             app.Command("help.contents", delegate() { OpenHelp(_app.ActiveWindow != null ? _app.ActiveWindow.HelpContext : ""); });
             app.Command("help.context", delegate() { OpenHelp(_app.ActiveWindow != null ? _app.ActiveWindow.HelpContext : ""); });
             Kit.BindKeys();
             app.Bind("F1", "help.contents");                  // F1 is the manual in every program of a family
-            app.Bind("Ctrl+N", "file.new");
-            app.Bind("Ctrl+O", "file.open");
-            app.Bind("Ctrl+S", "file.save");
-            app.Bind("Ctrl+P", "view.palette");
+            app.BindScheme("file.new", "file.open", "file.save", "file.saveas", "view.quickopen", "view.palette", "window.close", "window.next", "window.prev");
         }
 
         /// <summary>The environment variable that names the settings of a program or family: its name in capitals with
@@ -237,23 +235,20 @@ namespace NjTui {
         /// <summary>The Search menu: find, find next, find previous and replace with their keys. A program with an EditorKit takes the
         /// kit's SearchMenu, which starts the same way.</summary>
         public Menu SearchMenu() {
-            _app.Bind("Ctrl+F", "search.find");
-            _app.Bind("F3", "search.next");
-            _app.Bind("Shift+F3", "search.prev");             // a program that needs the key binds it after this
-            _app.Bind("Ctrl+R", "search.replace");
+            _app.BindScheme("search.find", "search.next", "search.prev", "search.replace");      // a program that needs one of the keys binds it after this
             Menu m = new Menu("~S~earch");
             m.Add("~F~ind...", "Ctrl+F", "search.find", "Find a text")
                 .Add("Find ~N~ext", "F3", "search.next", "Find the next match")
                 .Add("Find ~P~revious", "Shift+F3", "search.prev", "Find the previous match")
                     .When(delegate() { return _app.ActiveWindow is IAppSearchBack || Memo != null; }, "No search that goes back here")
-                .Add("~R~eplace...", "Ctrl+R", "search.replace", "Replace a text");
+                .Add("~R~eplace...", "Ctrl+H", "search.replace", "Replace a text");
             return m;
         }
 
         /// <summary>The View menu: the command list, themes and settings.</summary>
         public Menu ViewMenu() {
             Menu m = new Menu("~V~iew");
-            m.Add("Command ~P~alette...", "", "view.palette", "Find a command by a part of its name");
+            m.Add("Command ~P~alette...", "Ctrl+Shift+P", "view.palette", "Find a command by a part of its name");
             m.Separator();
             m.Add("Save Layout ~A~s...", "", "view.layout.save", "Keep the arrangement of the windows under a name")
                 .Add("~L~oad Layout...", "", "view.layout.load", "Arrange the windows as a saved layout says");
@@ -659,7 +654,9 @@ namespace NjTui {
         }
 
         /// <summary>View &gt; Command List: every offered menu command by a part of its menu and name.</summary>
-        void Palette() {
+        void Palette(string start) {
+            List<string> files = null;          // Quick Open: the files of the open folder, read when first shown
+            string root = _app.Files != null ? _app.Files.Root : null;
             List<string> names = new List<string>();
             List<string> commands = new List<string>();
             for (int m = 0; m < _app.Menus.Count; m++) {
@@ -681,22 +678,29 @@ namespace NjTui {
             }
             int w = Math.Min(70, _app.Screen.Width - 4);
             int h = Math.Min(18, _app.Screen.Height - 4);
-            Dialog d = new Dialog("Commands", 0, 0);
+            Dialog d = new Dialog(root != null ? "Quick Open" : "Commands", 0, 0);
             d.Center(w, h, _app);
-            InputLine input = new InputLine(2, 1, w - 5, "");
-            input.Placeholder = "Part of a Command";
+            InputLine input = new InputLine(2, 1, w - 5, root != null ? start : "");
+            input.Placeholder = root != null ? "Part of a File Name, > for Commands" : "Part of a Command";
             ListBox list = new ListBox(2, 3, w - 5, h - 5);
             List<string> targets = new List<string>();
             Action refill = delegate() {
                 list.Items.Clear();
                 targets.Clear();
                 string q = input.Text.Trim();
+                bool command = root == null || q.StartsWith(">", StringComparison.Ordinal);
+                if (command) {
+                    q = q.TrimStart('>').Trim();
+                } else if (files == null) {
+                    files = FilesBelow(root);
+                }
                 for (int pass = 0; pass < 2; pass++) {          // names with this part, then scattered ones
-                    for (int i = 0; i < names.Count; i++) {
-                        int rank = names[i].Contains(q, StringComparison.OrdinalIgnoreCase) ? 0 : Scattered(names[i], q) ? 1 : 2;
+                    for (int i = 0; i < (command ? names.Count : files.Count); i++) {
+                        string name = command ? names[i] : files[i];
+                        int rank = name.Contains(q, StringComparison.OrdinalIgnoreCase) ? 0 : Scattered(name, q) ? 1 : 2;
                         if (rank == pass) {
-                            list.Items.Add(names[i]);
-                            targets.Add(commands[i]);
+                            list.Items.Add(name);
+                            targets.Add(command ? commands[i] : Path.Combine(root, files[i]));
                         }
                     }
                 }
@@ -719,8 +723,43 @@ namespace NjTui {
             refill();
             _app.Exec(d);
             if (d.Result == DialogResult.Ok && list.SelectedIndex >= 0 && list.SelectedIndex < targets.Count) {
-                _app.Execute(targets[list.SelectedIndex]);
+                string target = targets[list.SelectedIndex];
+                if (root == null || input.Text.TrimStart().StartsWith(">", StringComparison.Ordinal)) {
+                    _app.Execute(target);
+                } else if (_app.Files.Tree.Files.OpenFile != null) {
+                    _app.Files.Tree.Files.OpenFile(target);
+                } else {
+                    Open(target);
+                }
             }
+        }
+
+        /// <summary>The files below a folder as paths from it, without hidden folders, build outputs and linked folders.</summary>
+        static List<string> FilesBelow(string root) {
+            List<string> found = new List<string>();
+            List<string> folders = new List<string> { "" };
+            for (int i = 0; i < folders.Count; i++) {
+                string folder = folders[i].Length == 0 ? root : Path.Combine(root, folders[i]);
+                List<FileSystemEntry> entries;
+                try {
+                    entries = FileSystem.Of(folder).List(folder);
+                } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+                    continue;
+                }
+                for (int k = 0; k < entries.Count; k++) {
+                    string name = entries[k].Name, path = folders[i].Length == 0 ? name : Path.Combine(folders[i], name);
+                    if (name.StartsWith(".", StringComparison.Ordinal)) {
+                        continue;
+                    }
+                    if (!entries[k].Folder) {
+                        found.Add(path);
+                    } else if (name != "bin" && name != "obj" && new DirectoryInfo(Path.Combine(root, path)).LinkTarget == null) {
+                        folders.Add(path);
+                    }
+                }
+            }
+            found.Sort(StringComparer.OrdinalIgnoreCase);
+            return found;
         }
 
         /// <summary>Adds a folder of manual pages (one topic folder of a program's data/doc); before the help is first shown.</summary>

@@ -2603,7 +2603,7 @@ namespace NjTui {
         }
 
         /// <summary>Ctrl+Y: removes the line.</summary>
-        void DeleteLine() {
+        internal void DeleteLine() {
             AnchorL = -1;
             if (CurL + 1 < Lines.Count) {
                 Delete(CurL, 0, CurL + 1, 0, "");

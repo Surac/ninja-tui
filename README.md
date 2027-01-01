@@ -140,6 +140,11 @@ what a program that ended otherwise left behind and hands it to `AppKit.Recover`
 
 ## Split views
 
+The keys of the commands every program has come from a key scheme (`KeyScheme`, VS Code at first): `UiApp.BindScheme`
+binds them by command name, `UiApp.Bind` is for a program's own commands, and another `UiApp.KeyScheme` rebinds them
+while keys the user changed stay. Ctrl+P is Quick Open (the files of the folder in the file tree, `>` for commands),
+Ctrl+Shift+P the command list.
+
 Every document window (editor, hex, memory, disassembly, sheet, rich text, Markdown, logic analyser) shows its
 content once or twice, side by side or one above the other; the mouse drags the divider. The commands are
 `view.panes.columns`, `view.panes.rows` and `view.panes.off` (also in the window menu). Keys and commands go to the view

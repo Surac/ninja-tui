@@ -613,7 +613,7 @@ namespace NjTui {
             List<KeyBinding> keyOf = new List<KeyBinding>();       // the binding of each entry of all (null: a note)
             List<int> shown = new List<int>();                      // the entry of all on each line of the list
             bool changed = false;
-            Dialog d = new Dialog("Keys", 0, 0);
+            Dialog d = new Dialog("Keys: " + _app.KeyScheme.Name, 0, 0);
             int w = 76;
             int h = Math.Min(Math.Max(12, _app.Bindings().Count + KeyNotes.Count + 7), Dialog.MaxHeight(_app.Screen));
             d.Center(w, h, _app);

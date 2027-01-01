@@ -73,17 +73,12 @@ namespace NjTui {
             Command("window.prev", delegate() { CycleWindows(-1); });
             Command("window.tile", TileEditorGroups);
             Command("window.cascade", JoinEditorGroups);
-            Bind("Ctrl+B", "view.sidebar");
             CommandTitles["window.next"] = "Next Window";
             CommandTitles["window.prev"] = "Previous Window";
             CommandTitles["view.panel"] = "Panel";
             CommandTitles["view.sidebar"] = "Side Bar";
             Bind("Alt+J", "view.panel");
-            Bind("Alt+Z", "window.zoom");
-            Bind("Ctrl+\\", "view.split");
-            Bind("F6", "window.next");
-            Bind("Shift+F6", "window.prev");
-            Bind("Alt+F3", "window.close");
+            BindScheme("view.sidebar", "view.split", "window.next", "window.prev", "window.close");
         }
 
         /// <summary>Flips a display switch of the active editor's options: 0 line numbers, 1 word wrap, 2 whitespace, 3 ruler.</summary>
@@ -370,7 +365,7 @@ namespace NjTui {
                     list.Add(CommandButton('⬓', '-', "split down: the file once more below it", "view.splitdown", null));
                 }
                 if (FloatDocuments) {
-                    list.Add(CommandButton('□', 'O', "editors maximized on/off (Alt+Z)", "window.zoom", delegate() { return Maximized; }));
+                    list.Add(CommandButton('□', 'O', "editors maximized on/off", "window.zoom", delegate() { return Maximized; }));
                 }
             } else if (site == DockSite.Bottom) {
                 list.Add(CommandButton('□', 'O', "panel maximized on/off", "view.panelmax", delegate() { return PanelMaximized; }));
@@ -423,7 +418,7 @@ namespace NjTui {
                     Entry(m, "Split Editor", "view.split", "the file once more in a new editor group at the right", null);
                     Entry(m, "Split Editor Down", "view.splitdown", "the file once more in a new editor group below", null);
                 }
-                Entry(m, "Maximize Editors", "window.zoom", "editors use the whole screen (Alt+Z)", delegate() { return Maximized; });
+                Entry(m, "Maximize Editors", "window.zoom", "editors use the whole screen", delegate() { return Maximized; });
             } else if (site == DockSite.Bottom) {
                 Entry(m, "Maximize Panel", "view.panelmax", "the panel uses the whole height", delegate() { return PanelMaximized; });
             }
@@ -455,7 +450,7 @@ namespace NjTui {
             }
             if (front != null && front.Closable && front != Solo) {
                 m.Separator();
-                Entry(m, "Close", "window.close", "close " + front.Title + " (Alt+F3)", null);
+                Entry(m, "Close", "window.close", "close " + front.Title + " (Ctrl+W)", null);
             }
             return m;
         }

@@ -28,6 +28,10 @@ namespace NjTui {
             if (Code == KeyCode.Char && Ctrl && !Alt && !Shift && (Ch == 'J' || Ch == 'j') && e.Code == KeyCode.Enter && e.LineFeed && !e.Alt && !e.Shift) {
                 return true;
             }
+            // and Ctrl+/ as the byte of Ctrl+_
+            if (Code == KeyCode.Char && Ch == '/' && Ctrl && !Alt && e.Code == KeyCode.Char && e.Ch == '_' && e.Ctrl && !e.Alt) {
+                return true;
+            }
             if (Code == KeyCode.None || e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
                 return false;
             }
@@ -57,6 +61,8 @@ namespace NjTui {
     public partial class UiApp : IDisposable {
         /// <summary>How wide rich text, Markdown pages and the online help are set.</summary>
         public TextWidths TextWidths { get; } = new TextWidths();
+
+        internal FileKit Files;             // the file tree of the program (Quick Open lists its folder)
 
         /// <summary>The terminal the UI runs on.</summary>
         public ITerminal Term { get; set; }

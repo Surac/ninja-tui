@@ -86,8 +86,8 @@ namespace NjTui {
         public Menu LinesMenu() {
             return new Menu("~L~ines")
                 .Add("~D~uplicate", "", "edit.duplines", "Put a copy of the line or the selected lines below").When(HasEditor, "No file is open")
-                .Add("Move ~U~p", "", "edit.linesup", "Move the line or the selected lines one line up").When(HasEditor, "No file is open")
-                .Add("Move Do~w~n", "", "edit.linesdown", "Move the line or the selected lines one line down").When(HasEditor, "No file is open")
+                .Add("Move ~U~p", "Alt+Up", "edit.linesup", "Move the line or the selected lines one line up").When(HasEditor, "No file is open")
+                .Add("Move Do~w~n", "Alt+Down", "edit.linesdown", "Move the line or the selected lines one line down").When(HasEditor, "No file is open")
                 .Add("~R~emove", "", "edit.dellines", "Remove the line or the selected lines").When(HasEditor, "No file is open")
                 .Separator()
                 .Add("~S~ort", "", "edit.sortlines", "Sort the selected lines, else all").When(HasEditor, "No file is open")

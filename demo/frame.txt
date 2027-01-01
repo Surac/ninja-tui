@@ -79,5 +79,5 @@ keys \es
 wait 300
 expect Find Next
 expect Find Previous
-expect Ctrl+R
+expect Ctrl+H
 keys \e
