@@ -718,6 +718,38 @@ namespace NjTui {
             _redo.Clear();
         }
 
+        /// <summary>Raised after a character or Enter was typed (not for pasted or inserted text); Paragraph is the line.
+        /// A handler may correct the text with Replace.</summary>
+        public event Action<RichTyped> Typed;
+
+        /// <summary>Reports the character typed at a column of a line.</summary>
+        void ReportTyped(char c, int line, int column) {
+            if (Typed != null && line >= 0 && line < Lines.Count && column >= 0 && column <= Lines[line].Length) {
+                Typed(RichMemo.TypedAt(Lines[line], line, column, c));
+            }
+        }
+
+        /// <summary>Replaces characters of one line in an undo step of its own; the cursor stays at its place in the text.
+        /// False when the range is not inside the line or the new text holds a line break.</summary>
+        public bool Replace(int line, int column, int length, string text) {
+            if (ReadOnly || line < 0 || line >= Lines.Count || column < 0 || length < 0 || text == null
+                    || column + length > Lines[line].Length || text.IndexOf('\n') >= 0) {
+                return false;
+            }
+            int l = CurL, c = CurC;
+            if (length > 0) {
+                Delete(line, column, line, column + length, "correct");
+            }
+            if (text.Length > 0) {
+                CurL = line;
+                CurC = column;
+                Insert(text, length > 0 ? "correct" : "type");
+            }
+            CurL = l;
+            CurC = l == line && c > column ? (c >= column + length ? c + text.Length - length : column + text.Length) : c;
+            return true;
+        }
+
         /// <summary>Deletes a range with undo; the cursor goes to its start.</summary>
         public void Delete(int l1, int c1, int l2, int c2, string kind) {
             ClampPos(ref l1, ref c1);
@@ -1827,6 +1859,9 @@ namespace NjTui {
                         return false;
                     }
                     NewLine();
+                    if (!ReadOnly && CurL > 0) {
+                        ReportTyped('\n', CurL - 1, Lines[CurL - 1].Length);
+                    }
                     return true;
                 case KeyCode.Tab:
                     if (e.Ctrl || e.Alt) {
@@ -2364,6 +2399,7 @@ namespace NjTui {
                 _lastKind = "type";
             }
             Insert(ch.ToString(), char.IsWhiteSpace(ch) ? "space" : "type");
+            ReportTyped(ch, CurL, CurC - ch.ToString().Length);
         }
 
         /// <summary>Enter: new line with the indentation of the current one.</summary>

@@ -27,13 +27,9 @@ namespace NjTui {
             return char.IsLetterOrDigit(c) || c == '\'' || c == '’';
         }
 
-        /// <summary>Reports the character typed before the caret (at the end of the paragraph above for a new paragraph).</summary>
-        void ReportTyped(char c, int paragraph, int column) {
-            if (Typed == null || paragraph < 0 || paragraph >= _pars.Count || column < 0 || column > _pars[paragraph].Text.Length) {
-                return;
-            }
+        /// <summary>What a character typed at a column of a line means: the word it ended, if any.</summary>
+        internal static RichTyped TypedAt(string text, int paragraph, int column, char c) {
             RichTyped typed = new RichTyped { Paragraph = paragraph, Column = column, Character = c, Word = "", WordStart = column };
-            string text = _pars[paragraph].Text.ToString();
             if (!InWord(c)) {
                 int end = column;
                 while (end > 0 && (text[end - 1] == '\'' || text[end - 1] == '’')) {
@@ -49,6 +45,15 @@ namespace NjTui {
                 typed.Word = text.Substring(start, end - start);
                 typed.WordStart = start;
             }
+            return typed;
+        }
+
+        /// <summary>Reports the character typed before the caret (at the end of the paragraph above for a new paragraph).</summary>
+        void ReportTyped(char c, int paragraph, int column) {
+            if (Typed == null || paragraph < 0 || paragraph >= _pars.Count || column < 0 || column > _pars[paragraph].Text.Length) {
+                return;
+            }
+            RichTyped typed = TypedAt(_pars[paragraph].Text.ToString(), paragraph, column, c);
             Typed(typed);
         }
 
