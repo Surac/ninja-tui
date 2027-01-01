@@ -11,15 +11,20 @@ namespace NjTui {
         public const char Container = '◘';
 
         static readonly string[] Kinds = new string[] {
+            // the formats of the ninja programs
+            "☼ .njart",
+            "┼ .njcad",
+            "⌂ .njproj",
             "≡ .txt .log .ini .cfg .conf .toml .yaml .yml .json .xml",
             "¶ .md .markdown .njdoc .rtf .doc .docx .odt .html .htm",
             "# .c .h .cpp .hpp .cs .asm .s .inc .bas .pas .py .js .ts .sh .ps1 .kata .fs .fth .vhd .v .java .rs .go",
-            "╬ .csv .tsv .xls .xlsx .ods .db .vcf .ics",
-            "▒ .png .jpg .jpeg .gif .bmp .ico .svg .iff .ilbm .pcx .tif .tiff .webp",
+            "╬ .csv .tsv .xls .xlsx .ods .db .vcf .ics .njcalc .njdata",
+            "A .njfont .ttf .otf .bdf .psf",
+            "▒ .png .jpg .jpeg .gif .bmp .ico .svg .iff .ilbm .pcx .tif .tiff .webp .njlayer",
             "♪ .wav .mp3 .ogg .flac .mod .sid .mid .midi",
-            "Σ .math .tex",
+            "Σ .math .tex .njmath",
             "◘ .zip .tar .gz .7z .lha .lzh .adf .d64 .d81 .img .iso .dsk .hdf .st .atr .tap .t64 .cpm",
-            "■ .exe .dll .com .bin .rom .prg .o .elf .hex .uf2 .bit"
+            "■ .exe .dll .com .bin .rom .prg .o .elf .hex .uf2 .bit .njmap .njsym"
         };
 
         /// <summary>The sign of a file; '·' for an extension that is not known.</summary>

@@ -56,17 +56,25 @@ namespace NjTui {
         public bool ClipboardKey(char key, int k) {
             switch (key) {
                 case 'X':
-                    CutToClipboard(PathOf(k));
+                    CutToClipboard(FileOf(k));
                     return true;
                 case 'C':
-                    CopyToClipboard(PathOf(k));
+                    CopyToClipboard(FileOf(k));
                     return true;
                 case 'V':
-                    Paste(FolderOf(k));
+                    string file = FileOf(k);
+                    Paste(PathOf(k) == null && file != null ? Path.GetDirectoryName(file) : FolderOf(k));
                     return true;
                 default:
                     return false;
             }
+        }
+
+        /// <summary>The path of line k, also of a header row that carries a FileInfo (a search hit).</summary>
+        string FileOf(int k) {
+            TreeNode n = Node(k);
+            FileInfo f = n != null ? n.Tag as FileInfo : null;
+            return f != null ? f.FullName : PathOf(k);
         }
 
         /// <summary>Lets the lines of a tree view be dragged onto folders.</summary>

@@ -24,6 +24,10 @@ namespace NjTui {
 
         /// <summary>True when the event is this key.</summary>
         public bool Matches(KeyEvent e) {
+            // a terminal sends Ctrl+J as a line feed, which the input reads as Enter
+            if (Code == KeyCode.Char && Ctrl && !Alt && !Shift && (Ch == 'J' || Ch == 'j') && e.Code == KeyCode.Enter && e.LineFeed && !e.Alt && !e.Shift) {
+                return true;
+            }
             if (Code == KeyCode.None || e.Code != Code || e.Ctrl != Ctrl || e.Alt != Alt || e.Shift != Shift) {
                 return false;
             }
@@ -1429,26 +1433,27 @@ namespace NjTui {
         }
 
         /// <summary>
-        /// Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes the first free
-        /// letter of its text.
+        /// Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes a letter of its
+        /// text that no entry marks, so one double letter moves only that entry.
         /// </summary>
         static void UniqueHotLetters(Menu m) {
             HashSet<char> used = new HashSet<char>();
+            List<int> again = new List<int>();
             for (int i = 0; i < m.Items.Count; i++) {
                 string t = m.Items[i].Text;
                 int k = t.IndexOf('~');
-                if (k < 0 || k + 2 >= t.Length || t[k + 2] != '~') {
-                    continue;
+                if (k >= 0 && k + 2 < t.Length && t[k + 2] == '~' && !used.Add(char.ToUpperInvariant(t[k + 1]))) {
+                    again.Add(i);
                 }
-                char c = char.ToUpperInvariant(t[k + 1]);
-                if (used.Add(c)) {
-                    continue;
-                }
+            }
+            for (int a = 0; a < again.Count; a++) {
+                int i = again[a];
+                string t = m.Items[i].Text;
+                int k = t.IndexOf('~');
                 string plain = t.Substring(0, k) + t[k + 1] + t.Substring(k + 3);
                 for (int j = 0; j < plain.Length; j++) {
                     char d = char.ToUpperInvariant(plain[j]);
-                    if (char.IsLetterOrDigit(d) && !used.Contains(d)) {
-                        used.Add(d);
+                    if (char.IsLetterOrDigit(d) && used.Add(d)) {
                         m.Items[i].Text = plain.Substring(0, j) + "~" + plain[j] + "~" + plain.Substring(j + 1);
                         break;
                     }

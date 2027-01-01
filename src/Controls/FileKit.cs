@@ -892,7 +892,7 @@ namespace NjTui {
         /// <summary>The kit's entries for a File menu: open folder, favorite folders.</summary>
         public void FileItems(Menu m) {
             m.Add("Open Fol~d~er...", "", "file.folder", "Another folder for the file tree")
-                .Add("Fa~v~orite Folders...", "", "files.favorites", "Folders you go to often");
+                .Add("~F~avorite Folders...", "", "files.favorites", "Folders you go to often");
         }
 
         /// <summary>The kit's entries for a View menu: file tree, refresh, show the active file.</summary>

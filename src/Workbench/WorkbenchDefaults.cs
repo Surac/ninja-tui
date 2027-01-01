@@ -63,7 +63,7 @@ namespace NjTui {
             Command("view.nextgroup", FocusNextGroup);
             Command("window.zoom", ToggleMaximized);
             Command("window.close", delegate() {
-                if (ActiveWindow != null) {
+                if (ActiveWindow != null && ActiveWindow.Closable) {      // a pane that cannot be closed (the file tree) stays
                     CloseWindow(ActiveWindow);
                 }
             });
