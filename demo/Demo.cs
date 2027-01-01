@@ -252,6 +252,9 @@ namespace TuiDemo {
                 app.Menus.Add(frame.EditMenu());
                 app.Menus.Add(frame.SearchMenu());
                 app.Menus.Add(frame.ViewMenu());
+                frame.Neighbors.Add(new AppNeighbor { Title = "~W~riter", Hint = "The text program", Running = delegate() { return true; }, Open = delegate() { app.Message = "Writer opened."; } });
+                frame.Neighbors.Add(new AppNeighbor { Title = "~C~alc", Hint = "The sheet program", Open = delegate() { app.Message = "Calc opened."; } });
+                app.Menus.Add(frame.ProgramsMenu());
                 app.Menus.Add(frame.HelpMenu());
                 if (what == "frame:start") {                     // F9 shows the start window of a program without a file
                     frame.NewDocument = delegate() { app.Message = "A new document."; };

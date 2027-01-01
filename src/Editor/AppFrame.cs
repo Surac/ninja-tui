@@ -62,6 +62,18 @@ namespace NjTui {
         void Delete();
     }
 
+    /// <summary>Another program of the family, as an entry of the Programs menu.</summary>
+    public sealed class AppNeighbor {
+        /// <summary>The menu text, with its hot letter as "~W~riter".</summary>
+        public string Title { get; set; }
+        /// <summary>The hint of the entry.</summary>
+        public string Hint { get; set; }
+        /// <summary>True while the program runs: the entry has a check mark (null: never).</summary>
+        public Func<bool> Running { get; set; }
+        /// <summary>Starts the program or brings it to the front.</summary>
+        public Action Open { get; set; }
+    }
+
     /// <summary>The frame of a program. Make it after setting UiApp.AppName, set its delegates, add the program's own
     /// commands and menus, then call Run.</summary>
     public sealed class AppFrame {
@@ -95,6 +107,14 @@ namespace NjTui {
 
         /// <summary>The file types of File &gt; Open, the first one chosen; "All Files" is added.</summary>
         public readonly List<FileType> FileTypes = new List<FileType>();
+
+        /// <summary>The other programs of the family that ProgramsMenu lists.</summary>
+        public List<AppNeighbor> Neighbors { get; } = new List<AppNeighbor>();
+
+        /// <summary>Serves without a window: Run calls this for "--serve" (false: end when nothing comes for a while) and
+        /// "--serve stay" (true) in place of the UI and returns its result as the exit code. Null: the program does not
+        /// serve.</summary>
+        public Func<bool, int> Serve { get; set; }
 
         /// <summary>The frame of a program of a family, as "ninja-office". Each program has its own settings file
         /// PROGRAM.conf in AppKit.HomeFolder (app.AppName; the variable PROGRAM_CONFIG, as NINJA_CALC_CONFIG, names another file). The
@@ -215,6 +235,22 @@ namespace NjTui {
             m.Add("Command ~P~alette...", "", "view.palette", "Find a command by a part of its name");
             m.Separator();
             Kit.SettingsItems(m);
+            return m;
+        }
+
+        /// <summary>The Programs menu with the Neighbors, to be put before Help; null when there are none.</summary>
+        public Menu ProgramsMenu() {
+            if (Neighbors.Count == 0) {
+                return null;
+            }
+            Menu m = new Menu("~P~rograms");
+            for (int i = 0; i < Neighbors.Count; i++) {
+                AppNeighbor n = Neighbors[i];
+                MenuItem it = new MenuItem(n.Title, "", null, n.Hint);
+                it.Checked = n.Running;
+                it.Run = n.Open;
+                m.Add(it);
+            }
             return m;
         }
 
@@ -625,21 +661,28 @@ namespace NjTui {
         // ---- the command line and the hand-over ----
 
         /// <summary>Runs the program: --help, --version, --edit FILE (opens the file that another program handed over, of
-        /// any kind OpenFile takes; a missing one is made) and files to open; attach (null: none) gets the UI before it
+        /// any kind OpenFile takes; a missing one is made), --serve [stay] (see Serve, no terminal is opened) and files to open; attach (null: none) gets the UI before it
         /// starts. Returns the exit code.</summary>
         public int Run(string[] args, ITerminal terminal, Action<UiApp> attach) {
             List<string> files = new List<string>();
             bool edit = false;
+            bool serve = false, stay = false;
             for (int i = 0; i < args.Length; i++) {
                 if (args[i] == "--version") {
                     Stdio.Out.WriteLine(_app.AppName + " " + Kit.Version);
                     return 0;
                 }
                 if (args[i] == "-h" || args[i] == "--help") {
-                    Stdio.Out.WriteLine("usage: " + _app.AppName + " [--edit] [FILE...]");
+                    Stdio.Out.WriteLine("usage: " + _app.AppName + " [--edit] [FILE...]" + (Serve != null ? " | --serve [stay]" : ""));
                     return 0;
                 }
-                if (args[i] == "--edit") {          // the file of --edit is opened like any other
+                if (args[i] == "--serve") {
+                    serve = true;
+                    if (i + 1 < args.Length && args[i + 1] == "stay") {
+                        stay = true;
+                        i++;
+                    }
+                } else if (args[i] == "--edit") {   // the file of --edit is opened like any other
                     edit = true;
                 } else {
                     files.Add(args[i]);
@@ -647,6 +690,13 @@ namespace NjTui {
             }
             _app.CrashLog = Path.Combine(Path.GetTempPath(), _app.AppName + "-crash.log");
             Kit.Load();
+            if (serve) {
+                if (Serve == null) {
+                    Stdio.Error.WriteLine(_app.AppName + " does not serve without a window.");
+                    return 1;
+                }
+                return Serve(stay);
+            }
             if (edit && files.Count > 0 && !FileSystem.Of(files[0]).Exists(files[0])) {
                 try {
                     TextStore.Current.WriteText(files[0], "");

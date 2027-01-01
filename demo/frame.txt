@@ -3,6 +3,16 @@ resize 80 25
 wait 800
 keys \x10
 expect Part of a Command
+keys \e
+wait 300
+# the Programs menu lists the neighbors
+keys \ep
+expect Writer
+expect Calc
+keys c
+expect Calc opened.
+keys \x10
+expect Part of a Command
 keys insert
 expect Insert File
 keys \e
