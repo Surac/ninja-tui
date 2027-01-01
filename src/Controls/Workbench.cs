@@ -403,7 +403,7 @@ namespace NjTui {
             int x0 = ActivityWidth;
             int x1 = Screen.Width;
             if (Shows(DockSite.Left)) {
-                int w = LeftCollapsed ? CollapsedWidth : Math.Max(10, Math.Min(SideBarFollowsWidth && !_leftDragged ? Math.Min(LeftWidth, Math.Max(20, Screen.Width / 4)) : LeftWidth, x1 - x0 - 20));
+                int w = LeftCollapsed ? CollapsedWidth : Math.Max(10, Math.Min(SideBarFollowsWidth && !_leftDragged ? Math.Min(LeftWidth, Math.Max(24, Screen.Width / 4)) : LeftWidth, x1 - x0 - 20));
                 if (LeftCollapsed) {
                     list.Add(MakeArea(DockSite.Left, 0, new Rect(x0, top, w, h)));
                 } else {

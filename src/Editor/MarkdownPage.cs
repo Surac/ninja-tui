@@ -912,7 +912,8 @@ namespace NjTui {
             int rgb = Th.HeadingRgb[Math.Min(level, 6) - 1];
             int size = level <= 4 ? 6 - level : 1;
             BigFont font = BigFont.Fit(title, ShortHeadings ? Math.Min(2, size) : size, false, width);
-            if (font != null && ShortHeadings && font.Wrap(title, width).Count > 2) {     // long: wrapped normal text
+            // wrapped normal text: a long one on a narrow help page, or one no face fits and that is wider than the page
+            if (font != null ? ShortHeadings && font.Wrap(title, width).Count > 2 : title.Length > width) {
                 int first = _lines.Count;
                 Paragraph("", "", title, width, attr);
                 for (int i = first; i < _lines.Count; i++) {
