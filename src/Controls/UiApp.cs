@@ -125,6 +125,9 @@ namespace NjTui {
         /// <summary>Opens the help on a topic</summary>
         public Action<string> ShowHelp { get; set; }
         readonly string _keyLog = Environment.GetEnvironmentVariable("NJTUI_KEYLOG");
+        /// <summary>The program's own color (0xRRGGBB) of the name block at the left of the menu bar, with white bold text;
+        /// not part of the theme. -1 (and a terminal with 16 colors): the block in the theme's colors.</summary>
+        public int TitleRgb { get; set; } = -1;
         /// <summary>Called when no input arrives for a while</summary>
         public Action Idle { get; set; }
         /// <summary>Picks the text icon of a dialog that has none when it opens (Dialog.Icon; null: no icon). Null: dialogs show only their own icons.</summary>
@@ -1655,7 +1658,15 @@ namespace NjTui {
             if (ToolBarWidth() > 0 && 1 + (logo ? name.Length + 2 : 0) + titles + Menus.Count + tabs + 2 + ToolBarWidth() > s.Width) {
                 pad = 1;
             }
-            if (shorten) {
+            if (TitleRgb >= 0) {
+                // a program with its own color keeps its name at the left: tool bar groups go and tabs fold first
+                if (1 + name.Length + 2 + titles + (pad - 1) * Menus.Count > s.Width) {
+                    pad = 1;
+                    if (1 + name.Length + 2 + titles > s.Width) {
+                        logo = false;
+                    }
+                }
+            } else if (shorten) {
                 // narrow: the title is cut first, then tool bar groups go, then tabs fold
                 int room = s.Width - 1 - titles - (pad - 1) * Menus.Count - tabs - (ToolBarWidth() > 0 ? ToolBarWidth() + 2 : 0) - 2;
                 if (logo && name.Length > room) {
@@ -1675,6 +1686,14 @@ namespace NjTui {
             if (logo) {
                 // the program's name as an accent block
                 s.Text(0, 0, " " + name + " ", Theme.TabActive);
+                if (TitleRgb >= 0 && s.Color256) {
+                    // the program's own color, white bold on it, whatever the theme
+                    for (int i = 0; i < name.Length + 2; i++) {
+                        s.SetFgRgb(i, 0, 0xFFFFFF);
+                        s.SetBgRgb(i, 0, TitleRgb);
+                        s.SetStyle(i, 0, Screen.StyleBold);
+                    }
+                }
                 x = name.Length + 3;
             }
             int right = s.Width;

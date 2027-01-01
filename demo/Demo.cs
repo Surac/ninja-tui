@@ -239,6 +239,7 @@ namespace TuiDemo {
             }
             if (what == "frame:" || what == "frame:start") {   // the frame of a program: its commands and the command list
                 app.AppName = "tui-demo";
+                app.TitleRgb = 0x008700;
                 AppFrame frame = new AppFrame(app, "ninja-office", "0.1", "The demo as a program of a family.");
                 frame.OpenFile = delegate(string file) { return true; };
                 SettingsPage own = new SettingsPage { Title = "~D~emo" };
