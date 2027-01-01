@@ -803,6 +803,7 @@ namespace NjTui {
             _startFolder = root;
             Tree = new FileTreeWindow(app, null);
             Tree.Files.AskOpenFolder = AskFolder;
+            Tree.Refresh();                         // the row that opens a folder
             string last = LastFolder();
             if (last != null) {
                 Tree.Files.SetRoot(last);

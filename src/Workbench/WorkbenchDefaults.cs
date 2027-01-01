@@ -165,6 +165,11 @@ namespace NjTui {
                 Activate(aw);
                 return;
             }
+            if (aw is ISplitView panes && aw is not EditorWindow) {    // two views inside the window
+                ViewSplit want = down ? ViewSplit.Rows : ViewSplit.Columns;
+                panes.Splitter.Split = panes.Splitter.Split == want ? ViewSplit.None : want;
+                return;
+            }
             if (Solo != null) {
                 return;
             }
@@ -359,11 +364,14 @@ namespace NjTui {
             List<TitleButton> list = new List<TitleButton>();
             DockSite site = ar.Site;
             if (site == DockSite.Editor) {
-                if (Solo == null) {
+                // only a window that can be split has the buttons: an editor (a second group) or a window with two views
+                if (front is EditorWindow && Solo == null || front is ISplitView && front is not EditorWindow) {
                     list.Add(CommandButton('◨', '|', "split: the file once more beside it", "view.split", null));
                     list.Add(CommandButton('⬓', '-', "split down: the file once more below it", "view.splitdown", null));
                 }
-                list.Add(CommandButton('□', 'O', "editors maximized on/off (Alt+Z)", "window.zoom", delegate() { return Maximized; }));
+                if (FloatDocuments) {
+                    list.Add(CommandButton('□', 'O', "editors maximized on/off (Alt+Z)", "window.zoom", delegate() { return Maximized; }));
+                }
             } else if (site == DockSite.Bottom) {
                 list.Add(CommandButton('□', 'O', "panel maximized on/off", "view.panelmax", delegate() { return PanelMaximized; }));
             }
@@ -411,7 +419,7 @@ namespace NjTui {
                 m.Separator();
             }
             if (site == DockSite.Editor) {
-                if (Solo == null) {
+                if (Solo == null && front is EditorWindow) {
                     Entry(m, "Split Editor", "view.split", "the file once more in a new editor group at the right", null);
                     Entry(m, "Split Editor Down", "view.splitdown", "the file once more in a new editor group below", null);
                 }
@@ -443,7 +451,7 @@ namespace NjTui {
                 if (site != DockSite.Bottom) {
                     Entry(m, "Move to the Panel", "view.dockbottom", front.Title + " docked at the bottom", null);
                 }
-                Entry(m, "Float", "view.float", front.Title + " as a free window", null);
+                if (!StaysDocked(front)) Entry(m, "Float", "view.float", front.Title + " as a free window", null);
             }
             if (front != null && front.Closable && front != Solo) {
                 m.Separator();
@@ -461,25 +469,8 @@ namespace NjTui {
             if (hx != null && hx.Inner.Contains(x, y)) {
                 return hx.Current.OptionsMenu();
             }
-            EditorWindow e = w as EditorWindow;
-            if (e != null) {
-                int l, c;
-                bool margin;
-                if (!e.Current.PosAt(x, y, out l, out c, out margin) || margin) {
-                    return null;
-                }
-                if (!e.Current.InSelection(l, c)) {
-                    e.Current.MoveTo(l, c, false);
-                }
-                Menu m = e.Current.MenuAt(x, y) ?? new Menu("Edit");     // the same menu as in a dialog
-                if (HasCommand("search.find")) {
-                    m.Separator();
-                    Entry(m, "~F~ind...", "search.find", "Search for text", null);
-                    if (HasCommand("search.replace")) {
-                        Entry(m, "~R~eplace...", "search.replace", "Search and replace text", null);
-                    }
-                }
-                return m;
+            if (w is EditorWindow) {
+                return EditorContextMenu(w, x, y);
             }
             if (WindowMenu == null || w.Dock == DockSite.Float) {
                 return null;

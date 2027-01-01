@@ -79,6 +79,18 @@ namespace NjTui {
         }
         /// <summary>Width of the left side bar.</summary>
         public int LeftWidth { get; set; } = 34;
+        /// <summary>True: a narrow screen gets a narrower left side bar (a quarter of it, at least 20 columns) until the user
+        /// drags its edge.</summary>
+        public bool SideBarFollowsWidth { get; set; }
+        bool _leftDragged;
+        /// <summary>False: document windows (those of the editor area) stay docked; they have no Float and no maximize
+        /// button.</summary>
+        public bool FloatDocuments { get; set; } = true;
+
+        /// <summary>True for a window that may not float: a document while FloatDocuments is off.</summary>
+        protected bool StaysDocked(Window w) {
+            return !FloatDocuments && _solo == null && w != null && (w.Dock == DockSite.Editor || w.HomeDock == DockSite.Editor);
+        }
         /// <summary>Width of the right side bar.</summary>
         public int RightWidth { get; set; } = 38;
         /// <summary>Height of the bottom panel.</summary>
@@ -284,6 +296,9 @@ namespace NjTui {
                 }
                 _soloFloats.Remove(w);          // moved somewhere by hand: it stays there
             }
+            if (site == DockSite.Float && StaysDocked(w)) {
+                return;
+            }
             if (site != DockSite.Float) {
                 w.HomeDock = site;
                 w.HomeGroup = group;
@@ -388,7 +403,7 @@ namespace NjTui {
             int x0 = ActivityWidth;
             int x1 = Screen.Width;
             if (Shows(DockSite.Left)) {
-                int w = LeftCollapsed ? CollapsedWidth : Math.Max(10, Math.Min(LeftWidth, x1 - x0 - 20));
+                int w = LeftCollapsed ? CollapsedWidth : Math.Max(10, Math.Min(SideBarFollowsWidth && !_leftDragged ? Math.Min(LeftWidth, Math.Max(20, Screen.Width / 4)) : LeftWidth, x1 - x0 - 20));
                 if (LeftCollapsed) {
                     list.Add(MakeArea(DockSite.Left, 0, new Rect(x0, top, w, h)));
                 } else {
@@ -1419,6 +1434,7 @@ namespace NjTui {
         void DragWorkbench(KeyEvent e) {
             if (_split == 1) {
                 LeftWidth = Math.Max(10, e.X - ActivityWidth);
+                _leftDragged = true;
                 LeftCollapsed = false;
             } else if (_split == 2) {
                 RightWidth = Math.Max(10, Screen.Width - e.X - 1);
@@ -1517,7 +1533,7 @@ namespace NjTui {
                 DockBelow(w, p.Site, p.Group);
             } else if (p.Dock) {
                 DockWindow(w, p.Site, p.Group);
-            } else {
+            } else if (!StaysDocked(w)) {
                 DockWindow(w, DockSite.Float, 0);
                 w.Place(new Rect(x - 2, y, w.Bounds.W, w.Bounds.H));
             }

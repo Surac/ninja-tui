@@ -144,6 +144,12 @@ namespace NjTui {
                 : !string.IsNullOrEmpty(own) ? Path.GetDirectoryName(Path.GetFullPath(own))
                 : AppKit.HomeFolder();
             Kit = new AppKit(app);
+            // the programs of a family: documents stay docked, the side bar follows the screen, editors have their menu
+            app.FloatDocuments = false;
+            app.SideBarFollowsWidth = true;
+            if (app.ContextMenuFor == null) {
+                app.ContextMenuFor = app.EditorContextMenu;
+            }
             Kit.SettingsFile = !string.IsNullOrEmpty(own) ? Path.GetFullPath(own) : Path.Combine(ConfigFolder, app.AppName + ".conf");
             Kit.Version = version;
             Kit.AboutText = about;

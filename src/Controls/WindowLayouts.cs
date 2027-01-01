@@ -145,6 +145,7 @@ namespace NjTui {
                     case "size":
                         if (v.Count == 3) {
                             LeftWidth = v[0];
+                            _leftDragged = true;
                             RightWidth = v[1];
                             BottomHeight = v[2];
                         }

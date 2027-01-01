@@ -1440,6 +1440,32 @@ namespace NjTui {
             }
         }
 
+        /// <summary>The right-click menu of an editor window: the clipboard entries and find and replace (when the program
+        /// has those commands); null for another window or a click beside the text.</summary>
+        public Menu EditorContextMenu(Window w, int x, int y) {
+            EditorWindow e = w as EditorWindow;
+            if (e == null) {
+                return null;
+            }
+            int l, c;
+            bool margin;
+            if (!e.Current.PosAt(x, y, out l, out c, out margin) || margin) {
+                return null;
+            }
+            if (!e.Current.InSelection(l, c)) {
+                e.Current.MoveTo(l, c, false);
+            }
+            Menu m = e.Current.MenuAt(x, y) ?? new Menu("Edit");        // the same menu as in a dialog
+            if (HasCommand("search.find")) {
+                m.Separator();
+                m.Add("~F~ind...", "", "search.find", "Search for text");
+                if (HasCommand("search.replace")) {
+                    m.Add("~R~eplace...", "", "search.replace", "Search and replace text");
+                }
+            }
+            return m;
+        }
+
         /// <summary>
         /// Every entry of a menu gets its own hot letter: an entry whose letter an earlier one has takes a letter of its
         /// text that no entry marks, so one double letter moves only that entry.

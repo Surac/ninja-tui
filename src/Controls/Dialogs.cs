@@ -414,9 +414,18 @@ namespace NjTui {
         public Action<Dialog> Relayout { get; set; }
         internal Action Rearrange;      // places the controls anew when the terminal has another size
         int _arrangedW, _arrangedH;     // the screen size Rearrange ran for
+        int _wantW;                     // the width Center was asked for
 
         /// <summary>Runs Rearrange when the screen has another size than the last time.</summary>
         internal void ArrangeForScreen() {
+            if (Rearrange == null && _wantW > 0 && (App.Screen.Width != _arrangedW || App.Screen.Height != _arrangedH)) {
+                // an open dialog on another screen size: within the new width, in the middle again (the height follows in Flow)
+                _arrangedW = App.Screen.Width;
+                _arrangedH = App.Screen.Height;
+                int w = Math.Min(_wantW, MaxWidth(App.Screen));
+                Bounds = new Rect(Math.Max(0, (App.Screen.Width - w) / 2), Math.Max(1, (App.Screen.Height - Bounds.H) / 2), w, Bounds.H);
+                return;
+            }
             if (Rearrange != null && (App.Screen.Width != _arrangedW || App.Screen.Height != _arrangedH)) {
                 _arrangedW = App.Screen.Width;
                 _arrangedH = App.Screen.Height;
@@ -466,6 +475,9 @@ namespace NjTui {
             Theme t = app.Theme;
             ColorRole = "dialog";
             UseTheme(t);
+            _wantW = w;
+            _arrangedW = app.Screen.Width;
+            _arrangedH = app.Screen.Height;
             Bounds = new Rect(Math.Max(0, (app.Screen.Width - w) / 2), Math.Max(1, (app.Screen.Height - h) / 2), w, h);   // too wide: the left part stays visible
         }
 
