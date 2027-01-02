@@ -125,21 +125,45 @@ namespace NjTui {
             tree.Refresh();
         }
 
+        /// <summary>The picture of the first ```njart block of a text, as the dialog's preview shows it (for a PictureBox);
+        /// null when the text has none that can be read.</summary>
+        public static ImageData Image(string markdown) {
+            if (markdown == null) {
+                return null;
+            }
+            string[] lines = markdown.Replace("\r", "").Split('\n');
+            int at = 0;
+            while (at < lines.Length && !(lines[at].StartsWith("```", StringComparison.Ordinal) && lines[at].Substring(3).Trim() == "njart")) {
+                at++;
+            }
+            StringBuilder data = new StringBuilder();
+            int i = at + 1;
+            while (i < lines.Length && !lines[i].StartsWith("```", StringComparison.Ordinal)) {
+                data.Append(lines[i]).Append('\n');
+                i++;
+            }
+            return i < lines.Length ? ToImage(NjArtPicture.Decode(data.ToString())) : null;
+        }
+
         /// <summary>The picture of a clipart file; null when it cannot be read.</summary>
         static ImageData Load(string path) {
             try {
-                NjArtPicture p = NjArtPicture.Read(FileSystem.Default.ReadAll(path));
-                if (p == null) {
-                    return null;
-                }
-                ImageData image = new ImageData(p.W, p.H);
-                for (int i = 0; i < image.Argb.Length; i++) {
-                    image.Argb[i] = (p.Cover[i] << 24) | ColorModels.Xterm(p.Index[i]);
-                }
-                return image;
+                return ToImage(NjArtPicture.Read(FileSystem.Default.ReadAll(path)));
             } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is IndexOutOfRangeException) {
                 return null;
             }
+        }
+
+        /// <summary>The picture in true color (null: none).</summary>
+        static ImageData ToImage(NjArtPicture p) {
+            if (p == null) {
+                return null;
+            }
+            ImageData image = new ImageData(p.W, p.H);
+            for (int i = 0; i < image.Argb.Length; i++) {
+                image.Argb[i] = (p.Cover[i] << 24) | ColorModels.Xterm(p.Index[i]);
+            }
+            return image;
         }
 
         /// <summary>The file as a Markdown ```njart block: its bytes as Z85 lines of 75 characters.</summary>

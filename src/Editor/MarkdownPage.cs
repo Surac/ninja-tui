@@ -502,7 +502,7 @@ namespace NjTui {
             Theme t = Th;
             string l = src[i];
             if (!_fence && l.StartsWith("```", StringComparison.Ordinal) && l.Substring(3).Trim() == "njart") {
-                int after = Picture(src, i);
+                int after = Picture(src, i, width);
                 if (after > i) {
                     return after;
                 }
@@ -653,9 +653,9 @@ namespace NjTui {
         /// <summary>One line of a code block in the editor's colors, syntax colored when the block names a language.</summary>
         /// <summary>
         /// A njart block from line at: its picture in half blocks (two pixels per cell, transparent ones show the page),
-        /// an empty line around it. Returns the line after the block, or at when it holds no picture (shown as code).
+        /// an empty line around it; a picture wider than the page is reduced to its width. Returns the line after the block, or at when it holds no picture (shown as code).
         /// </summary>
-        int Picture(List<string> src, int at) {
+        int Picture(List<string> src, int at, int width) {
             StringBuilder data = new StringBuilder();
             int i = at + 1;
             while (i < src.Count && !src[i].StartsWith("```", StringComparison.Ordinal)) {
@@ -670,12 +670,22 @@ namespace NjTui {
                 return at;
             }
             _lines.Add(new PageLine());
-            int w = Math.Min(p.W, MaxPicture), h = Math.Min(p.H, 2 * MaxPicture);
+            // half blocks make square pixels: width and height are reduced alike
+            int w = Math.Min(Math.Min(p.W, MaxPicture), width);
+            int h = Math.Min(Math.Max(1, (int)((long)p.H * w / p.W)), 2 * MaxPicture);
+            if (p.W > MaxPicture && width >= MaxPicture) {
+                h = Math.Min(p.H, 2 * MaxPicture);         // cut, not reduced, as large as a page shows
+            }
+            bool reduced = w < Math.Min(p.W, MaxPicture);
             for (int y = 0; y < h; y += 2) {
                 PageLine line = new PageLine();
                 for (int x = 0; x < w; x++) {
-                    int top = y * p.W + x, low = top + p.W;
-                    bool up = p.Cover[top] >= 128, down = y + 1 < p.H && p.Cover[low] >= 128;
+                    int sx = reduced ? (int)((long)(2 * x + 1) * p.W / (2 * w)) : x;
+                    int sy = reduced ? (int)((long)(2 * y + 1) * p.H / (2 * h)) : y;
+                    int next = reduced ? (int)((long)(2 * y + 3) * p.H / (2 * h)) : y + 1;
+                    bool below = y + 1 < h && next < p.H;
+                    int top = sy * p.W + sx, low = below ? next * p.W + sx : top;
+                    bool up = p.Cover[top] >= 128, down = below && p.Cover[low] >= 128;
                     int style = up ? (p.Index[top] + 1) << FgShift : down ? (p.Index[low] + 1) << FgShift : 0;
                     if (up && down) {
                         style |= (p.Index[low] + 1) << BgShift;
