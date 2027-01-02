@@ -15,6 +15,13 @@ namespace NjTui {
         /// <summary>Shows the dialog and returns the chosen clipart as Markdown (a ```njart block ending with a line break);
         /// null when cancelled or when there are no cliparts. folder: another library folder than the shared one.</summary>
         public static string Ask(UiApp app, string folder = null) {
+            string name;
+            return Ask(app, out name, folder);
+        }
+
+        /// <summary>As Ask, and name is the chosen clipart's file name without .njart (null with no choice).</summary>
+        public static string Ask(UiApp app, out string name, string folder = null) {
+            name = null;
             folder = folder ?? AppKit.HomeFolder("cliparts");
             List<KeyValuePair<string, string>> all = new List<KeyValuePair<string, string>>();    // "category/name" and path
             Scan(folder, "", all);
@@ -62,6 +69,7 @@ namespace NjTui {
             d.FocusOn(filter);
             app.Exec(d);
             string chosen = d.Result == DialogResult.Ok && tree.SelectedNode != null ? tree.SelectedNode.Tag as string : null;
+            name = chosen == null ? null : Path.GetFileNameWithoutExtension(chosen);
             return chosen == null ? null : Markdown(chosen);
         }
 
