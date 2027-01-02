@@ -28,26 +28,10 @@ namespace NjTui {
         /// hex.endian (called by AddCommands).
         /// </summary>
         void AddViewCommands() {
-            App.Command("view.hex", ToggleHex);
+            HexCommands hex = Hex;             // registers view.hex, hex.unit1/2/4/8 and hex.endian
             App.Command("view.hexinspector", ToggleInspector);
             App.Command("view.mdpreview", ToggleMarkdownPreview);
             App.Command("view.mdonly", ToggleMarkdownOnly);
-            int[] units = { 1, 2, 4, 8 };
-            for (int i = 0; i < units.Length; i++) {
-                int u = units[i];
-                App.Command("hex.unit" + u, delegate() {
-                    HexWindow h = App.ActiveWindow as HexWindow;
-                    if (h != null) {
-                        h.Current.SetUnit(u, h.Current.BigEndian);
-                    }
-                });
-            }
-            App.Command("hex.endian", delegate() {
-                HexWindow h = App.ActiveWindow as HexWindow;
-                if (h != null) {
-                    h.Current.SetUnit(h.Current.Unit, !h.Current.BigEndian);
-                }
-            });
         }
 
         /// <summary>Adds the entries for hex view, inspector and Markdown preview to a menu (ViewItems does).</summary>
@@ -65,168 +49,36 @@ namespace NjTui {
                 .Check(delegate() { return _mdOnly && PreviewOpen(); });
         }
 
-        /// <summary>Opens a file: a binary one (HexWindow.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
+        /// <summary>The hex view's commands (EditorKit uses them; a program without a kit makes its own HexCommands).</summary>
+        public HexCommands Hex {
+            get {
+                if (_hex == null) {
+                    _hex = new HexCommands(App, delegate() { return NewEditor != null ? NewEditor() : new EditorWindow(App, Options); });
+                }
+                return _hex;
+            }
+        }
+        HexCommands _hex;
+
+        /// <summary>Opens a file: a binary one (HexCommands.LooksBinary) in a hex view, else nothing happens and the result is null.</summary>
         public HexWindow OpenBinary(string path) {
-            string full = Path.GetFullPath(path);
-            return FileSystem.Of(full).Exists(full) && HexBox.LooksBinary(full) ? OpenHex(full) : null;
+            return Hex.OpenBinary(path);
         }
 
-        /// <summary>Opens a file in a hex view tab (or brings its hex view to the front); null with a message box when it cannot be read.</summary>
+        /// <summary>Opens a file in a hex view (HexCommands.Open).</summary>
         public HexWindow OpenHex(string path) {
-            string full = Path.GetFullPath(path);
-            for (int i = 0; i < App.Windows.Count; i++) {
-                HexWindow h = App.Windows[i] as HexWindow;
-                if (h != null && h.Box.FileName != null && string.Equals(h.Box.FileName, full, StringComparison.Ordinal)) {
-                    App.Activate(h);
-                    return h;
-                }
-            }
-            HexWindow w = new HexWindow(App);
-            try {
-                w.Load(full);
-            } catch (IOException ex) {
-                App.MessageBox("Hex View", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
-                return null;
-            } catch (UnauthorizedAccessException ex) {
-                App.MessageBox("Hex View", "Cannot read " + full + ":\n" + ex.Message, "O~K~");
-                return null;
-            }
-            w.TabTitle = Path.GetFileName(full);
-            App.AddWindow(w);
-            App.DockWindow(w, DockSite.Editor, App.ActiveWindow != null && App.ActiveWindow.Dock == DockSite.Editor ? App.EditorGroupOf(App.ActiveWindow) : 0);
-            App.Activate(w);
-            return w;
+            return Hex.Open(path);
         }
 
-        /// <summary>
-        /// Saves the active hex view (asks for a name when it has none or ask is set); true when the active window is
-        /// a hex view, so the program's Save does not save a text instead.
-        /// </summary>
+        /// <summary>Saves the active hex view (HexCommands.Save).</summary>
         public bool SaveHex(bool ask) {
-            HexWindow h = App.ActiveWindow as HexWindow;
-            if (h == null) {
-                return false;
-            }
-            if (ask || h.Box.FileName == null) {
-                FileDialogOptions o = new FileDialogOptions();
-                o.Mask = "*";
-                o.Save = true;
-                o.Preset = h.Box.FileName ?? "untitled.bin";
-                string f = FileDialog.Ask(App, "Save Bytes As", o);
-                if (f == null) {
-                    return true;
-                }
-                h.Box.FileName = Path.GetFullPath(f);
-                h.UpdateTitle();
-                h.TabTitle = Path.GetFileName(h.Box.FileName);
-            }
-            if (h.Current.Save()) {
-                App.Message = "Saved " + h.Box.Data.Count + " bytes to " + h.Box.FileName;
-                if (h.Source != null && App.Windows.Contains(h.Source) && h.Box.FileName == h.Source.Current.FileName) {
-                    // the text under the view now has the file's bytes
-                    h.Source.Current.SetText(h.Current.BytesText());
-                    h.Source.Current.Modified = false;
-                }
-            }
-            return true;
+            return Hex.Save(ask);
         }
 
-        /// <summary>View &gt; Hex view: the active text as bytes in a hex view in its place; in a hex view back to the text.</summary>
+        /// <summary>View &gt; Hex view (HexCommands.Toggle).</summary>
         public void ToggleHex() {
-            HexWindow h = App.ActiveWindow as HexWindow;
-            if (h != null) {
-                HexBack(h);
-                return;
-            }
-            EditorWindow e = App.ActiveWindow as EditorWindow;
-            if (e == null) {
-                App.Message = "Hex view: activate an editor first";
-                return;
-            }
-            if (!_hexWatched) {
-                _hexWatched = true;
-                App.Activated += HexGivesWay;
-            }
-            HexWindow w = new HexWindow(App);
-            w.LoadText(e);
-            w.TabTitle = e.TabTitle ?? e.Title;
-            // the editor stays open as the tab behind the hex view
-            w.Bounds = e.Bounds;
-            App.AddWindow(w);
-            if (e.Dock == DockSite.Editor) {
-                App.DockWindow(w, DockSite.Editor, App.EditorGroupOf(e));
-            }
-            App.Activate(w);
+            Hex.Toggle();
         }
-
-        bool _hexWatched;               // HexGivesWay is listening
-
-        /// <summary>The editor behind a hex view was activated: the view goes, so the two never differ.</summary>
-        void HexGivesWay(Window front) {
-            if (front is not EditorWindow e) {
-                return;
-            }
-            for (int i = App.Windows.Count - 1; i >= 0; i--) {
-                if (i < App.Windows.Count && App.Windows[i] is HexWindow h && h.Source == e) {
-                    HexBack(h);
-                }
-            }
-        }
-
-        /// <summary>From a hex view back to text: its editor again (with the changed bytes), or the file opened as text.</summary>
-        void HexBack(HexWindow h) {
-            EditorWindow e = h.Source;
-            if (e != null && App.Windows.Contains(e)) {
-                if (h.Box.Modified) {
-                    if (h.Box.LosesBytes() && App.MessageBox("Hex View", "Some bytes are no " + h.Box.SourceEncoding
-                            + " text: saving the text would lose them.", "~S~how as Text", "Cancel") != 0) {
-                        App.Activate(h);
-                        return;
-                    }
-                    e.Current.SetText(h.Current.BytesText());
-                    e.Current.Modified = true;
-                }
-                h.Box.Modified = false;
-                App.CloseWindow(h);
-                App.Activate(e);
-                return;
-            }
-            if (h.Box.FileName == null) {
-                App.Message = "These bytes have no file: save them first (Save as)";
-                return;
-            }
-            if (h.Box.Modified) {
-                int r = App.MessageBox("Unsaved Changes", "Save the changes to " + Path.GetFileName(h.Box.FileName) + " before showing it as text?", "~S~ave", "~D~on't Save", "Cancel");
-                if (r == 2 || r < 0 || r == 0 && !h.Current.Save()) {
-                    return;
-                }
-                h.Box.Modified = false;
-            }
-            string f = h.Box.FileName;
-            Rect b = h.Bounds;
-            DockSite dock = h.Dock;
-            int g = dock == DockSite.Editor ? App.EditorGroupOf(h) : 0;
-            EditorWindow t = NewEditor != null ? NewEditor() : new EditorWindow(App, Options);
-            try {
-                t.Current.Load(f);
-            } catch (IOException ex) {
-                App.MessageBox("Open", "Cannot read " + f + ":\n" + ex.Message, "O~K~");
-                return;
-            } catch (UnauthorizedAccessException ex) {
-                App.MessageBox("Open", "Cannot read " + f + ":\n" + ex.Message, "O~K~");
-                return;
-            }
-            App.CloseWindow(h);
-            t.TabTitle = Path.GetFileName(f);
-            t.Current.Kind = Languages.Guess(f, t.Current.Lines);
-            t.Bounds = b;
-            App.AddWindow(t);
-            if (dock == DockSite.Editor) {
-                App.DockWindow(t, DockSite.Editor, g);
-            }
-            App.Activate(t);
-        }
-
         /// <summary>View &gt; Hex inspector: shows the inspector at the right (made on first use), or closes it; the hex view keeps the focus.</summary>
         public void ToggleInspector() {
             if (Inspector == null) {

@@ -3,7 +3,7 @@
 A text user interface library for .NET 10 (assembly `ninja-tui.dll`, namespace `NjTui`): screen and input for VT/xterm
 terminals, windows, dialogs and controls, a docked workbench, a text editor with TextMate syntax colouring, hex and
 Markdown views, debugger windows, a terminal emulator and picture display. It needs only .NET and the files of
-`data/syntax/`. The ninja IDE (`surac/ninja`) is built on it.
+`data/syntax/`. The ninja IDE `ninja-ide` (repository `surac/ninja`) is built on it.
 
 The version is in `src/ninja-tui.csproj` (semantic versioning, https://semver.org: below 1.0.0 the API may still
 change); `output/VERSION.txt` names it with the commit.
@@ -21,8 +21,9 @@ tests/run.sh        # builds and drives demo/ on a virtual terminal, at 80x25 an
 Reference `ninja-tui.dll` and ship `data/syntax/` in a `data/` folder beside the program (or set `NjTui.UiData.Root`).
 The library reaches files through three classes that a program may replace, each with the plain disk built in:
 `FileSystem.Default` (files and folders), `TextStore.Current` (texts with encoding and line end) and
-`SettingsStore.Current` (settings lines). The terminal gets its serial links from `SerialPorts.Current` and its network and program links from
-`TermTransports.Current`.
+`SettingsStore.Current` (settings lines). The library opens no serial port: the terminal gets its serial links from `SerialPorts.Current`, which a program
+plugs in (ninja-io brings the adapter source `NjTuiSerial`, as for its network and program links in
+`TermTransports.Current`). `HexCommands` gives a program the hex view's commands.
 
 While a program runs, the terminal window or tab is titled with the program's name (`UiApp.MenuTitle`, else `UiApp.AppName`); the title from before comes back
 when it ends.
@@ -337,7 +338,7 @@ sheet through `ReturnToEdit`.
 | `src/Controls/` | main loop, windows, dialogs, controls (`AppKit.HomeFolder` is the folder the programs share: NINJA_HOME, else "ninja" beside the program, else `~/.ninja`; a tree with optional check boxes, `TreeNode.Check`, and a short text at the right edge of a row, `TreeNode.Note`; `RichMemo.AddFrames` puts several frames as one step of Undo; `FormBox` is a form of labeled fields that lies in a window like any control; a `SheetCell` with `Paint` draws an object in place of its text; `ArtText` writes and reads the exchange text of the programs, visible Markdown with the object in full in a comment `<!-- art … -->` below it, which `RichDocument` keeps and `MarkdownView` leaves out; `SheetBox.ExchangeKind` copies cells as such a Markdown table, with `CopyFull`, `PasteFull` and `CopyPlain` (tabs, for other programs); `TextClipboard.FilePath` names a file programs share their copies through; `AppFrame` is the frame of a program on documents (a settings file `PROGRAM.conf` in that folder for each program, the settings dialog `AppKit.AskSettings` to which a program adds tabs through `AppKit.SettingsPages`, the clipboard of a family of programs, File and Edit commands for `IAppDocument` and editor windows, standard menus File, Edit, Search (`IAppSearch`), View, Programs (`Neighbors`, `ProgramsMenu`) and Help with their keys, `--serve` without a window (`Serve`), a start window for a start without a file (`StartWindow`), command list, help with Back, Contents and Dock Right, command line, `--edit`, `--fuzz-ui` through `AppFrame.Fuzz`), and `UiApp.RunOutside` / `AppFrame.EditOutside` hand the terminal to another program; with the sheet grid `SheetWindow`: cells with several lines, rows that grow with them, a seal per cell, a big font per cell), themes, docked workbench, a page of frames that are moved and resized (`FrameBoard`) |
 | `src/Editor/` | editor, syntax colouring, hex view, rich text (`RichMemo`, per paragraph a big-font size, alignment and grey steps with `RichFeatures.Layout`, left, right and first line indents with `Indent`, line and page breaks with `Breaks`, tab characters and stops with `TabStops`, a ruler with `Ruler`, heading numbers with `HeadingNumbers`, list letters and roman numbers with `ListStyles`, a table of contents with `Contents` (with page numbers in a `RichFlow` (`LinesOf` for programs that draw the lines themselves)), a style name per paragraph with `StyleNames`, undo, page width and margins with sideways scrolling, `Fit` picks page, Markdown share or the whole control; its text is a `RichDocument` that works without a screen, `RichLayout` wraps and draws it), Markdown pages with live preview and big headings (`MarkdownWindow`), text widths of rich text, Markdown and help (`TextWidths`, tabs of the settings dialog), line seals in rich text and line lists (`TextWindow`), help viewer, a document set into a chain of frames with text flowing around free parts (`RichFlow`), the spelling checker on dictionaries in the Hunspell format (`SpellDictionary`, for `EditorBox.Spelling` and `RichMemo.Spelling`; affixes, compounds and suggestions, no word lists) |
 | `src/Debug/` | debugger windows, waveforms, device views |
-| `src/Term/` | terminal emulator and windows, pty, serial links |
+| `src/Term/` | terminal emulator and windows, pty, the serial port interface |
 | `src/Art/` | picture display (half, quadrant, sextant blocks and Sixel), dot bitmaps for point and vector screens (`DotBitmap`), pixel art, the pixel canvas (`PixelCanvas` on `IPixelDocument`) with layer, history, navigator, colour and tool windows, the kit around them (`ArtKit`), split views (`PaneViews`), tool pictures and the picture clipboard |
 | `src/Workbench/` | `WorkbenchApp`, the standard workbench look; `Testing/` holds the input driver and fuzzer |
 | `data/syntax/` | TextMate grammars (`grammars.zip`, packed by `tools/pack-grammars.py`; a file in a `grammars/` folder wins over the packed one), languages, snippets, word lists |

@@ -49,8 +49,8 @@ namespace NjTui {
             port.Choices = SerialPorts.Current.Ports();
             InputLine baud = new InputLine(15, 6, 14, "");
             List<string> bauds = new List<string>();
-            for (int i = 0; i < SerialLink.Bauds.Length; i++) {
-                bauds.Add(SerialLink.Bauds[i].ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < SerialSettings.Bauds.Length; i++) {
+                bauds.Add(SerialSettings.Bauds[i].ToString(CultureInfo.InvariantCulture));
             }
             baud.Choices = bauds;
             ComboBox bits = new ComboBox(15, 8, 8);

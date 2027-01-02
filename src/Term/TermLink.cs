@@ -1,7 +1,7 @@
 // Data links of the terminal window (TermWindow): a link sends bytes to a host and reports the bytes it receives on
 // its own thread. Built in: a loopback (what is sent comes back), a raw TCP connection, Telnet (RFC 854 with the
 // options ECHO RFC 857, SUPPRESS-GO-AHEAD RFC 858, TERMINAL-TYPE RFC 1091 and NAWS RFC 1073), a program on pipes
-// (ProcessLink), a program in a pseudo terminal (PtyLink) and a serial port (SerialLink). A program supplies its own
+// (ProcessLink), a program in a pseudo terminal (PtyLink) and a serial port (SerialPorts: the program plugs one in). A program supplies its own
 // (a simulator's UART) by implementing ITermLink; a link that wants the window size implements ITermSize.
 using System;
 using System.Collections.Generic;

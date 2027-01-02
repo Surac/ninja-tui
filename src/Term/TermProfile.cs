@@ -273,8 +273,8 @@ namespace NjTui {
             d.Add(port);
             InputLine baud = new InputLine(36, 11, 12, p.Serial.Baud.ToString(CultureInfo.InvariantCulture));
             List<string> bauds = new List<string>();
-            for (int i = 0; i < SerialLink.Bauds.Length; i++) {
-                bauds.Add(SerialLink.Bauds[i].ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < SerialSettings.Bauds.Length; i++) {
+                bauds.Add(SerialSettings.Bauds[i].ToString(CultureInfo.InvariantCulture));
             }
             baud.Choices = bauds;
             Label baudName = new Label(29, 11, "~B~aud", baud);

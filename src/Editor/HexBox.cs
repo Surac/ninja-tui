@@ -510,29 +510,9 @@ namespace NjTui {
             App.Message = "Copied " + n + " byte" + (n == 1 ? "" : "s") + (kind == "hex" ? " as hex" : kind == "c" ? " as a C array" : kind == "base64" ? " as Base64" : " as text");
         }
 
-        /// <summary>
-        /// True when a file looks binary: a zero byte, or many control characters, in its first 8 KiB (programs open
-        /// such files in a hex view).
-        /// </summary>
+        /// <summary>True when a file looks binary (HexCommands.LooksBinary).</summary>
         public static bool LooksBinary(string path) {
-            try {
-                using (Stream f = FileSystem.Of(path).OpenRead(path)) {
-                    byte[] b = new byte[8192];
-                    int n = f.ReadAtLeast(b, b.Length, false);
-                    int ctl = 0;
-                    for (int i = 0; i < n; i++) {
-                        if (b[i] == 0) {
-                            return true;
-                        }
-                        if (b[i] < 32 && b[i] != 9 && b[i] != 10 && b[i] != 13 && b[i] != 12 && b[i] != 27) {
-                            ctl++;
-                        }
-                    }
-                    return n > 0 && ctl * 10 > n;
-                }
-            } catch (Exception) {
-                return false;
-            }
+            return HexCommands.LooksBinary(path);
         }
 
         /// <summary>Status bar: offset, the value at the cursor (in the chosen unit) and size.</summary>
