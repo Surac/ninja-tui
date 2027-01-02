@@ -923,9 +923,9 @@ namespace NjTui {
                 if (w != ActiveWindow && PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + len + (TabCloses(w) ? 2 : 0)) {
                     a = Theme.Hover;
                 }
-                // every tab stands between two brackets in the frame line, so that tabs read as tabs; the front tab
-                // opens the line with double brackets (focused) and bold text
-                s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : isFront && focus ? '╡' : '┤', line);
+                // every tab stands between two brackets in the frame line, so that tabs read as tabs; the brackets are
+                // single or double as the line is (never a mixed character), the front tab has bold text
+                s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : focus ? '╣' : '┤', line);
                 s.Text(x, ar.Tabs.Y, " " + t + " ", a);
                 if (isFront) {
                     for (int k = 0; k < len + (TabCloses(w) ? 2 : 0); k++) {
@@ -946,7 +946,7 @@ namespace NjTui {
                     _tabHits.Add(c);
                     x += 2;
                 }
-                s.Put(x, ar.Tabs.Y, s.Ascii ? '|' : isFront && focus ? '╞' : '├', line);
+                s.Put(x, ar.Tabs.Y, s.Ascii ? '|' : focus ? '╠' : '├', line);
                 int left = h.R.X - 1;
                 s.TabEnd(left, ar.Tabs.Y, true, h.R.X, left, isFront);
                 s.TabEnd(x, ar.Tabs.Y, false, h.R.X, x, isFront);
@@ -964,9 +964,9 @@ namespace NjTui {
                 }
                 int len = more.Length + 2;
                 byte a = PointerY == ar.Tabs.Y && PointerX >= x && PointerX < x + len ? Theme.Hover : Theme.Tab;
-                s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : '┤', line);
+                s.Put(x - 1, ar.Tabs.Y, s.Ascii ? '|' : focus ? '╣' : '┤', line);
                 s.Text(x, ar.Tabs.Y, " " + more + " ", a);
-                s.Put(x + len, ar.Tabs.Y, s.Ascii ? '|' : '├', line);
+                s.Put(x + len, ar.Tabs.Y, s.Ascii ? '|' : focus ? '╠' : '├', line);
                 s.TabEnd(x - 1, ar.Tabs.Y, true, x, x - 1, false);
                 s.TabEnd(x + len, ar.Tabs.Y, false, x, x + len, false);
                 TabHit h = new TabHit();

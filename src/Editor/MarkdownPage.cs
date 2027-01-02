@@ -1180,7 +1180,7 @@ namespace NjTui {
                 }
                 if (r < rows.Count - 1) {
                     if (header && r == 0) {
-                        _lines.Add(TableRule(w, '╞', '═', '╪', '╡'));
+                        _lines.Add(TableRule(w, '├', '─', '┼', '┤'));
                     } else if (tall) {
                         _lines.Add(TableRule(w, '├', '─', '┼', '┤'));
                     }

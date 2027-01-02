@@ -897,7 +897,7 @@ namespace NjTui {
                 int i = end.Y * Width + end.X;
                 int tab = BackRgb(end.Y * Width + end.TabX);
                 int back = BackRgb(end.Y * Width + end.BackX);
-                int line = end.Drawn == ' ' ? 0 : end.Drawn == '╡' || end.Drawn == '╞' ? 2 : 1;
+                int line = end.Drawn == ' ' ? 0 : end.Drawn == '╣' || end.Drawn == '╠' ? 2 : 1;
                 int edge = tab != back ? tab : end.Front ? ForeRgb(end.Y * Width + end.TabX) : ForeRgb(i);
                 looks[k] = (end.Left, tab, back, edge, line == 0 ? back : ForeRgb(i), line, CellPixelW * 4096 + CellPixelH);
             }

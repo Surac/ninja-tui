@@ -40,7 +40,7 @@ namespace NjTui {
         Single,
         /// <summary>Two lines.</summary>
         Double,
-        /// <summary>A heavy line.</summary>
+        /// <summary>A line of full blocks.</summary>
         Thick,
         /// <summary>A broken line.</summary>
         Dashed
@@ -247,7 +247,7 @@ namespace NjTui {
 
         // by the arms of a junction: 1 up, 2 down, 4 left, 8 right
         const string SingleLines = " │││─┘┐┤─└┌├─┴┬┼";
-        const string ThickLines = " ┃┃┃━┛┓┫━┗┏┣━┻┳╋";
+        const string BlockLines = " ███████████████";
         const string DoubleLines = " ║║║═╝╗╣═╚╔╠═╩╦╬";
 
         /// <summary>A cell of the row being drawn.</summary>
@@ -1698,7 +1698,7 @@ namespace NjTui {
             } else if (border.Line == SheetLine.Double) {
                 c = DoubleLines[arms];
             } else if (border.Line == SheetLine.Thick) {
-                c = ThickLines[arms];
+                c = BlockLines[arms];
             } else {
                 c = SingleLines[arms];
                 if (border.Line == SheetLine.Dashed) {

@@ -214,7 +214,7 @@ namespace NjTui {
                 if (Flat) {
                     s.Put(Bounds.X + x - 1, Bounds.Y, ' ', t.Dialog);
                 } else {
-                    s.Put(Bounds.X + x - 1, Bounds.Y, s.Ascii ? '|' : front ? '╡' : '┤', t.Dialog);
+                    s.Put(Bounds.X + x - 1, Bounds.Y, s.Ascii ? '|' : '┤', t.Dialog);
                 }
                 s.HotText(Bounds.X + x, Bounds.Y, " " + text + " ", a, front && Focused ? a : t.DialogHot);
                 if (front) {
@@ -228,7 +228,7 @@ namespace NjTui {
                         s.Put(Bounds.X + x + k, Bounds.Y + 1, s.Ascii ? '=' : '━', Focused ? t.LabelFocus : t.DialogHot);
                     }
                 } else {
-                    s.Put(Bounds.X + x + len + 2, Bounds.Y, s.Ascii ? '|' : front ? '╞' : '├', t.Dialog);
+                    s.Put(Bounds.X + x + len + 2, Bounds.Y, s.Ascii ? '|' : '├', t.Dialog);
                 }
                 int from = Bounds.X + x - 1, to = Bounds.X + x + len + 2;
                 s.TabEnd(from, Bounds.Y, true, from + 1, from, front);

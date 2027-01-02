@@ -319,7 +319,7 @@ sheets as within one, so formulas move with their cells.
 
 A `SheetCell` has its own RGB text and background colors (16-color terminals take the nearest), underline and strike,
 top, middle or bottom alignment, `SheetAlign.Across` over following empty cells, and a line per side (single, double,
-thick, dashed, with a color): upright ones lie between the columns, level ones on a screen row of their own.
+block, dashed, with a color): upright ones lie between the columns, level ones on a screen row of their own.
 `Pattern` fills behind the text, `Stacked` sets it one character under the other, `Rows` 2 to 5 draws it in the block
 font. A row's height comes from its cells, else from `ISheetModel.RowLines` or a drag at the row's number (`RowResized`,
 `SetRowLines`).
