@@ -455,11 +455,10 @@ namespace NjTui {
         /// <summary>Runs Rearrange when the screen has another size than the last time.</summary>
         internal void ArrangeForScreen() {
             if (Rearrange == null && _wantW > 0 && (App.Screen.Width != _centerW || App.Screen.Height != _centerH)) {
-                // an open dialog on another screen size: within the new width, in the middle again (the height follows in Flow)
+                // an open dialog on another screen size: in the middle again; Flow fits the width and scales the controls
                 _centerW = App.Screen.Width;
                 _centerH = App.Screen.Height;
-                int w = Math.Min(_wantW, MaxWidth(App.Screen));
-                Bounds = new Rect(Math.Max(0, (App.Screen.Width - w) / 2), Math.Max(1, (App.Screen.Height - Bounds.H) / 2), w, Bounds.H);
+                Bounds = new Rect(Math.Max(0, (App.Screen.Width - Bounds.W) / 2), Math.Max(1, (App.Screen.Height - Bounds.H) / 2), Bounds.W, Bounds.H);
                 return;
             }
             if (Rearrange != null && (App.Screen.Width != _arrangedW || App.Screen.Height != _arrangedH)) {
